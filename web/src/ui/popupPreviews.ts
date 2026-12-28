@@ -10,6 +10,7 @@ import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
+import { openRadioWindow } from "@/ui/radio/RadioWindow";
 import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
@@ -202,6 +203,33 @@ export const previewDiscordLink = (modal: HTMLElement, refused = false): Close =
     ...(refused && {
       step: { kind: "refused", words: "You started this with another game account. Sign in to that one, or start again here.", again: true } as const,
     }),
+  });
+  return () => popup.close();
+};
+
+/**
+ * The Radio Tower's window (`ui/radio/RadioWindow.ts`): connected with quiet
+ * hours on; paused with the longest words and a full day; or before
+ * connecting: `__radioTower()`, `__radioPaused()`, `__radioOffer()`.
+ */
+export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" = "connected"): Close => {
+  const popup = openRadioWindow({
+    container: modal,
+    timeZone: "America/Argentina/Buenos_Aires",
+    go: () => undefined,
+    view: {
+      available: true,
+      discord: state === "offer" ? null : "a_very_long_discord_username_1234",
+      on: true,
+      test: state === "paused" ? "lost" : "arrived",
+      paused: state === "paused" ? "blocked" : null,
+      kinds: { attacks: true, mail: true, buildings: true, friends: false, monsters: false, protection: false, events: false },
+      daily: 10,
+      dailyChoices: [5, 10, 20],
+      kept: { 5: 2, 10: 3, 20: 5 },
+      sentToday: 3,
+      quiet: { on: true, from: 1380, to: 480 },
+    },
   });
   return () => popup.close();
 };

@@ -1,0 +1,273 @@
+/*
+ * The Radio Tower's window (`RadioWindow.ts`): the Settings window's frame,
+ * rows and switches (`win-settings` in kit-dialogs.css, notification-settings.css)
+ * with the big switch on top. Two columns where there is room, one on a phone.
+ */
+
+.radio-window {
+  width: min(760px, 100%);
+}
+
+.radio-window .panel__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-window p {
+  margin: 0;
+}
+
+.radio-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--kit-ink, var(--colour-text-strong));
+  text-shadow: var(--kit-stroke-text);
+}
+
+.radio-small {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--colour-text-strong);
+}
+
+/* ── Before connecting ── */
+
+.radio-offer,
+.radio-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin: auto;
+  padding: var(--space-3) 0;
+  text-align: center;
+}
+
+.radio-offer__picture {
+  width: 120px;
+  height: 130px;
+  background: url("/assets/buildings/radiotower/top.1.png") center / contain no-repeat;
+}
+
+.radio-offer__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 46ch;
+}
+
+.radio-offer__why,
+.radio-plain__words {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--colour-text-strong);
+  text-wrap: balance;
+}
+
+.radio-offer__small {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--colour-text-strong);
+}
+
+.radio-offer__connect,
+.radio-plain__again {
+  min-width: min(100%, 240px);
+  min-height: 48px;
+}
+
+/* ── Connected ── */
+
+.radio-set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.radio-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.radio-main__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.radio-main__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.radio-main__label {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--kit-ink, #ffffff);
+  text-shadow: var(--kit-stroke-text);
+}
+
+.radio-main__to {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  color: var(--colour-text-strong);
+}
+
+.radio-main__problem {
+  font-weight: 700;
+  color: #ffb1a8;
+}
+
+.radio-main__test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.radio-main__status {
+  flex: 1 1 200px;
+  font-size: var(--text-sm);
+  color: var(--colour-text-strong);
+}
+
+.radio-main__send,
+.radio-paused__join {
+  min-height: 44px;
+}
+
+.radio-paused {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-left: 4px solid #f0a53a;
+  border-radius: var(--radius-md);
+  background: rgb(48 26 4 / 78%);
+  color: #ffe9c9;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.radio-paused__title {
+  font-size: var(--text-md);
+}
+
+.radio-paused__join {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.radio-set__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.radio-set__choices--off {
+  opacity: 0.6;
+}
+
+.radio-which,
+.radio-daily,
+.radio-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.radio-set__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5, 20px);
+  min-width: 0;
+}
+
+.radio-kind__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-daily__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+:root[data-skin] .radio-window.panel.kit .radio-daily__choice {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .radio-window.panel.kit .radio-daily__choice[aria-checked="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.radio-quiet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.radio-quiet__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.radio-quiet__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--colour-text-strong);
+}
+
+.radio-quiet__time {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+@media (max-width: 620px) {
+  .radio-set__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 500px) {
+  .radio-offer {
+    gap: var(--space-2);
+    padding: 0;
+  }
+
+  .radio-offer__picture {
+    display: none;
+  }
+}

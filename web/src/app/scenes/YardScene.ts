@@ -269,6 +269,7 @@ import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
 import { OBSERVATORY_TYPE } from "@/game/yard/recycle";
+import { openRadioWindow } from "@/ui/radio/RadioWindow";
 import { mountYardPlugins, type YardSceneControls } from "@/game/yard/yardPlugins";
 import "@/game/yard/plugins";
 import { devStats } from "../devDetails";
@@ -3868,6 +3869,7 @@ export class YardScene implements Scene {
         },
         openShop: () => this.openShop(),
         openAlliance: () => this.alliance?.open(),
+        openRadio: () => void openRadioWindow({ container: context.overlay.modal }),
         openDecorations: (kind) => this.openDecorations(kind),
         startBank: (predicted) => this.startBank(predicted),
         markHatcheries: (marks) => this.markHatcheries(marks),

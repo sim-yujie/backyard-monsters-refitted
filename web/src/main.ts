@@ -264,6 +264,9 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
       __discordLink: (modal) => previews.previewDiscordLink(modal),
       __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
+      __radioTower: (modal) => previews.previewRadioTower(modal),
+      __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
+      __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {

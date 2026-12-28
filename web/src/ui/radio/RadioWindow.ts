@@ -1,0 +1,440 @@
+import { discordLinkApi, type DiscordLinkApi } from "@/api/discordLink";
+import { getEvents } from "@/api/events";
+import { radioApi, RADIO_KIND_IDS, type RadioApi, type RadioChange, type RadioKind, type RadioView } from "@/api/radio";
+import type { DiscordReturn } from "@/app/discordReturn";
+import { DISCORD_URL } from "@/config";
+import { discordPaid, setDiscordLink } from "@/game/discord/discordLink";
+import { keepRadioConnect } from "@/game/radio/radioTower";
+import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
+import { el } from "@/ui/dom";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
+import { Popup } from "@/ui/Popup";
+import "@/ui/styles/notification-settings.css";
+import "./radio.css";
+
+/**
+ * The Radio Tower's window (docs/design/radio-tower.md; owner, 28 Dec 2026):
+ * connect Discord, then one big switch, which alerts, how many a day and the
+ * quiet hours. Every change is saved as it is made, and put back when the
+ * server does not take it.
+ */
+
+export const RADIO_TEXT = {
+  title: "Radio Tower",
+  loading: "Tuning in…",
+  offer: "Get alerts on Discord while you are away from the game.",
+  offerWhat: "Attacks, new messages and finished buildings. You choose which.",
+  offerHow: "Connecting also joins our Discord server, which our bot needs to write to you. It sends you a test message first.",
+  connect: "Connect Discord",
+  opening: "Opening Discord…",
+  connecting: "Connecting…",
+  switchedOff: "The Radio Tower is switched off right now. Your choices are kept.",
+  alerts: "Discord alerts",
+  to: (name: string): string => `Sent to ${name}`,
+  offNow: "Off. Nothing is sent.",
+  today: (sent: number, daily: number): string => `${Math.min(sent, daily)} of ${daily} sent today`,
+  sending: "Sending a test message…",
+  arrived: "Test message sent. Look in your Discord messages.",
+  lost: "The test message did not arrive. Try again.",
+  test: "Send a test message",
+  pausedTitle: "Alerts are paused",
+  blocked: "Discord does not let our bot write to you. In Discord, open our server's Privacy Settings and allow direct messages. If you blocked the bot, unblock it. Then send a test message.",
+  left: "You left our Discord server, so our bot cannot write to you. Join again, then send a test message.",
+  join: "Join our Discord",
+  which: "Tell me about",
+  daily: "Most messages a day",
+  kept: (kept: number): string => `The last ${kept} are kept for attacks.`,
+  quiet: "Quiet hours",
+  quietHint: "Everything waits until they end, attacks too.",
+  from: "From",
+  until: "Until",
+  zone: (tz: string): string => `Your time (${tz.replace(/_/g, " ")})`,
+  failed: "Could not save that. Try again.",
+  loadFailed: "Could not reach the tower. Try again.",
+  again: "Try again",
+  on: "On",
+  off: "Off",
+} as const;
+
+export const RADIO_KIND_TEXT: Readonly<Record<RadioKind, { readonly label: string; readonly icon: GameIconName }>> = {
+  attacks: { label: "Attacks and lost outposts", icon: "swords" },
+  mail: { label: "Private messages", icon: "mail" },
+  buildings: { label: "Buildings finished", icon: "levelup" },
+  friends: { label: "Friends and gifts", icon: "friends" },
+  monsters: { label: "Monsters and champion", icon: "lastarmy2" },
+  protection: { label: "Protection running out", icon: "shield" },
+  events: { label: "Events", icon: "event" },
+};
+
+export interface RadioWindowOptions {
+  readonly container: HTMLElement;
+  /** Coming back from Discord's page: hand it in, then switch the alerts on. */
+  readonly back?: DiscordReturn;
+  /** Shown as it is, without asking the server (the layout check's previews). */
+  readonly view?: RadioView;
+  readonly api?: RadioApi;
+  readonly link?: DiscordLinkApi;
+  readonly go?: (url: string) => void;
+  readonly timeZone?: string;
+}
+
+/** How often the window asks whether the test message arrived. */
+const ASK_MS = 2_000;
+
+const words = (error: unknown, otherwise: string): string => (error instanceof Error && error.message ? error.message : otherwise);
+const clockText = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+/** Minutes of "23:00", or null for an emptied field. */
+export const minuteOf = (text: string): number | null => {
+  const [, hour, minute] = /^(\d{2}):(\d{2})/.exec(text) ?? [];
+  return hour === undefined ? null : Number(hour) * 60 + Number(minute);
+};
+
+const button = (label: string, className: string, press: () => void): HTMLButtonElement => {
+  const one = el("button", `btn ${className}`, label);
+  one.type = "button";
+  one.addEventListener("click", press);
+  return one;
+};
+
+const switchButton = (label: string, on: boolean, press: () => void): HTMLButtonElement => {
+  const one = el("button", "notif-switch");
+  one.type = "button";
+  one.setAttribute("role", "switch");
+  one.setAttribute("aria-checked", String(on));
+  one.setAttribute("aria-label", label);
+  const state = el("span", "notif-switch__state", on ? RADIO_TEXT.on : RADIO_TEXT.off);
+  const track = el("span", "notif-switch__track");
+  state.setAttribute("aria-hidden", "true");
+  track.setAttribute("aria-hidden", "true");
+  one.append(state, track);
+  one.addEventListener("click", press);
+  return one;
+};
+
+const zoneHere = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+let open: Popup | null = null;
+
+/** Opens the window (one at a time). */
+export const openRadioWindow = (options: RadioWindowOptions): Popup => {
+  open?.close();
+  const api = options.api ?? radioApi;
+  const link = options.link ?? discordLinkApi;
+  const go = options.go ?? ((url: string) => window.location.assign(url));
+  const tz = options.timeZone ?? zoneHere();
+  let view: RadioView | null = options.view ?? null;
+  /** In place of everything else: a wait, or a failure with its "Try again". */
+  let busy: string | null = view ? null : RADIO_TEXT.loading;
+  let failure: { readonly words: string; readonly again: () => void } | null = null;
+  /** Under the big switch: the last save that failed. */
+  let problem: string | null = null;
+  /** The test message asked for in this window has arrived. */
+  let arrived = false;
+  let away = false;
+  let closed = false;
+  let asking: ReturnType<typeof setTimeout> | null = null;
+  /** Saves go one after another, so the last answer is the last choice. */
+  let saving: Promise<void> = Promise.resolve();
+  let waiting = 0;
+
+  const popup = new Popup({
+    title: RADIO_TEXT.title,
+    className: "radio-window kit win-settings",
+    onClose: () => {
+      closed = true;
+      if (asking) clearTimeout(asking);
+      window.removeEventListener("pageshow", returned);
+      document.removeEventListener("visibilitychange", returned);
+      if (open === popup) open = null;
+    },
+  });
+  open = popup;
+
+  const take = (next: RadioView): void => {
+    if (view?.test === "sending" && next.test === "arrived") arrived = true;
+    if (next.test === "sending") arrived = false;
+    view = next;
+    if (asking) clearTimeout(asking);
+    asking = null;
+    if (next.test === "sending" && !options.view && !closed) asking = setTimeout(() => void ask(), ASK_MS);
+  };
+  const ask = async (): Promise<void> => {
+    try {
+      const next = await api.read();
+      // A choice still being saved is newer than this answer.
+      if (waiting === 0) take(next);
+      else asking = setTimeout(() => void ask(), ASK_MS);
+    } catch {
+      if (!closed) asking = setTimeout(() => void ask(), ASK_MS * 3);
+    }
+    draw();
+  };
+
+  const load = async (): Promise<void> => {
+    busy = RADIO_TEXT.loading;
+    failure = null;
+    draw();
+    try {
+      take(await api.read());
+    } catch (error) {
+      failure = { words: words(error, RADIO_TEXT.loadFailed), again: () => void load() };
+    }
+    busy = null;
+    draw();
+  };
+
+  /** Shows `next` at once and saves `change`; the server's answer is what stays. */
+  const save = (next: RadioView, change: RadioChange): void => {
+    const before = view;
+    problem = null;
+    view = next;
+    draw();
+    if (options.view) return;
+    waiting += 1;
+    saving = saving.then(async () => {
+      try {
+        const answer = await api.change({ ...change, tz });
+        waiting -= 1;
+        if (waiting === 0) take(answer);
+      } catch (error) {
+        waiting -= 1;
+        problem = words(error, RADIO_TEXT.failed);
+        if (waiting === 0) view = await api.read().catch(() => before);
+      }
+      draw();
+    });
+  };
+
+  const sendTest = async (): Promise<void> => {
+    if (!view || view.test === "sending") return;
+    problem = null;
+    take({ ...view, test: "sending" });
+    draw();
+    if (options.view) return;
+    try {
+      take(await api.test(tz));
+    } catch (error) {
+      problem = words(error, RADIO_TEXT.failed);
+      if (view) take({ ...view, test: "none" });
+    }
+    draw();
+  };
+
+  const connect = async (): Promise<void> => {
+    if (busy) return;
+    busy = RADIO_TEXT.opening;
+    failure = null;
+    draw();
+    try {
+      const url = await link.start();
+      if (closed) return;
+      keepRadioConnect();
+      away = true;
+      go(url);
+    } catch (error) {
+      busy = null;
+      failure = { words: words(error, DISCORD_TEXT.failed), again: () => void load() };
+      draw();
+    }
+  };
+
+  /** Back without the answer: Back was pressed, or the Discord app finished it in another window. */
+  const returned = (): void => {
+    if (!away || document.visibilityState !== "visible") return;
+    away = false;
+    void getEvents()
+      .then((body) => setDiscordLink(body.discordLink ?? null))
+      .catch(() => undefined);
+    void load();
+  };
+  window.addEventListener("pageshow", returned);
+  document.addEventListener("visibilitychange", returned);
+
+  const finish = async (back: DiscordReturn): Promise<void> => {
+    if (back.kind !== "approved") {
+      busy = null;
+      failure = { words: back.kind === "cancelled" ? DISCORD_TEXT.cancelled : DISCORD_TEXT.failed, again: () => void load() };
+      draw();
+      return;
+    }
+    busy = RADIO_TEXT.connecting;
+    draw();
+    try {
+      const { paid, discordLink } = await link.finish({ code: back.code, state: back.state });
+      setDiscordLink(discordLink);
+      if (paid > 0) discordPaid();
+      // They set out from the tower to get alerts: on, with its test message.
+      take(await api.change({ on: true, tz }));
+    } catch (error) {
+      failure = { words: words(error, DISCORD_TEXT.failed), again: () => void load() };
+    }
+    busy = null;
+    draw();
+  };
+
+  const say = (className: string, text: string): HTMLElement => el("p", className, text);
+
+  const offer = (): HTMLElement => {
+    const box = el("div", "radio-offer");
+    const picture = el("div", "radio-offer__picture");
+    picture.setAttribute("aria-hidden", "true");
+    const text = el("div", "radio-offer__words");
+    text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__small", RADIO_TEXT.offerWhat), say("radio-offer__small", RADIO_TEXT.offerHow), say("radio-offer__small", DISCORD_TEXT.sees));
+    box.append(picture, text, button(RADIO_TEXT.connect, "btn--primary radio-offer__connect", () => void connect()));
+    return box;
+  };
+
+  const plain = (text: string, again?: () => void): HTMLElement => {
+    const box = el("div", "radio-plain");
+    box.append(say("radio-plain__words", text));
+    if (again) box.append(button(RADIO_TEXT.again, "btn--primary radio-plain__again", again));
+    return box;
+  };
+
+  /** The big switch, where alerts go, and what became of the last message. */
+  const mainRow = (now: RadioView): HTMLElement => {
+    const box = el("section", `radio-main${now.on ? "" : " radio-main--off"}`);
+    const row = el("div", "radio-main__row");
+    const text = el("div", "radio-main__words");
+    text.append(el("span", "radio-main__label", RADIO_TEXT.alerts));
+    text.append(el("span", "radio-main__to", now.on ? `${RADIO_TEXT.to(now.discord ?? "")} · ${RADIO_TEXT.today(now.sentToday, now.daily)}` : RADIO_TEXT.offNow));
+    row.append(text, switchButton(RADIO_TEXT.alerts, now.on, () => save({ ...now, on: !now.on, ...(!now.on && now.test !== "arrived" && { test: "sending" as const }) }, { on: !now.on })));
+    box.append(row);
+    if (problem) box.append(say("radio-main__problem", problem));
+    if (!now.on) return box;
+
+    if (now.paused) {
+      const paused = el("div", "radio-paused");
+      paused.setAttribute("role", "alert");
+      paused.append(el("strong", "radio-paused__title", RADIO_TEXT.pausedTitle), say("radio-paused__why", RADIO_TEXT[now.paused]));
+      if (now.paused === "left") {
+        const join = el("a", "btn btn--ghost radio-paused__join", RADIO_TEXT.join);
+        join.href = DISCORD_URL;
+        join.target = "_blank";
+        join.rel = "noopener noreferrer";
+        paused.append(join);
+      }
+      box.append(paused);
+    }
+    const foot = el("div", "radio-main__test");
+    const status = now.test === "sending" ? RADIO_TEXT.sending : now.test === "lost" && !now.paused ? RADIO_TEXT.lost : arrived ? RADIO_TEXT.arrived : "";
+    const said = el("span", "radio-main__status", status);
+    said.setAttribute("role", "status");
+    foot.append(said);
+    if (now.test !== "sending") foot.append(button(RADIO_TEXT.test, `${now.paused || now.test === "lost" ? "btn--primary" : "btn--ghost"} radio-main__send`, () => void sendTest()));
+    box.append(foot);
+    return box;
+  };
+
+  const kindsList = (now: RadioView): HTMLElement => {
+    const list = el("div", "radio-kinds notif-settings__list");
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", RADIO_TEXT.which);
+    for (const id of RADIO_KIND_IDS) {
+      const { label, icon } = RADIO_KIND_TEXT[id];
+      const on = now.kinds[id];
+      const row = el("div", `notif-settings__row radio-kind${on ? "" : " notif-settings__row--off"}`);
+      row.dataset["kind"] = id;
+      row.append(
+        gameIcon(icon, { size: 32, decorative: true, className: "notif-settings__icon" }),
+        el("span", "notif-settings__label radio-kind__label", label),
+        switchButton(label, on, () => save({ ...now, kinds: { ...now.kinds, [id]: !on } }, { kinds: { [id]: !on } })),
+      );
+      list.append(row);
+    }
+    return list;
+  };
+
+  const dailyBox = (now: RadioView): HTMLElement => {
+    const box = el("section", "radio-daily");
+    const seg = el("div", "radio-daily__choices");
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", RADIO_TEXT.daily);
+    for (const choice of now.dailyChoices) {
+      const one = button(String(choice), "radio-daily__choice", () => choice !== now.daily && save({ ...now, daily: choice }, { daily: choice }));
+      one.setAttribute("role", "radio");
+      one.setAttribute("aria-checked", String(choice === now.daily));
+      seg.append(one);
+    }
+    box.append(el("h3", "radio-heading", RADIO_TEXT.daily), seg);
+    const kept = now.kept[now.daily];
+    if (kept && now.kinds.attacks) box.append(say("radio-small", RADIO_TEXT.kept(kept)));
+    return box;
+  };
+
+  const quietBox = (now: RadioView): HTMLElement => {
+    const { quiet } = now;
+    const box = el("section", "radio-quiet");
+    const head = el("div", "radio-quiet__head");
+    head.append(el("h3", "radio-heading", RADIO_TEXT.quiet), switchButton(RADIO_TEXT.quiet, quiet.on, () => save({ ...now, quiet: { ...quiet, on: !quiet.on } }, { quiet: { ...quiet, on: !quiet.on } })));
+    box.append(head);
+    if (!quiet.on) {
+      box.append(say("radio-small", RADIO_TEXT.quietHint));
+      return box;
+    }
+    const times = el("div", "radio-quiet__times");
+    for (const side of ["from", "to"] as const) {
+      const field = el("label", "radio-quiet__field", side === "from" ? RADIO_TEXT.from : RADIO_TEXT.until);
+      const input = el("input", "field__input radio-quiet__time");
+      input.type = "time";
+      input.value = clockText(quiet[side]);
+      input.addEventListener("change", () => {
+        const minute = minuteOf(input.value);
+        if (minute === null) input.value = clockText(quiet[side]);
+        else if (minute !== quiet[side]) save({ ...now, quiet: { ...quiet, [side]: minute } }, { quiet: { ...quiet, [side]: minute } });
+      });
+      field.append(input);
+      times.append(field);
+    }
+    box.append(times, say("radio-small", RADIO_TEXT.quietHint), say("radio-small", RADIO_TEXT.zone(tz)));
+    return box;
+  };
+
+  const settings = (now: RadioView): HTMLElement => {
+    const box = el("div", "radio-set");
+    const choices = el("div", `radio-set__choices${now.on ? "" : " radio-set__choices--off"}`);
+    const which = el("section", "radio-which");
+    which.append(el("h3", "radio-heading", RADIO_TEXT.which), kindsList(now));
+    const side = el("div", "radio-set__side");
+    side.append(dailyBox(now), quietBox(now));
+    choices.append(which, side);
+    box.append(mainRow(now), choices);
+    return box;
+  };
+
+  /** What had the keyboard, so a redraw gives it back. */
+  const focusKey = (): string | null => {
+    const at = document.activeElement;
+    return at instanceof HTMLElement && popup.element.contains(at) ? (at.getAttribute("aria-label") ?? at.textContent) : null;
+  };
+
+  const draw = (): void => {
+    if (closed) return;
+    const key = focusKey();
+    const scroll = popup.element.querySelector(".panel__body")?.scrollTop ?? 0;
+    const body = busy
+      ? plain(busy)
+      : failure
+        ? plain(failure.words, failure.again)
+        : !view
+          ? plain(RADIO_TEXT.loadFailed, () => void load())
+          : !view.available
+            ? plain(RADIO_TEXT.switchedOff)
+            : view.discord === null
+              ? offer()
+              : settings(view);
+    popup.setContent(body);
+    const scroller = popup.element.querySelector(".panel__body");
+    if (scroller) scroller.scrollTop = scroll;
+    if (!popup.backdrop.isConnected || key === null) return;
+    const again = [...popup.element.querySelectorAll<HTMLElement>("button, input, a")].find((one) => (one.getAttribute("aria-label") ?? one.textContent) === key);
+    if (again) again.focus({ preventScroll: true });
+    else popup.focusFirst();
+  };
+
+  draw();
+  popup.mount(options.container);
+  if (options.back) void finish(options.back);
+  else if (!options.view) void load();
+  return popup;
+};

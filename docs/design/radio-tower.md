@@ -97,4 +97,27 @@ Message texts hold names of players and buildings, never the subject or text of 
 
 ## Cost
 
-See the figures at the end of this page, measured by `server/src/scripts/radio-load.ts`.
+Measured on 28 Dec 2026 by `server/src/scripts/radio-load.ts` on a development PC, much faster than the live server.
+Count on two to four times as much there.
+
+| Step | Time | Of it in the game server |
+|---|---|---|
+| Noting an attack (one insert, in the attack's own transaction) | 2.3 ms | 0.3 ms |
+| Making and sending a message (without the network) | 5.6 ms | 1.9 ms |
+| Looking at a main yard of 180 buildings | 2.9 ms | 1.0 ms |
+| Looking at a player with 1,600 outposts, a job on each | 17 to 46 ms | 15 to 43 ms |
+| Finding the next thing due, with 400, 4,000 or 40,000 towers | 0.7 ms | 0.3 to 0.6 ms |
+
+The settings table is 0.1 MB for 400 players, 1 MB for 4,000 and 10 MB for 40,000.
+Alerts and messages are deleted once sent or dropped, so their tables hold two hours of news at most, or one quiet night.
+
+If every daily player had a tower, with today's rate of one attack a day each, 20 looks and 10 messages:
+
+| Daily players | Messages a day | Calls to Discord, average | Of one processor, this PC |
+|---|---|---|---|
+| 400 | 4,000 | 0.05 a second | under 0.1% |
+| 4,000 | 40,000 | 0.5 a second | 0.6% |
+| 40,000 | 400,000 | 4.6 a second (we stop at 20) | 6% |
+
+A player with nothing under way and away costs nothing: no look is stored for them.
+A ping from the game costs one write to memory. Coming back after five minutes costs one update of one row.

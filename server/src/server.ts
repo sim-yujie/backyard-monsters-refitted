@@ -66,6 +66,8 @@ import { listenTo } from "./services/discordBot/control.js";
 import { claudeApiKey } from "./config/ServiceAccountConfig.js";
 import { claudeClient } from "./services/serviceAccount/claudeTriage.js";
 import { sendTelegram } from "./services/alerts/telegram.js";
+import { startRadio } from "./services/radio/run.js";
+import { lastSeenKey } from "./services/user/online.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
 import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
@@ -80,6 +82,7 @@ import { clientIp } from "./middleware/clientIp.js";
 import { trustedProxies } from "./config/ProxyConfig.js";
 import { startupRefusals } from "./config/StartupSafety.js";
 import { redisActivityRecorder, setActivityRecorder } from "./services/stats/activity.js";
+import { radioSetup } from "./config/RadioTowerConfig.js";
 import { frostmawDevClock } from "./config/FrostmawDevClock.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
@@ -362,6 +365,16 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     onControl: (listener) => listenTo(process.env.REDIS_URL, DISCORD_BOT_CONTROL, listener),
   });
   if (stopDiscordBot) sweeps.push(["Discord bot", stopDiscordBot]);
+  // The Radio Tower's alerts on Discord (docs/design/radio-tower.md): nothing runs without RADIO_TOWER=on and Connect Discord.
+  if (radioSetup()) {
+    sweeps.push([
+      "Radio Tower",
+      startRadio({
+        em: () => postgres.em.fork(),
+        lastSeen: async (userids) => (await redis.mget(...userids.map(lastSeenKey))).map((at) => (at === null ? null : Number(at) || null)),
+      }),
+    ]);
+  }
   // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
   // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
   await loadBridgeSwitch(postgres.em.fork());

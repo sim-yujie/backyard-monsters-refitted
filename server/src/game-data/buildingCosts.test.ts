@@ -53,14 +53,14 @@ describe("buildingCosts", () => {
 
   test("the table covers the whole props file, not a prefix of it", () => {
     // 135 of the 140 entries in `_yardProps` carry a `costs` array; the five
-    // without one are not buildable at any price. The Radio Tower (113) is
-    // dropped on purpose (D15, `web/tools/gen-building-costs.mjs`). Then this
+    // without one are not buildable at any price. The Radio Tower (113)
+    // is among them again (owner, 28 Dec 2026). Then this
     // project's own Observatory (150, the alliance pass), Gold Spurtz Cannon
     // (151, the plain one's copy, beta 10) and its decorations, 201 to 245
     // (`revampDecorations.ts`: the six autumn ones, 26 new, the four Christmas 2026 prizes, Frostmaw's trophy,
     // the eight Glimmer landmarks).
-    expect(BUILDING_COST_ROWS.length).toBe(134 + 2 + 45);
-    expect(Object.keys(COSTS).length).toBe(134 + 2 + 45);
+    expect(BUILDING_COST_ROWS.length).toBe(135 + 2 + 45);
+    expect(Object.keys(COSTS).length).toBe(135 + 2 + 45);
     expect(BUILDING_COST_ROWS.slice(-47, -45).map(([type]) => type)).toEqual([150, 151]);
     // The Spurtz Cannons have one level, built free and never upgraded (owner,
     // 30 Nov 2026: one fixed strength per tier); the Gold one is the plain one's row.

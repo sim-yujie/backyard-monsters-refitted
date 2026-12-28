@@ -5,7 +5,7 @@ import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { MUSHROOM_TYPE } from "../../game-data/buildingFootprints.js";
 import type { BuildingData, BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
-import { levelOf, type ResourceAmounts } from "../yardplanner/costs.js";
+import { levelOf } from "../yardplanner/costs.js";
 import {
   currentExpansion,
   overlaps,
@@ -16,15 +16,14 @@ import {
 import { withUsedTraps } from "../yardplanner/firedTraps.js";
 import { nextBuildingId, placementProblem } from "./build.js";
 import { MAP_ROOM_TYPE } from "./buildingJobs.js";
-import { creditResources, type CreditSave } from "./credit.js";
+import type { CreditSave } from "./credit.js";
 import { readMushrooms } from "./mushrooms.js";
 import { recordMr2Join } from "../events/mr2Welcome.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 
 /**
- * The Map Room and the Radio Tower (`docs/design/yard-buildings.md` §5.7,
- * decisions D15 and D16).
+ * The Map Room (`docs/design/yard-buildings.md` §5.7, decision D16).
  *
  * **Map Room.** Its level is the map version, capped at 2: the cost table
  * stops there (`web/tools/gen-building-costs.mjs`). Its L1 to L2 upgrade is
@@ -60,36 +59,16 @@ import { logger } from "../../utils/logger.js";
  *   2026-09-28: every yard has a Map Room). A save not on Map Room 2 is given
  *   none; it builds one from the Build menu. When the plot has no room left
  *   nothing is added, and the next catch-up tries again.
- * - Every Radio Tower (113) is removed and its build cost refunded, clamped to
- *   the storage cap (T3, `services/yard/credit.ts`), and reported as a `radioRemoved` job so the next
- *   load says so once.
+ *
+ * Until beta 14 it also took down and refunded every Radio Tower (113, D15).
+ * The tower is back, sending to Discord (`docs/design/radio-tower.md`), so one
+ * that stands stays, whether the feature is on or off: taking them down while
+ * it is off would cost players theirs. Old bell rows still hold its
+ * `radioRemoved` job.
  */
 
 /** The highest Map Room level, the map version this project offers (D16). */
 export const MAP_ROOM_MAX_LEVEL = 2;
-
-/** The Radio Tower (`client/scripts/YARD_PROPS.as:5962`). */
-export const RADIO_TOWER_TYPE = 113;
-
-/**
- * The Radio Tower's build cost, `costs[0]` at `client/scripts/YARD_PROPS.as:5963-5968`.
- * Carried here because the cost table no longer has the row (D15).
- */
-export const RADIO_BUILD_COST: ResourceAmounts = { r1: 2000, r2: 2000, r3: 2000, r4: 0 };
-
-/** A Radio Tower the migration took down. */
-export interface RadioRemovedJob {
-  kind: "radioRemoved";
-  /** The building id it had. */
-  id: number;
-  t: typeof RADIO_TOWER_TYPE;
-  /** The catch-up's `now`: when it went. */
-  at: number;
-  detail: {
-    /** What came back: the build cost less whatever the storage cap turned away. */
-    refund: ResourceAmounts;
-  };
-}
 
 /** A Map Room the migration put in a Map Room 2 yard that had none. */
 export interface MapRoomAddedJob {
@@ -209,63 +188,35 @@ const migratedMapRoom = (building: BuildingData, mr2upgraded: boolean): Building
 };
 
 /**
- * Brings an old save up to this project's Map Room and Radio rules (the file
- * comment). Pure apart from mutating the save.
+ * Brings an old save up to this project's Map Room rules (the file comment).
+ * Pure apart from mutating the save.
  *
- * @param save - The main yard, mutated in place: `buildingdata`,
- *   `buildinghealthdata` and `resources` may change.
- * @param now - The catch-up's `now`, stamped on each job.
- * @returns One job per Radio Tower removed, then one for a Map Room added.
+ * @param save - The main yard, mutated in place: `buildingdata` may change.
+ * @param now - The catch-up's `now`, stamped on the job.
+ * @returns One job for a Map Room added.
  */
-export const migrateYard = (
-  save: MigrationSave,
-  now: number
-): (RadioRemovedJob | MapRoomAddedJob)[] => [
-  ...migrateBuildings(save, now),
-  ...addMissingMapRoom(save, now),
-];
+export const migrateYard = (save: MigrationSave, now: number): MapRoomAddedJob[] => {
+  migrateLevels(save);
+  return addMissingMapRoom(save, now);
+};
 
-/** The Map Room cap and `mr2upgraded` level, and the Radio removal. */
-const migrateBuildings = (save: MigrationSave, now: number): RadioRemovedJob[] => {
+/** The Map Room cap and `mr2upgraded` level. */
+const migrateLevels = (save: MigrationSave): void => {
   const buildings = save.buildingdata;
-  if (!buildings) return [];
+  if (!buildings) return;
 
   const next: BuildingDataMap = { ...buildings };
-  const radios: string[] = [];
   let changed = false;
 
   for (const [key, building] of Object.entries(buildings)) {
-    const type = Number(building?.t);
-    if (type === RADIO_TOWER_TYPE) {
-      radios.push(key);
-      delete next[key];
+    if (Number(building?.t) !== MAP_ROOM_TYPE) continue;
+    const migrated = migratedMapRoom(building, Boolean(save.mr2upgraded));
+    if (migrated) {
+      next[key] = migrated;
       changed = true;
-    } else if (type === MAP_ROOM_TYPE) {
-      const migrated = migratedMapRoom(building, Boolean(save.mr2upgraded));
-      if (migrated) {
-        next[key] = migrated;
-        changed = true;
-      }
     }
   }
-
-  if (!changed) return [];
-  save.buildingdata = next;
-
-  if (radios.length > 0 && save.buildinghealthdata) {
-    const health = { ...save.buildinghealthdata };
-    for (const key of radios) delete health[key];
-    save.buildinghealthdata = health;
-  }
-
-  // The cap is read after the Radios are gone; a Radio holds none of it.
-  return radios.map((key) => ({
-    kind: "radioRemoved",
-    id: Number(buildings[key]?.id ?? key),
-    t: RADIO_TOWER_TYPE,
-    at: now,
-    detail: { refund: creditResources(save, RADIO_BUILD_COST).credited },
-  }));
+  if (changed) save.buildingdata = next;
 };
 
 /** The yard's Map Room level: the highest standing Map Room, 0 for none. */

@@ -1,4 +1,5 @@
 import { guidePays } from "@/game/guide/steps";
+import { RADIO_TOWER_TYPE, radioTowerOn } from "@/game/radio/radioTower";
 import type { BaseLoadResponse, ResourceCaps, Resources, UpgradeCost } from "@/api/types";
 import type { CostRequirement } from "./buildingCostData";
 import {
@@ -40,9 +41,10 @@ import { FROSTMAW_TYPES, isFrostmawTower, isFrostmawType } from "@/game/combat/r
  *
  * The list is {@link BUILD_CATALOGUE}: the original build menu's types
  * (`client/scripts/BUILDINGSPOPUP.as:124`, props `group` 1 to 3 without
- * `block`) less the Radio (D15), the Spurtz Cannons and the Map Room 3
+ * `block`) less the Spurtz Cannons and the Map Room 3
  * structures, in the original's `order` within each tab. The server's
- * `BUILDABLE_TYPES` is the same set; a test on each side pins it.
+ * `BUILDABLE_TYPES` is the same set; a test on each side pins it. The Radio
+ * Tower (113) is listed only while it is on (`game/radio/radioTower.ts`).
  *
  * The main yard's Inferno buildings, the Quake and Magma Towers, the Siege
  * Factory and the Siege Lab (Inferno WP 6.1, `surfaceInferno.ts`), are listed
@@ -91,7 +93,7 @@ export const BUILD_CATALOGUE: readonly BuildCategoryDefinition[] = [
     // stay beside the monster buildings (#159); among Flash's own Buildings
     // they keep its `order` (after the Hatchery Overdrive, before the Flinger).
     // The Observatory (150, alliances) follows the Map Room 2 it needs.
-    types: [12, 8, 26, 15, 13, 16, 114, 119, 133, 134, 5, 51, 11, 150, 19, 116, 10, 9],
+    types: [12, 8, 26, 15, 13, 16, 114, 119, 133, 134, 5, 51, 11, 150, RADIO_TOWER_TYPE, 19, 116, 10, 9],
   },
   {
     id: BuildCategory.DEFENSIVE,
@@ -436,6 +438,7 @@ export const buildOffer = (type: number, context: BuildContext): BuildOffer | nu
   const row = rowOf(type, kind);
   const step = row?.[4][0];
   if (!category || !row || !step) return null;
+  if (type === RADIO_TOWER_TYPE && !radioTowerOn()) return null;
 
   // A main-yard Inferno building is not offered before the cave's last
   // level; then it counts by the Under Hall and pays from the purse.

@@ -8,6 +8,7 @@ import { isDiscordAccountOldEnough } from "../discord/discordAccountStatus.js";
 import { eventPlayerOf } from "../events/eventPlayer.js";
 import { checklistStore } from "../events/starterChecklist.js";
 import { authorizeAddress, joinWithCode, newSecret, type LinkFetch } from "./oauth.js";
+import { forgetRadioAccount } from "../radio/settings.js";
 import type { LinkRefusal } from "./refusals.js";
 import { linkAndPay, linkedElsewhere, readLinkState, unlink } from "./store.js";
 
@@ -150,5 +151,6 @@ export const finishLink = async (
 /** Works with the switch off too: a player can always disconnect. */
 export const disconnectLink = async ({ em, setup = discordLinkSetup }: LinkDeps, user: User): Promise<DiscordLinkView> => {
   await unlink(em(), user.userid);
+  await forgetRadioAccount(em(), user.userid);
   return viewOf(await readLinkState(em(), user.userid), setup());
 };

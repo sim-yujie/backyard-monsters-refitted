@@ -1455,10 +1455,9 @@ JSON), parsed by the route's zod schema in `server/src/schemas/YardSchemas.ts`.
    on Map Room 2 (`mr2upgraded` or `mapversion` 2) with no Map Room at all gets one, level 2 and
    finished, with the next building id, on the free spot nearest the middle of the plot (the build
    route's placement rule: inside the plot, clear of buildings and mushrooms; nothing when the plot
-   has no room), reported as a `mapRoomAdded` job; every
-   Radio Tower (type 113) is removed with its `buildinghealthdata` entry and its build cost
-   (2,000 / 2,000 / 2,000) credited, clamped to the storage cap, and reported as a
-   `radioRemoved` job.
+   has no room), reported as a `mapRoomAdded` job. (Until
+   beta 14 every Radio Tower, type 113, was also removed and refunded; it now stays,
+   `docs/design/radio-tower.md`.)
    Phase 3, harvesters (`catchUpHarvesters.ts`, issue #109, after the monsters step; arithmetic in
    `services/base/economy/production.ts`, shared with the economy audit): every Twig Snapper,
    Pebble Shiner, Putty Squisher and Goo Factory fills its buffer `st` cycle by cycle — `produce[l−1]`
@@ -1756,7 +1755,7 @@ is `{ kind, id, t, at, detail }`, `at` being the unix second the job ended:
 { kind: "queueRefund", id: number /* HCC building id */, t: 16, at: number,
   detail: { goo: number /* credited, after the cap */, monsters: { [id]: count } } }
 { kind: "radioRemoved", id: number /* building id it had */, t: 113, at: number /* now */,
-  detail: { refund: { r1, r2, r3, r4 } /* credited, after the cap */ } }
+  detail: { refund: { r1, r2, r3, r4 } /* credited, after the cap */ } } /* only in old rows */
 { kind: "mapRoomAdded", id: number /* the new building's id */, t: 11, at: number /* now */,
   detail: { level: 2, x: number, y: number /* its footprint origin */ } }
 { kind: "starterBase", id: number /* the Town Hall's id */, t: 14, at: number /* now */,

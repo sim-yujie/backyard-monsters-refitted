@@ -389,11 +389,10 @@ for (const override of MR2_OVERRIDES) {
  * - The Map Room (11) stops at level 2. Its level is the map version, and Map
  *   Room 3 is not offered, so its third step (`YARD_PROPS.as:1122`, the L2 to
  *   L3 upgrade) is cut. Its L1 to L2 step is the move to Map Room 2.
- * - The Radio Tower (113) is dropped: email alerts are a Facebook-era feature
- *   with nothing behind them. The server's catch-up removes any Radio a yard
- *   still holds and refunds its build cost (`services/yard/mapRoom.ts`), so no
- *   yard needs its row afterwards, and a build menu read from this table
- *   cannot offer it.
+ * - The Radio Tower (113) needs Town Hall 2 (owner, 28 Dec 2026), where
+ *   `YARD_PROPS.as` has 1: one a yard, none before Town Hall 2. Its price and
+ *   time are the original's. It sends alerts to Discord
+ *   (`docs/design/radio-tower.md`).
  */
 const MAP_ROOM = 11;
 const MAP_ROOM_MAX_LEVEL = 2;
@@ -406,9 +405,10 @@ if (!mapRoom || mapRoom.steps.length < MAP_ROOM_MAX_LEVEL) {
 mapRoom.steps = mapRoom.steps.slice(0, MAP_ROOM_MAX_LEVEL);
 mapRoom.capped = MAP_ROOM_MAX_LEVEL;
 
-const radio = entries.findIndex((one) => one.id === RADIO_TOWER);
-if (radio < 0) throw new Error(`YARD_PROPS.as: no Radio Tower (${RADIO_TOWER}) entry to drop`);
-entries.splice(radio, 1);
+const radio = entries.find((one) => one.id === RADIO_TOWER);
+if (!radio) throw new Error(`YARD_PROPS.as: no Radio Tower (${RADIO_TOWER}) entry`);
+radio.steps = [{ ...radio.steps[0], re: re14(2) }];
+radio.quantity = radio.quantity.map((allowed, hall) => (hall < 2 ? 0 : allowed));
 
 /* ── This project's own decorations ───────────────────────────────────────────
  *
@@ -1116,8 +1116,8 @@ const header = `/**
  * changes from \`GLOBAL.changeNotMaproom3SpecificBuildings()\`
  * (\`client/scripts/GLOBAL.as:615-714\`) applied on top, because this project
  * runs Map Room 2 as the default overworld. Two rows are this project's own
- * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113) has
- * no row (\`docs/design/yard-buildings.md\` §5.7). Types 201 and up are this
+ * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113)
+ * needs Town Hall 2 (\`docs/design/yard-buildings.md\` §5.7). Types 201 and up are this
  * project's own decorations, which Flash never had. Regenerate with
  * \`node tools/gen-building-costs.mjs\` from \`web/\`.
  *

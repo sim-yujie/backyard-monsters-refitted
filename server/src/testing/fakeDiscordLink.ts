@@ -4,8 +4,8 @@ import { createHash } from "node:crypto";
  * A pretend Discord for "Connect Discord" (`services/discordLink/`), over real
  * HTTP on this machine: the approval page, the token exchange (which checks
  * the client's keys, the redirect address and PKCE as Discord documents
- * them), who the player is, and the server's members. For tests, and for a
- * local test game:
+ * them), who the player is, the server's members, and private messages (the
+ * Radio Tower, `services/radio/`). For tests, and for a local test game:
  *
  *   bun src/testing/fakeDiscordLink.ts 3390
  *
@@ -46,6 +46,15 @@ export class FakeDiscordLink {
   vanish = false;
   /** Every call answers this status. */
   down: number | null = null;
+  /** Private messages that arrived, each nonce once. */
+  readonly inbox: { readonly to: string; readonly content: string; readonly body: Record<string, any> }[] = [];
+  /** Accounts that shut the bot out. */
+  readonly blocked = new Set<string>();
+  /** Answers given to the next bot calls in place of the real one, first come first served. `taken`: the message arrives all the same. */
+  readonly next: { readonly status: number; readonly body?: object; readonly headers?: Record<string, string>; readonly taken?: boolean; readonly only?: "open" | "send" }[] = [];
+  /** Private chats: channel to account. */
+  readonly chats = new Map<string, string>();
+  private readonly nonces = new Set<string>();
   private readonly codes = new Map<string, { account: FakeAccount; challenge: string; redirect: string; scope: string }>();
   private counter = 0;
   private readonly server: ReturnType<typeof Bun.serve>;
@@ -112,6 +121,9 @@ export class FakeDiscordLink {
       return account ? Response.json({ id: account.id, username: account.username, global_name: null }) : Response.json({ message: "401: Unauthorized", code: 0 }, { status: 401 });
     }
 
+    const chat = /^\/channels\/(\d+)\/messages$/.exec(path)?.[1];
+    if (request.method === "POST" && (path === "/users/@me/channels" || chat)) return this.privateMessage(request, auth, chat);
+
     const member = new RegExp(`^/guilds/${FAKE_KEYS.DISCORD_LINK_GUILD_ID}/members/(\\d+)$`).exec(path)?.[1];
     if (member && auth !== `Bot ${FAKE_KEYS.DISCORD_LINK_BOT_TOKEN}`) return Response.json({ message: "401: Unauthorized", code: 0 }, { status: 401 });
     if (member && request.method === "PUT") {
@@ -129,6 +141,30 @@ export class FakeDiscordLink {
       return this.members.has(member) ? Response.json({ user: { id: member } }) : Response.json({ message: "Unknown Member", code: 10007 }, { status: 404 });
     }
     return Response.json({ code: 0 }, { status: 404 });
+  }
+
+  /** Create DM and Create Message, as Discord documents them. */
+  private async privateMessage(request: Request, auth: string, chat: string | undefined): Promise<Response> {
+    const refuse = (status: number, code: number, message: string): Response => Response.json({ message, code }, { status });
+    if (auth !== `Bot ${FAKE_KEYS.DISCORD_LINK_BOT_TOKEN}`) return refuse(401, 0, "401: Unauthorized");
+    const body = (await request.json()) as Record<string, any>;
+    const planned = this.next.findIndex((one) => !one.only || one.only === (chat ? "send" : "open"));
+    const trouble = planned < 0 ? undefined : this.next.splice(planned, 1)[0];
+    const troubled = (): Response => Response.json(trouble!.body ?? {}, { status: trouble!.status, headers: trouble!.headers });
+    if (trouble && !trouble.taken) return troubled();
+    if (!chat) {
+      const id = `7${String(body.recipient_id).slice(1)}`;
+      this.chats.set(id, String(body.recipient_id));
+      return Response.json({ id, type: 1 });
+    }
+    const to = this.chats.get(chat);
+    if (!to) return refuse(404, 10003, "Unknown Channel");
+    if (this.blocked.has(to)) return refuse(403, 50007, "Cannot send messages to this user");
+    if (!this.members.has(to)) return refuse(403, 50278, "Cannot send messages to this user due to having no mutual guilds");
+    const nonce = `${to}:${body.nonce}`;
+    if (!body.enforce_nonce || !this.nonces.has(nonce)) this.inbox.push({ to, content: String(body.content), body });
+    this.nonces.add(nonce);
+    return trouble ? troubled() : Response.json({ id: String(++this.counter), content: body.content });
   }
 
   /** The approval page, for a local test game. */
