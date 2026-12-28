@@ -31,8 +31,12 @@ something happens -> memory -> bym.radio_alert -> (joined, checked) -> (checked 
    - An attack's line is the id of its in-game notice. The background worker reads the notice once it is
      committed and makes the alert from it; an attack that was rolled back has no notice and gives none.
      `radio_noted` keeps the ids already read, for two hours, so each is told once.
-   - A server that starts goes once through all attack notices written in the half hour before its start
-     (`message.created_at`), 200 at a time, and notes those nobody read. Mail and friend news still in memory when a server stops is lost; the bell has it.
+   - Jobs that somebody else's request finished in a yard (an attack's start, a takeover, a raid) come the same way:
+     `tellFinished` writes them to the bell in the transaction that pays them, and signals that notice's id. Without
+     this they would be lost, because the look of step 2 finds a job only until its yard is next written. What the
+     player's own request finished is shown by its answer, which counts as a sign of their game.
+   - A server that starts goes once through all attack notices and notices of finished jobs written in the half hour
+     before its start (`created_at`), 200 at a time, and notes those nobody read. Mail and friend news still in memory when a server stops is lost; the bell has it.
    - At most 10,000 lines wait in memory; the worker, not the attack, logs how many found no room. News that waited
      too long there has no fresh life: its end counts from when it happened. An alert is made only while the tower is on, tested and wants that kind.
 2. **Finished jobs are found without polling.** `radio_tower.look_at` is the one stored time at which a
@@ -53,11 +57,17 @@ something happens -> memory -> bym.radio_alert -> (joined, checked) -> (checked 
      next look, and nothing can ask for one before it: not coming back, not an attack.
    - An outpost is read through its `mapdata` slice (it holds every building with a countdown), and only
      outposts with a countdown leave the database.
-   - **Known limit.** The look finds a finished job by its countdown in the saved yard. When something else saves
-     that yard after the job ended and before the look (an attack landing on it), the countdown is gone and that one
-     job is not told. The attack itself is. The new yard timers keep finished jobs until they are seen
-     (`finishedUnseen()`); once they store them, the look reads that instead. Until then no code that saves yards
-     calls the Radio Tower.
+   - **Each job once.** A look and a notice can both hear of a job. Each writes it to `radio_noted` in the
+     transaction that makes the alert, by player, yard, building and the level reached (monsters: by name and level or
+     second), and only the first gets to tell it. A notice's job older than those two hours is told only if no
+     look came past its end (`told_to`).
+   - **An attack holds the yard.** While an attack that lands by the yard clock (`YARD_CLOCK_ATTACKS`) runs, or
+     has not landed yet, it can still pause a job that seems to have ended. A look then tells no job of that yard,
+     stores the attack's start as `told_to` and comes again when the hold ends (`attackHeldUntil`). What had ended
+     before the attack came with its notice; other yards are told of as always.
+   - **Known limits.** Some code finishes jobs in a yard whose owner is away and writes no notice: a friend's
+     help, gift or trade, and, while `YARD_CLOCK_ATTACKS` is off, an attack's start and landing. A job that
+     ended just before, and that no look had seen yet, is then not told.
 3. **Alerts are joined.** The first attack is due at once. After it, everything waits until 30 minutes after
    that message. Buildings, mail and the rest wait 30 minutes from the first of them. When something is due
    everything waiting goes into the one message. Then, in this order: seen in the game already → dropped;
@@ -129,7 +139,7 @@ test in that instant, the new one is given up too; the window says it was lost, 
 | The player disconnects Discord | Alerts go off; the chat's number and waiting alerts are deleted, the choices kept |
 | The player connects another Discord account | Off until a test message has reached that account |
 | Connect Discord or `RADIO_TOWER` is switched off | Nothing is noted, looked at or sent, and the tower is in neither the build menu nor the Town Hall's list. The window says it is off, without reading anything. The worker throws away what waited, once, and the notice ids after their two hours; then it touches nothing. Until those two hours are over it looks every 30 seconds whether something is left, a few small queries. When it is on again, nothing that happened meanwhile is told: `game_setting` keeps since when it is on (`radio_tower_since`), over restarts. Two things stay, on purpose: towers stay in their yards (see "Old towers"), and disconnecting Discord or deleting the account still deletes the player's alerts and chat |
-| The server restarts | It goes on where it was. Attack notices of the last half hour that nobody read are read now; mail and friend news of the last second may be lost |
+| The server restarts | It goes on where it was. Notices of attacks and finished jobs of the last half hour that nobody read are read now; mail and friend news of the last second may be lost |
 | The account is deleted | Settings and waiting alerts go with it |
 
 ## Old towers
@@ -146,7 +156,7 @@ Old "The Radio Tower is gone" notices in the bell still show.
   `seen_at`, when something is due for them and how urgent it is, and the message being tried: its number, its tries,
   and since when it may have arrived.
 - `radio_alert`: what waits to be told. Usually under 30 minutes.
-- `radio_noted`: ids of attack notices already read, two hours.
+- `radio_noted`: ids of attack notices already read, and the finished jobs already told, two hours.
 
 Message texts hold names of players and buildings, never the subject or text of a mail. Names are escaped, and
 `allowed_mentions` is empty.

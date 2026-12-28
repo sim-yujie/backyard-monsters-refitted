@@ -73,7 +73,7 @@ const fakeEm = (
       return answer(...args);
     };
   const em = {
-    insertMany: record("insertMany"),
+    insertMany: record("insertMany", () => [1]),
     nativeDelete: record("nativeDelete"),
     nativeUpdate: record("nativeUpdate"),
     count: record("count", () => options.unread ?? 0),

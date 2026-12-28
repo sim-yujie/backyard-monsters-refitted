@@ -100,7 +100,10 @@ const em = {
   // The inviter's bell (`notifications.ts`).
   getConnection: () => ({ execute: async () => [] }),
   nativeDelete: async () => 0,
-  insertMany: async (entity: Entity, list: Row[]) => void tables.get(entity.name)?.push(...list),
+  insertMany: async (entity: Entity, list: Row[]) => {
+    tables.get(entity.name)?.push(...list);
+    return list.map((_, i) => i + 1);
+  },
   createQueryBuilder: (entity: Entity) => {
     let wanted: Row = {};
     const builder = {

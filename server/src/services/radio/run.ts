@@ -20,6 +20,7 @@ import {
   keepWaiting,
   lookSoon,
   markNoted,
+  missedFinished,
   missedNotices,
   nextDue,
   onSince,
@@ -27,6 +28,7 @@ import {
   pastNonce,
   quietOf,
   RANK,
+  readFinished,
   readNotices,
   seenByOnline,
   sendersAmong,
@@ -140,6 +142,8 @@ export const makeRadio = (deps: RadioDeps) => {
 
   /** Where the search for notices missed before the start is; null once it is done. */
   let catchUp: CatchUp | null = { until: now(), after: null };
+  /** The same for the notices of finished jobs. */
+  let catchUpJobs: CatchUp | null = catchUp;
   /** Since when it is on without a break; null while it is off. What happened before that is never told. */
   let since: number | null = null;
 
@@ -173,15 +177,26 @@ export const makeRadio = (deps: RadioDeps) => {
       catchUp = next;
       read = heard.length;
     }
+    // Of a job that ended before it was switched on, only the notice may be of later.
+    const recent = (heard: readonly Heard[]): Heard[] => heard.filter((one) => one.at > (since ?? at));
+    if (catchUpJobs) {
+      const { rows, next } = await missedFinished(em(), catchUpJobs, since ?? catchUpJobs.until, NEWS_AT_ONCE);
+      const failed = await note(recent(rows.flatMap((row) => row.heard)), at);
+      returnSignals(rows.flatMap((row) => (failed.has(row.userid) ? [{ finished: row.id, at }] : [])));
+      catchUpJobs = next;
+      read += rows.length;
+    }
     const signals = takeSignals(NEWS_AT_ONCE);
     if (signals.length === 0) return read;
     let left: readonly Signal[] = signals;
     try {
       const committed = await readNotices(em(), signals.flatMap((one) => ("notice" in one ? [one.notice] : [])));
-      const failed = await note([...committed, ...signals.flatMap((one) => ("notice" in one ? [] : [{ ...one, notice: null }]))], at);
-      const byNotice = new Map(committed.map((one) => [one.notice, one.userid]));
+      const finished = await readFinished(em(), [...new Set(signals.flatMap((one) => ("finished" in one ? [one.finished] : [])))]);
+      const direct = signals.flatMap((one) => ("userid" in one ? [{ ...one, notice: null }] : []));
+      const failed = await note([...committed, ...recent(finished.flatMap((one) => one.heard)), ...direct], at);
+      const byNotice = new Map<string | number, number>([...committed.map((one) => [one.notice, one.userid] as const), ...finished.map((one) => [one.id, one.userid] as const)]);
       left = signals.filter((one) => {
-        const userid = "notice" in one ? byNotice.get(one.notice) : one.userid;
+        const userid = "userid" in one ? one.userid : byNotice.get("notice" in one ? one.notice : one.finished);
         return userid === undefined || failed.has(userid);
       });
     } finally {
@@ -365,7 +380,7 @@ export const makeRadio = (deps: RadioDeps) => {
       setRadioOn(on);
       if (!on || !current) {
         forgetSignals();
-        catchUp = null;
+        catchUp = catchUpJobs = null;
         since = null;
         if (toClear) toClear = await clearNews(em(), now(), EXPIRED_AT_ONCE);
         return LONGEST_SLEEP_MS;
