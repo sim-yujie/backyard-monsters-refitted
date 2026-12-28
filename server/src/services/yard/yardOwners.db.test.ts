@@ -124,6 +124,8 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       await takeoverCell(ctx, (async () => {}) as never);
       return ctx.body;
     });
+  /** The seconds a job has to go. Read once the attack has begun: the second can turn between the row's write and the start. */
+  const left = async (id: string): Promise<number> => (await rowOf(outpostId)).buildingdata[id].cU;
   /** As if `seconds` had gone by for the outpost. */
   const wait = async (seconds: number) => {
     const row = await rowOf(outpostId);
@@ -307,6 +309,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
     test("its attacker gone, the window over and the landing late: the owner's load finishes nothing, and the hit job stops at the start", async () => {
       await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
       await attack();
+      const atStart = await left("7");
       await checkpointed();
       expect((await rowOf(outpostId)).attacks.at(-1).fought).toBe(true);
       await wait(500);
@@ -314,9 +317,9 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       await expect(request(async (em) => em.transactional(async (tx) => lockOwnYard(tx as EntityManager, await userOf(tx as EntityManager, OWNER), OUTPOST)))).rejects.toThrow();
       expect(await points(ownerMain)).toBe(0);
       await land({ "7": 0 });
-      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30, hp: 0 });
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: atStart, hp: 0 });
       await open(OWNER);
-      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30 });
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: atStart });
       expect(await points(ownerMain)).toBe(0);
     });
 
@@ -367,6 +370,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       // One ends 30 s into the battle, one 5 minutes after it; a third was hit and keeps its time.
       await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }), ...tower(8, { cU: 360 }), ...tower(9, { cU: 60 }) });
       await attack();
+      const atStart = await left("9");
       expect(await points(ownerMain)).toBe(0);
       await wait(420);
       await land({ "9": 0 });
@@ -379,7 +383,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       const row = await rowOf(outpostId);
       expect(row.buildingdata["7"].l).toBe(2);
       expect(row.buildingdata["8"].l).toBe(2);
-      expect(row.buildingdata["9"]).toMatchObject({ l: 1, cU: 60 });
+      expect(row.buildingdata["9"]).toMatchObject({ l: 1, cU: atStart });
       expect((await open(TAKER)).filter((job) => job.kind === "upgrade")).toEqual([]);
       expect(await points(takerMain)).toBe(0);
     });
@@ -403,13 +407,14 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
     test("a takeover that fails pays nobody; tried again it pays once; a third time it is refused", async () => {
       await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
       await attack();
+      const atStart = await left("7");
       await wait(120);
       await land({});
       await sql(`UPDATE bym.save SET credits = 0 WHERE basesaveid = ?`, [takerMain]);
       await expect(takeOver()).rejects.toThrow();
       expect(await points(ownerMain)).toBe(0);
       expect(await bells(OWNER)).toBe(0);
-      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: 30 });
+      expect((await rowOf(outpostId)).buildingdata["7"]).toMatchObject({ l: 1, cU: atStart });
 
       await sql(`UPDATE bym.save SET credits = 9000000 WHERE basesaveid = ?`, [takerMain]);
       const both = await Promise.allSettled([takeOver(), takeOver()]);
