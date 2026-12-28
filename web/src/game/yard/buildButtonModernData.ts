@@ -110,6 +110,7 @@ export const MODERN_BUTTON_FILE: Readonly<Record<"main" | "inferno", Readonly<Re
     109: "109.main.f0b17da9.webp",
     110: "110.main.dce2d4a1.webp",
     111: "111.main.e169b796.webp",
+    113: "113.main.890b4e1a.webp",
     114: "114.main.55e1a1a4.webp",
     115: "115.main.465327b9.webp",
     116: "116.main.f1a32da7.webp",
