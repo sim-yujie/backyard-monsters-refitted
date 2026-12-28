@@ -267,6 +267,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
       __radioTower: (modal) => previews.previewRadioTower(modal),
       __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
+      __radioOff: (modal) => previews.previewRadioTower(modal, "off"),
       __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
     };
     for (const [name, open] of Object.entries(hooks)) {
