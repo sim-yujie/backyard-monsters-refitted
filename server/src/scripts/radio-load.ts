@@ -7,7 +7,7 @@ import { switchLink } from "../services/discordLink/store.js";
 import { makeRadio } from "../services/radio/run.js";
 import { signalAttack, signalsWaiting } from "../services/radio/signal.js";
 import { setRadioOn } from "../services/radio/state.js";
-import { duePlayers, nextDue } from "../services/radio/store.js";
+import { nextDue, takeTurns } from "../services/radio/store.js";
 import { FAKE_KEYS } from "../testing/fakeDiscordLink.js";
 
 /**
@@ -31,13 +31,19 @@ const setup = () => radioSetup({ ...FAKE_KEYS, WEB_URL: "https://play.example.te
 const say = (what: string, value: string) => console.log(`${what.padEnd(66)} ${value}`);
 
 let clock = Math.floor(Date.now() / 1000);
+/** Milliseconds "slept" between calls that do not make a whole second yet. */
+let slept = 0;
 let answered = 0;
 const radio = makeRadio({
   em,
   setup,
   lastSeen: async (ids) => ids.map(() => null),
-  nowMs: () => clock * 1000,
-  sleep: async () => {},
+  nowMs: () => clock * 1000 + slept,
+  sleep: async (ms) => {
+    slept += ms;
+    clock += Math.floor(slept / 1000);
+    slept %= 1000;
+  },
   fetch: async (url) => {
     answered += 1;
     return Response.json({ id: url.endsWith("/channels") ? String(10n ** 17n + BigInt(answered)) : "1" });
@@ -58,7 +64,6 @@ const clean = async () => {
   await sql(`DELETE FROM bym.message WHERE id LIKE 'zz\\_load\\_%'`);
   await sql(`DELETE FROM bym.radio_noted WHERE id LIKE 'zz\\_load\\_%'`);
   await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
-  await sql(`DELETE FROM bym.radio_message WHERE userid >= ?`, [FIRST]);
   await sql(`DELETE FROM bym.save WHERE saveuserid >= ?`, [FIRST]);
   await sql(`DELETE FROM bym."user" WHERE userid >= ?`, [FIRST]);
 };
@@ -144,7 +149,48 @@ await sql(
   `INSERT INTO bym.radio_alert (userid, kind, at, due_at, expires_at, detail) SELECT n, 'mail', ?, ?, ?, '{"from":"Zed"}' FROM generate_series(?::int, ?::int) n`,
   [clock, clock, clock + 9000, FIRST, FIRST + MOST - 1]
 );
-say(`${MOST} players with news: finding the next 50 due`, each(await timed(async () => { for (let i = 0; i < 200; i += 1) await duePlayers(em(), clock, 50); }), 200));
+const waitingNews = async (): Promise<void> => {
+  await sql(`UPDATE bym.radio_tower SET due_at = ?, rank = CASE WHEN userid % 100 = 0 THEN 1 WHEN userid % 2 = 0 THEN 0 ELSE 2 END, try_id = NULL, unsure_at = NULL, attack_sent_at = NULL, seen_at = 0,
+               channel_id = CASE WHEN userid % 100 > 0 THEN '1' END WHERE userid >= ?`, [clock, FIRST]);
+  await sql(
+    `INSERT INTO bym.radio_alert (userid, kind, at, due_at, expires_at, detail)
+     SELECT n, CASE WHEN n % 2 = 0 THEN 'attacks' ELSE 'mail' END, ?, ?, ?, CASE WHEN n % 2 = 0 THEN '{"what":"yard","subject":"Zed attacked your yard","message":""}' ELSE '{"from":"Zed"}' END::jsonb FROM generate_series(?::int, ?::int) n`,
+    [clock, clock, clock + 9000, FIRST, FIRST + MOST - 1]
+  );
+};
+/** Rows the database read of the two tables so far, by index and by reading a table whole. */
+const rowsRead = async (): Promise<{ whole: number; index: number }> => {
+  await Bun.sleep(1500);
+  const [row] = await sql(`SELECT sum(seq_tup_read) AS whole, sum(idx_tup_fetch) AS index FROM pg_stat_user_tables WHERE schemaname = 'bym' AND relname IN ('radio_tower', 'radio_alert')`);
+  return { whole: Number(row!.whole), index: Number(row!.index) };
+};
+
+// Discord is back: news for everybody, one in a hundred with no chat yet. The time between calls is not slept, only counted.
+await waitingNews();
+{
+  const before = await rowsRead();
+  const from = clock;
+  const calls = answered;
+  let took = 0;
+  for (;;) {
+    const { wall } = await timed(() => radio.pass());
+    took += wall;
+    const [left] = await sql(`SELECT count(*) AS n FROM bym.radio_tower WHERE userid >= ? AND due_at IS NOT NULL`, [FIRST]);
+    if (Number(left!.n) === 0 || clock - from > 9000) {
+      say(`${MOST} players with news, Discord back: left`, String(left!.n));
+      break;
+    }
+    clock += 1;
+  }
+  const after = await rowsRead();
+  say("  the game's clock went on by", `${clock - from} s`);
+  say("  work", `${(took / 1000).toFixed(0)} s, ${answered - calls} calls`);
+  say("  rows read by index", `${after.index - before.index}; by reading a table whole ${after.whole - before.whole}`);
+}
+
+await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
+await waitingNews();
+say(`${MOST} players with news: taking the next 24`, each(await timed(async () => { for (let i = 0; i < 200; i += 1) await takeTurns(em(), clock, 24, 1); }), 200));
 clock += 9001;
 say(`${MOST} players with news: dropping all of it as too old`, each(await timed(() => radio.pass()), 1));
 const [kept] = await sql(`SELECT count(*) AS n FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);

@@ -109,6 +109,17 @@ export const storeSeen = (em: EntityManager, seen: ReadonlyMap<number, number>):
         [`{${[...seen.keys()].join(",")}}`, `{${[...seen.values()].join(",")}}`]
       );
 
+/**
+ * The first few of a line are read from their index in its order. Left to
+ * itself the database may read and sort the whole line, when its statistics
+ * are from before the line grew: just when Discord is back.
+ */
+const firstOf = (em: EntityManager, query: string, params: unknown[]): Promise<Raw[]> =>
+  em.transactional(async (tx) => {
+    await tx.execute(`SET LOCAL enable_sort = off`);
+    return tx.execute<Raw[]>(query, params);
+  });
+
 /* ── Looks ──────────────────────────────────────────────────────────── */
 
 /** The player is back: their next look comes in five minutes, so it runs while they are here and again once they left. */
@@ -130,7 +141,8 @@ export interface LookJob {
 
 /** Takes up to `limit` due looks, for two minutes: a server that stops half way leaves them to the next. */
 export const claimLooks = async (em: EntityManager, now: number, limit: number): Promise<LookJob[]> => {
-  const rows = await em.execute<Raw[]>(
+  const rows = await firstOf(
+    em,
     `UPDATE bym.radio_tower SET look_at = ? WHERE userid = ANY (ARRAY(
        SELECT userid FROM bym.radio_tower WHERE look_at <= ? ORDER BY look_at LIMIT ? FOR UPDATE SKIP LOCKED))
      RETURNING userid, kinds, told_to, seen_at, look_at, is_on AND tested AND paused IS NULL AS wants`,
@@ -316,7 +328,8 @@ export const takeTurns = async (em: EntityManager, now: number, limit: number, c
   for (const [rank, most] of [[RANK.chat, chats], [RANK.attack, limit], [RANK.other, limit]] as const) {
     const room = Math.min(most, limit - turns.length);
     if (room <= 0) continue;
-    const rows = await em.execute<Raw[]>(
+    const rows = await firstOf(
+      em,
       `UPDATE bym.radio_tower SET due_at = ? WHERE userid = ANY (ARRAY(
          SELECT userid FROM bym.radio_tower WHERE rank = ${rank} AND due_at <= ? ORDER BY due_at LIMIT ? FOR UPDATE SKIP LOCKED))
        RETURNING userid, due_at, try_id, tries, unsure_at`,
