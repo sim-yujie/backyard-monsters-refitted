@@ -113,6 +113,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("goals"),
   },
   {
+    id: "goals-discord",
+    label: 'Goals with "Fan-Tastic" and its Connect Discord button',
+    panel: ".goals-panel",
+    items: ".goals-row",
+    tabs: true,
+    open: (page) => openPopupPreview(page, "__goalsDiscord", ".goals-panel"),
+  },
+  {
     // The Notice Board (beta 12): its button took the Events button's spot; on a phone it fills the screen.
     id: "notice-board",
     label: "Notice Board",

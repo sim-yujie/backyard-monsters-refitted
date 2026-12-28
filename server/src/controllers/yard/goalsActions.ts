@@ -1,6 +1,7 @@
 import z from "zod";
 import { planBaiterRun, planBaiterStart, type BaiterTokenStore } from "../../services/goals/baiterRun.js";
 import { planGoalClaim, planGoalsState } from "../../services/goals/claim.js";
+import { discordGoalOffered } from "../../services/goals/discordGoal.js";
 import { defineYardAction } from "./yardAction.js";
 
 /**
@@ -16,7 +17,7 @@ export const BaiterRunSchema = z.object({ token: z.string().min(1).max(64) });
 export const goalsActions = (tokens: BaiterTokenStore) => ({
   state: defineYardAction({
     schema: z.object({}),
-    run: ({ save, now }) => planGoalsState(save, now),
+    run: async ({ save, user, now, em }) => planGoalsState(save, now, await discordGoalOffered(em, user, save)),
     // The Inferno's quests there (`docs/design/inferno.md` WP 4.1).
     inferno: "allow",
   }),

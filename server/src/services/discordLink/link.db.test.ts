@@ -2,12 +2,15 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
 import { discordLinkSetup } from "../../config/DiscordLinkConfig.js";
+import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
+import { DISCORD_GOAL } from "../../game-data/goals.js";
 import ormConfig from "../../mikro-orm.config.js";
 import { FakeDiscordLink, FAKE_KEYS, type FakeAccount, type JoinTrouble } from "../../testing/fakeDiscordLink.js";
 import { disconnectLink, finishLink, linkView, startLink, type LinkDeps } from "./link.js";
+import { planGoalClaim } from "../goals/claim.js";
 import { clearLinkProblem, lastLinkProblem } from "./oauth.js";
-import { discordHash, linkAndPay, linkTotals, switchLink } from "./store.js";
+import { discordHash, linkAndMark, linkTotals, switchLink } from "./store.js";
 
 /**
  * "Connect Discord" from the tap to the Shiny, against a pretend Discord
@@ -59,6 +62,15 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
     return Object.assign(user, { save: { tutorialstage: stage } });
   };
   const shiny = async (userid: number) => Number((await sql(`SELECT credits FROM bym.save WHERE userid = ?`, [userid]))[0]!.credits);
+  /** What collecting "Fan-Tastic" in Goals would pay now; 0 while it is not done. */
+  const waiting = async (userid: number): Promise<number> => {
+    const save = await em().findOneOrFail(Save, { userid });
+    try {
+      return planGoalClaim(save, DISCORD_GOAL, 1_800_000_000).grantShiny ?? 0;
+    } catch {
+      return 0;
+    }
+  };
   const row = async (userid: number) => (await sql(`SELECT discord_id, discord_tag, discord_verified FROM bym."user" WHERE userid = ?`, [userid]))[0]!;
 
   const approve = async (userid: number, account: FakeAccount) => {
@@ -107,12 +119,12 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
     await orm.close();
   });
 
-  test("connects, joins the server and pays 100 Shiny; Discord's token is given back", async () => {
+  test("connects, joins the server and leaves 100 Shiny to collect in Goals; Discord's token is given back", async () => {
     const account = discordAccount();
     expect(await linkView(em(), await player(A), setup())).toEqual({ available: true, linked: false, name: null, shiny: 100 });
-    expect(await connect(A, account)).toEqual({ ok: true, paid: 100, view: { available: true, linked: true, name: account.username, shiny: 0 } });
+    expect(await connect(A, account)).toEqual({ ok: true, waiting: 100, view: { available: true, linked: true, name: account.username, shiny: 0 } });
     expect(discord.members.has(account.id)).toBe(true);
-    expect(await shiny(A)).toBe(1100);
+    expect([await shiny(A), await waiting(A)]).toEqual([1000, 100]);
     expect(await row(A)).toEqual({ discord_id: account.id, discord_tag: account.username, discord_verified: true });
     expect(discord.tokens.size).toBe(0);
     const [paid] = await sql(`SELECT * FROM bym.discord_link_reward`);
@@ -135,10 +147,10 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
     expect(one.url).not.toContain(FAKE_KEYS.DISCORD_LINK_CLIENT_SECRET);
   });
 
-  test("a player already in the server is paid too", async () => {
+  test("a player already in the server earns it too", async () => {
     const account = discordAccount();
     discord.members.add(account.id);
-    expect(await connect(A, account)).toMatchObject({ ok: true, paid: 100 });
+    expect(await connect(A, account)).toMatchObject({ ok: true, waiting: 100 });
   });
 
   test("the same return twice at once, and two tabs with two approvals, pay once", async () => {
@@ -147,31 +159,32 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
     const other = await approve(A, account);
     const user = await player(A);
     const answers = await Promise.all([finishLink(deps, user, back), finishLink(deps, user, back), finishLink(deps, user, other)]);
-    expect(answers.map((one) => (one.ok ? one.paid : 0)).reduce((sum, paid) => sum + paid, 0)).toBe(100);
-    expect(await shiny(A)).toBe(1100);
-    // Handed in once more later (a reload): connected, nothing paid.
-    expect(await finishLink(deps, user, back)).toMatchObject({ ok: true, paid: 0 });
+    expect(answers.map((one) => (one.ok ? one.waiting : 0)).reduce((sum, waiting) => sum + waiting, 0)).toBe(100);
+    expect(await waiting(A)).toBe(100);
+    // Handed in once more later (a reload): connected, nothing more.
+    expect(await finishLink(deps, user, back)).toMatchObject({ ok: true, waiting: 0 });
   });
 
-  test("one Discord account on two game accounts at once: one connects and is paid", async () => {
+  test("one Discord account on two game accounts at once: one connects and earns it", async () => {
     const account = discordAccount();
-    const answers = await Promise.all([A, B].map((userid) => linkAndPay(em(), userid, { id: account.id, name: account.username }, FAKE_KEYS.DISCORD_LINK_HASH_KEY)));
-    expect(answers.filter((one) => one.ok)).toEqual([{ ok: true, paid: 100 }]);
+    const answers = await Promise.all([A, B].map((userid) => linkAndMark(em(), userid, { id: account.id, name: account.username }, FAKE_KEYS.DISCORD_LINK_HASH_KEY)));
+    expect(answers.filter((one) => one.ok)).toEqual([{ ok: true, waiting: 100 }]);
     expect(answers.filter((one) => !one.ok)).toEqual([{ ok: false, reason: "linkedElsewhere" }]);
-    expect((await shiny(A)) + (await shiny(B))).toBe(2100);
+    expect((await waiting(A)) + (await waiting(B))).toBe(100);
   });
 
-  test("disconnecting forgets the Discord account, and no way back pays again", async () => {
+  test("disconnecting forgets the Discord account, and no way back earns it again; the first stays to collect", async () => {
     const [first, second] = [discordAccount(), discordAccount()];
     await connect(A, first);
     expect(await disconnectLink(deps, await player(A))).toEqual({ available: true, linked: false, name: null, shiny: 0 });
     expect(await row(A)).toEqual({ discord_id: null, discord_tag: null, discord_verified: false });
-    expect(await connect(A, first)).toMatchObject({ ok: true, paid: 0 });
+    expect(await connect(A, first)).toMatchObject({ ok: true, waiting: 0 });
     await disconnectLink(deps, await player(A));
-    // Another Discord account on the paid game account, and the paid Discord account on another game account.
-    expect(await connect(A, second)).toMatchObject({ ok: true, paid: 0 });
-    expect(await connect(B, first)).toMatchObject({ ok: true, paid: 0 });
-    expect([await shiny(A), await shiny(B)]).toEqual([1100, 1000]);
+    // Another Discord account on the same game account, and the used Discord account on another game account.
+    expect(await connect(A, second)).toMatchObject({ ok: true, waiting: 0 });
+    expect(await connect(B, first)).toMatchObject({ ok: true, waiting: 0 });
+    expect([await waiting(A), await waiting(B)]).toEqual([100, 0]);
+    expect([await shiny(A), await shiny(B)]).toEqual([1000, 1000]);
   });
 
   test("a deleted game account's Discord account is not paid again", async () => {
@@ -179,7 +192,7 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
     await connect(A, account);
     await sql(`UPDATE bym.discord_link_reward SET userid = NULL WHERE userid = ?`, [A]);
     await sql(`DELETE FROM bym."user" WHERE userid = ?`, [A]);
-    expect(await connect(B, account)).toMatchObject({ ok: true, paid: 0 });
+    expect(await connect(B, account)).toMatchObject({ ok: true, waiting: 0 });
   });
 
   test("someone else's approval cannot be put on the player who sent the link", async () => {

@@ -2,7 +2,7 @@ import { discordLinkApi, linkRefusal, type DiscordLinkApi, type DiscordLinkView 
 import { getEvents } from "@/api/events";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordLink, discordPaid, setDiscordLink } from "@/game/discord/discordLink";
+import { discordLink, discordGoalDone, setDiscordLink } from "@/game/discord/discordLink";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -23,15 +23,15 @@ import "./discord.css";
 export const DISCORD_TEXT = {
   title: "Connect Discord",
   yours: "Your Discord",
-  offer: (shiny: number): string => (shiny > 0 ? `Connect Discord to join our server and get ${shiny} Shiny.` : "Connect Discord to join our server."),
-  once: "Paid once per player. Your Discord account must be at least 7 days old.",
+  offer: (shiny: number): string => (shiny > 0 ? `Connect Discord to join our server. Then collect ${shiny} Shiny in Goals.` : "Connect Discord to join our server."),
+  once: "Once per player. Your Discord account must be at least 7 days old.",
   paidBefore: "You already got the Shiny for this.",
   sees: "Discord will ask you to approve this. The game sees your Discord name, never your email or messages.",
   connect: "Connect Discord",
   justOpen: "Just open our Discord",
   opening: "Opening Discord…",
   connecting: "Connecting…",
-  paid: (shiny: number): string => `You got ${shiny} Shiny!`,
+  waiting: (shiny: number): string => `Collect your ${shiny} Shiny in Goals.`,
   connected: "Discord connected",
   notPaid: "No Shiny this time. This Discord account or your game account already got it.",
   as: (name: string): string => `Connected as ${name}`,
@@ -55,7 +55,7 @@ const FINAL: ReadonlySet<string> = new Set(["off", "tutorial", "tooNew", "linked
 export type DiscordStep =
   | { readonly kind: "offer" }
   | { readonly kind: "busy"; readonly words: string }
-  | { readonly kind: "done"; readonly paid: number }
+  | { readonly kind: "done"; readonly waiting: number }
   | { readonly kind: "refused"; readonly words: string; readonly again: boolean }
   | { readonly kind: "linked" }
   | { readonly kind: "sure" };
@@ -145,7 +145,7 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     void getEvents()
       .then((body) => {
         setDiscordLink(body.discordLink ?? null);
-        if (discordLink()?.linked) discordPaid();
+        if (discordLink()?.linked) discordGoalDone();
       })
       .catch(() => undefined)
       .then(() => show(start()));
@@ -160,10 +160,10 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     }
     show({ kind: "busy", words: DISCORD_TEXT.connecting });
     try {
-      const { paid, discordLink: now } = await api.finish({ code: back.code, state: back.state });
+      const { waiting, discordLink: now } = await api.finish({ code: back.code, state: back.state });
       setDiscordLink(now);
-      if (paid > 0) discordPaid();
-      show({ kind: "done", paid });
+      if (waiting > 0) discordGoalDone();
+      show({ kind: "done", waiting });
     } catch (error) {
       fail(error);
     }
@@ -191,7 +191,7 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     const words = el("div", "discord-link__words");
     words.setAttribute("role", "status");
     const buttons = el("div", "discord-link__buttons");
-    const shiny = (step.kind === "offer" && now.shiny > 0) || (step.kind === "done" && step.paid > 0);
+    const shiny = (step.kind === "offer" && now.shiny > 0) || (step.kind === "done" && step.waiting > 0);
     const picture = shiny ? resourceIcon("shiny", { decorative: true }) : gameIcon("friends", { size: 32, decorative: true });
     picture.classList.add("discord-link__picture");
 
@@ -206,7 +206,7 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
       case "done":
         words.append(
           say("support__why", DISCORD_TEXT.connected),
-          step.paid > 0 ? say("discord-link__paid", DISCORD_TEXT.paid(step.paid)) : say("discord-link__small", DISCORD_TEXT.notPaid),
+          step.waiting > 0 ? say("discord-link__paid", DISCORD_TEXT.waiting(step.waiting)) : say("discord-link__small", DISCORD_TEXT.notPaid),
         );
         buttons.append(button(DISCORD_TEXT.ok, "btn--primary discord-link__ok", () => popup.close()), invite(DISCORD_TEXT.open, "btn--ghost discord-link__invite"));
         break;

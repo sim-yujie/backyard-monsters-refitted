@@ -18,8 +18,8 @@ const panel = (extra: Partial<DiscordLinkPanel> = {}): DiscordLinkPanel => ({
 describe("Connect Discord on the dashboard", () => {
   it("says whether it is set up, off or on, and what it paid", () => {
     expect(linkState(panel({ notSetUp: "DISCORD_LINK_GUILD_ID is empty" }))).toContain("Not set up: DISCORD_LINK_GUILD_ID is empty.");
-    expect(linkState(panel())).toBe("Off: players see only the plain invite. 12 connected now. 1,400 Shiny paid to 14 players.");
-    expect(linkState(panel({ on: true, linked: 1, paid: 1, shiny: 100 }))).toBe("On. 1 connected now. 100 Shiny paid to 1 player.");
+    expect(linkState(panel())).toBe("Off: players see only the plain invite. 12 connected now. 1,400 Shiny given to 14 players.");
+    expect(linkState(panel({ on: true, linked: 1, paid: 1, shiny: 100 }))).toBe("On. 1 connected now. 100 Shiny given to 1 player.");
   });
 
   it("switches it on and shows the last problem", async () => {

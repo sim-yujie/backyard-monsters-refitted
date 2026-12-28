@@ -32,12 +32,12 @@ const yardOf = (...buildings: { t: number; l?: number; cB?: number }[]): GoalSav
 });
 
 describe("the list", () => {
-  test("74 of Flash's quests and 3 new ones, with unique ids and known prereqs", () => {
-    expect(GOALS).toHaveLength(77);
+  test("75 of Flash's quests and 3 new ones, with unique ids and known prereqs", () => {
+    expect(GOALS).toHaveLength(78);
     const ids = new Set(GOALS.map((one) => one.id));
-    expect(ids.size).toBe(77);
+    expect(ids.size).toBe(78);
     for (const one of GOALS) if (one.prereq) expect(ids.has(one.prereq)).toBe(true);
-    for (const dropped of ["C0", "C1", "C8", "EM1", "FAN", "INVITE1", "GA1"]) {
+    for (const dropped of ["C0", "C1", "C8", "EM1", "INVITE1", "GA1"]) {
       expect(ids.has(dropped)).toBe(false);
     }
   });

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GoalView } from "@/api/goals";
 import { spokenText } from "@/ui/resourceIcon";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { claimFigure } from "./claimFigure";
 import {
   GoalsPanel,
@@ -12,6 +13,8 @@ import {
   siegeText,
   type GoalsPanelView,
 } from "./GoalsPanel";
+
+vi.mock("@/ui/discord/DiscordLinkDialog", () => ({ openDiscordLinkHere: vi.fn() }));
 
 /** The Goals panel (#227, `docs/design/tutorial.md` §6.3). */
 
@@ -189,5 +192,23 @@ describe("GoalsPanel", () => {
     expect(monstersText(2, "D.A.V.E.")).toBe("2 D.A.V.E.s");
     expect(monstersText(20, "Valgos")).toBe("20 Valgos");
     expect(monstersText(5, "Sabnox")).toBe("5 Sabnox");
+  });
+});
+
+describe("Fan-Tastic, the goal with a button", () => {
+  it("is always listed, after the next five, and opens Connect Discord", () => {
+    const { panel } = mounted();
+    const open = Array.from({ length: 20 }, (_, index) => goal(`O${index}`, "open"));
+    panel.render(listView([...open, goal("FAN", "open", { reward: { r1: 0, r2: 0, r3: 0, r4: 0 }, shiny: 100, connect: "discord" })]));
+    const rows = [...panel.element.querySelectorAll<HTMLElement>(".goals-row")];
+    expect(rows.map((row) => row.dataset["goal"])).toEqual(["O0", "O1", "O2", "O3", "O4", "FAN"]);
+    expect(panel.element.querySelectorAll(".goals-row__connect")).toHaveLength(1);
+    rows[5]!.querySelector<HTMLElement>(".goals-row__connect")!.click();
+    expect(openDiscordLinkHere).toHaveBeenCalledOnce();
+    // Connected: an ordinary Claim, its Shiny on it.
+    panel.render(listView([goal("FAN", "ready", { reward: { r1: 0, r2: 0, r3: 0, r4: 0 }, shiny: 100 })]));
+    expect(panel.element.querySelector(".goals-row__connect")).toBeNull();
+    expect(spokenText(panel.element.querySelector<HTMLElement>(".goals-claim")!)).toContain("100");
+    panel.close();
   });
 });

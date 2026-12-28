@@ -167,6 +167,8 @@ export const conditionMet = (
       return readLayouts(save.savetemplate).length > 0;
     case "siegeLevel":
       return siegeStock(save.siege, condition.weapon).level >= condition.level;
+    case "discord":
+      return false;
   }
 };
 

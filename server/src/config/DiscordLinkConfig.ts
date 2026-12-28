@@ -24,7 +24,7 @@ import { DISCORD_API_URL } from "./DiscordBotConfig.js";
 
 type Env = Record<string, string | undefined>;
 
-/** The Shiny one link pays, once per game account and once per Discord account (owner, 27 Dec 2026). */
+/** The Shiny the goal "Fan-Tastic" pays for connecting, once per game account and once per Discord account (owner, 27 Dec 2026). */
 export const DISCORD_LINK_SHINY = 100;
 
 /** The page of the game Discord sends the player back to (`web/src/app/discordReturn.ts`, `web/vercel.json`). */
