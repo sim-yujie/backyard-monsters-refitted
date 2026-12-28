@@ -93,6 +93,7 @@ import { battleReplayInput, battleTick, foughtLoot } from "../../../services/bas
 import { awardLootPoints } from "../../../services/base/combat/lootPoints.js";
 import { buildingDataWithout, withoutRefusedDrops } from "../../../services/base/combat/abandonedAttack.js";
 import { flingsLeftOut, recordBattleMismatches, replayBattleForSave } from "../../../services/base/combat/saveBattle.js";
+import { keepDeferredSave } from "../../../services/base/deferredSave.js";
 import { startedOnOldPage, startedOnOtherStats, stampOf } from "../../../services/base/combat/rulesStamp.js";
 import { recordMonsterUsage, rowFacts } from "../../../services/stats/monsterUsage.js";
 import { combatCellHeight } from "../../../services/base/combat/cellHeight.js";
@@ -125,6 +126,7 @@ import { isPlayerYard, noteOutpostDefended } from "../../../services/alliance/al
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
 import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { isLateRowRefusal, recordLandedResult, SAVED_RESULT_TTL } from "../../../services/base/landedResult.js";
+import { landedBattleField } from "../../../services/base/landedBattle.js";
 import { lateYardAnswer } from "../../../services/base/lateYardSave.js";
 import type { YardLandedAnswer } from "../../../services/base/finaliseAttack.js";
 
@@ -162,7 +164,7 @@ export const baseSave: KoaController = async (ctx) => {
       error: 0,
       ...filteredSave,
       ...(credited && { lootcredited: credited }),
-      ...(alreadySaved && { alreadysaved: 1 }),
+      ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }),
     };
     return;
   }
@@ -178,7 +180,7 @@ export const baseSave: KoaController = async (ctx) => {
       ...filteredSave,
       ...(credited && { lootcredited: credited }),
       ...(landed && { eventyard: landed }),
-      ...(alreadySaved && { alreadysaved: 1 }),
+      ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }),
     };
     return;
   }
@@ -195,7 +197,7 @@ export const baseSave: KoaController = async (ctx) => {
       frostmaw: true,
       ...(credited && { lootcredited: credited }),
       ...(landed && { wasteland: landed }),
-      ...(alreadySaved && { alreadysaved: 1 }),
+      ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }),
     };
     return;
   }
@@ -207,7 +209,7 @@ export const baseSave: KoaController = async (ctx) => {
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(descent && { descent }), ...(alreadySaved && { alreadysaved: 1 }) };
+    ctx.body = { error: 0, ...filteredSave, ...(descent && { descent }), ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }) };
     return;
   }
 
@@ -218,7 +220,7 @@ export const baseSave: KoaController = async (ctx) => {
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe, pit: tribe.pit }), ...(alreadySaved && { alreadysaved: 1 }) };
+    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe, pit: tribe.pit }), ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }) };
     return;
   }
 
@@ -229,7 +231,7 @@ export const baseSave: KoaController = async (ctx) => {
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe }), ...(alreadySaved && { alreadysaved: 1 }) };
+    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe }), ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }) };
     return;
   }
 
@@ -251,7 +253,7 @@ export const baseSave: KoaController = async (ctx) => {
     const filteredSave = await mapSaveData(yardSave, user, alreadySaved ? {} : { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(player && { player }), ...(alreadySaved && { alreadysaved: 1 }) };
+    ctx.body = { error: 0, ...filteredSave, ...(player && { player }), ...(alreadySaved && { alreadysaved: 1, ...(await landedBattleField(user.userid, saveData.attackid)) }) };
     return;
   }
 
@@ -443,7 +445,9 @@ const saveBase = async (
         })
       : null;
   const battle = battleInput
-    ? await replayBattleForSave(ctx, user, baseSave, battleInput, "the finaliser will land it")
+    ? await replayBattleForSave(ctx, user, baseSave, battleInput, "the finaliser will land it", (arrivedAt) =>
+      keepDeferredSave({ kind: "row", row: baseSave }, session!, saveData, arrivedAt)
+    )
     : null;
   // Where the save disagrees with it: logged, or refused under
   // `COMBAT_SAVE_VALIDATION=reject` before anything is written (C7).

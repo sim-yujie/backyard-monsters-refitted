@@ -19,7 +19,8 @@ import { MessageType } from "../../enums/MessageType.js";
  *   still: `/base/load` outside an attack, the yard's `state`, Map Room 1's
  *   re-read, Map Room 2's cells and quotes, notifications, attack logs;
  * - an attack's `/base/checkpoint`, sent by itself every few seconds (the
- *   attack's start and its save count);
+ *   attack's start and its save count), and its `/base/leave`, sent as the
+ *   page goes;
  * - reading (a mail thread, another yard), marking something seen, reports,
  *   tutorial tips, and the account's own settings and sign-in;
  * - writes that change no game state and so could be repeated for nothing
@@ -316,6 +317,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Reads, looks and polls a client sends while the player sits still.
   "POST /base/updatesaved",
   "POST /base/checkpoint",
+  "POST /base/leave",
   "POST /api/:apiVersion/bm/base/updatesaved",
   "POST /api/:apiVersion/bm/getnewmap",
   "POST /api/:apiVersion/bm/neighbours/get",

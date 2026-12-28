@@ -44,6 +44,7 @@ const loadBase = async (body: BaseLoadRequest): Promise<BaseLoadResponse> => {
 };
 const SAVE_PATH = "/base/save";
 const CHECKPOINT_PATH = "/base/checkpoint";
+const LEAVE_PATH = "/base/leave";
 
 /**
  * The Map Room this client is built for, sent on every foreign load as Flash
@@ -369,4 +370,23 @@ export const sendAttackCheckpoint = (
       sources: JSON.stringify(checkpoint.sources),
     },
     options,
+  );
+
+/** The attack a page leaves. */
+export interface LeftAttack {
+  /** The row attacked; 0 for a yard with none. */
+  readonly basesaveid: number;
+  readonly baseid: string;
+  readonly attackid: number;
+}
+
+/**
+ * Tells the server the attack page is gone with no result to save, so the yard
+ * is free at once (`server/src/services/base/ownAttacks.ts`). Outlives the page.
+ */
+export const sendAttackLeft = (left: LeftAttack, token: string | null): Promise<ApiEnvelope> =>
+  post(
+    LEAVE_PATH,
+    { basesaveid: String(left.basesaveid), baseid: left.baseid, attackid: String(left.attackid) },
+    { keepalive: true, token },
   );

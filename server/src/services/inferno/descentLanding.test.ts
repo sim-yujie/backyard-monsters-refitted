@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
+import { afterPlaying } from "../../testing/afterPlaying.js";
 import type { Context } from "koa";
 import { RULES_VERSION } from "../defences/rulesVersion.js";
 
@@ -669,7 +670,7 @@ const sendCheckpoint = async (baseid: string, log: unknown, tick: number, source
     ip: "127.0.0.1",
   } as unknown as Context & { body: Record<string, unknown> };
   try {
-    await attackCheckpoint(ctx, async () => {});
+    await afterPlaying(tick, async () => attackCheckpoint(ctx, async () => {}));
     return ctx.body;
   } catch (caught) {
     return caught as { data?: { reason?: string } };
@@ -684,17 +685,18 @@ const sendCheckpoint = async (baseid: string, log: unknown, tick: number, source
 describe("a Descent attack left without a save", () => {
   const REF = { kind: "descent" as const, userid: ATTACKER, baseid: "201" };
 
-  test("the next load lands it from its last checkpoint: the battle fought on to its end, the loot, the yard beaten", async () => {
+  test("the next load lands it from its last checkpoint: the battle to the moment they left, the loot, the yard beaten", async () => {
     startSession();
     const loot = { r1: 400, r2: 300, r3: 200, r4: 100 };
     canned = { damage: 90, attackloot: loot, buildinghealthdata: { "0": 0 } };
     expect(await sendCheckpoint("201", SCRATCH, 1_200, [MAIN_BASEID])).toMatchObject({ stored: true });
 
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
-    // The server's own battle, fought on past the moment the attacker was
-    // last seen to its natural end (owner's fix A, patch 10.2).
+    // The server's own battle, to the moment the attacker was last seen and
+    // no further (owner, 28 Dec 2026).
     expect(inputs).toHaveLength(1);
-    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+    expect(inputs[0]).toMatchObject({ tick: 1_200, left: true });
+    expect(inputs[0]!.fightOn).toBeUndefined();
     expect(userSave.iresources).toEqual({ r1: 3400, r2: 2300, r3: 1200, r4: 600 });
     expect(row!.descent_destroyed![0]).toBe(1);
     expect(store.has(descentSessionKey(ATTACKER))).toBe(false);
@@ -713,7 +715,7 @@ describe("a Descent attack left without a save", () => {
     expect(inputs).toHaveLength(1);
   });
 
-  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+  describe("a page gone mid-fight, back after the window (owner, 28 Dec 2026)", () => {
     /** Forty Pokeys and ten Bolts at the yard's edge: enough to do real damage once they get going. */
     const ARMY_LOG = {
       v: 1,
@@ -742,32 +744,31 @@ describe("a Descent attack left without a save", () => {
     const pastWindow = () => setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
 
     test(
-      "the sweep lands the whole battle, as the woken phone plays it, and its late save is told it is saved",
+      "the sweep lands the battle to its last checkpoint, never what the page played on, and its late save is told so",
       afterWindow(async () => {
         startSession();
         expect(await sendCheckpoint("201", ARMY_LOG, ASLEEP_TICK, [MAIN_BASEID])).toMatchObject({ stored: true });
         pastWindow();
         expect(await finaliseExpiredRowlessAttacks()).toBe(1);
 
-        // One battle, fought on from the checkpoint's log to its end: what a
-        // plain replay of that log to the countdown's end gives, and more than
-        // the old rule's cut at the moment the phone slept.
+        // One battle, to the checkpoint's tick, and less than the same log
+        // fought on would have given.
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
-        const plain = { ...inputs[0]!, fightOn: undefined };
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
+        const plain = inputs[0]!;
         const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
         const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
-        expect(cut.damage).toBeLessThan(90);
-        // The yard falls in the whole battle, where the old cut left it standing.
+        // The yard would have fallen; left when it was, it stands.
         expect(whole.damage).toBeGreaterThanOrEqual(90);
-        expect(row!.descent_destroyed![0]).toBe(1);
+        expect(cut.damage).toBeLessThan(90);
+        expect(row!.descent_destroyed![0]).toBe(0);
         const gained = Object.fromEntries(
           Object.entries(userSave.iresources as Record<string, number>).map(([key, value]) => [
             key,
             value - PURSE[key as keyof typeof PURSE],
           ])
         );
-        expect(gained).toEqual(whole.attackloot);
+        expect(gained).toEqual(cut.attackloot);
         // Only the 50 flung leave the housing.
         expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 160, C10: 10 });
         const landed = structuredClone({ purse: userSave.iresources, monsters: userSave.monsters, yards: row!.descent_yards });
@@ -779,7 +780,8 @@ describe("a Descent attack left without a save", () => {
         expect(late.body).toMatchObject({
           error: 0,
           alreadysaved: 1,
-          descent: { won: true, damage: Math.floor(whole.damage), loot: whole.attackloot, level: 2 },
+          descent: { won: false, damage: Math.floor(cut.damage), loot: cut.attackloot },
+          landedbattle: { damage: cut.damage, sent: 50, loot: cut.attackloot },
         });
         expect(structuredClone({ purse: userSave.iresources, monsters: userSave.monsters, yards: row!.descent_yards })).toEqual(landed);
         expect(inputs).toHaveLength(1);
@@ -787,8 +789,24 @@ describe("a Descent attack left without a save", () => {
       })
     );
 
+    test("a final save whose replay is put off: its own battle lands, not the last checkpoint's (28 Dec 2026)", async () => {
+      startSession();
+      sets.clear();
+      await sendCheckpoint("201", ARMY_LOG, ASLEEP_TICK, [MAIN_BASEID]);
+      replayTimesOut = true;
+      const finished = finalSave("201", { tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+      const caught = await afterPlaying(24_000, () => run(finished));
+      replayTimesOut = false;
+      expect(caught?.data?.reason).toBe("replayTimeout");
+      inputs.length = 0;
+      expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+      expect(replayAbandonedAttack(inputs[0]!).damage).toBeGreaterThan(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).damage);
+    });
+
     test(
-      "a late save that beats the sweep lands the whole battle itself, then is told it is saved",
+      "a late save that beats the sweep lands the last checkpoint itself, then is told so",
       afterWindow(async () => {
         startSession();
         canned = { damage: 70, attackloot: { r1: 30, r2: 0, r3: 0, r4: 0 }, buildinghealthdata: {} };
@@ -799,7 +817,7 @@ describe("a Descent attack left without a save", () => {
         expect(await run(late)).toBeNull();
         expect(late.body).toMatchObject({ alreadysaved: 1, descent: { damage: 70, loot: { r1: 30 } } });
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
         expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
         expect(loggedInfo.mock.calls.some((call) => (call[1] as { event?: string })?.event === "late-save-already-saved")).toBe(
           true

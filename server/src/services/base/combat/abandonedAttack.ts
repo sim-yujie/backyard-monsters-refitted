@@ -210,11 +210,10 @@ export interface AbandonedInput {
    * the camp has fallen (100% damage, or nothing a creep attacks standing),
    * where every event is in and no attacker is alive, or where the engine
    * itself is over (the countdown's retreat). A Retreat ends it at its own
-   * tick. {@link tick} is then only the cap. Every attack landed from its
-   * checkpoint fights on the same way (owner's fix A, patch 10.2: Map Room 1
-   * tribes first, then `finaliseAttack.ts`, the Descent, Moloch tribes, event
-   * yards and Inferno player yards). Absent, false: a final save's replay,
-   * which stops at the save's own {@link tick}, as it always has.
+   * tick. {@link tick} is then only the cap. Absent, false: a final save's
+   * replay, and an attack its attacker left, which stop at {@link tick}: what
+   * it would still have won is lost (owner, 28 Dec 2026; from patch 10.2 until
+   * then every attack landed from its checkpoint fought on this way too).
    */
   fightOn?: boolean;
   /**
@@ -273,6 +272,8 @@ export interface AbandonedOutcome {
   /** `attackersiege`, or undefined when the attacker has none. */
   attackersiege: JsonObject | undefined;
   attackreport: string;
+  /** Buildings brought down, as the report counts them. */
+  felled?: number;
   /** Each bunker's defenders that died (`BattleState.bunkerLosses`, #130). */
   bunkerLosses: Readonly<Record<number, Readonly<Record<string, number>>>>;
   /** What each bunker holds afterwards (`BattleState.bunkerGarrisons`, #195). */
@@ -555,6 +556,7 @@ export const replayAbandonedAttack = (
         });
 
   const loot = whole(state.loot, 1);
+  const felled = felledCount(combatYard, state.destroyedIds);
 
   const harvesterLoss: Record<string, number> = {};
   for (const building of kind === "inferno" || kind === "main" || kind === "wild" ? engineYard.buildings : []) {
@@ -581,10 +583,11 @@ export const replayAbandonedAttack = (
       tick: state.tick,
       left: input.left ?? true,
       damagePercent: percent,
-      buildingsDestroyed: felledCount(combatYard, state.destroyedIds),
+      buildingsDestroyed: felled,
       loot,
       defenderChampionsFell: state.defenderChampions.filter((caged) => caged.hp === 0).length,
     }),
+    felled,
     bunkerLosses: state.bunkerLosses,
     bunkerGarrisons: state.bunkerGarrisons,
     defenderChampions: state.defenderChampions.map((caged) => ({ t: caged.t, hp: caged.hp })),

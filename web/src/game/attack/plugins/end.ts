@@ -23,11 +23,13 @@ import { declineTakeover, getTakeoverQuote, takeOverCell, type TakeoverPayment }
 import type {
   AttackSavePayload,
   BaseSaveResponse,
+  LandedBattle,
   TakeoverGrantOffer,
   TakeoverQuoteResponse,
 } from "@/api/types";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
-import { buildAttackSave, describeOutcome, eventYardOutcome, forKeepalive, summariseAttack } from "@/game/attack/attackSave";
+import { buildAttackSave, describeOutcome, eventYardOutcome, forKeepalive, summariseAttack, type AttackSummary } from "@/game/attack/attackSave";
+import { tellAttackLeft } from "@/game/attack/tellAttackLeft";
 import { combatKind } from "@/game/attack/AttackSession";
 import { fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import type { ResourceAmounts } from "@/game/combat/rules";
@@ -79,9 +81,17 @@ import { planMissedText, type PlanMissedReason } from "@/ui/attack/autoAttackTex
  * ordinary save was already on its way, the keepalive copy is sent too, since
  * a closing page cuts an ordinary request off; the server lands whichever
  * arrives first and refuses the other (`baseSave.ts`, the final lock). An
- * attack with nothing dropped still sends nothing (#79). A keepalive that
+ * attack with nothing dropped still saves nothing (#79); the server is only
+ * told it is over ({@link tellAttackLeft}), so the yard is free at once
+ * (owner, 28 Dec 2026). A keepalive that
  * never arrives is covered by the server finishing the attack from its last
  * checkpoint (`server/src/services/base/finaliseAttack.ts`).
+ *
+ * A save that cannot reach the server is sent again by itself once the
+ * connection is back ({@link RESEND_WAITS_MS}); the attack's window is the time
+ * it has. Past it the server has landed the attack from its last checkpoint,
+ * the save is answered with that landing, and the panel shows it in place of
+ * the screen's own battle.
  *
  * The save goes the moment the attack ends; the panel waits until the screen
  * has caught up (#148). A winning bomb ends the battle on the tick it is fired,
@@ -118,6 +128,13 @@ export const saveWindowSeconds = (declareWar: boolean): number =>
 export const WINDOW_MARGIN_SECONDS = 30;
 /** The longest the end panel waits for the screen to catch up (#148). */
 export const END_PANEL_MAX_WAIT_MS = 6000;
+/**
+ * How long a save the connection lost waits before it goes again, each try
+ * waiting longer; `online` sends it at once.
+ */
+export const RESEND_WAITS_MS: readonly number[] = [5_000, 10_000, 20_000, 30_000];
+/** How long past the window a lost save is still sent again by itself: by then the server has landed the attack. */
+const RESEND_PAST_WINDOW_SECONDS = 180;
 /** How often the wait looks again. */
 const END_PANEL_POLL_MS = 100;
 
@@ -144,6 +161,8 @@ type SaveShown =
       /** A Descent fight the server's battle overruled: its outcome and the saved line's words. */
       readonly result?: NonNullable<SavedInfo["result"]>;
       readonly note?: string;
+      /** The figures the server landed without this page, in place of the screen's. */
+      readonly landed?: Partial<AttackSummary>;
       /** Why the attack saved no Repeat plan: a warning line under the saved line (patch 8.3). */
       readonly warn?: string;
     }
@@ -163,6 +182,7 @@ const showOn = (panel: EndAttackPanel, shown: SaveShown): void => {
         credited: shown.credited,
         ...(shown.result ? { result: shown.result } : {}),
         ...(shown.note ? { note: shown.note } : {}),
+        ...(shown.landed ? { landed: shown.landed } : {}),
         ...(shown.warn ? { warn: shown.warn } : {}),
         ...(shown.inferno
           ? { result: shown.inferno.result, taken: shown.inferno.taken, backAt: shown.inferno.backAt }
@@ -233,6 +253,8 @@ export interface EndPluginDeps {
    * sign-out clears the live one before the scene is torn down.
    */
   readonly saveOnLeave?: (payload: AttackSavePayload, token: string | null) => Promise<BaseSaveResponse>;
+  /** Tells the server the attack is over with nothing to save; the real route by default. */
+  readonly tellLeft?: (target: AttackTarget, token: string | null) => Promise<void>;
   /** Where `pagehide` is heard; the page by default. */
   readonly page?: { readonly window: Window };
   /** Wall-clock milliseconds; `Date.now` by default. */
@@ -323,6 +345,26 @@ export const REPLAY_MISMATCH_SETTLES = "It will settle the attack from its own r
  */
 export const SERVER_RESULT_USED = "Your screen and the server disagreed, so the server's result was saved.";
 
+/** The saved line when the server landed the attack before this page's result came. */
+export const LANDED_WITHOUT_YOU = "The battle had already ended when your result arrived. This is what counted.";
+/** And when it could not work the battle out. */
+export const CALLED_OFF = "The server could not work out this battle, so it was called off. The monsters you sent are gone.";
+
+/** The end panel's figures for an attack the server landed without this page. */
+export const landedFigures = (landed: LandedBattle, own: AttackSummary): Partial<AttackSummary> => {
+  const loot = amountsOf(landed.loot) ?? { r1: 0, r2: 0, r3: 0, r4: 0 };
+  return {
+    damagePercent: landed.damage ?? 0,
+    buildingsDestroyed: landed.felled,
+    monstersSent: landed.sent,
+    monstersBorn: landed.born,
+    monstersLost: landed.lost,
+    champions: landed.champions.map(({ t, hp }) => ({ t, hp, l: own.champions.find((champion) => champion.t === t)?.l ?? 1 })),
+    loot,
+    lootTaken: loot,
+  };
+};
+
 /** Turns a failed save into what the panel says (§4.7). */
 export const describeSaveFailure = (caught: unknown): SaveFailure => {
   if (caught instanceof NetworkError) {
@@ -406,6 +448,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       saveAttack(forKeepalive(payload), { keepalive: true, token }));
   const now = deps.now ?? (() => Date.now());
   const nameOf = deps.nameOf ?? monsterName;
+  const tellLeft = deps.tellLeft ?? tellAttackLeft;
   const takeoverCalls = deps.takeover ?? TAKEOVER_CALLS;
 
   return (mounts: AttackMounts) => {
@@ -434,6 +477,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     let credited = false;
     /** A tribe attack's save has been sent again after a replay timeout; once. */
     let resent = false;
+    /** The wait before a save the connection lost goes again, and how many there have been. */
+    let resendTimer: number | null = null;
+    let resends = 0;
+    /** The server has been told the attack is over with nothing to save; once. */
+    let toldLeft = false;
     /**
      * Moloch's Descent (Inferno WP 1.13): like a Map Room 1 tribe, its way
      * out is home to the main yard, where Flash returned after it, with
@@ -621,6 +669,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       const overruled = descentLanding?.overruled === true ? descentLanding : null;
       const none = { r1: 0, r2: 0, r3: 0, r4: 0 };
       const missed = planMissed(response);
+      const late = response.landedbattle;
+      const figures = late ? landedFigures(late, summariseAttack(session)) : null;
       return {
         kind: "saved",
         protectedUntil: takeover?.grant ? null : protectedUntilOf(response),
@@ -644,6 +694,20 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
                 taken: amountsOf(landing.loot) ?? none,
                 backAt: landing.respawnat > 0 ? landing.respawnat : null,
                 purse: amountsOf(landing.total) ?? none,
+              },
+            }
+          : {}),
+        // The server landed it without this page: its battle, not the screen's. A yard
+        // whose landing has its own words below keeps those.
+        ...(late && figures
+          ? {
+              ...(late.calledoff ? { note: CALLED_OFF } : late.saved ? {} : { note: LANDED_WITHOUT_YOU }),
+              landed: figures,
+              result: {
+                ...(late.calledoff
+                  ? { outcome: "The battle was called off.", tone: "neutral" as const }
+                  : describeOutcome(target.kind, target.name, figures.damagePercent ?? 0, isPracticeCamp(target), infernoPlayer)),
+                damage: figures.damagePercent ?? 0,
               },
             }
           : {}),
@@ -694,17 +758,49 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     };
     const timer = window.setInterval(warnIfDue, 1000);
 
-    const attempt = async (): Promise<void> => {
+    const stopResend = (): void => {
+      if (resendTimer !== null) window.clearTimeout(resendTimer);
+      resendTimer = null;
+    };
+
+    /** The connection lost the save: it goes again by itself, for as long as the server may still take it. */
+    const resendLater = (): void => {
+      const elapsed = (now() - mountedAt) / 1000;
+      if (tornDown || elapsed > saveWindowSeconds(session.state().declareWar) + RESEND_PAST_WINDOW_SECONDS) return;
+      stopResend();
+      const wait = RESEND_WAITS_MS[Math.min(resends, RESEND_WAITS_MS.length - 1)]!;
+      resends += 1;
+      resendTimer = window.setTimeout(() => void attempt(true), wait);
+    };
+    const onOnline = (): void => {
+      if (resendTimer !== null) void attempt(true);
+    };
+    page.window.addEventListener("online", onOnline);
+
+    /** Nothing to save: the server only hears that the attack is over, so the yard is free. */
+    const sayLeft = (): void => {
+      if (toldLeft) return;
+      toldLeft = true;
+      // The session's target carries the attack load; the map's own does not (`AttackScene.ts`).
+      void tellLeft(session.target, token);
+    };
+
+    /** `quiet` when it goes again by itself: the panel keeps its words until there is news. */
+    const attempt = async (quiet = false): Promise<void> => {
       if (saved || inFlight || !payload) return;
       inFlight = true;
-      show({ kind: "saving" });
+      stopResend();
+      if (!quiet) show({ kind: "saving" });
       try {
         const response = await save(payload);
         saved = true;
         show(savedFrom(response));
       } catch (caught) {
         // Refused because its keepalive copy landed first is not a failure.
-        if (!saved) showFailure(caught);
+        if (!saved) {
+          showFailure(caught);
+          if (caught instanceof NetworkError) resendLater();
+        }
       } finally {
         inFlight = false;
       }
@@ -762,7 +858,12 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     const leave = (unloading: boolean): void => {
       const phase = session.state().phase;
       if (phase === "running" || phase === "loaded") {
-        if (!session.hasActed() && !infernoPlayer) return;
+        if (!session.hasActed() && !infernoPlayer) {
+          sayLeft();
+          // A page the browser keeps and shows again finds its attack over.
+          if (unloading) session.leave();
+          return;
+        }
         leaving = true;
         session.leave();
         return;
@@ -817,7 +918,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           returnToMap();
         },
         onRetry: () => void attempt(),
-        onLeave: () => returnToMap(),
+        onLeave: () => {
+          // The server lands what it has of the attack now, rather than hold the yard for the rest of its window.
+          sayLeft();
+          returnToMap();
+        },
         ...(practice && { returnLabel: practice.returnLabel, onReturn: practice.onReturn }),
       }).mount(modal);
       if (practice) {
@@ -861,6 +966,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       // flung, is what keeps the army (WP 3.5).
       if (!session.hasActed() && !infernoPlayer) {
         show({ kind: "unsent" });
+        sayLeft();
       } else {
         payload = buildAttackSave(session, { nameOf });
         if (leaving) sendOnLeave();
@@ -891,6 +997,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       stopFrostmaw?.();
       tornDown = true;
       page.window.removeEventListener("pagehide", onPageHide);
+      page.window.removeEventListener("online", onOnline);
+      stopResend();
       unsubscribe();
       window.clearInterval(timer);
       if (waiting !== null) window.clearInterval(waiting);

@@ -15,7 +15,7 @@ import { poolAmounts } from "../../services/base/combat/attackLoot.js";
 import { servedDefenderForces } from "../../services/base/combat/defenderForces.js";
 import { flingRoomAtStart } from "../../services/base/combat/flingRoomAtStart.js";
 import { requirePageRules, stampOf } from "../../services/base/combat/rulesStamp.js";
-import { finaliseRowlessAttacksOf } from "../../services/base/finaliseRowlessAttack.js";
+import { startOnceLanded } from "../../services/base/ownAttacks.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
 import { readRowlessCheckpoint } from "../../services/base/rowlessCheckpoint.js";
 import { surfaceArmy } from "../../services/inferno/surfaceLevels.js";
@@ -289,14 +289,14 @@ export const wastelandAttackStart: KoaController = async (ctx) => {
   const body = (ctx.request.body ?? {}) as { baseid?: unknown; owner?: unknown };
   // A page with older battle rules is refused before anything is read or spent (`rulesStamp.ts`).
   requirePageRules(ctx, ctx.authUser, stampOf(body), "wasteland");
-  // An attack on a yard with no row the caller left is landed first (`finaliseRowlessAttack.ts`):
-  // a new Wasteland session would replace it.
-  await finaliseRowlessAttacksOf(ctx.authUser.userid, "attack-start:wasteland");
-  const start = await startWastelandAttack(postgres.em, ctx.authUser, {
-    baseid: String(body.baseid ?? ""),
-    ownerId: ownerOf(body.owner, ctx.authUser.userid),
-    now: getCurrentDateTime(),
-  });
+  // Every attack the caller left lands first, and holds this one up until it has.
+  const start = await startOnceLanded(ctx.authUser.userid, "attack-start:wasteland", () =>
+    startWastelandAttack(postgres.em, ctx.authUser, {
+      baseid: String(body.baseid ?? ""),
+      ownerId: ownerOf(body.owner, ctx.authUser.userid),
+      now: getCurrentDateTime(),
+    })
+  );
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...start };
 };

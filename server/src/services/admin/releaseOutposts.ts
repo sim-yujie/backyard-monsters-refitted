@@ -58,7 +58,7 @@ export const NEW_WORLD_NAME = "New World";
 /** The worlds list cache (`services/maproom/knownWorlds.ts`). */
 export const WORLDS_CACHE_KEY = "availableWorlds";
 
-/** An attack's landing parked for a retry (`services/base/finaliseAttack.ts` `landingDeferredKey`). */
+/** The mark an older server left on an attack whose landing was parked for a retry. */
 export const landingDeferredKey = (basesaveid: number): string => `attack-landing-deferred:${basesaveid}`;
 
 /** The alliance sight's rebuild keys (`services/maproom/sight/sightService.ts`). */

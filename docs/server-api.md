@@ -209,6 +209,7 @@ on any of these five routes.
 | POST | `/base/rejectmigratetofriend` | verifyUserAuth, verifyAccountStatus, logRequest | `{ threadid }` | `{ error: 0 }` | Declines the thread's invitation to move (#205, Flash's `MapRoom.as:337`), with the same 404/403/409 as accepting; the inviter keeps the outpost and gets an `invitedeclined` notice. |
 | POST | `/base/migrate` | verifyUserAuth, verifyAccountStatus, logRequest | `MigrateBaseSchema`: `type` (`BaseType`), `baseid`, `shiny?` (positive: pays in Shiny), `price?` (as the player was shown, in the way they pay), `resources?` (ignored) | Three shapes depending on branch: cooldown active → `{ error: 0, cantMoveTill, currenttime }`; `type="random"` (empire overrun) → `{ error: 0 }`; normal migrate-to-outpost → `{ error: 0, coords: [x, y] }` | Relocates the player's home base. A 24-hour cooldown (`userSave.cantmovetill`) applies after any migration. `type="random"` leaves and rejoins a Map Room 2 world at a new random location, free, only for a player on Map Room 2 (`reason` `notMapRoom2` otherwise, issue #190), on Flash's lost-main-base gate (`BASE.as:2340-2341`, `randomRelocateRefusal`): the main yard, caught up to now as a load would, is below 10% of its health (every building but traps and walls), the player is in no alliance and owns no outposts, and no attack on the main yard is running; otherwise `relocateRefusedErr` with `reason` `notMapRoom2`, `yardStanding`, `inAlliance`, `hasOutposts` or `underAttack` (HTTP 200, `error` set). Otherwise it swaps the home cell onto one of the **caller's own Map Room 2 outposts** in their world, deletes that outpost's cell and save, and charges the server's price: 30,000,000 of each resource or 1,500 Shiny (`game-rules/maproom/movePrice.ts`, shared with the web client). A player with a free move (patch 13.1: `save.freemoveuntil`, unix seconds, given by its migration to everyone then on Map Room 2 and sent to the owner on their own yard loads, null when there is none) pays nothing and does not wait for the cooldown; the move sets it to null and starts the cooldown. The outposts' income is paid up to now first. When the price is more than the posted `price`, `movePriceChangedErr` with `reason` `priceChanged` and the new `price` in `data`, nothing charged; a lower one, or a page that names none, is charged today's price. Refused, as HTTP 200 with `error` set and `reason` in `data`, when the outpost is not found, in another world, not an outpost, not the caller's, when it or the main yard is under attack (`underAttack`), or when the caller cannot pay (`notEnoughResources`, `notEnoughShiny`, `shinyLocked`); the main yard's row is locked first, then the outpost's (WP7). All writes run in one transaction under a lock on the main yard row. |
 | POST | `/base/checkpoint` | verifyUserAuth | `AttackCheckpointSchema` | `{ error: 0, stored, tick? }` | The web client's running record of an attack, so one left without a save is finished by the server rather than undone. See "Leaving an attack: checkpoints and finalisation" below (issue #138). |
+| POST | `/base/leave` | verifyUserAuth | `{ basesaveid (0 for a yard with no row), baseid?, attackid }` | `{ error: 0, left }` | The attack page has left an attack it has no result to save for: with nothing dropped the yard is free again at once, with something dropped the attack lands from its last checkpoint. Only the caller's own attack, and only the one named; anything else answers `left: false`. Not a real action for presence. (`services/base/ownAttacks.ts`.) |
 
 **Base load/save response envelope.** Both `/base/load` and `/base/save` (and `/base/updatesaved`)
 spread the full set of `@FrontendKey`-decorated fields from the `Save` entity (see Data
@@ -546,7 +547,8 @@ Sent after every drop, bomb and siege weapon, every 5 seconds while the battle r
 more when the page is hidden. Bound
 exactly like the attack save (same `checkAttackBinding`). A checkpoint may only extend the one
 held: same seed, every stored event unchanged and in place, a clock that has not gone back; else
-`attackCheckpointRefusedErr` (409, `reason`: `malformed`, `rewound` or `reseeded`). It writes no
+`attackCheckpointRefusedErr` (409, `reason`: `malformed`, `rewound` or `reseeded`; `ahead` for a
+clock further on than the time since the attack began allows at 2x). It writes no
 game state: the latest checkpoint is kept in Redis under `attack-checkpoint:<basesaveid>`, indexed
 by the set `attack-checkpoints` (`services/base/attackCheckpoint.ts`, `attackCheckpointStore.ts`).
 Each checkpoint also keeps a copy of what the attack load recorded in the session (`entryHoused`,
@@ -555,12 +557,10 @@ Each checkpoint also keeps a copy of what the attack load recorded in the sessio
 and an attack is often finalised later than that.
 
 **Finalisation** (`services/base/finaliseAttack.ts`) finishes an attack from its checkpoint: the
-log is replayed with the shared engine (`combat/abandonedAttack.ts`) and fought on to the battle's
-natural end with only the log's own flings, bombs and abilities, never a new drop: the yard falls,
-every flung monster is dead or home, a Retreat in the log, or the countdown, capped at
-`MAX_CHECKPOINT_TICK` (`fightOn`, the Repeat attack's rule; owner's fix A for every attack, patch
-10.2: the checkpoint's tick is only when the attacker was last seen, and a phone put to sleep
-mid-fight was last seen as it slept, while the woken phone plays the same battle on). The result is
+log is replayed with the shared engine (`combat/abandonedAttack.ts`) up to
+the checkpoint's tick, where the attacker was last seen (owner, 28 Dec 2026; this reverses patch
+10.2). Only a Repeat attack (`checkpoint.fightOn`) is fought on to the battle's natural end, with
+only the log's own flings, bombs and abilities, capped at `MAX_CHECKPOINT_TICK`. The result is
 written as an `over` save would write it — flung monsters taken out of the listed cells
 (each caught up to now first, monsters only, so production during the attack stays; first cell
 first, the same subtraction the attack save uses, `services/yard/attackRoster.ts`), bombs charged against the pool the attack began with (`combat/bombSpend.ts`), loot credited (by the final save's own rule, below), the
@@ -578,10 +578,31 @@ same final lock:
 
 The final save and the finalisation discard the checkpoint, so each attack is written once.
 
+**A final save put off** (28 Dec 2026, `services/base/deferredSave.ts`). When a final save's replay
+passes its deadline, or its worker does not load, the save is answered `replayTimeout` and its own
+log and tick become the attack's checkpoint, marked `saved` (`ended` or `left`), under the final lock
+it holds. It must extend the checkpoint held, name the attack still open and not be `ahead` of the
+clock as it arrived; otherwise the old checkpoint stays. A Repeat attack's is never touched. The same
+save sent again lands as ever; one sent after the finaliser landed it is answered `alreadysaved` with
+`landedbattle.saved: 1`, and the page does not say it came too late.
+
+**Given up** (owner, 28 Dec 2026). A replay that fails is tried again at the next sweep. Two minutes
+past the window (`LANDING_HOLD_SECONDS`, `landingOverdue`) the attack is given up in one
+transaction: the monsters, bombs and siege weapons its log flung are spent, `attackid` is cleared
+and the defender's yard keeps everything. So no yard waits longer than that.
+
+**One attack at a time** (owner, 28 Dec 2026; `startOnceLanded`, `services/base/ownAttacks.ts`).
+Every attack start, on any kind of yard, by hand or a Repeat, first lands what the player left. If
+one of their attacks has still not landed it is refused `ownAttackLandingErr` (409, `reason:
+"lastAttackLanding"`), and nothing is written. A short lock, `attack-starting:<userid>`, stops two
+tabs from starting at once.
+
 **A late final save** (patch 10.2, `services/base/landedResult.ts`, `lateYardSave.ts`). A final
 save that comes after its attack has landed (a phone that slept through the fight and woke to play
 it on, or a copy of a save whose answer was lost) is answered `200` as saved, `alreadysaved: 1`,
-with what the landing answered, never refused "no longer yours to save". Every landing keeps its
+with what the landing answered, never refused "no longer yours to save". It also carries
+`landedbattle` when the server landed or gave up the attack itself: the damage, loot and losses that
+counted, which the page shows in place of its own (`services/base/landedBattle.ts`, kept a day). Every landing keeps its
 answer under `attack-landed-result:<kind>:<attackerid>:<yard>` (one key per attacker and yard, the
 next landing replacing it; `yard` for a row's `basesaveid`, `inferno-player` likewise, `descent`,
 `inferno-tribe`, `event` for a yard's `baseid`; Map Room 1 keeps its own, above): a day for a
@@ -609,8 +630,7 @@ the save landed the attack (its session gone when read back) is dropped again an
 `no-session`, so it cannot land the attack a second time. The finaliser
 (`services/base/finaliseRowlessAttack.ts`) lands such an attack through the kind's own landing
 (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`), the same code the final
-save runs: the battle fought on from the checkpoint's log to its natural end with only the log's
-flings (owner's fix A, patch 10.2, as on a row above; it used to stop at the checkpoint's tick),
+save runs: the battle up to the checkpoint's tick, as on a row above,
 the monsters flung spent, the damage and loot, the Descent's or the tribe's progress, a yard won
 only if that battle won it. An Inferno player attack is closed the same way
 (`infernoPlayerFinalise.ts`). It runs at the top of the attacker's `/base/load` (`build` and every attack mode),

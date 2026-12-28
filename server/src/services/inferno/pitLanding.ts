@@ -13,7 +13,8 @@ import type { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession } from "../base/attackCheckpoint.js";
+import { checkpointSession } from "../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import { flungOf, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
@@ -295,7 +296,7 @@ const writePitLanding = async (
 
 /**
  * Lands a floor attack its attacker left without the final save, from its
- * last checkpoint, fought on to its natural end, as
+ * last checkpoint, as far as its battle had got, as
  * `landInfernoTribeFromCheckpoint` does for a tribe. The caller holds the
  * final lock.
  */
@@ -315,8 +316,9 @@ export const landPitFromCheckpoint = async (
   const fightable = descentFightableLog(checkpoint.flinglog, session.flingerCapacity, session.session.attackerAcademy);
   let battle: AbandonedOutcome | null = null;
   if (replay && session.session.entryHoused) {
-    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = await replayAbandonedInWorker(input);
   }
+  await noteLandedBattle(checkpoint, battle);
   return writePitLanding(user, session, served, battle, battle?.flung ?? flungOf(fightable.events), now);
 };
