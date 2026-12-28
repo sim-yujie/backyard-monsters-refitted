@@ -42,4 +42,14 @@ describe("the load's seen (patch 11.1)", () => {
   test("the rest of the answer is as it was", () => {
     expect(load(chain(1, 1))).toEqual({ step: 1, played: null, footprints: false, nextAt: START + 60 + 23 * 3600, rift: false, seen: true });
   });
+
+  test("closing: no storm, no watcher and no footprints for a player stopped at step 1 or 2; an open rift stays", () => {
+    for (const step of [1, 2]) {
+      const chain = { runStart: START, step, lastAt: START, riftOpenAt: null, prizeAt: null, seenStep: null };
+      const told = frostChainLoadState({ window: WINDOW, chain, played: null, raidStep: null, notDue: "closing" });
+      expect(told).toMatchObject({ played: null, footprints: false, seen: true, rift: false });
+    }
+    const done = { runStart: START, step: 5, lastAt: START, riftOpenAt: START, prizeAt: null };
+    expect(frostChainLoadState({ window: WINDOW, chain: done, played: null, raidStep: null, notDue: "done" }).rift).toBe(true);
+  });
 });

@@ -71,7 +71,8 @@ export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = fa
     riftOpen: true,
     now,
     startsAt: start,
-    endsAt: start + 14 * DAY,
+    // Four days left: the closing notice shows (owner, 28 Dec 2026).
+    endsAt: start + 10 * DAY + 7200,
     rings: ["Outer leaves", "Outer junctions", "Inner leaves", "Inner junctions", "Ice Throne"].map((name, ring) => ({
       ring,
       name,
