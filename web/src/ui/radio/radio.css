@@ -4,8 +4,9 @@
  * with the big switch on top. Two columns where there is room, one on a phone.
  */
 
-.radio-window {
-  width: min(760px, 100%);
+.popup-backdrop .radio-window--wide.panel.kit {
+  width: min(780px, 100%);
+  max-width: min(780px, 100%);
 }
 
 .radio-window .panel__body {
@@ -26,10 +27,21 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-.radio-small {
+/* Said quietly: names, counts and what a choice means. */
+.radio-window :is(.radio-small, .radio-main__about, .radio-main__status, .radio-main__problem, .radio-paused__why, .radio-quiet__field) {
+  font-family: var(--font-body);
   font-size: var(--text-sm);
+  font-weight: 600;
   line-height: 1.4;
-  color: var(--colour-text-strong);
+  text-shadow: none;
+}
+
+.radio-window :is(.radio-small, .radio-main__about, .radio-quiet__field) {
+  color: #d5dbe1;
+}
+
+.radio-window .radio-paused__why {
+  color: #ffffff;
 }
 
 /* ── Before connecting ── */
@@ -48,7 +60,7 @@
 .radio-offer__picture {
   width: 120px;
   height: 130px;
-  background: url("/assets/buildings/radiotower/top.1.png") center / contain no-repeat;
+  object-fit: contain;
 }
 
 .radio-offer__words {
@@ -67,8 +79,12 @@
   text-wrap: balance;
 }
 
-.radio-offer__small {
-  font-size: var(--text-sm);
+.radio-offer__words p {
+  text-wrap: balance;
+}
+
+.radio-offer__what {
+  font-size: var(--text-md);
   line-height: 1.4;
   color: var(--colour-text-strong);
 }
@@ -84,24 +100,29 @@
 .radio-set {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+}
+
+.radio-main,
+.radio-paused,
+.radio-daily,
+.radio-quiet {
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
 }
 
 .radio-main {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.radio-main__row {
-  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-4);
 }
 
 .radio-main__words {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -114,64 +135,80 @@
   text-shadow: var(--kit-stroke-text);
 }
 
-.radio-main__to {
-  overflow-wrap: anywhere;
-  font-size: var(--text-sm);
-  color: var(--colour-text-strong);
-}
-
-.radio-main__problem {
-  font-weight: 700;
-  color: #ffb1a8;
-}
-
-.radio-main__test {
+/* A long Discord name is cut short; the count beside it never is. */
+.radio-main__about {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.radio-main__to {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-main__count {
+  flex: none;
 }
 
 .radio-main__status {
-  flex: 1 1 200px;
-  font-size: var(--text-sm);
-  color: var(--colour-text-strong);
+  color: #ffd98a;
 }
 
-.radio-main__send,
+.radio-main__problem {
+  color: #ffb1a8;
+}
+
+.radio-test,
 .radio-paused__join {
   min-height: 44px;
 }
 
 .radio-paused {
   display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-image-source: var(--kit-plate);
+  box-shadow: inset 0 0 0 3px rgb(240 140 40 / 70%);
+}
+
+.radio-paused__words {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-left: 4px solid #f0a53a;
-  border-radius: var(--radius-md);
-  background: rgb(48 26 4 / 78%);
-  color: #ffe9c9;
-  font-size: var(--text-sm);
-  line-height: 1.45;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .radio-paused__title {
+  font-family: var(--font-display);
   font-size: var(--text-md);
+  font-weight: 400;
+  color: #ffc066;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.radio-paused__buttons {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
 .radio-paused__join {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   text-decoration: none;
 }
 
 .radio-set__choices {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: var(--space-3) var(--space-4);
   align-items: start;
 }
 
@@ -191,8 +228,26 @@
 .radio-set__side {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5, 20px);
+  gap: var(--space-2);
   min-width: 0;
+}
+
+.radio-daily,
+.radio-quiet {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.radio-set__side > .radio-test {
+  align-self: stretch;
+}
+
+:root[data-skin] .radio-window .radio-kinds {
+  gap: 4px;
+}
+
+:root[data-skin] .radio-window .radio-kinds .radio-kind {
+  min-height: 50px;
+  padding-block: 2px;
 }
 
 .radio-kind__label {
@@ -248,26 +303,57 @@
 }
 
 .radio-quiet__time {
+  position: relative;
   width: 100%;
   min-width: 0;
   min-height: 44px;
+  padding-inline: var(--space-2);
   font-size: 16px;
+  text-align: center;
   color-scheme: dark;
 }
 
+/* The whole field opens the picker; its clock would cut "11:00 PM" short. */
+.radio-quiet__time::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A phone held upright: one under the other. */
 @media (max-width: 620px) {
+  .radio-main__about {
+    flex-direction: column;
+    gap: 0;
+  }
+
   .radio-set__choices {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .radio-paused {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
 }
 
+/* A phone on its side: the picture beside the words, Connect in sight. */
 @media (max-height: 500px) {
   .radio-offer {
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-4);
     padding: 0;
+    text-align: left;
   }
 
   .radio-offer__picture {
-    display: none;
+    grid-row: span 2;
+    width: 84px;
+    height: 100px;
   }
 }

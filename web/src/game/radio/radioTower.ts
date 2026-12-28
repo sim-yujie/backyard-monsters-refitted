@@ -1,3 +1,5 @@
+import type { YardBuilding } from "@/game/yard/yardModel";
+
 /**
  * Whether the Radio Tower is on (the Events answer's `radioTower`, read when
  * the yard opens): the build menu offers it only then
@@ -10,6 +12,10 @@ export const radioTowerOn = (): boolean => on;
 export const setRadioTowerOn = (value: boolean): void => {
   on = value;
 };
+
+/** Whether a tap opens the tower's window: built, whole and on no job. */
+export const opensRadio = ({ type, level, hp, maxHp, countdown }: Pick<YardBuilding, "type" | "level" | "hp" | "maxHp" | "countdown">): boolean =>
+  type === RADIO_TOWER_TYPE && level > 0 && !countdown && (hp === null || maxHp === null || hp >= maxHp);
 
 /** Set when "Connect Discord" was pressed in the tower's window, so coming back opens that window again. */
 const KEY = "bymr.radioConnect";

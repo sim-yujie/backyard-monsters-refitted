@@ -4,7 +4,8 @@ import { radioApi, RADIO_KIND_IDS, type RadioApi, type RadioChange, type RadioKi
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
 import { discordPaid, setDiscordLink } from "@/game/discord/discordLink";
-import { keepRadioConnect } from "@/game/radio/radioTower";
+import { keepRadioConnect, RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
@@ -23,20 +24,21 @@ export const RADIO_TEXT = {
   title: "Radio Tower",
   loading: "Tuning in…",
   offer: "Get alerts on Discord while you are away from the game.",
-  offerWhat: "Attacks, new messages and finished buildings. You choose which.",
-  offerHow: "Connecting also joins our Discord server, which our bot needs to write to you. It sends you a test message first.",
+  offerWhat: "Attacks, new messages, finished buildings and more. You choose.",
+  offerHow: "You join our Discord server and get a test message. The game sees your Discord name, never your email or messages.",
   connect: "Connect Discord",
   opening: "Opening Discord…",
   connecting: "Connecting…",
   switchedOff: "The Radio Tower is switched off right now. Your choices are kept.",
   alerts: "Discord alerts",
-  to: (name: string): string => `Sent to ${name}`,
+  to: (name: string): string => `To ${name}`,
   offNow: "Off. Nothing is sent.",
-  today: (sent: number, daily: number): string => `${Math.min(sent, daily)} of ${daily} sent today`,
+  today: (sent: number, daily: number): string => `${Math.min(sent, daily)} of ${daily} today`,
   sending: "Sending a test message…",
   arrived: "Test message sent. Look in your Discord messages.",
   lost: "The test message did not arrive. Try again.",
   test: "Send a test message",
+  paused: "Paused",
   pausedTitle: "Alerts are paused",
   blocked: "Discord does not let our bot write to you. In Discord, open our server's Privacy Settings and allow direct messages. If you blocked the bot, unblock it. Then send a test message.",
   left: "You left our Discord server, so our bot cannot write to you. Join again, then send a test message.",
@@ -48,7 +50,7 @@ export const RADIO_TEXT = {
   quietHint: "Everything waits until they end, attacks too.",
   from: "From",
   until: "Until",
-  zone: (tz: string): string => `Your time (${tz.replace(/_/g, " ")})`,
+  zone: (tz: string): string => `${(tz.split("/").at(-1) ?? tz).replace(/_/g, " ")} time.`,
   failed: "Could not save that. Try again.",
   loadFailed: "Could not reach the tower. Try again.",
   again: "Try again",
@@ -57,7 +59,7 @@ export const RADIO_TEXT = {
 } as const;
 
 export const RADIO_KIND_TEXT: Readonly<Record<RadioKind, { readonly label: string; readonly icon: GameIconName }>> = {
-  attacks: { label: "Attacks and lost outposts", icon: "swords" },
+  attacks: { label: "Attacks and outposts", icon: "swords" },
   mail: { label: "Private messages", icon: "mail" },
   buildings: { label: "Buildings finished", icon: "levelup" },
   friends: { label: "Friends and gifts", icon: "friends" },
@@ -276,10 +278,12 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
 
   const offer = (): HTMLElement => {
     const box = el("div", "radio-offer");
-    const picture = el("div", "radio-offer__picture");
-    picture.setAttribute("aria-hidden", "true");
+    // The tower as the yard draws it in the player's look.
+    const picture = el("img", "radio-offer__picture");
+    picture.alt = "";
+    picture.src = resolveArt(RADIO_TOWER_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
     const text = el("div", "radio-offer__words");
-    text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__small", RADIO_TEXT.offerWhat), say("radio-offer__small", RADIO_TEXT.offerHow), say("radio-offer__small", DISCORD_TEXT.sees));
+    text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__what", RADIO_TEXT.offerWhat), say("radio-small", RADIO_TEXT.offerHow));
     box.append(picture, text, button(RADIO_TEXT.connect, "btn--primary radio-offer__connect", () => void connect()));
     return box;
   };
@@ -291,38 +295,58 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     return box;
   };
 
-  /** The big switch, where alerts go, and what became of the last message. */
-  const mainRow = (now: RadioView): HTMLElement => {
-    const box = el("section", `radio-main${now.on ? "" : " radio-main--off"}`);
-    const row = el("div", "radio-main__row");
-    const text = el("div", "radio-main__words");
-    text.append(el("span", "radio-main__label", RADIO_TEXT.alerts));
-    text.append(el("span", "radio-main__to", now.on ? `${RADIO_TEXT.to(now.discord ?? "")} · ${RADIO_TEXT.today(now.sentToday, now.daily)}` : RADIO_TEXT.offNow));
-    row.append(text, switchButton(RADIO_TEXT.alerts, now.on, () => save({ ...now, on: !now.on, ...(!now.on && now.test !== "arrived" && { test: "sending" as const }) }, { on: !now.on })));
-    box.append(row);
-    if (problem) box.append(say("radio-main__problem", problem));
-    if (!now.on) return box;
+  const testButton = (className: string): HTMLButtonElement => button(RADIO_TEXT.test, `${className} radio-test`, () => void sendTest());
 
-    if (now.paused) {
-      const paused = el("div", "radio-paused");
-      paused.setAttribute("role", "alert");
-      paused.append(el("strong", "radio-paused__title", RADIO_TEXT.pausedTitle), say("radio-paused__why", RADIO_TEXT[now.paused]));
-      if (now.paused === "left") {
-        const join = el("a", "btn btn--ghost radio-paused__join", RADIO_TEXT.join);
-        join.href = DISCORD_URL;
-        join.target = "_blank";
-        join.rel = "noopener noreferrer";
-        paused.append(join);
-      }
-      box.append(paused);
+  /** The big switch, where alerts go, and what became of the test message. */
+  const mainRow = (now: RadioView): HTMLElement => {
+    const box = el("section", `radio-main${now.on && !now.paused ? "" : " radio-main--off"}`);
+    const line = !now.on
+      ? RADIO_TEXT.offNow
+      : now.paused
+        ? RADIO_TEXT.paused
+        : RADIO_TEXT.today(now.sentToday, now.daily);
+    const text = el("div", "radio-main__words");
+    const about = el("div", "radio-main__about");
+    if (now.on) {
+      const to = el("span", "radio-main__to", RADIO_TEXT.to(now.discord ?? ""));
+      to.title = now.discord ?? "";
+      about.append(to);
     }
-    const foot = el("div", "radio-main__test");
-    const status = now.test === "sending" ? RADIO_TEXT.sending : now.test === "lost" && !now.paused ? RADIO_TEXT.lost : arrived ? RADIO_TEXT.arrived : "";
-    const said = el("span", "radio-main__status", status);
-    said.setAttribute("role", "status");
-    foot.append(said);
-    if (now.test !== "sending") foot.append(button(RADIO_TEXT.test, `${now.paused || now.test === "lost" ? "btn--primary" : "btn--ghost"} radio-main__send`, () => void sendTest()));
-    box.append(foot);
+    about.append(el("span", "radio-main__count", line));
+    text.append(el("span", "radio-main__label", RADIO_TEXT.alerts), about);
+    const status = now.test === "sending" ? RADIO_TEXT.sending : now.on && now.test === "lost" && !now.paused ? RADIO_TEXT.lost : now.on && arrived ? RADIO_TEXT.arrived : "";
+    if (status) {
+      const said = el("span", "radio-main__status", status);
+      said.setAttribute("role", "status");
+      text.append(said);
+    }
+    if (problem) {
+      const said = el("span", "radio-main__problem", problem);
+      said.setAttribute("role", "alert");
+      text.append(said);
+    }
+    box.append(text, switchButton(RADIO_TEXT.alerts, now.on, () => save({ ...now, on: !now.on, ...(!now.on && now.test !== "arrived" && { test: "sending" as const }) }, { on: !now.on })));
+    return box;
+  };
+
+  /** Discord cannot reach the player: why, what to do, and the button that starts it again. */
+  const pausedPlate = (why: "blocked" | "left", sending: boolean): HTMLElement => {
+    const box = el("section", "radio-paused");
+    box.setAttribute("role", "alert");
+    const text = el("div", "radio-paused__words");
+    text.append(el("strong", "radio-paused__title", RADIO_TEXT.pausedTitle), say("radio-paused__why", RADIO_TEXT[why]));
+    const buttons = el("div", "radio-paused__buttons");
+    if (why === "left") {
+      const join = el("a", "btn btn--ghost radio-paused__join", RADIO_TEXT.join);
+      join.href = DISCORD_URL;
+      join.target = "_blank";
+      join.rel = "noopener noreferrer";
+      buttons.append(join);
+    }
+    const send = testButton("btn--primary");
+    send.disabled = sending;
+    buttons.append(send);
+    box.append(text, buttons);
     return box;
   };
 
@@ -386,19 +410,22 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
       field.append(input);
       times.append(field);
     }
-    box.append(times, say("radio-small", RADIO_TEXT.quietHint), say("radio-small", RADIO_TEXT.zone(tz)));
+    box.append(times, say("radio-small", `${RADIO_TEXT.zone(tz)} ${RADIO_TEXT.quietHint}`));
     return box;
   };
 
   const settings = (now: RadioView): HTMLElement => {
     const box = el("div", "radio-set");
-    const choices = el("div", `radio-set__choices${now.on ? "" : " radio-set__choices--off"}`);
+    const choices = el("div", `radio-set__choices${now.on && !now.paused ? "" : " radio-set__choices--off"}`);
     const which = el("section", "radio-which");
     which.append(el("h3", "radio-heading", RADIO_TEXT.which), kindsList(now));
     const side = el("div", "radio-set__side");
     side.append(dailyBox(now), quietBox(now));
+    if (now.on && !now.paused && now.test !== "sending") side.append(testButton(now.test === "lost" ? "btn--primary" : "btn--ghost"));
     choices.append(which, side);
-    box.append(mainRow(now), choices);
+    box.append(mainRow(now));
+    if (now.on && now.paused) box.append(pausedPlate(now.paused, now.test === "sending"));
+    box.append(choices);
     return box;
   };
 
@@ -423,6 +450,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
             : view.discord === null
               ? offer()
               : settings(view);
+    popup.element.classList.toggle("radio-window--wide", body.classList.contains("radio-set"));
     popup.setContent(body);
     const scroller = popup.element.querySelector(".panel__body");
     if (scroller) scroller.scrollTop = scroll;

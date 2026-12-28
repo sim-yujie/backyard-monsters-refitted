@@ -91,6 +91,10 @@ export class FakeDiscordLink {
     const url = new URL(request.url);
     if (url.pathname === "/oauth2/authorize") return this.page(url);
     if (url.pathname === "/approve") return this.approved(url);
+    // For a local test game: what arrived, and an account that shuts the bot out (`?id=`) or lets it back in.
+    if (url.pathname === "/inbox") return Response.json(this.inbox.map(({ to, content }) => ({ to, content })));
+    if (url.pathname === "/block") return Response.json({ blocked: Boolean(this.blocked.add(url.searchParams.get("id") ?? "")) });
+    if (url.pathname === "/unblock") return Response.json({ unblocked: this.blocked.delete(url.searchParams.get("id") ?? "") });
     const path = url.pathname.replace("/api/v10", "");
     this.calls.push(`${request.method} ${path}`);
     if (this.down !== null) return new Response("trouble", { status: this.down });
