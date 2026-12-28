@@ -333,9 +333,10 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
       await attack();
       await checkpointed();
-      await wait(480 + LANDING_HOLD_SECONDS - 1);
+      // Not to the second: the real clock runs on while the test does.
+      await wait(480 + LANDING_HOLD_SECONDS - 20);
       expect(await open(OWNER)).toEqual([]);
-      await wait(2);
+      await wait(21);
       expect((await open(OWNER)).map((job) => job.kind)).toEqual(["upgrade"]);
     });
 
