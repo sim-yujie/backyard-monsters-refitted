@@ -151,6 +151,8 @@ const lockSave = (tx: EntityManager, basesaveid: number) =>
 
 /** Catches a locked main yard up (production, finished jobs) before resources move. */
 const catchUp = async (tx: EntityManager, save: Save, now: number) => {
+  // It leaves the yard's `savetime`, which nothing here sets again: `now` is from before the wait for the lock, and
+  // the write waited for can be of a later second.
   const completed = await catchUpLockedRow(tx, save, now);
   await recordAchievements(tx, save, now, builtEvents(completed));
 };
@@ -226,7 +228,6 @@ const giveBack = (em: EntityManager, userid: number, now: number, mode: "stale" 
         resources[row.give_key] = heldOf(resources, row.give_key) + Math.max(0, Math.floor(Number(row.amount)));
       }
       save.resources = resources;
-      save.savetime = now;
       await tx.flush();
       await tx.execute(
         `UPDATE bym.alliance_trade_request SET status = ?, closed_at = ?
@@ -499,7 +500,6 @@ export const postRequest = async (em: EntityManager, userid: number, give: strin
       if (amount > fits) throw refused("overRoom", `Your storage takes a request of up to ${amountText(fits)}.`);
 
       save.resources = { ...(save.resources ?? {}), [give]: held - amount };
-      save.savetime = now;
       await tx.flush();
 
       try {
@@ -634,8 +634,6 @@ export const acceptRequest = async (em: EntityManager, userid: number, requestId
       mine.resources = { ...(mine.resources ?? {}), [want]: held - amount };
       const intoMine = creditResources(mine, one(give, arrive));
       const intoTheirs = creditResources(theirs, one(want, arrive));
-      mine.savetime = now;
-      theirs.savetime = now;
       await tx.flush();
 
       try {

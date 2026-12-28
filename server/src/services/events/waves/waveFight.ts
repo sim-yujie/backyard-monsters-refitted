@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { tellFinished } from "../../notifications/notifications.js";
 import type { EntityManager } from "@mikro-orm/core";
 
 import type { User } from "../../../database/models/user.model.js";
@@ -30,7 +31,6 @@ import {
   lockForFight,
   lockMain,
   newSeed,
-  notifyJobs,
   raidView,
   unlockYard,
   type RaidStart,
@@ -188,7 +188,6 @@ const freezeWave = async (
   wave: number,
   now: number
 ): Promise<WaveFrozen> => {
-  let completed: Awaited<ReturnType<typeof catchUpLockedRow>> = [];
   const frozen = await countAfterCommit(() =>
     em.transactional(async (tx) => {
       const locked = await lockMain(tx, user);
@@ -196,7 +195,7 @@ const freezeWave = async (
       if (raidFighting(locked, now)) throw raidRefusedErr("raidOpen");
       if (live.event.requires?.tutorial && !eventPlayerOf(locked).tutorialDone) throw waveRefusedErr("notReady");
 
-      completed = await catchUpLockedRow(tx, locked, now);
+      const completed = await catchUpLockedRow(tx, locked, now);
       const yard: FrozenYard = structuredClone({
         buildingdata: locked.buildingdata ?? {},
         buildinghealthdata: locked.buildinghealthdata ?? {},
@@ -229,6 +228,7 @@ const freezeWave = async (
       const schedule = readSchedule(locked.aiattacks);
       locked.aiattacks = scheduleColumn(withFightLock(schedule, { id: raidId, until: now + START_LOCK_SECONDS }));
       await tx.flush();
+      await tellFinished(tx, user.userid, null, completed);
       return {
         raidId,
         seed: newSeed(),
@@ -242,7 +242,6 @@ const freezeWave = async (
       };
     })
   );
-  await notifyJobs(em, user.userid, completed);
   return frozen;
 };
 

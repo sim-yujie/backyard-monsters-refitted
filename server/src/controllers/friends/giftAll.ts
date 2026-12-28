@@ -178,6 +178,8 @@ export const giftAllAnswer = async (
 
       // The sender's main yard: locked, refused while fought over, caught up before reading what it holds.
       const save = checkYard(await lockSave(tx, mine.basesaveid), from, now);
+      // It leaves the yard's `savetime`, which nothing here sets again: `now` is from before the wait for the lock, and
+      // the write waited for can be of a later second.
       const completed = await catchUpLockedRow(tx, save, now);
       await recordAchievements(tx, save, now, builtEvents(completed));
 
@@ -214,7 +216,6 @@ export const giftAllAnswer = async (
       }
       if (gifts.length > 0) {
         save.resources = { ...(save.resources ?? {}), ...spent };
-        save.savetime = now;
         await recordAchievements(tx, save, now, { gifts: gifts.length });
       }
       await tx.flush();

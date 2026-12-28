@@ -1,5 +1,4 @@
 import z from "zod";
-import { LockMode, type EntityManager } from "@mikro-orm/core";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -13,8 +12,12 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { inviteClosedErr, mailboxErr, permissionErr } from "../../../errors/errors.js";
 import { invitedMovePrice, type MovePayment } from "../../../game-rules/maproom/movePrice.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
+import { lockToSettle, yardIdOf } from "../../../services/base/lockYards.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { RELOCATE_COOLDOWN, chargeMove, costsMoreThanShown } from "../../../services/maproom/v2/relocateRules.js";
+import { settleLockedOutpost } from "../../yard/yardAction.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
 import { writeOutpostNotice } from "../../../services/maproom/v2/outpostNotices.js";
 import { invalidateSight } from "../../../services/maproom/sight/sightService.js";
 import {
@@ -46,9 +49,6 @@ const AnswerInviteSchema = z.object({
   price: z.coerce.number().nonnegative().optional(),
 });
 
-const lockSave = (em: EntityManager, basesaveid: number) =>
-  em.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
-
 /** The thread's invitation, which must be addressed to the caller. */
 const invitationTo = async (userid: number, threadid: number) => {
   const invite = await findThreadInvite(postgres.em, threadid);
@@ -64,8 +64,8 @@ const invitationTo = async (userid: number, threadid: number) => {
  * stay theirs, and their old home cell is left to the wild monsters.
  *
  * Everything is checked again here, in one transaction, under locks on both
- * players' main yards (in `basesaveid` order, so two players answering each
- * other's invitations at once cannot deadlock) and then the outpost:
+ * players' main yards and the outpost (`lockYards.ts`, so two players answering
+ * each other's invitations at once cannot deadlock):
  *
  * - The invitation still waits (`inviteState`): not answered, withdrawn,
  *   lapsed or void, the outpost still its inviter's. Otherwise 409
@@ -79,7 +79,9 @@ const invitationTo = async (userid: number, threadid: number) => {
  *   `{ error: 1, message, reason, retryat?, price? }`, with nothing written or
  *   charged: the invitation stays open. Alliances no longer matter.
  *
- * On success the invitation is accepted, the caller's cooldown starts, and the
+ * On success the outpost is first brought up to now for its inviter
+ * (`settleLockedOutpost`), so an upgrade that finished there unseen still pays
+ * them; then the invitation is accepted, the caller's cooldown starts, and the
  * inviter is told by the game (`inviteaccepted`). Answers `{ error: 0, coords }`.
  */
 export const migrateToFriend: KoaController = async (ctx) => {
@@ -94,17 +96,14 @@ export const migrateToFriend: KoaController = async (ctx) => {
   const invitedId = user.save?.basesaveid;
   if (!invitedId) throw mailboxErr();
 
-  const outcome = await postgres.em.transactional(async (em) => {
-    const now = getCurrentDateTime();
-
+  const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
     const inviterMainId = (await em.findOne(Save, { saveuserid: invite.userid, type: BaseType.MAIN }))?.basesaveid;
     if (!inviterMainId) return { closed: true as const };
 
-    const [first, second] = [invitedId, inviterMainId].sort((a, b) => a - b);
-    const firstSave = await lockSave(em, first!);
-    const secondSave = await lockSave(em, second!);
-    const invitedMain = firstSave?.basesaveid === invitedId ? firstSave : secondSave;
-    const inviterMain = firstSave?.basesaveid === inviterMainId ? firstSave : secondSave;
+    const outpostId = invite.baseid ? await yardIdOf(em, { baseid: invite.baseid, type: BaseType.OUTPOST }) : null;
+    const { locked, now } = await lockToSettle(em, [invitedId, inviterMainId, outpostId]);
+    const invitedMain = locked.get(invitedId);
+    const inviterMain = locked.get(inviterMainId);
     if (!invitedMain || !inviterMain) return { closed: true as const };
 
     // Read again under the locks: a second copy of this request waits above, then finds it answered.
@@ -113,7 +112,7 @@ export const migrateToFriend: KoaController = async (ctx) => {
 
     const candidates = await em.find(WorldMapCell, { baseid: current.baseid }, { populate: ["save"] });
     const cell = candidates.find((one) => one.world.uuid === current.worldid) ?? candidates[0] ?? null;
-    const outpost = cell?.save ? await lockSave(em, cell.save.basesaveid) : null;
+    const outpost = cell?.save ? (locked.get(cell.save.basesaveid) ?? null) : null;
 
     if (inviteState(current, outpost, now) !== InviteState.REQUESTED || !cell || !outpost)
       return { closed: true as const };
@@ -163,6 +162,9 @@ export const migrateToFriend: KoaController = async (ctx) => {
     invitedMain.credits = charge.credits;
     invitedMain.resources = charge.resources;
 
+    // The outpost is about to go: what finished there since it was last saved is the inviter's.
+    const finished = await settleLockedOutpost(em, inviterMain, outpost, now);
+
     // The home cell takes the outpost's place; its old spot is left to the wild monsters.
     homeCell!.x = cell.x;
     homeCell!.y = cell.y;
@@ -190,8 +192,10 @@ export const migrateToFriend: KoaController = async (ctx) => {
       now,
     });
 
+    await tellFinished(em, current.userid, String(outpost.baseid), finished);
+
     return { coords: [cell.x, cell.y] };
-  });
+  }));
 
   if ("closed" in outcome) throw inviteClosedErr();
 

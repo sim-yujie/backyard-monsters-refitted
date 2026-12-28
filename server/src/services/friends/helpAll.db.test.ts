@@ -1,8 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
+import { behindWrite } from "../../testing/behindWrite.js";
 import type { User } from "../../database/models/user.model.js";
+import { setClockSwitches } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
 /**
@@ -145,7 +147,13 @@ describe.skipIf(!dbName)("Help all as one request on a real database", () => {
     }
   });
 
-  beforeEach(reset);
+  // The helper is told the seconds saved only with YARD_CLOCK_VISITS off, whatever this run has on.
+  let restore = () => {};
+  beforeEach(async () => {
+    restore = setClockSwitches();
+    await reset();
+  });
+  afterEach(() => restore());
 
   afterAll(async () => {
     if (!orm) return;
@@ -155,6 +163,17 @@ describe.skipIf(!dbName)("Help all as one request on a real database", () => {
     await sql(`DELETE FROM bym.save WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym."user" WHERE userid IN (${LIST})`);
     await orm.close(true);
+  });
+
+  // Its second is read before it waits for the yard's lock; the write it waited for began a job 5 seconds later.
+  test("a help behind another write never takes either yard back in time (review 3, no. 2)", async () => {
+    const building = JSON.stringify({ "0": HALL, "1": upgrading(1, 10_000), "2": upgrading(2, 10_000) });
+    const calls = [() => help(H1, 1, "speedup"), () => helpAll(H1, speedups(2))];
+    for (const [i, act] of calls.entries()) {
+      const query = `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE userid IN (?, ?) AND type = 'main'`;
+      expect(await behindWrite(orm, query, [T0 + 5 + i, building, OWNER, H1], act)).toMatchObject({ error: 0 });
+      for (const userid of [OWNER, H1]) expect(Number((await yardOf(userid)).savetime)).toBe(T0 + 5 + i);
+    }
   });
 
   test("three speed-ups in one request: each 5% off, hl kept, a row, a reward and a bell line each, in order", async () => {

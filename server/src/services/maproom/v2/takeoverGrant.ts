@@ -58,7 +58,29 @@ export interface TakeoverGrant {
   baseid: string;
   /** Server seconds when the chance ends. */
   expiresAt: number;
+  /** The lowest price the attacker has been shown for it ({@link atMostOffered}). */
+  offered?: OfferedPrice;
 }
+
+/** A takeover's two prices, either of which pays for it. */
+export interface OfferedPrice {
+  resources: number;
+  shiny: number;
+}
+
+/**
+ * The price, but never above what the attacker was offered: a job that ends
+ * while they decide makes the outpost worth more, and an open page still
+ * shows the old price. Lower is charged as it is.
+ */
+export const atMostOffered = <Price extends OfferedPrice>(price: Price, grant: TakeoverGrant | null): Price =>
+  grant?.offered
+    ? {
+        ...price,
+        resources: Math.min(price.resources, grant.offered.resources),
+        shiny: Math.min(price.shiny, grant.offered.shiny),
+      }
+    : price;
 
 /**
  * Whether the attack that just ended earns its attacker a takeover grant:

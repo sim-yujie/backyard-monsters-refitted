@@ -1,15 +1,19 @@
-import { LockMode } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/core";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
 import { Save } from "../../../database/models/save.model.js";
+import { World } from "../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
-import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { randomMoveRefusedErr } from "../../../errors/errors.js";
 import { yardUnderAttack, yardsUnderAttack } from "../../../services/base/yardUnderAttack.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
+import { outpostJobs } from "../../../services/yard/finishedOnOutposts.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { lockManyYards } from "../../../services/base/lockYards.js";
 import { isPlayerAttacking } from "../../../services/base/playerAttacking.js";
 import { voidInvitesFrom } from "../../../services/mail/inviteRules.js";
 import { findFreeCell } from "../../../services/maproom/v2/findFreeCell.js";
@@ -20,7 +24,17 @@ import {
   randomMoveAvailableAt,
   randomMoveRefusal,
 } from "../../../services/maproom/v2/randomMoveRules.js";
-import { catchUpLockedYard } from "../../yard/yardAction.js";
+import { catchUpLockedYard, settleOutposts } from "../../yard/yardAction.js";
+
+/** How often a move is started over because something changed before it had its locks. */
+const TRIES = 5;
+
+/** A free land cell in the yard's world, or null when there is no world or none was found. */
+const freeCellNear = async (save: Save) => {
+  const world = save.worldid ? await postgres.em.findOne(World, { uuid: save.worldid }) : null;
+  if (!world) return null;
+  return findFreeCell(world, postgres.em).catch(() => null);
+};
 
 /**
  * "Move to a random spot" (`POST /worldmapv2/randommove`, issue #366): the
@@ -42,9 +56,10 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * Refused while an attack runs on the main yard or an outpost, whose save
  * would land on a yard that moved or no longer exists, and while the caller
  * is in an attack of their own. Every write lands in one transaction under
- * locks on the main yard row and then each outpost's, the order every route
- * that touches two of a player's yards takes, so a second copy of the request
- * waits and then meets the cooldown the first one set.
+ * locks on the main yard row and each outpost's (`lockYards.ts`), so a second copy of the request
+ * waits and then meets the cooldown the first one set. What can be looked up
+ * before (the outposts, the free cell) is, so the locks are held for the
+ * writes; what no longer holds once they are given starts it over.
  *
  * Answers `{ coords, outpostsLost, randommoveat }`.
  */
@@ -65,109 +80,124 @@ export const randomMove: KoaController = async (ctx) => {
   // The live map (beta 9): outposts this removes around the ORM, marked once it commits.
   let removed: CellRowLike[] = [];
 
-  const outcome = await postgres.em.transactional(async (em) => {
-    const save = await em.findOne(
-      Save,
-      { basesaveid: userSave.basesaveid },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+  const outpostsNow = async (em: EntityManager) =>
+    new Set(
+      (await em.find(Save, { userid: currentUser.userid, type: BaseType.OUTPOST }, { fields: ["basesaveid"], disableIdentityMap: true }))
+        .map((outpost) => outpost.basesaveid)
     );
 
-    if (!save || save.type !== BaseType.MAIN || save.userid !== currentUser.userid)
-      throw randomMoveRefusedErr("noHomeCell");
+  const attempt = async () => {
+    const held = await outpostsNow(postgres.em);
+    const target = await freeCellNear(userSave);
+    return countAfterCommit(() => postgres.em.transactional(async (em) => {
+      // The main yard and every outpost, in the one order (`lockYards.ts`); read below, under the locks.
+      const now = await lockManyYards(em, [userSave.basesaveid, ...held]);
 
-    const now = getCurrentDateTime();
+      const save = await em.findOne(Save, { basesaveid: userSave.basesaveid }, { refresh: true });
 
-    const homeCell = save.worldid
-      ? await em.findOne(
-          WorldMapCell,
-          {
-            baseid: save.baseid,
-            uid: currentUser.userid,
-            world: save.worldid,
-            map_version: MapRoomVersion.V2,
-            base_type: MapRoomCell.HOMECELL,
-          },
-          { populate: ["world"] }
-        )
-      : null;
+      if (!save || save.type !== BaseType.MAIN || save.userid !== currentUser.userid)
+        throw randomMoveRefusedErr("noHomeCell");
 
-    // Locked after the main yard's, in the same order as `migrateBase.ts`. Only the columns the
-    // attack check and the delete read, as plain rows: a player can own 1,000 outposts.
-    const outposts = await em.find(
-      Save,
-      { userid: currentUser.userid, type: BaseType.OUTPOST },
-      {
-        fields: ["basesaveid", "baseid", "attackid", "attacks"],
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-        disableIdentityMap: true,
-      }
-    );
+      // One taken or lost while waiting: a lock taken now could be out of the order. With the main yard held none can change.
+      const standing = await outpostsNow(em);
+      if (standing.size !== held.size || [...standing].some((id) => !held.has(id))) return null;
 
-    // Their attack sessions in one Redis round trip.
-    const outpostUnderAttack = (await yardsUnderAttack(outposts)).some(Boolean);
+      const homeCell = save.worldid
+        ? await em.findOne(
+            WorldMapCell,
+            {
+              baseid: save.baseid,
+              uid: currentUser.userid,
+              world: save.worldid,
+              map_version: MapRoomVersion.V2,
+              base_type: MapRoomCell.HOMECELL,
+            },
+            { populate: ["world"] }
+          )
+        : null;
 
-    const refusal = randomMoveRefusal({
-      mapVersion: save.mapversion,
-      hasHomeCell: homeCell !== null,
-      randomMoveAt: save.randommoveat,
-      now,
-      underAttack: await yardUnderAttack(save),
-      outpostUnderAttack,
-      attacking,
-    });
+      // Locked above. Only the columns the
+      // attack check and the delete read, as plain rows: a player can own 1,000 outposts.
+      const outposts = await em.find(
+        Save,
+        { userid: currentUser.userid, type: BaseType.OUTPOST },
+        {
+          fields: ["basesaveid", "baseid", "attackid", "attacks"],
+          disableIdentityMap: true,
+        }
+      );
 
-    if (refusal === "coolingDown")
-      throw randomMoveRefusedErr(refusal, {
-        availableAt: randomMoveAvailableAt(save.randommoveat),
-        currenttime: now,
+      // Their attack sessions in one Redis round trip.
+      const outpostUnderAttack = (await yardsUnderAttack(outposts)).some(Boolean);
+
+      const refusal = randomMoveRefusal({
+        mapVersion: save.mapversion,
+        hasHomeCell: homeCell !== null,
+        randomMoveAt: save.randommoveat,
+        now,
+        underAttack: await yardUnderAttack(save),
+        outpostUnderAttack,
+        attacking,
       });
-    if (refusal || !homeCell) throw randomMoveRefusedErr(refusal ?? "noHomeCell");
 
-    let target: { x: number; y: number; terrainHeight: number };
-    try {
-      target = await findFreeCell(homeCell.world, em);
-    } catch {
-      throw randomMoveRefusedErr("noFreeCell");
-    }
+      if (refusal === "coolingDown")
+        throw randomMoveRefusedErr(refusal, {
+          availableAt: randomMoveAvailableAt(save.randommoveat),
+          currenttime: now,
+        });
+      if (refusal || !homeCell) throw randomMoveRefusedErr(refusal ?? "noHomeCell");
 
-    // The outposts go back to the wild monsters (see above).
-    const outpostCells = await em.find(WorldMapCell, {
-      uid: currentUser.userid,
-      world: homeCell.world,
-      map_version: MapRoomVersion.V2,
-      base_type: MapRoomCell.OUTPOST,
-    });
-    const outpostsLost = new Set([
-      ...outposts.map((outpost) => outpost.baseid),
-      ...outpostCells.map((cell) => cell.baseid),
-    ]).size;
+      if (!target) throw randomMoveRefusedErr("noFreeCell");
+      if (await em.findOne(WorldMapCell, { world: homeCell.world, x: target.x, y: target.y }, { fields: ["cellid"] })) return null;
 
-    await voidInvitesFrom(em, currentUser.userid);
-    if (outposts.length > 0)
-      await em.nativeDelete(Save, { basesaveid: { $in: outposts.map((outpost) => outpost.basesaveid) } });
-    if (outpostCells.length > 0)
-      await em.nativeDelete(WorldMapCell, { cellid: { $in: outpostCells.map((cell) => cell.cellid) } });
-    removed = outpostCells;
+      // The outposts go back to the wild monsters (see above).
+      const outpostCells = await em.find(WorldMapCell, {
+        uid: currentUser.userid,
+        world: homeCell.world,
+        map_version: MapRoomVersion.V2,
+        base_type: MapRoomCell.OUTPOST,
+      });
+      const outpostsLost = new Set([
+        ...outposts.map((outpost) => outpost.baseid),
+        ...outpostCells.map((cell) => cell.baseid),
+      ]).size;
 
-    homeCell.x = target.x;
-    homeCell.y = target.y;
-    homeCell.terrainHeight = target.terrainHeight;
+      // What finished on them since they were last saved is still the player's.
+      const finished = await settleOutposts(em, save, outposts.map((outpost) => outpost.basesaveid), now, { leaving: true });
 
-    save.homebase = [target.x.toString(), target.y.toString()];
-    save.outposts = [];
-    // Only the autobank's clock is kept: the per-outpost entries go with them.
-    if (save.buildingresources) {
-      for (const key of Object.keys(save.buildingresources)) {
-        if (key.startsWith("b")) delete save.buildingresources[key];
+      await voidInvitesFrom(em, currentUser.userid);
+      if (outposts.length > 0)
+        await em.nativeDelete(Save, { basesaveid: { $in: outposts.map((outpost) => outpost.basesaveid) } });
+      if (outpostCells.length > 0)
+        await em.nativeDelete(WorldMapCell, { cellid: { $in: outpostCells.map((cell) => cell.cellid) } });
+      removed = outpostCells;
+
+      homeCell.x = target.x;
+      homeCell.y = target.y;
+      homeCell.terrainHeight = target.terrainHeight;
+
+      save.homebase = [target.x.toString(), target.y.toString()];
+      save.outposts = [];
+      // Only the autobank's clock is kept: the per-outpost entries go with them.
+      if (save.buildingresources) {
+        for (const key of Object.keys(save.buildingresources)) {
+          if (key.startsWith("b")) delete save.buildingresources[key];
+        }
       }
-    }
-    save.randommoveat = now;
+      save.randommoveat = now;
 
-    em.persist([homeCell, save]);
-    await em.flush();
+      em.persist([homeCell, save]);
+      await em.flush();
+      // In one notice for them all, each job with the place it was on: the outposts are gone.
+      await tellFinished(em, currentUser.userid, null, finished.flatMap(({ baseid, completed }) => outpostJobs(baseid, completed)));
 
-    return { coords: [target.x, target.y], outpostsLost, randommoveat: now };
-  });
+      return { coords: [target.x, target.y], outpostsLost, randommoveat: now };
+    }));
+  };
+
+  let outcome = await attempt();
+  for (let tries = 1; !outcome && tries < TRIES; tries++) outcome = await attempt();
+  if (!outcome) throw new Error(`Random move of ${currentUser.userid}: their outposts or the cell changed ${TRIES} times`);
   markCellRows(removed);
 
   // A new home cell and no outposts: the caller's sight (and their alliance's

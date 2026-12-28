@@ -1,3 +1,4 @@
+import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -70,6 +71,8 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    send: (command: string, args: string[]) => memoryRedis(store).send(command, args),
+    set: async (key: string, value: string) => (store.has(key) ? (store.set(key, value), "OK") : null),
   },
 }));
 

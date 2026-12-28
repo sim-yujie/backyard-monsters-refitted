@@ -20,6 +20,8 @@ import {
 } from "./catchUpLocker.js";
 import { catchUpMonsters, type CatchUpMonstersSave, type MonsterJob } from "./catchUpMonsters.js";
 import { catchUpMushrooms } from "./catchUpMushrooms.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { catchUpOnClock } from "./catchUpOnClock.js";
 import { watchCatchUp } from "./clockWatch.js";
 import { catchUpRepairs, type RepairJob } from "./catchUpRepairs.js";
 import {
@@ -147,6 +149,20 @@ export interface CatchUpSave
   createtime?: number | null;
 }
 
+/** A `savetime` further ahead than this is a broken row, not a write that came first. */
+const AHEAD_SECONDS = 10 * 60;
+
+/**
+ * The second to advance to: never one before the row's own. A caller that
+ * read the time and then waited for the row can hold an older one than the
+ * write it waited for, and going back to it would run the jobs begun since
+ * twice.
+ */
+const notBefore = (save: CatchUpSave, now: number): number => {
+  const saved = Number(save.savetime);
+  return saved > now && saved - now <= AHEAD_SECONDS ? saved : now;
+};
+
 /**
  * Advances the yard to `now` and returns what finished, oldest first.
  *
@@ -158,12 +174,13 @@ export interface CatchUpSave
  * either: its new Twig Snapper must not fill for the time it did not stand.
  *
  * @param save - The yard, mutated in place; `savetime` ends at `now`.
- * @param now - Unix seconds to advance to.
+ * @param asked - Unix seconds to advance to ({@link notBefore}).
  * @param productionFactor - The owner's alliance production bonus as a
  *   factor on the main yard's harvesters (`allianceBonuses.ts`); 1 for none.
  *   A schedule when it changed while they were away (`productionHistory.ts`).
  */
-export const catchUpYard = (save: CatchUpSave, now: number, productionFactor: ProductionFactor = 1): CompletedJob[] => {
+export const catchUpYard = (save: CatchUpSave, asked: number, productionFactor: ProductionFactor = 1): CompletedJob[] => {
+  const now = notBefore(save, asked);
   // First, so every step below sees the used traps the yard really has.
   pruneFiredTraps(save);
   const kind = yardKindOf(save);
@@ -238,12 +255,22 @@ export const catchUpOutpostBuildings = (
   now: number
 ): CompletedJob[] => [...catchUpRepairs(save, from, now), ...catchUpBuildings(save, from, now)];
 
-/** {@link catchUpOutpostBuildings} for every kind of yard, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
+/** {@link catchUpOutpostBuildings} for every kind of yard, or {@link catchUpOnClock} with `YARD_CLOCK_STORE` on, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
 const catchUpTimers = (save: CatchUpSave, from: number, now: number): CompletedJob[] => {
   const compared = watchCatchUp(save, from, now);
-  const completed = catchUpOutpostBuildings(save, from, now);
-  compared?.(completed);
-  return completed;
+  if (!yardClockConfig.store) {
+    const completed = catchUpOutpostBuildings(save, from, now);
+    compared?.(completed);
+    return completed;
+  }
+  // The comparison still wants what the old replay makes of the row, on a copy.
+  if (compared) {
+    const { type, buildingdata, buildinghealthdata } = save;
+    const old = { type, buildingdata, buildinghealthdata, points: "0" };
+    const completed = catchUpOutpostBuildings(old, from, now);
+    compared(completed, old);
+  }
+  return catchUpOnClock(save, from, now);
 };
 
 /**

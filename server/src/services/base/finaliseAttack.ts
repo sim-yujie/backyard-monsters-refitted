@@ -57,6 +57,8 @@ import { landHousingLoss, lostCount, reportWithHousingLoss } from "./combat/hous
 import { getHousingOwner, getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { storedDamage } from "./storedDamage.js";
 import { armyQuestEvents, catchUpArmyRow } from "../yard/armies.js";
+import { asTheAttackFoundIt, giveUpAttack } from "./attackHold.js";
+import { settledFor, yardAfterAttack } from "../yard/landOnClock.js";
 import { watchLanding } from "../yard/clockWatch.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
@@ -178,6 +180,10 @@ export interface Finalised {
   readonly landed?: LandedAttack;
 }
 
+/** The attacker's cells the attack was flung from, by `baseid`: the server's own list where the attack kept one. */
+const flungFrom = (checkpoint: AttackCheckpoint): string[] =>
+  checkpoint.entryHoused ? Object.keys(checkpoint.entryHoused) : checkpoint.sources;
+
 /** How often the sweep looks for expired attacks. */
 export const FINALISE_SWEEP_MS = 60_000;
 
@@ -200,7 +206,7 @@ const sourceCells = async (
   userSave: Save,
   now: number
 ): Promise<{ cells: SourceCell[]; rows: Map<string, Save>; hatched: QuestEvents }> => {
-  const listed = checkpoint.entryHoused ? Object.keys(checkpoint.entryHoused) : checkpoint.sources;
+  const listed = flungFrom(checkpoint);
   const others = listed.filter((baseid) => baseid !== userSave.baseid);
   const found =
     others.length === 0
@@ -358,6 +364,20 @@ export const attackLandingDeferred = async (basesaveid: number): Promise<boolean
   return checkpoint !== null && checkpoint.attackid === held.attackid;
 };
 
+/** Drops an attack that cannot land any more, and lets go of a yard it holds by the clock. */
+const giveUp = async (basesaveid: number, checkpoint: AttackCheckpoint, held: boolean, trigger: string, reason: string): Promise<Finalised> => {
+  if (held) await giveUpAttack(basesaveid, checkpoint.attackid);
+  await discardCheckpoint(basesaveid);
+  logger.warn("Abandoned attack on {basesaveid} was given up: {reason}", {
+    event: "attack-given-up",
+    basesaveid,
+    trigger,
+    attackid: checkpoint.attackid,
+    reason,
+  });
+  return { status: "stale" };
+};
+
 const finaliseLocked = async (basesaveid: number, trigger: string, options: LandOptions): Promise<Finalised> => {
   const checkpoint = await readCheckpoint(basesaveid);
   if (!checkpoint) return { status: "none" };
@@ -378,14 +398,15 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     return { status: "stale" };
   }
 
+  // It held the yard for as long as it may, unlanded, and the owner has used it since: the jobs and buildings the
+  // battle was fought on are not these any more, so nothing of it can land.
+  const asof = settledFor(defender);
+  if (asof !== null && !asTheAttackFoundIt(defender, asof)) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
+
   const attacker = await postgres.em.findOne(User, { userid: checkpoint.attackerid }, { populate: ["save"] });
   const userSave = attacker?.save;
-  if (!attacker || !userSave) {
-    await discardCheckpoint(basesaveid);
-    return { status: "stale" };
-  }
+  if (!attacker || !userSave) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "attackerGone");
 
-  const now = getCurrentDateTime();
   const outpostOwnerSave = await getOutpostOwnerSave(defender, attacker);
   const height = await combatCellHeight(defender);
 
@@ -423,10 +444,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     // plan was held to the drop rule before it ran (patch 11.4).
     serverPlan: checkpoint.fightOn === true,
   });
-  if (!input) {
-    await discardCheckpoint(basesaveid);
-    return { status: "stale" };
-  }
+  if (!input) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "nothingFought");
   let outcome: AbandonedOutcome;
   try {
     outcome = await replayAbandonedInWorker(input);
@@ -466,7 +484,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // the save lands its attack (`beginAttackLanding`, audit 2026-10-29): the
   // loot commits with `attackid = 0` or not at all, so a failure part-way
   // leaves the checkpoint for the next pass to land once.
-  await beginAttackLanding(userSave, defender, outpostOwnerSave);
+  await beginAttackLanding(userSave, defender, outpostOwnerSave, flungFrom(checkpoint));
   if (defender.attackid !== checkpoint.attackid) {
     await rollbackAttackLanding();
     await discardCheckpoint(basesaveid);
@@ -479,6 +497,14 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     });
     return { status: "stale" };
   }
+  if (asof !== null && !asTheAttackFoundIt(defender, asof)) {
+    await rollbackAttackLanding();
+    return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
+  }
+
+  // Read under the locks: the replay takes seconds, and a source yard used meanwhile is already of a later one than
+  // its start. Caught up to that, the seconds between would hatch twice.
+  const now = getCurrentDateTime();
 
   // An outpost's loot, no more than its owner's bank holds now.
   const loot = heldToOwnersBank(defender, outpostOwnerSave, fought, session.attackerlevel);
@@ -548,8 +574,27 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // fought with holds what it left it, as the save's own would (issues #130,
   // #195, `bunkerGarrison.ts`); the caged champion keeps what health it has.
   defender.buildingdata = garrisonsAfterBattle(defender.buildingdata, outcome);
-  // Healed up to now before `savetime` moves there, as `baseSave.ts` does.
-  healChampions(defender, Number(defender.savetime), now);
+  // An attack started with `YARD_CLOCK_ATTACKS` on: a player's yard keeps the time each hit job had left at the
+  // attack's start, and the row stays as of the second it was settled at (`landOnClock.ts`), landed late or not.
+  const landTimers = asof !== null
+    ? () =>
+        yardAfterAttack(
+          {
+            type: defender.type,
+            buildingdata: defender.buildingdata,
+            buildinghealthdata: storedHealthData,
+            savetime: defender.savetime,
+          },
+          {
+            asof,
+            fought: outcome.tick / TICKS_PER_SECOND,
+            health: outcome.buildinghealthdata,
+            now,
+          }
+        )
+    : null;
+  // Healed up to the moment `savetime` moves to, as `baseSave.ts` does.
+  healChampions(defender, Number(defender.savetime), landTimers?.().savetime ?? now);
   defender.champion = championsAfterDefence(defender.champion, outcome.defenderChampions) ?? defender.champion;
   defender.buildinghealthdata = outcome.buildinghealthdata;
   // Whole and cut down, as the attack's own save stores it (#72).
@@ -594,14 +639,26 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
 
   defender.attackid = 0;
   const flingerBefore = defender.flinger;
+  let savetime = now;
   if (defender.buildingdata) {
-    defender.buildingdata = advanceBuildingTimers(defender.buildingdata, storedHealthData, now - defender.savetime);
-    clockCompared?.(defender, now);
+    // What today's code makes of it, which the silent comparison still wants when the clock lands the attack.
+    const { buildingdata, buildinghealthdata } = defender;
+    const advanced = () => advanceBuildingTimers(buildingdata, storedHealthData, now - defender.savetime);
+    if (landTimers) {
+      clockCompared?.(() => ({ buildingdata: advanced(), buildinghealthdata }), now);
+      const landed = landTimers();
+      defender.buildingdata = landed.buildingdata;
+      defender.buildinghealthdata = landed.buildinghealthdata;
+      savetime = landed.savetime;
+    } else {
+      defender.buildingdata = advanced();
+      clockCompared?.(defender, now);
+    }
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(defender);
   }
   defender.id = defender.savetime;
-  defender.savetime = now;
+  defender.savetime = savetime;
   postgres.em.persist(defender);
   await postgres.em.flush();
   // The loot on both sides and `attackid = 0` together.

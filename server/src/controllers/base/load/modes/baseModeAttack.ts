@@ -19,6 +19,7 @@ import { generateBaseId } from "../../../../utils/generateBaseId.js";
 import { createAttackLog } from "../../../../services/base/createAttackLog.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 import { claimAttack, mintAttackId } from "../../../../services/base/claimAttack.js";
+import { claimsOnClock, lastAttacks, settleAndClaim } from "../../../../services/base/settleAndClaim.js";
 import { raidFighting } from "../../../../services/raids/raidLock.js";
 import { baseNotFoundErr, baseUnderAttackErr, baseProtectedErr, userOnlineErr, truceActiveErr, mapRoom3ClosedErr, lastAttackLandingErr } from "../../../../errors/errors.js";
 import { attackLandingDeferred } from "../../../../services/base/finaliseAttack.js";
@@ -61,6 +62,14 @@ export interface AttackDetails {
   friend: number;
   count: number;
   starttime: number;
+  /**
+   * The second the yard was brought up to for this attack, on an attack that
+   * lands by the yard clock (`settleAndClaim.ts`). Absent: it lands the old
+   * way, whatever the switch says by then.
+   */
+  asof?: number;
+  /** Something of it is kept for the server to land (`attackHold.ts`). */
+  fought?: boolean;
   seen: boolean;
 }
 
@@ -258,14 +267,17 @@ export const baseModeAttack = async ({
   // The defender's pool takes in its outposts' income before the attack
   // snapshots it for the loot (issue #179, outposts WP4): an outpost's owner
   // is paid here; a main yard is paid inside the locked catch-up below.
-  if (save.type === BaseType.OUTPOST) await autobankOwner(postgres.em, save.saveuserid);
+  // With `YARD_CLOCK_ATTACKS` on, a player's yard is caught up, paid for and
+  // claimed in one step further down instead (`settleAndClaim.ts`).
+  const claims = await claimsOnClock(save);
+  if (save.type === BaseType.OUTPOST && !claims) await autobankOwner(postgres.em, save.saveuserid);
 
   // Both armies as they are now, before anything below changes either row
   // (docs/design/yard-buildings.md §4.6): the defender's yard and the
   // attacker's own yards are caught up and written, and what each of the
   // attacker's yards houses is kept in the attack session, which caps what
   // the attack save can take from it. A main yard's catch-up autobanks it.
-  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion, keepShields });
+  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion, keepShields, settled: claims !== null });
   save = armies.defender;
 
   // What one fling may carry (patch 10.1): the highest Flinger among the
@@ -277,7 +289,7 @@ export const baseModeAttack = async ({
 
   // Past this point the attack is committed: everything below writes.
   // A player's yard or outpost keeps its list as it is until its claim below.
-  const keptAttacks = save.attacks.length > 3 ? save.attacks.slice(-2) : save.attacks;
+  const keptAttacks = lastAttacks(save.attacks);
   if (save.type === BaseType.TRIBE) save.attacks = keptAttacks;
 
   // Track the details of the attack
@@ -292,7 +304,13 @@ export const baseModeAttack = async ({
   };
 
   const attackid = mintAttackId(readAttackid);
-  if (save.type !== BaseType.TRIBE) {
+  if (claims) {
+    // The attacker's own rows first (a Repeat attack's fee, their armies): written inside the claim, they would be
+    // locked before the defender's, out of order (`lockYards.ts`).
+    await postgres.em.flush();
+    save = await settleAndClaim(claims, { saveuserid: save.saveuserid, attackid: readAttackid }, attackid, attackDetails);
+    attackDetails.starttime = save.attacks.at(-1)!.starttime;
+  } else if (save.type !== BaseType.TRIBE) {
     // Claimed in one conditional write (`claimAttack.ts`): of two attacks
     // started at the same moment, both past every check above, only one
     // finds the row as it read it; the other is refused here, before

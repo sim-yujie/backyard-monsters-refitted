@@ -107,7 +107,7 @@ beforeEach(() => {
 });
 
 describe("transferBatch", () => {
-  test("the main yard fills two outposts in one write, main row locked first", async () => {
+  test("the main yard fills two outposts in one write, locked by save id", async () => {
     const result = await run(
       movesBody([
         { from: MAIN, to: A, moved: { C1: 50 } },
@@ -115,7 +115,7 @@ describe("transferBatch", () => {
       ])
     );
     expect(result.ok).toBe(true);
-    expect(locked).toEqual([2526, 900, 901]);
+    expect(locked).toEqual([900, 901, 2526]);
     expect(housedOf(0)).toEqual({ C1: 20, C12: 1 });
     expect(housedOf(1)).toEqual({ C1: 54 });
     expect(housedOf(2)).toEqual({ C1: 30, C12: 1 });

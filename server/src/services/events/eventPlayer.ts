@@ -8,6 +8,7 @@ import { krallenAuraUntilOf, krallenLevelOf } from "./krallenReward.js";
 import { onMapRoom2 } from "./mr2Welcome.js";
 import { readChampions } from "../yard/champion.js";
 import { KRALLEN_TYPE } from "../../game-data/events/eventRewards.js";
+import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 
 /**
  * What an event needs to know of a player, read off their main yard: whether
@@ -43,7 +44,7 @@ export const eventPlayerOf = (
   save: EventPlayerSave | null | undefined,
   skipTutorial: boolean = devConfig.skipTutorial
 ): EventPlayer => ({
-  townHall: townHallLevel(save?.buildingdata),
+  townHall: townHallLevel(save && buildingsNow(save as TimedRow)),
   tutorialDone:
     !guideHolds(save ?? {}) && (skipTutorial || (Number(save?.tutorialstage) || 0) >= TUTORIAL_DONE_STAGE),
   krallenLevel: krallenLevelOf(save?.champion),

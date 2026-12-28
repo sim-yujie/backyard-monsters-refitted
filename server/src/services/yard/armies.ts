@@ -58,6 +58,8 @@ const ARMY_FIELDS = [
   "outposts",
   "mapversion",
   "points",
+  "attackid",
+  "attacks",
 ] as const;
 
 /** The player-level state an outpost's army is caught up with: its owner's main save. */
@@ -101,7 +103,8 @@ const applyArmy = (row: Save, owner: ArmyOwner, now: number): QuestEvents => {
  *
  * - The defender's main yard gets the full locked catch-up its owner's load
  *   would give it; a defending outpost, its monsters, and the buildings whose
- *   countdown has ended stand finished, so its towers fight (report 135).
+ *   countdown has ended stand finished, so its towers fight (report 135);
+ *   with `settled`, nothing here: the claim does it (`settleAndClaim.ts`).
  * - The attacker's main yard gets the full locked catch-up, unless someone is
  *   attacking it right now (their save owns the row): then it is only
  *   measured. Every outpost of theirs whose own flinger reaches the target
@@ -126,6 +129,7 @@ export const catchUpArmiesForAttack = async ({
   cell,
   mapversion,
   keepShields = false,
+  settled = false,
 }: {
   user: User;
   defender: Save;
@@ -133,6 +137,8 @@ export const catchUpArmiesForAttack = async ({
   mapversion?: MapRoomVersion;
   /** Leave outposts whose shield is up out of the roster (desk card pvp-war1, `shieldedYards.ts`). */
   keepShields?: boolean;
+  /** The defender is caught up as the attack claims it (`YARD_CLOCK_ATTACKS`), not here. */
+  settled?: boolean;
 }): Promise<{
   defender: Save;
   entryHoused: EntryHoused | undefined;
@@ -145,7 +151,9 @@ export const catchUpArmiesForAttack = async ({
   let defenderHatched: QuestEvents = {};
   const attackerHatched: QuestEvents[] = [];
 
-  if (defender.type === BaseType.MAIN) {
+  if (settled) {
+    // Nothing yet.
+  } else if (defender.type === BaseType.MAIN) {
     ({ save: target } = await catchUpLockedYard(postgres.em, defender));
   } else if (defender.type === BaseType.OUTPOST) {
     const owner = await postgres.em.findOne(

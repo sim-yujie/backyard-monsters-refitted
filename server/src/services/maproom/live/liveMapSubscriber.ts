@@ -8,6 +8,7 @@ import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { calculateBaseLevel } from "../../base/calculateBaseLevel.js";
+import { yardWriteMarks } from "../../yard/live/yardWrites.js";
 import { markAlliances, markCells, markRelations, markRevealsOf, markSaveOwners, markSaves, markUsers } from "./liveMarks.js";
 
 /**
@@ -165,7 +166,9 @@ const run = (marks: readonly Mark[]): void => {
 export class LiveMapSubscriber implements EventSubscriber {
   afterFlush(args: FlushEventArgs): void {
     try {
-      const marks = args.uow.getChangeSets().flatMap((changeSet) => marksFor(changeSet as ChangeSet<object>));
+      const marks = args.uow
+        .getChangeSets()
+        .flatMap((changeSet) => [...marksFor(changeSet as ChangeSet<object>), ...yardWriteMarks(changeSet as ChangeSet<object>)]);
       if (!marks.length) return;
       const context = args.em.isInTransaction() ? (args.em.getTransactionContext() as object | undefined) : undefined;
       if (!context) {

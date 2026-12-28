@@ -27,17 +27,37 @@ import type { OutpostOwnerSave } from "./getOutpostOwnerSave.js";
  *   outpost owner's main row is read for its `resources` alone, as
  *   `getOutpostOwnerSave` reads it.
  *
- * Locked in `basesaveid` order. Runs on the context's entity manager, which
+ * Locked in `basesaveid` order (`lockYards.ts`), the attacker's outposts the
+ * army was flung from among them: the landing takes the monsters out of those
+ * too, and one of them can be older than any other row here, so left out it
+ * would be waited for last while its owner's yard action holds it and waits
+ * for their main yard. One that has gone or changed hands since the attack
+ * began is not theirs to spend and is left out. Runs on the context's entity manager, which
  * already holds these rows, so they are refreshed in place. Whether the row
  * is still the attack's is the caller's to check, under the lock.
  *
+ * @param sources - `baseid`s of the attacker's yards the army came from.
  * @throws {ClientSafeError} `baseGoneErr` when a row has gone.
  */
 export const beginAttackLanding = async (
   attackerSave: Save,
   defender: Save,
-  outpostOwnerSave: OutpostOwnerSave | null
+  outpostOwnerSave: OutpostOwnerSave | null,
+  sources: readonly string[] = []
 ): Promise<void> => {
+  const flungFrom = sources.filter((baseid) => baseid !== String(attackerSave.baseid));
+  const sourceIds =
+    flungFrom.length === 0
+      ? []
+      : (
+          await postgres.em.find(
+            Save,
+            { baseid: { $in: flungFrom }, saveuserid: attackerSave.saveuserid },
+            { fields: ["basesaveid"], disableIdentityMap: true }
+          )
+        ).map((row) => row.basesaveid);
+
+
   // Inside a transaction already (a bot's revenge lands inside the sweep's
   // job, `sweep.ts`): a savepoint on its connection, which holds the bot's
   // rows already. A transaction of its own would wait on them for ever, and
@@ -47,12 +67,19 @@ export const beginAttackLanding = async (
   const landing = postgres.em.getTransactionContext();
   if (landing) landings.set(landing, outer);
 
-  const rows = [attackerSave, defender, outpostOwnerSave]
-    .filter((row): row is Save => row !== null)
-    .sort((a, b) => a.basesaveid - b.basesaveid);
+  const rows = [attackerSave, defender, outpostOwnerSave].filter((row): row is Save => row !== null);
+  const held = new Set(rows.map((row) => row.basesaveid));
+  const ordered: { basesaveid: number; row: Save | null }[] = [
+    ...rows.map((row) => ({ basesaveid: row.basesaveid, row })),
+    ...sourceIds.filter((id) => !held.has(id)).map((basesaveid) => ({ basesaveid, row: null })),
+  ].sort((a, b) => a.basesaveid - b.basesaveid);
 
-  for (const row of rows) {
-    const where = { basesaveid: row.basesaveid };
+  for (const { basesaveid, row } of ordered) {
+    const where = { basesaveid };
+    if (row === null) {
+      await postgres.em.findOne(Save, where, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+      continue;
+    }
     const locked =
       row === outpostOwnerSave
         ? await postgres.em.findOne(Save, where, {

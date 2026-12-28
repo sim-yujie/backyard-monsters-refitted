@@ -10,6 +10,7 @@ import { realPlayerSql } from "../../stats/realPlayers.js";
 import { townHallColumnValue } from "../../yard/townHallColumn.js";
 import { LEVELLED, scrambledCopy } from "./ownYardCopy.js";
 import { readBonusCopy, readBonusSources, writeBonusCopyOnce } from "./yardStore.js";
+import { buildingsNow, type TimedRow } from "../../yard/yardNow.js";
 
 /**
  * Brukkarg War's three optional bonus yards (owner, 24 Dec 2026, beta 13):
@@ -189,10 +190,12 @@ export const bonusCopyOf = (bonus: number, template: SaveData, save: Record<stri
 const readSource = async (em: EntityManager, userid: number): Promise<Record<string, unknown> | null> => {
   // Plain rows, never entities: nothing here can be written back to the player's yard.
   const [row] = await (em as SqlEntityManager).execute<Record<string, unknown>[]>(
-    `SELECT level, buildingdata, academy, champion, storedata FROM bym.save WHERE userid = ? AND type = 'main' LIMIT 1`,
+    `SELECT level, buildingdata, academy, champion, storedata, type, buildinghealthdata, savetime, yardclock FROM bym.save WHERE userid = ? AND type = 'main' LIMIT 1`,
     [userid]
   );
-  return row && Object.keys(plain(row.buildingdata)).length > 0 ? row : null;
+  if (!row || Object.keys(plain(row.buildingdata)).length === 0) return null;
+  const { type, buildinghealthdata, savetime, yardclock, ...source } = row;
+  return { ...source, buildingdata: buildingsNow({ ...source, type, buildinghealthdata, savetime, yardclock } as TimedRow) };
 };
 
 /** Someone's yard for the attacker, or null when there is none to copy. */

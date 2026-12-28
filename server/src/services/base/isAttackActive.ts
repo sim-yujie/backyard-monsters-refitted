@@ -1,7 +1,7 @@
 import type { Loaded } from "@mikro-orm/core";
 import type { Save } from "../../database/models/save.model.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { attackEndsAt } from "./attackWindow.js";
+import { attackHeldUntil } from "./attackWindow.js";
 
 type AttackState = Loaded<Save, never, "attackid" | "attacks">;
 
@@ -10,7 +10,9 @@ type AttackState = Loaded<Save, never, "attackid" | "attacks">;
  *
  * An attack is considered active if attackid is non-zero and the last attack
  * is still inside its window (`attackWindow.ts`): its countdown, the retreat
- * grace and a spare minute from its start. A non-zero attackid past that is
+ * grace and a spare minute from its start, and, with `YARD_CLOCK_ATTACKS`, the
+ * time the server may take to land one its attacker left ({@link attackHeldUntil}).
+ * A non-zero attackid past that is
  * treated as stale — typically left over from an attacker who disconnected
  * mid-attack.
  *
@@ -24,5 +26,5 @@ export const isAttackActive = (save: AttackState) => {
 
   if (!lastAttack) return false;
 
-  return getCurrentDateTime() < attackEndsAt(lastAttack);
+  return getCurrentDateTime() < attackHeldUntil(lastAttack);
 };

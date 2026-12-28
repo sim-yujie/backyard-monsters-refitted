@@ -19,6 +19,7 @@ import { readOnboarding } from "../../services/onboarding/state.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { extractTownHall } from "../../utils/extractTownHall.js";
 import { overworldNeighbours } from "./getNeighbours.js";
+import { buildingsNow } from "../../services/yard/yardNow.js";
 
 /**
  * `GET /api/:apiVersion/bm/maproom1` — everything the web client's Map Room 1
@@ -56,7 +57,7 @@ export const getMapRoom1: KoaController = async (ctx) => {
 
   const maproom = await postgres.em.findOne(Maproom, { userid: user.userid });
   const neighbours = await overworldNeighbours(user, save);
-  const townHall = extractTownHall(save.buildingdata ?? {});
+  const townHall = extractTownHall(buildingsNow(save) ?? {});
 
   ctx.status = Status.OK;
   ctx.body = {

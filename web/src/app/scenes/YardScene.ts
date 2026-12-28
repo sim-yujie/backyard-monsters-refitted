@@ -27,6 +27,7 @@ import {
   type BaseLoadResponse,
   type BuildingDataMap,
   type Resources,
+  type YardLiveTicket,
 } from "@/api/types";
 import { bankActions } from "@/api/yardBank";
 import { buildActions } from "@/api/yardBuild";
@@ -67,6 +68,7 @@ import {
   refusalStays,
   thanksText,
   type HelpTarget,
+  withoutSpeedups,
 } from "@/game/friends/helpModel";
 import { helpAllResultText, helpAllShortText, runHelpAll, type HelpOutcome } from "@/game/friends/helpAll";
 import { frameHelpMarks, type ClearBand } from "@/game/yard/helpFrame";
@@ -122,7 +124,9 @@ import { nameOf, WALL_TYPES } from "@/game/yard/buildingCosts";
 import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
-import { fixedWorkSource } from "@/game/yard/buildingWork";
+import { YardLink } from "@/api/yardSocket";
+import { fixedWorkSource, type WorkSource } from "@/game/yard/buildingWork";
+import { withVisitChanges } from "@/game/yard/visitChanges";
 import { startBank, type AnswerBank } from "@/game/yard/bankShow";
 import { harvesterNow, predictBank, type BankedByBuilding, type HarvestKey } from "@/game/yard/harvest";
 import { MushroomPicker, type MushroomPickView } from "@/game/yard/mushroomPick";
@@ -746,6 +750,8 @@ export class YardScene implements Scene {
    * scene registers for Bob to point at.
    */
   private unmountPlugins: (() => void) | null = null;
+  /** The visited yard's changes, pushed while it is on screen. */
+  private visitLink: YardLink | null = null;
   private readonly unregisterTargets: (() => void)[] = [];
   /** Clears the way in to the Baiter's friend tabs from a notice (beta 9 #4). */
   private clearBaiterOpener: (() => void) | null = null;
@@ -1123,6 +1129,8 @@ export class YardScene implements Scene {
   }
 
   exit(): void {
+    this.visitLink?.stop();
+    this.visitLink = null;
     this.smooth?.stop();
     this.smooth = null;
     this.smoothReady = false;
@@ -1511,7 +1519,7 @@ export class YardScene implements Scene {
       // Harvesters, hatcheries and the rest animate only while working
       // (#255): read off the store's save on its clock, or the visit's load.
       this.renderer.setWork(
-        store ? { save: () => store.save, now: () => store.now() } : fixedWorkSource(response),
+        store ? { save: () => store.save, now: () => store.now() } : this.visitWork(response),
       );
       // Safe mode's mark, before the yard's art starts loading (patch 7.11).
       noteYardLoading();
@@ -1578,6 +1586,7 @@ export class YardScene implements Scene {
         const refused = refusalNotice(this.target);
         if (refused) this.notices.show("attack-refused", refused, { level: "info" });
       }
+      if (target && response.yardlive) this.startVisitLive(response.yardlive);
       this.refreshBuildButton();
       // Once the yard is drawn, because the first answer may redraw it.
       store?.start();
@@ -2934,6 +2943,66 @@ export class YardScene implements Scene {
       },
       reducedMotion: prefersReducedMotion(),
     };
+  }
+
+  /** The visit's clock and save, whose buildings change under it when the server pushes them. */
+  private visitWork(response: BaseLoadResponse): WorkSource {
+    const { now } = fixedWorkSource(response);
+    return { save: () => this.save ?? response, now };
+  }
+
+  /** Hears what changes in the yard on screen (`api/yardSocket.ts`): a building is finished at the second it is. */
+  private startVisitLive(ticket: YardLiveTicket): void {
+    const { context, target } = this;
+    const here = (): boolean => this.context === context && this.target === target;
+    this.visitLink?.stop();
+    this.visitLink = new YardLink({
+      onChange: (changes, all) => {
+        if (here() && this.save) this.showVisitYard(withVisitChanges(this.save, changes, all));
+      },
+      reload: async () => {
+        const response = await loadYardFor(target);
+        if (!here() || !this.save) return null;
+        this.showVisitYard({
+          ...this.save,
+          buildingdata: response.buildingdata ?? null,
+          buildinghealthdata: response.buildinghealthdata ?? null,
+        });
+        return response.yardlive ?? null;
+      },
+    });
+    this.visitLink.start(ticket);
+  }
+
+  /** Redraws the visited yard from `save`: its buildings, and whatever is open on one. */
+  private showVisitYard(save: BaseLoadResponse): void {
+    const yard = readYard(save, { foreign: true });
+    this.save = save;
+    this.yard = yard;
+    this.renderer.show(yard);
+    concealTraps(this.renderer, yard);
+    this.renderer.setLife(yardLifeOf(save, yard, "visit"));
+    this.minimap?.refreshBuildings();
+    if (this.helpBlock) {
+      // Nothing left to speed up on a building that is done.
+      const working = new Set(yard.buildings.filter((one) => one.countdown).map((one) => String(one.id)));
+      this.helpBlock = withoutSpeedups(this.helpBlock, (id) => !working.has(id));
+      this.showHelpBlock();
+    }
+    // `show` drops the selection with the old sprites; put it back.
+    const selected = this.selected;
+    if (!selected) return;
+    const same = yard.buildings.find((one) => one.id === selected.id) ?? null;
+    if (!same) {
+      this.helpPanel?.close();
+      this.select(null);
+      return;
+    }
+    this.selected = same;
+    this.renderer.setSelected(same);
+    this.panel?.show(same);
+    this.buildingWindow?.refresh(same);
+    if (this.helpPanel?.shown?.id === same.id) this.helpPanel.show(same, buildingHelp(this.helpBlock, same.id));
   }
 
   /**

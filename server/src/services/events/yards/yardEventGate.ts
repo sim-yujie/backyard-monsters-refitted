@@ -20,6 +20,7 @@ import { brukwarScore } from "./brukwarScore.js";
 import { ensureBonusCopy } from "./bonusYardCopy.js";
 import { copyOfOwnYard } from "./ownYardCopy.js";
 import { liveYardEventRun } from "./yardEventRun.js";
+import { buildingsNow, type TimedRow } from "../../yard/yardNow.js";
 import { readBonusCopy, readYardCopy, readYardStates, repairsAt, standingChampions, standingHealth, writeYardCopyOnce, yardStanding, type YardState } from "./yardStore.js";
 
 /**
@@ -204,7 +205,7 @@ export const requireAttackableEventYard = async (
   if (!view.next) throw eventYardRefusedErr("notNext", { next: next?.baseid ?? null });
   if (view.wavesNeeded > 0) throw eventYardRefusedErr("waves", { waves: view.wavesNeeded });
 
-  const own = save as Record<string, unknown> | null | undefined;
+  const own = save && standingSource(save);
   const template = view.bonus
     ? await ensureBonusCopy(em, userid, live.id, baseid, own)
     : view.copy
@@ -218,6 +219,12 @@ export const requireAttackableEventYard = async (
     yard: yardStanding(template, baseid, standingHealth(state, now), standingChampions(state, now)),
     state,
   };
+};
+
+/** What a copy of a yard is made of, its buildings as they stand now: a tower finished since the last write is copied finished. */
+const standingSource = (save: object): Record<string, unknown> => {
+  const { level, academy, champion, storedata } = save as Record<string, unknown>;
+  return { level, buildingdata: buildingsNow(save as TimedRow), academy, champion, storedata };
 };
 
 /** The run's copy of the player's yard: the one stored, or one made now from `save` and stored. */
@@ -252,7 +259,7 @@ export const copyYardAfterWave = async (
   const event = yardEventByKey(eventKey);
   if (!event?.wavesPerYard || !EVENT_COPY_YARDS[event.key]) return false;
   if (wave !== event.wavesPerYard * mainYardCount(event.key)) return false;
-  await ensureYardCopy(tx, userid, runId, event.key, save);
+  await ensureYardCopy(tx, userid, runId, event.key, save && standingSource(save));
   return true;
 };
 

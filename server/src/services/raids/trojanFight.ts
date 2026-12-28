@@ -1,4 +1,5 @@
 import type { EntityManager } from "@mikro-orm/core";
+import { tellFinished } from "../notifications/notifications.js";
 import type { User } from "../../database/models/user.model.js";
 import { raidRefusedErr } from "../../errors/errors.js";
 import { CHRISTMAS_GIFT_TYPE, TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
@@ -17,7 +18,6 @@ import {
   lockForFight,
   lockMain,
   newSeed,
-  notifyJobs,
   raidView,
   unlockYard,
   type RaidStart,
@@ -125,7 +125,6 @@ const rosterOf = (events: readonly RaidEvent[]): Roster => {
  * resume and its own eligibility gates instead.
  */
 const freezeTrap = async (em: EntityManager, user: User, now: number, trap: YardTrap): Promise<TrojanFrozen> => {
-  let completed: Awaited<ReturnType<typeof catchUpLockedRow>> = [];
   const frozen = await countAfterCommit(() => em.transactional(async (tx) => {
     const locked = await lockMain(tx, user);
     if (isAttackActive(locked)) throw raidRefusedErr("underAttack");
@@ -134,7 +133,7 @@ const freezeTrap = async (em: EntityManager, user: User, now: number, trap: Yard
     const schedule = readSchedule(locked.aiattacks);
     if (!trap.waits(schedule, now)) throw raidRefusedErr(trap.refusal);
 
-    completed = await catchUpLockedRow(tx, locked, now);
+    const completed = await catchUpLockedRow(tx, locked, now);
 
     const buildingdata = locked.buildingdata ?? {};
     const prop = Object.values(buildingdata).find((building) => Number(building?.t) === trap.type);
@@ -165,9 +164,9 @@ const freezeTrap = async (em: EntityManager, user: User, now: number, trap: Yard
 
     locked.aiattacks = scheduleColumn(withFightLock(schedule, { id: raidId, until: now + START_LOCK_SECONDS }));
     await tx.flush();
+    await tellFinished(tx, user.userid, null, completed);
     return { raidId, seed: newSeed(), events, yard, defence };
   }));
-  await notifyJobs(em, user.userid, completed);
   return frozen;
 };
 

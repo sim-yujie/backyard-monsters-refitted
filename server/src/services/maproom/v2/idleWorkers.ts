@@ -2,10 +2,13 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { Save } from "../../../database/models/save.model.js";
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../../types/BuildingData.js";
 import { advanceBuildingTimers, isCountdownPaused } from "../../base/advanceBuildingTimers.js";
+import { yardClockConfig } from "../../../config/YardClockConfig.js";
+import { workerAsOf, type WorkerState } from "../../yard/clock/worker.js";
+import { yardNow, type TimedRow } from "../../yard/yardNow.js";
 import { holdsWorker } from "../../yardplanner/workers.js";
 
 /** The save columns the worker state is read from. */
-export interface WorkerClockSave {
+export interface WorkerClockSave extends TimedRow {
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
   savetime?: number | null;
@@ -20,11 +23,15 @@ export interface WorkerClockSave {
  * forward to `now` first. Counting the stored ones as they were kept the map's
  * construction badge up after the job had finished, until the player opened
  * that yard (owner, 12 Nov 2026).
+ *
+ * With `YARD_CLOCK_MAP` on, a repair that has ended counts too, and one still
+ * running gives the job its real end (`docs/design/yard-clock.md` W4).
  */
-export const outpostWorkerAt = (
-  save: WorkerClockSave,
-  now: number,
-): { busy: false } | { busy: true; finishAt: number | null } => {
+export const outpostWorkerAt = (save: WorkerClockSave, now: number): WorkerState =>
+  yardClockConfig.map ? workerAsOf(yardNow(save, now).yard) : replayedWorkerAt(save, now);
+
+/** The worker by today's countdowns alone: a repair is taken as never ending. */
+export const replayedWorkerAt = (save: WorkerClockSave, now: number): WorkerState => {
   const savedAt = Number(save.savetime);
   const elapsed = Number.isFinite(savedAt) && savedAt > 0 ? now - savedAt : 0;
   const health = save.buildinghealthdata;
@@ -71,7 +78,7 @@ export const outpostWorkerSaves = async (
   const saves = await em.find(
     Save,
     { basesaveid: { $in: saveIds } },
-    { fields: ["basesaveid", "buildingdata", "buildinghealthdata", "savetime"] },
+    { fields: ["basesaveid", "type", "buildingdata", "buildinghealthdata", "savetime", "yardclock", "attackid", "attacks"] },
   );
   for (const save of saves) {
     const worker = outpostWorkerAt(save, now);

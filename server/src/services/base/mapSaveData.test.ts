@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
+import { withClock } from "../../testing/clockSwitches.js";
 import { watchedHour } from "../../testing/clockWatching.js";
 import { buildSaveData } from "./mapSaveData.js";
 
@@ -185,4 +186,28 @@ test("a visit is counted by the silent timer comparison, and answers the same wi
   const off = visit();
   const { points } = await watchedHour(() => expect(visit()).toEqual(off));
   expect(points.visit).toMatchObject({ compared: 1, unexplained: 0, causes: { D4: 1 } });
+});
+
+// W8 of `docs/design/yard-clock.md`.
+test("a visitor sees a tower that has been repaired and finished since, with YARD_CLOCK_VISITS on; never the stored clock", async () => {
+  const savetime = Math.floor(Date.now() / 1000) - 5 * 3_600;
+  const yard = Object.assign(yardOf(BaseType.MAIN), {
+    savetime,
+    buildingdata: { "8": { id: 8, t: 20, X: 0, Y: 0, l: 1, cU: 60, hp: 1, rE: 1 }, "9": { id: 9, t: 20, X: 0, Y: 0, l: 1, cU: 90_000 } },
+    buildinghealthdata: { "8": 1 },
+    yardclock: { v: 1, w: 1, next: savetime + 90_000, b: {} },
+  });
+  const visit = () => buildSaveData(yard, userOf(VIEWER, new Save()), null) as Record<string, any>;
+  const off = await withClock([], visit);
+  expect(off.buildingdata["8"]).toMatchObject({ cU: 60, rE: 1 });
+  const on = await withClock(["visits"], visit);
+  expect(on.buildingdata["8"].cU).toBeUndefined();
+  expect(on.buildingdata["8"].rE).toBeUndefined();
+  expect(on.buildinghealthdata["8"]).toBeUndefined();
+  // Still running: only that it is busy, and nothing to count from (owner, 28 Dec 2026).
+  expect(off.buildingdata["9"].cU).toBeGreaterThan(0);
+  expect(on.buildingdata["9"]).toMatchObject({ busy: "upgrade" });
+  expect(on.buildingdata["9"].cU).toBeUndefined();
+  expect(on.savetime).toBeGreaterThan(savetime);
+  for (const wire of [off, on, buildSaveData(yard, userOf(OWNER, yard as never), null)]) expect(wire).not.toHaveProperty("yardclock");
 });

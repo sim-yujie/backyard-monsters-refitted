@@ -1,4 +1,5 @@
 import { Save } from "../../../database/models/save.model.js";
+import { withClock } from "../../../testing/clockSwitches.js";
 import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
 import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -65,6 +66,10 @@ const matches = (row: Row, where: Row) =>
 let lockedRows: number[];
 
 const txEm = {
+  // The bell's notices for what finished: not under test here.
+  insertMany: async () => [],
+  nativeDelete: async () => 0,
+  getConnection: () => ({ execute: async () => [] }),
   ...incomeProjectionStandIn(async (entity, where) => {
     if (entity === Save) return cells.map((cell) => cell.save as Row).filter((row) => matches(row, where));
     if (entity === WorldMapCell) return cells.filter((cell) => matches(cell, where));
@@ -408,10 +413,39 @@ describe("migrateBase, type=outpost", () => {
     expect((await run({ baseid: MY_OUTPOST, price: String(COST) })).ok).toBe(true);
   });
 
+  describe("an upgrade that finished on the outpost unseen", () => {
+    /** A Sniper Tower's upgrade to level 2, over an hour ago. */
+    const finishUnseen = () => {
+      const outpost = cells.find((cell) => cell.baseid === MY_OUTPOST)!.save as Row;
+      Object.assign(outpost, {
+        savetime: Math.floor(Date.now() / 1000) - 7200,
+        buildingdata: { "5": { id: 5, t: 21, X: 0, Y: 0, l: 1, cU: 3600, cL: 3600 } },
+      });
+      Object.assign(mainSave, { points: "1000", basevalue: "1000" });
+      return outpost;
+    };
+
+    test("pays its points before the outpost goes", () =>
+      withClock(["attacks"], async () => {
+        finishUnseen();
+        expect(await run({ baseid: MY_OUTPOST, price: String(COST) })).toMatchObject({ ok: true, body: { error: 0 } });
+        expect(Number(mainSave.points)).toBeGreaterThan(1000);
+      }));
+
+    test("a refused move pays nothing and leaves the job waiting", () =>
+      withClock(["attacks"], async () => {
+        const outpost = finishUnseen();
+        mainSave.resources = { r1: 0, r2: 0, r3: 0, r4: 0 };
+        await run({ baseid: MY_OUTPOST, price: String(COST) });
+        expect(mainSave.points).toBe("1000");
+        expect((outpost.buildingdata as Record<string, Row>)["5"]).toMatchObject({ l: 1, cU: 3600 });
+      }));
+  });
+
   test("the main yard's row is locked first, then the outpost's", async () => {
     await run({ baseid: MY_OUTPOST, price: String(COST) });
     // The first is the catch-up's own transaction, committed before the move's.
-    expect(lockedRows).toEqual([2526, 2526, 900]);
+    expect(lockedRows).toEqual([2526, 900, 2526]);
   });
 
   test("inside the cooldown the client is told when it may move, and nothing is charged", async () => {

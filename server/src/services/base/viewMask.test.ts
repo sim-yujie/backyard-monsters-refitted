@@ -7,6 +7,7 @@ import { maxHp } from "../../game-rules/combat/index.js";
 import { artLevelOf } from "../../game-data/buildingArtLevels.js";
 import { buildSaveData } from "./mapSaveData.js";
 import { maskBuilding, maskedHp } from "./viewMask.js";
+import { withClock } from "../../testing/clockSwitches.js";
 import { previewHelp } from "../friends/helpRules.js";
 
 /**
@@ -71,8 +72,8 @@ describe("someone else's yard, only looked at", () => {
     });
   }
 
-  test("each building carries the level its picture needs, not its own", () => {
-    const sent = asViewer(yardOf(BaseType.MAIN)).buildingdata as Wire;
+  test("each building carries the level its picture needs, not its own", async () => {
+    const sent = (await withClock([], () => asViewer(yardOf(BaseType.MAIN)).buildingdata)) as Wire;
 
     // The 3D Cannon and Sniper change at levels 4 and 7, so 8 and 9 show 7's.
     expect(sent["2"]!.l).toBe(7);
@@ -117,8 +118,43 @@ describe("someone else's yard, only looked at", () => {
     expect(artLevelOf(CANNON, 8, false)).toBe(1);
   });
 
-  test("a running upgrade keeps its countdown but not its length, which names the level", () => {
-    const sent = asViewer(yardOf(BaseType.MAIN)).buildingdata as Wire;
+  test("with YARD_CLOCK_VISITS on, nothing sent tells when a job ends, only that a building is busy", async () => {
+    const yard = (left: number, end: number) => {
+      const row = yardOf(BaseType.MAIN);
+      Object.assign(row, {
+        savetime: Math.floor(Date.now() / 1000) - 30,
+        lockerdata: { C1: { t: 2 }, C2: { t: 1, s: end - 9_000, e: end } },
+        academy: { C1: { level: 2, time: end, duration: 5_000 }, C3: { level: 4 } },
+      });
+      const jobs = {
+        "2": { cU: left, cL: 86_400, wd: 20 },
+        "7": { cB: left, prefab: 4, l: 4 },
+        "4": { cF: left, fort: 1 },
+        "3": { rE: 1 },
+      };
+      for (const [id, job] of Object.entries(jobs)) Object.assign((row.buildingdata as Wire)[id]!, job);
+      Object.assign(row.buildingdata as Wire, {
+        "20": { id: 20, t: 116, x: 0, y: 0, l: 1, upg: "C2", upt: end },
+        "21": { id: 21, t: 134, x: 0, y: 0, l: 1, unlockingWeapons: { jars: end } },
+      });
+      return row;
+    };
+    await withClock(["visits"], () => {
+      const at = Math.floor(Date.now() / 1000);
+      const sent = asViewer(yard(3_600, at + 3_600));
+      const buildings = sent.buildingdata as Wire;
+      expect(["2", "7", "4", "3", "1"].map((id) => buildings[id]!.busy)).toEqual(["upgrade", "build", "fortify", "repair", undefined]);
+      expect(buildings["7"]!.l).toBe(0);
+      // The same yard with other ends is the same answer, to the letter.
+      const steady = (yardSent: object) => JSON.stringify(yardSent).replaceAll(/\b1[789]\d{8}\b/g, (n) => String(Math.round((Number(n) - at) / 60)));
+      expect(steady(asViewer(yard(50_000, at + 50_000)))).toBe(steady(sent));
+      // The owner and the attacker still get it all.
+      expect((asViewer(yard(3_600, at), { attack: true }).buildingdata as Wire)["2"]!.cU).toBe(3_600);
+    });
+  });
+
+  test("a running upgrade keeps its countdown but not its length, which names the level", async () => {
+    const sent = (await withClock([], () => asViewer(yardOf(BaseType.MAIN)).buildingdata)) as Wire;
 
     expect(sent["2"]!.cU).toBe(3_600);
     expect(sent["2"]).not.toHaveProperty("cL");

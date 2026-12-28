@@ -6,7 +6,7 @@ import { calculateBaseLevel } from "../../../../services/base/calculateBaseLevel
 import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
 import { MapRoomCell } from "../../../../enums/MapRoom.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
-import { attackEndsAt } from "../../../../services/base/attackWindow.js";
+import { attackHeldUntil } from "../../../../services/base/attackWindow.js";
 import { nextHatchAt } from "../../../../services/yard/nextHatch.js";
 import { TAKEOVER_DAMAGE } from "../../../../services/maproom/v2/takeoverRules.js";
 import { isHostile } from "../../../../services/maproom/v2/hostiles.js";
@@ -85,7 +85,7 @@ export const userCell = async (ctx: Context, cell: Cell, cellOwners: Map<number,
   // The live map (beta 9): while anyone attacks a yard or outpost, when that attack's window
   // closes (`atk`), so the open panel can say "Under attack" and the map can drop it on time
   // without asking again. Only ever on a cell the viewer can see (`getArea` builds no others).
-  const attackEnd = isAttackActive(cellSave) ? attackEndsAt(cellSave.attacks.at(-1)!) : undefined;
+  const attackEnd = isAttackActive(cellSave) ? attackHeldUntil(cellSave.attacks.at(-1)!) : undefined;
 
   let locked = cellSave.locked;
   if (online || isUnderAttack) locked = 1;

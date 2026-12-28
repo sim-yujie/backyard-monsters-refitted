@@ -29,6 +29,8 @@ import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
 import { watchLanding } from "../../../services/yard/clockWatch.js";
+import { asTheAttackFoundIt } from "../../../services/base/attackHold.js";
+import { settledFor, yardAfterAttack } from "../../../services/yard/landOnClock.js";
 import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
 import { championHandler } from "./handlers/championHandler.js";
@@ -335,7 +337,7 @@ const saveBase = async (
   ctx: Context,
   { user, userSave, body, saveData, baseSave, isOutpostOwner, isAttack }: SaveInput
 ): Promise<void> => {
-  const now = getCurrentDateTime();
+  let now = getCurrentDateTime();
 
   // The attack must be this caller's (issue #25). A non-zero `attackid` on the
   // row is not on its own permission to write to it: the save has to come from
@@ -523,12 +525,23 @@ const saveBase = async (
   // holding one already must not wait on. Only a replayed battle reads it.
   const housingOwner = battle ? await getHousingOwner(baseSave) : null;
   if (lands) {
-    await beginAttackLanding(userSave, baseSave, outpostOwnerSave);
+    await beginAttackLanding(
+      userSave,
+      baseSave,
+      outpostOwnerSave,
+      session?.entryHoused ? Object.keys(session.entryHoused) : (saveData.monsterupdate ?? []).map(({ baseid }: { baseid: string | number }) => String(baseid))
+    );
     // Under the lock, the row must still be this attack's: one another landing
     // has closed since lands nothing of this one.
     if (Number(baseSave.attackid) !== session!.attackid) throw attackNotBoundErr("superseded");
+    // And still the yard the battle was fought on (`attackHold.ts`).
+    const asof = settledFor(baseSave);
+    if (asof !== null && !asTheAttackFoundIt(baseSave, asof)) throw attackNotBoundErr("superseded");
     // An outpost's loot, no more than its owner's bank holds now.
     if (loot) loot = heldToOwnersBank(baseSave, outpostOwnerSave, loot, session?.attackerlevel);
+    // Read again under the locks: the replay takes seconds, and a source yard used meanwhile is already of a later
+    // one than its start. Caught up to that, the seconds between would hatch twice.
+    now = getCurrentDateTime();
   }
 
   const storedHealthData = baseSave.buildinghealthdata;
@@ -539,11 +552,39 @@ const saveBase = async (
   // The yard's damage before this attack, for its defence replay (#359).
   const damageBefore = baseSave.damage ?? 0;
 
-  // `savetime` moves to now below, so the caged champions heal up to now
+  // For an attack started with `YARD_CLOCK_ATTACKS` on (`landOnClock.ts`), a player's yard keeps the
+  // time each hit job had left at the attack's start: a save in mid-attack
+  // leaves its timers and `savetime` alone, and the last one leaves the row as
+  // of the attack's start or the battle's end, not now. A Map Room 3 attack, which the server
+  // does not fight, lands as before.
+  const asof = isAttack && session !== null && !mapRoom3 ? settledFor(baseSave) : null;
+  const onClock = asof !== null;
+  const landTimers =
+    onClock && lands
+      ? () =>
+          yardAfterAttack(
+            {
+              type: baseSave.type,
+              buildingdata: baseSave.buildingdata,
+              buildinghealthdata: storedHealthData,
+              savetime: baseSave.savetime,
+            },
+            {
+              asof,
+              fought: battle ? battle.tick / TICKS_PER_SECOND : now - session!.startedat,
+              health: (battle ?? baseSave).buildinghealthdata ?? {},
+              now,
+            }
+          )
+      : null;
+  // The moment `savetime` moves to below: where it stands already, for a save in mid-attack.
+  const stamp = landTimers ? landTimers().savetime : onClock ? Number(baseSave.savetime) : now;
+
+  // `savetime` moves on below, so the caged champions heal up to then
   // first, before the battle's health lands on them: the defence fought at
   // that healed health (`servedDefenderForces`), and healing skipped here
   // would be lost for good.
-  healChampions(baseSave, Number(baseSave.savetime), now);
+  healChampions(baseSave, Number(baseSave.savetime), stamp);
 
   // Standard save logic
   for (const key of isAttack ? Save.attackSaveKeys : Save.saveKeys) {
@@ -888,15 +929,25 @@ const saveBase = async (
   // Attack saves store health from the attacker's replay but keep buildingdata from the DB,
   // so the owner's countdowns are brought up to the attack before savetime moves to it.
   const flingerBefore = baseSave.flinger;
-  if (isAttack && baseSave.buildingdata) {
-    baseSave.buildingdata = advanceBuildingTimers(baseSave.buildingdata, storedHealthData, now - baseSave.savetime);
-    clockCompared?.(baseSave, now);
+  if (isAttack && baseSave.buildingdata && (!onClock || landTimers)) {
+    // What today's code makes of it, which the silent comparison still wants when the clock lands the attack.
+    const { buildingdata, buildinghealthdata, savetime } = baseSave;
+    const advanced = () => advanceBuildingTimers(buildingdata, storedHealthData, now - savetime);
+    if (landTimers) {
+      clockCompared?.(() => ({ buildingdata: advanced(), buildinghealthdata }), now);
+      const landed = landTimers();
+      baseSave.buildingdata = landed.buildingdata;
+      baseSave.buildinghealthdata = landed.buildinghealthdata;
+    } else {
+      baseSave.buildingdata = advanced();
+      clockCompared?.(baseSave, now);
+    }
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(baseSave);
   }
 
   baseSave.id = baseSave.savetime;
-  baseSave.savetime = now;
+  baseSave.savetime = stamp;
 
   if (!isAttack) {
     await redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
