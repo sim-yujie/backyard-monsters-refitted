@@ -752,7 +752,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".radio-window",
     items: ".radio-kind",
     tabs: false,
-    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main__row .notif-switch",
+    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main .notif-switch",
     open: (page) => openPopupPreview(page, "__radioTower", ".radio-window"),
   },
   {

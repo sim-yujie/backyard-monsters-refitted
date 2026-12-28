@@ -81,13 +81,13 @@ await sql(
 );
 await sql(`UPDATE bym."user" SET discord_id = (800000000000000000 + userid)::text, discord_tag = 'zz', discord_verified = true WHERE userid >= ?`, [FIRST]);
 await sql(
-  `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, takeover_date, created_at, lastupdate_at, savetime, buildingdata)
-   SELECT n, n, n * 100, 'main', '0', '0', 0, 'yard', 0, '[]', now(), now(), now(), ?, ?::jsonb FROM generate_series(?::int, ?::int) n`,
+  `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, takeover_date, created_at, lastupdate_at, savetime, outpostpoints, buildingdata)
+   SELECT n, n, n * 100, 'main', '0', '0', 0, 'yard', 0, '[]', now(), now(), now(), ?, NULL, ?::jsonb FROM generate_series(?::int, ?::int) n`,
   [clock, JSON.stringify(yard), FIRST, FIRST + 1999]
 );
 await sql(
-  `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, takeover_date, created_at, lastupdate_at, savetime, buildingdata, mapdata)
-   SELECT ?, ?, 1000000000000 + n, 'outpost', '0', '0', 0, 'op', 0, '[]', now(), now(), now(), ?, ?::jsonb, ?::jsonb FROM generate_series(1, 1600) n`,
+  `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, takeover_date, created_at, lastupdate_at, savetime, outpostpoints, buildingdata, mapdata)
+   SELECT ?, ?, 1000000000000 + n, 'outpost', '0', '0', 0, 'op', 0, '[]', now(), now(), now(), ?, NULL, ?::jsonb, ?::jsonb FROM generate_series(1, 1600) n`,
   [FIRST, FIRST, clock, outpost, `{"v":1,"b":${outpost}}`]
 );
 

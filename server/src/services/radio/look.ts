@@ -13,6 +13,7 @@ import { MAP_DATA_VERSION } from "../maproom/v2/mapDataVersion.js";
 import { cellCoordsFromBaseId } from "../maproom/v2/rangeCheck.js";
 import { RELATIVE_TRAINING_LIMIT } from "../yard/academy.js";
 import { CHAMPION_STATUS, readChampions, statusOf } from "../yard/champion.js";
+import { someJobSql } from "../yard/buildingJobs.js";
 import { yardAsOf } from "../yard/clock/asOf.js";
 import { clockStart, fromLegacy } from "../yard/clock/legacy.js";
 import { labResearch } from "../yard/lab.js";
@@ -185,7 +186,7 @@ export const readYards = async (em: EntityManager, userid: number, kinds: readon
     `SELECT baseid::text AS baseid, type, savetime, buildinghealthdata, CASE WHEN ${slice} THEN mapdata->'b' ELSE buildingdata END AS buildingdata
        FROM bym.save
       WHERE saveuserid = ? AND type = '${BaseType.OUTPOST}'
-        AND ((${slice}) IS NOT TRUE OR jsonb_path_exists(mapdata->'b', '$.* \\? (exists(@.cB) || exists(@.cU) || exists(@.cF))'))`,
+        AND ((${slice}) IS NOT TRUE OR ${someJobSql("mapdata->'b'")})`,
     [userid]
   );
   return [...(await own), ...(await outposts)];

@@ -114,3 +114,11 @@ export const finishBuildingJob = (
   const [job] = catchUpBuildings(one, now - 1, now) as BuildingJob[];
   return { building: one.buildingdata[key], job };
 };
+
+/**
+ * SQL: whether a stored layout has any build, upgrade or fortification at all.
+ * It only leaves out yards with nothing under way; what a job is worth now is
+ * for `yardAsOf` (`clock/asOf.ts`) to say. `\\?` is the ORM's plain `?`.
+ */
+export const someJobSql = (layout: string): string =>
+  `jsonb_path_exists(${layout}, '$.* \\? (exists(@.cB) || exists(@.cU) || exists(@.cF))')`;
