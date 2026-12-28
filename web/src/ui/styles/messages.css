@@ -950,6 +950,22 @@ button.messages__who {
     display: none;
   }
 
+  /* The move form's two choices share a row, so its warning shows without scrolling. */
+  .messages__form:has(> .messages__field + .messages__field) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 8px 0;
+  }
+
+  .messages__form > :not(.messages__field) {
+    grid-column: 1 / -1;
+  }
+
+  .messages__form > .messages__field {
+    margin-top: 6px;
+  }
+
   .messages .mail-request__action,
   .messages .mail-request__action--wide ~ .mail-request__action {
     flex: 0 1 200px;

@@ -144,15 +144,15 @@ describe("a conversation", () => {
     expect(mail.acceptInvite).not.toHaveBeenCalled();
     expect(pane.element.textContent).toContain("for 15,000,000 of each resource or 750 Shiny");
     // Back stands where Accept was: a double tap must not pay.
-    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "15M of each", "750 Shiny"]);
+    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "15M each", "750 Shiny"]);
     vi.mocked(mail.acceptInvite).mockResolvedValueOnce({ ok: false, reason: "Your share went up.", price: 16_000_000 } as never);
-    press("15M of each");
+    press("15M each");
     await settle();
     expect(mail.acceptInvite).toHaveBeenCalledWith(50, "resources", 15_000_000);
     expect(onInviteAccepted).not.toHaveBeenCalled();
     expect($(".mail-request").textContent).toContain("New price");
     expect($(".mail-request").textContent).toContain("Your share went up. Your main yard moves to (3, 4) at once, for 16,000,000");
-    press("16M of each");
+    press("16M each");
     await settle();
     expect(mail.acceptInvite).toHaveBeenLastCalledWith(50, "resources", 16_000_000);
     expect(onInviteAccepted).toHaveBeenCalledWith([3, 4]);
@@ -172,7 +172,7 @@ describe("a conversation", () => {
     await pane.open({ userid: 7, name: "Bram" });
     press("Accept");
     await settle();
-    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "15M of each"]);
+    expect([...pane.element.querySelectorAll(".mail-request__action")].map((one) => one.textContent)).toEqual(["Back", "15M each"]);
     expect($(".mail-request").textContent).toContain("(your Shiny is locked)");
   });
 

@@ -210,7 +210,7 @@ export class RelocateDialog {
       ? RELOCATE_TEXT.shinyLocked
       : shiny === null
         ? ""
-        : `${shinyShort ? "Not enough Shiny. " : ""}You have ${formatAmount(shiny)}.`;
+        : `${shinyShort ? "Not enough. " : ""}You have ${formatAmount(shiny)} Shiny.`;
     this.shinyNote.classList.toggle("takeover-dialog__short", !locked && shinyShort);
   }
 

@@ -107,11 +107,11 @@ const eitherPrice = (price: MovePrice): string =>
   `${movePriceText(price.resources)} or ${movePriceText(price.shiny, "shiny")}`;
 
 /** Accept's second step: its state, over the two prices. */
-export const INVITE_PAY_STATE = "Choose how to pay";
+export const INVITE_PAY_STATE = "Pay to move now";
 
-/** Accept's second step: the button that pays one way and moves, "15M of each" or "750 Shiny". */
+/** Accept's second step: the button that pays one way and moves, "15M each" or "750 Shiny". */
 export const invitePayLabel = (price: MovePrice, payment: MovePayment): string =>
-  payment === "shiny" ? movePriceText(price.shiny, "shiny") : `${price.resources / 1_000_000}M of each`;
+  payment === "shiny" ? movePriceText(price.shiny, "shiny") : `${price.resources / 1_000_000}M each`;
 
 /** Accept's second step: what happens and the price, above the buttons that pay it. */
 export const invitePayDetail = (
@@ -128,8 +128,7 @@ export const invitePayDetail = (
 
 /** The form that sends an invitation: what it does, under the price. */
 export const INVITE_ABOUT =
-  "You each pay your own share, and only when they accept. " +
-  `They have ${INVITE_DAYS} days to answer, and you can withdraw it until then.`;
+  `You each pay your own share, only if they accept within ${INVITE_DAYS} days. You can withdraw it until then.`;
 
 /** What the one who invited pays, as a clause of their card; "" when nothing. */
 const hostPays = ({ shared, hostShiny }: InviteDeal): string => {
