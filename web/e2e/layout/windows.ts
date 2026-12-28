@@ -732,6 +732,24 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
   },
   {
+    id: "discord-link",
+    label: "Connect Discord, the offer",
+    panel: ".discord-popup",
+    items: null,
+    tabs: false,
+    inSight: ".discord-popup .panel__title, .discord-link__connect",
+    open: (page) => openPopupPreview(page, "__discordLink", ".discord-popup"),
+  },
+  {
+    id: "discord-refused",
+    label: "Connect Discord, the longest refusal with both buttons",
+    panel: ".discord-popup",
+    items: null,
+    tabs: false,
+    inSight: ".discord-popup .panel__title, .discord-link__again, .discord-link__ok",
+    open: (page) => openPopupPreview(page, "__discordRefused", ".discord-popup"),
+  },
+  {
     id: "gift-letter",
     label: "Christmas present's letter",
     panel: ".gift-letter",
@@ -1097,6 +1115,26 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday",
+    label: "Everyday Frozen Wasteland map room",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "modern", false, false, true),
+  },
+  {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday-classic",
+    label: "Everyday Frozen Wasteland map room, Classic",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "classic", false, false, true),
   },
   {
     // The Wasteland's "who helped" note (patch 11.9): once, over the map room, a line a friend's paid help and OK.

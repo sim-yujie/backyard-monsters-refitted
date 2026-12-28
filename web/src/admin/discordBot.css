@@ -1,0 +1,320 @@
+/* The Discord bot and Suggestions pages (`discordBot.ts`, `suggestions.ts`), on admin.css's colours. */
+
+/* ---- Other tickets ---- */
+
+.discord-tickets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discord-tickets > li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+
+.discord-tickets > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.discord-tickets > .is-closed .discord-ticket-title {
+  color: var(--ink-2);
+}
+
+.discord-ticket-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.discord-ticket-head .row-when {
+  margin-left: auto;
+}
+
+.discord-kind {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.discord-ticket-title,
+.discord-link,
+a.idea-link {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+span.discord-ticket-title {
+  color: var(--ink);
+}
+
+.discord-ticket-title:not(:hover),
+a.idea-link:not(:hover) {
+  text-decoration: none;
+}
+
+/* The figures are the panel's lower half, without a second frame. */
+.discord .figures {
+  margin: 0 -24px -24px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.bug-row .row-top {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+/* ---- Suggestions ---- */
+
+.ideas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.ideas p {
+  margin: 0;
+}
+
+.idea-notice {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.idea-notice a {
+  color: inherit;
+}
+
+.idea-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.idea-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.idea-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.idea-filter:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.idea-filter[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.idea-filter-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.idea-sort {
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.idea-lines,
+.idea-posts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idea-lines {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.idea {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px 20px 16px 12px;
+}
+
+.idea + .idea {
+  border-top: 1px solid var(--line);
+}
+
+.idea.is-busy {
+  opacity: 0.6;
+}
+
+.idea-asked {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+}
+
+.idea-asked strong {
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.idea-main {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.idea-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.idea-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.idea-planned .pill-dot {
+  background: var(--accent);
+}
+
+.idea-already_exists .pill-dot {
+  background: var(--good);
+}
+
+.idea-under_review .pill-dot {
+  background: var(--warn);
+}
+
+.idea-decide {
+  display: grid;
+  gap: 10px;
+  justify-self: stretch;
+}
+
+.idea-why {
+  max-width: 70ch;
+}
+
+.idea-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.idea-buttons .link {
+  min-height: var(--tap);
+  padding-inline: 8px;
+}
+
+.idea-toggle {
+  min-height: var(--tap);
+}
+
+.idea-posts {
+  justify-self: stretch;
+  border-top: 1px solid var(--line);
+}
+
+.idea-posts > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.idea-posts > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.idea-posts > li > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.idea-posts .button {
+  flex: none;
+  min-height: var(--tap);
+}
+
+@media (max-width: 599px) {
+  .idea {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: 10px;
+    padding: 14px 14px 14px 8px;
+  }
+
+  .discord .figures {
+    margin: 0 -16px -16px;
+  }
+
+  /* One row that slides, so the list starts high on the screen. */
+  .idea-filters {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .idea-filter {
+    flex: none;
+    padding: 0 12px;
+  }
+
+  .idea-tag {
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+
+  .idea-sort {
+    width: 100%;
+  }
+
+  .idea-posts > li {
+    flex-direction: column;
+    align-items: start;
+  }
+}

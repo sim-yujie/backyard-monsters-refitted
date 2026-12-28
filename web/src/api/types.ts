@@ -788,6 +788,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * or absent when it never has (issue #366). The next move opens 7 days later.
    */
   randommoveat?: number | null;
+  /**
+   * When the player's one free move of the main yard onto their own outpost
+   * ends, unix seconds (patch 13.1); null or absent when they have none.
+   */
+  freemoveuntil?: number | null;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
   /** The siege weapons (WP 6.3). Not a yard-state field: siege answers and `completed` keep it current. */
@@ -898,6 +903,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
     readonly moves: readonly { readonly from: string; readonly to: string; readonly monsters: Readonly<Record<string, number>> }[];
     readonly housed: Readonly<Record<string, Readonly<Record<string, number>>>>;
   };
+  /**
+   * Attack modes only: what each own yard the attack can fling from housed when
+   * it started, by base id, as the attack session holds it. The server's replay
+   * flings no more than this, so it wins over the map's copy, which can be old.
+   * Absent from an older server and where the attack has no such record.
+   */
+  attackerhoused?: unknown;
   /**
    * Attack modes only: the attacker's Monster Lab ranks, by monster id, frozen
    * with the academy (issue #352). Absent when nothing is researched.
@@ -1865,4 +1877,11 @@ export interface FrostChainLoadState {
    * it; absent from an older server (this browser's own mark then decides).
    */
   readonly seen?: boolean;
+  /**
+   * The everyday Frozen Wasteland's (server `services/wasteland/everyday/`),
+   * not the event's: solo, opened by a finished Town Hall 7.
+   */
+  readonly everyday?: true;
+  /** Everyday only: the Throne fell and Krampus is the player's; the snow takes the portal on this visit (`game/wasteland/riftLeaving.ts`). */
+  readonly leaving?: true;
 }

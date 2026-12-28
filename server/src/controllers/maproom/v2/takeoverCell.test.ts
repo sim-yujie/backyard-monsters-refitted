@@ -302,6 +302,15 @@ describe("takeoverCell", () => {
     expect(camp()).toMatchObject({ type: "outpost", wmid: 0, userid: TAKER });
   });
 
+  test.each([["a wild camp", CAMP, camp], ["a player's outpost", OUTPOST, outpost]])(
+    "%s comes without the traps that went off before (bug 125)",
+    async (_name, baseid, row) => {
+      row().firedtraps = [{ t: 24, X: 10, Y: 20, at: now() - 60 }];
+      expect((await run({ baseid, shiny: "1" })).ok).toBe(true);
+      expect(row().firedtraps).toEqual([]);
+    }
+  );
+
   const refused = async (body: Row, reason: string) => {
     const result = await run(body);
     expect(result.reason).toBe(reason);

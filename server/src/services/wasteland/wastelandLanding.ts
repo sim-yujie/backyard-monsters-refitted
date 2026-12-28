@@ -322,6 +322,7 @@ const writeWastelandLanding = async (
         ...(monsters && { monsters }),
         loot: credit,
         now,
+        ...(facts.everyday && { everyday: true }),
       });
       const landed: WastelandLanded = {
         baseid,

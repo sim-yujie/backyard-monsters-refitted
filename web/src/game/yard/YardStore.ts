@@ -1,4 +1,5 @@
 import { currentAllianceBonuses, productionFactorOf } from "@/game/alliance/allianceBonuses";
+import { nearerOffset } from "@/game/serverClock";
 import type { ReceivedInvite } from "@/api/baiterTests";
 import type { TestReport } from "@/game/baiter/testReport";
 import type { DecorKind } from "@/game/yard/decorShop";
@@ -497,7 +498,8 @@ export class YardStore implements YardStoreReader, YardStoreActions {
   private readonly listeners = new Set<YardListener>();
 
   /** Server clock minus browser clock, seconds, from the latest answer. */
-  private offset = 0;
+  /** The server's clock less the device's (`game/serverClock.ts`); null before the first answer. */
+  private offset: number | null = null;
   private readonly queue: QueueEntry[] = [];
   private inFlight: QueueEntry | null = null;
   /** Requests sent so far; each takes the next number. */
@@ -680,7 +682,7 @@ export class YardStore implements YardStoreReader, YardStoreActions {
   }
 
   now(): number {
-    return this.clock() + this.offset;
+    return this.clock() + (this.offset ?? 0);
   }
 
   building(id: number): YardBuilding | null {
@@ -1029,6 +1031,8 @@ export class YardStore implements YardStoreReader, YardStoreActions {
     this.syncClock(response.currenttime);
     this.setSave({ ...this.current, ...slices });
     this.income.settle(this.current.resources, response.currenttime);
+    // A tick that passed while the answer was on its way stays on (report 129).
+    this.predictIncome();
     this.markOverdue(response.currenttime);
     this.emit({
       reason: refresh ? YardChangeReason.REFRESH : YardChangeReason.ACTION,
@@ -1094,7 +1098,7 @@ export class YardStore implements YardStoreReader, YardStoreActions {
 
   private syncClock(serverNow: number | undefined): void {
     if (typeof serverNow === "number" && Number.isFinite(serverNow) && serverNow > 0) {
-      this.offset = serverNow - this.clock();
+      this.offset = nearerOffset(this.offset, serverNow - this.clock());
     }
   }
 

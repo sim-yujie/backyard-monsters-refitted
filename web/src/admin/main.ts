@@ -25,6 +25,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { EverydayWastelandView } from "./everydayWasteland";
 import { PepeEmojisView } from "./pepeEmojis";
 import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
@@ -54,7 +55,10 @@ import { DominionSeasonView } from "./dominion";
 import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
+import { DiscordBotView } from "./discordBot";
+import { DiscordLinkView } from "./discordLink";
 import { ServiceAccountView } from "./serviceAccount";
+import { SuggestionsView } from "./suggestions";
 import { MonstersView } from "./monsters";
 import { applyTheme, readTheme, themePicker } from "./theme";
 import {
@@ -201,6 +205,7 @@ class Dashboard {
     onError: (message) => this.say(message),
     onSay: (message) => this.say(message),
     onAward: () => void this.shiny.refresh(),
+    onChanged: () => void this.loadHealth(),
   });
   private readonly shiny = new ShinyView({
     openReport: (id) => this.openBug(id),
@@ -292,6 +297,19 @@ class Dashboard {
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   /** The Pepe emojis' switch, last on the Chat page (`pepeEmojis.ts`). */
   private readonly pepeEmojis = new PepeEmojisView({ say: (message) => this.say(message) });
+  /** The everyday Frozen Wasteland's switch, last on the Events page (`everydayWasteland.ts`). */
+  private readonly everydayWasteland = new EverydayWastelandView({ say: (message) => this.say(message) });
+  /** Players' suggestions from Discord (`suggestions.ts`), and the bot that reads them (`discordBot.ts`). */
+  private readonly suggestions = new SuggestionsView({
+    say: (message) => this.say(message),
+    onFilter: (show) => history.replaceState(null, "", viewHash("suggestions", { show })),
+  });
+  private readonly discord = new DiscordBotView({
+    say: (message) => this.say(message),
+    onSwitch: () => void this.suggestions.refresh(),
+  });
+  /** "Connect Discord", under the bot on the same page (`discordLink.ts`). */
+  private readonly discordLink = new DiscordLinkView({ say: (message) => this.say(message) });
   /** The service account: its switch, what waits for the owner and its log (`serviceAccount.ts`). */
   private readonly service = new ServiceAccountView({
     say: (message) => this.say(message),
@@ -313,6 +331,9 @@ class Dashboard {
   });
   /** Monster Dominion's season, under the schedule. */
   private readonly dominion = new DominionSeasonView({ say: (message) => this.say(message) });
+  private async refreshDiscord(): Promise<void> {
+    await Promise.all([this.discord.refresh(), this.discordLink.refresh()]);
+  }
   /** Whether the Events page has read the schedule once. */
   private eventsRead = false;
   /** The events running now, for the menu badge and Home, or null before they are read. */
@@ -355,6 +376,8 @@ class Dashboard {
   private newBugs: number | null = null;
   /** The newest new bug reports, for Home. */
   private newBugList: BugReportSummary[] = [];
+  /** Reports with a player's answer the owner has not opened. */
+  private bugReplies: BugReportSummary[] = [];
   /** Whether the owner opened the status strip's problems. */
   private statusOpen: boolean | null = null;
   private readonly homeNeeds = h("div", { class: "two-cols", attrs: { id: "home-needs" } });
@@ -438,7 +461,7 @@ class Dashboard {
         ? h(
             "details",
             {
-              class: `subnav-more${MORE_VIEWS.has(id) ? " is-current" : ""}${later.includes(id) ? " is-phone-current" : ""}`,
+              class: `subnav-more${MORE_VIEWS.has(id) ? " is-current" : ""}${later.includes(id) ? " is-phone-current" : ""}${later.some((view) => MORE_VIEWS.has(view)) ? "" : " is-phone-only"}`,
             },
             h(
               "summary",
@@ -495,6 +518,8 @@ class Dashboard {
       bugs: section("bugs"),
       shiny: section("shiny"),
       chat: section("chat"),
+      suggestions: section("suggestions"),
+      discord: section("discord"),
       service: section("service"),
       announcements: section("announcements"),
       serverfund: section("serverfund"),
@@ -517,10 +542,12 @@ class Dashboard {
     replace(this.sections.modmail.body, this.modMail.element);
     replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element, this.pepeEmojis.element);
     replace(this.sections.shiny.body, this.shiny.element);
+    replace(this.sections.suggestions.body, this.suggestions.element);
+    replace(this.sections.discord.body, this.discord.element, this.discordLink.element);
     replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
-    replace(this.sections.events.body, this.events.element, this.dominion.element);
+    replace(this.sections.events.body, this.events.element, this.dominion.element, this.everydayWasteland.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
     if (eventsTitle) {
@@ -622,7 +649,15 @@ class Dashboard {
         void this.events.refresh();
         void this.dominion.refresh();
       }
+      if (this.view === "discord") void this.refreshDiscord();
+      if (this.view === "bugs") void this.bugs.poll();
     }, HEALTH_REFRESH_MS);
+    // Back on this tab: news from while it was hidden shows at once.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      void this.loadHealth();
+      if (this.view === "bugs") void this.bugs.poll();
+    });
     // The game signing in again in another tab ends the token this page
     // started with and saves the new one; take it up straight away.
     window.addEventListener("storage", (event) => {
@@ -653,6 +688,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.serverFund.refresh(),
@@ -661,6 +697,8 @@ class Dashboard {
       route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
       this.maintenance.refresh(),
       this.service.refresh(),
+      route.view === "suggestions" ? this.suggestions.show(route.params) : Promise.resolve(),
+      route.view === "discord" ? this.refreshDiscord() : Promise.resolve(),
     ]);
   }
 
@@ -670,6 +708,8 @@ class Dashboard {
     this.show(route.view, route.params);
     if (route.view === "bugs") void this.bugs.show(route.bug, route.params);
     if (route.view === "moderation") void this.queue.show(route.params);
+    if (route.view === "suggestions") void this.suggestions.show(route.params);
+    if (route.view === "discord") void this.refreshDiscord();
     if (route.view === "attacks") void this.attacks.show(route.params);
     if (route.view === "monsters") void this.monsters.show();
     // The live feed is open only while its tab is.
@@ -792,6 +832,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.serverFund.refresh(),
       this.photos.refresh(),
@@ -799,6 +840,8 @@ class Dashboard {
       this.eventsRead ? Promise.all([this.events.refresh(), this.dominion.refresh()]) : Promise.resolve(),
       this.maintenance.refresh(),
       this.service.refresh(),
+      this.suggestions.refresh(),
+      this.refreshDiscord(),
       this.monsters.reload(),
     ]);
     this.refreshButton.classList.remove("is-busy");
@@ -909,10 +952,15 @@ class Dashboard {
   private async loadHealth(): Promise<void> {
     let report: AdminHealthReport;
     try {
-      const [health, bugs] = await Promise.all([fetchHealth(), fetchBugReports("new").catch(() => null)]);
+      const [health, bugs, replies] = await Promise.all([
+        fetchHealth(),
+        fetchBugReports("new").catch(() => null),
+        fetchBugReports("replies").catch(() => null),
+      ]);
       report = health;
       this.newBugs = bugs ? bugs.reports.length : null;
       this.newBugList = bugs ? bugs.reports.slice(0, 1) : [];
+      if (replies) this.bugReplies = replies.reports;
       this.renderHomeNeeds();
     } catch (err) {
       this.showHealthFailure(err);
@@ -1014,12 +1062,21 @@ class Dashboard {
             )
           : undefined;
       if (level && server !== "bad") server = level;
-      if (id === "bugs" && this.newBugs) {
-        const text = this.newBugs >= 30 ? "30+" : String(this.newBugs);
-        const badge = () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, " new"));
+      // New reports and players' unread answers both wait for the owner.
+      const waiting = (this.newBugs ?? 0) + this.bugReplies.length;
+      if (id === "bugs" && waiting > 0) {
+        const upTo = (n: number) => (n >= 30 ? "30+" : String(n));
+        const words = [
+          this.newBugs ? `${upTo(this.newBugs)} new` : null,
+          this.bugReplies.length ? `${upTo(this.bugReplies.length)} unread ${this.bugReplies.length === 1 ? "reply" : "replies"}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const badge = () =>
+          h("span", { class: "count" }, h("span", { attrs: { "aria-hidden": "true" } }, upTo(waiting)), h("span", { class: "sr-only" }, words));
         this.setBadge(id, badge);
         this.setPageBadge("support", badge);
-        replace(state, h("span", { class: "chip chip-info" }, `${text} new`));
+        replace(state, h("span", { class: "chip chip-info" }, words));
         continue;
       }
       if (id === "bugs") this.setPageBadge("support", null);
@@ -1194,6 +1251,8 @@ class Dashboard {
     const counts = this.inboxCounts;
     const total = counts?.all ?? null;
     const bug = this.newBugList[0] ?? null;
+    const replies = this.bugReplies.length;
+    const replyLine = replies ? `${replies >= 30 ? "30+" : replies} ${replies === 1 ? "player's answer is" : "reports with answers are"} waiting to be read.` : null;
     const card = (href: string, iconName: "shield" | "support", title: string, sub: string, line: string | null, link: string) =>
       h(
         "a",
@@ -1225,12 +1284,12 @@ class Dashboard {
         "Open Moderation",
       ),
       card(
-        bug ? viewHash("bugs", { bug: bug.id }) : viewHash("bugs"),
+        bug ? viewHash("bugs", { bug: bug.id }) : replies ? viewHash("bugs", { list: "replies" }) : viewHash("bugs"),
         "support",
         this.newBugs === null ? "Bug reports" : this.newBugs === 0 ? "No new bug reports" : `${plural(this.newBugs >= 30 ? 30 : this.newBugs, "new bug report")}${this.newBugs >= 30 ? "+" : ""}`,
         bug ? `Newest from ${bug.username ?? "a signed-out player"}, ${ago(bug.createdAt)}` : "Reports from the game’s Help button",
-        bug ? `“${bug.preview}”` : null,
-        bug ? "Open the report" : "Open Player support",
+        [bug ? `“${bug.preview}”` : null, replyLine].filter(Boolean).join(" ") || null,
+        bug ? "Open the report" : replies ? "Read the answers" : "Open Player support",
       ),
     );
   }

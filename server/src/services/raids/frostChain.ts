@@ -147,6 +147,11 @@ export interface FrostChainFacts {
   /** A raid is open (warning or fight): one raid at a time, and no storm over it. */
   readonly raidOpen: boolean;
   readonly skipTutorial?: boolean;
+  /**
+   * The everyday Wasteland's chain (`wasteland/everyday/`), which a finished
+   * Town Hall 7 starts at any level: gate 3a is passed. Absent: the event's.
+   */
+  readonly mayStart?: true;
 }
 
 /**
@@ -176,7 +181,7 @@ export const frostChainDueCheck = (facts: FrostChainFacts): FrostChainNotDue | n
   if (save.type !== BaseType.MAIN) return "notMainYard";
   if (!RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1))) return "mapRoom";
   if (!tutorialOver(save, facts.skipTutorial)) return "tutorial";
-  if (!frostChainStarts(save, chain)) return "level";
+  if (!facts.mayStart && !frostChainStarts(save, chain)) return "level";
   if (facts.screen === "map") return "screen";
   const nextAt = nextStepAt(chain, window);
   if (nextAt === null) return "done";

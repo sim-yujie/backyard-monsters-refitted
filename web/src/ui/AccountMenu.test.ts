@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setDiscordLink } from "@/game/discord/discordLink";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AvatarId } from "@/game/avatars";
@@ -542,6 +543,24 @@ describe("AccountMenu", () => {
       item.addEventListener("click", (event) => event.preventDefault());
       item.click();
       expect(menu.open).toBe(false);
+    });
+
+    it("with Connect Discord on, names it with its Shiny and opens the window, not the invite", () => {
+      menu = new AccountMenu({ name: "Agent Tester", onSignOut: vi.fn() });
+      document.body.append(menu.element);
+      const item = menu.element.querySelector<HTMLAnchorElement>(".account-menu__discord")!;
+      setDiscordLink({ available: true, linked: false, name: null, shiny: 100 });
+      expect(item.textContent).toBe("Discord+100 Shiny");
+      expect(item.getAttribute("aria-label")).toBe("Connect Discord: 100 Shiny");
+      const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+      item.dispatchEvent(click);
+      expect(click.defaultPrevented).toBe(true);
+      expect(document.querySelector(".discord-popup")).not.toBeNull();
+      document.querySelector(".discord-popup")?.closest(".popup-backdrop")?.remove();
+      setDiscordLink({ available: true, linked: true, name: "swamp_tester", shiny: 0 });
+      expect(item.textContent).toBe("Your Discord");
+      setDiscordLink(null);
+      expect(item.textContent).toBe("Join the Discord");
     });
   });
 });

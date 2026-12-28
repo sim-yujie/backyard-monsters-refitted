@@ -19,6 +19,7 @@ import { mailboxErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { isServerSender, SUPPORT_SENDER } from "../../services/mail/systemSender.js";
+import { reopenAnsweredReport } from "../../services/admin/bugReportsAdmin.js";
 import { mayAnswerTeam } from "../../services/mail/teamThreads.js";
 import { isMailModerator, isMailStaff, logModConversation, modNewThreadRefusal } from "../../services/mail/modMail.js";
 import { nudgeMail } from "../../services/mail/mailNudge.js";
@@ -40,7 +41,8 @@ import { nudgeMail } from "../../services/mail/mailNudge.js";
  * keeps its own error rather than the generic mailbox one.
  * To "The game team" (`SUPPORT_SENDER`): only a plain reply, and only in the
  * thread of one of the player's own bug reports (`mayAnswerTeam`); it waits
- * there for the owner's dashboard. Nobody can start a thread to the game.
+ * there for the owner's dashboard, and opens a closed report again
+ * (`reopenAnsweredReport`). Nobody can start a thread to the game.
  * A sender on the chat moderators list (`services/mail/modMail.ts`, read
  * afresh on every send) has every mail copied into the owner's "Moderator
  * mail" log, and a cap on new conversations; nothing a client sends can
@@ -120,6 +122,10 @@ export const sendMessage: KoaController = async (ctx) => {
       postgres.em.persist(thread);
       await postgres.em.flush();
       logger.info(`Mail: player ${userid} answered the game team in thread ${thread.threadid}`);
+      // The answer is saved: a problem here must not make the player send it twice.
+      await reopenAnsweredReport(postgres.em, userid, thread.threadid).catch((err: unknown) =>
+        logger.error(`Mail: the report of thread ${thread.threadid} was not opened again: ${String(err)}`)
+      );
       ctx.status = Status.OK;
       ctx.body = { error: 0, messageid: 0, threadid: thread.threadid };
       return;

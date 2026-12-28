@@ -33,6 +33,7 @@ const { viewWastelandYard } = await import("../../controllers/wasteland/wastelan
 const {
   friendCalls,
   helperPaidFacts,
+  helpsPaidToday,
   helperThanks,
   lockWasteland,
   markHelpsSeen,
@@ -376,6 +377,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     ]);
     // The unpaid help neither blocks this yard nor counts in the day's paid helps.
     expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", NOW + 30)).toEqual({ paidForYard: false, paidToday: 3 });
+    expect(await helpsPaidToday(em(), FRIEND, NOW + 30)).toBe(3);
     // Many unpaid helps on other maps today never fill the day.
     for (const other of [4, 5, 6, 7]) await recordUnpaidHelp(em(), FRIEND, 996_290 + other, RUN, "301", NOW, 40);
     expect(await helperPaidFacts(em(), FRIEND, OWNER, RUN, "304", NOW + 30)).toEqual({ paidForYard: false, paidToday: 3 });

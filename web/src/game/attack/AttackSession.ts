@@ -49,6 +49,7 @@ import {
 } from "@/game/combat/rules";
 import { siegeLevelsOf } from "@/game/combat/rules/siege";
 import { krallenAuraActive, krallenAuraRuns } from "@/game/yard/krallenAura";
+import { rosterServed } from "./attackEntry";
 import type { AttackTarget } from "./attackTarget";
 
 /**
@@ -527,7 +528,7 @@ export class DropsClosedError extends Error {
 }
 
 export class AttackSession {
-  readonly target: AttackTarget;
+  private target_: AttackTarget;
   readonly seed: number;
 
   private phase: AttackPhase = "idle";
@@ -587,7 +588,7 @@ export class AttackSession {
   private ranks_: MonsterRanks;
 
   constructor(options: AttackSessionOptions) {
-    this.target = options.target;
+    this.target_ = options.target;
     this.raid = options.raid ?? false;
     this.skins_ = options.skins ?? null;
     this.devKrampus = options.devKrampus ?? 0;
@@ -611,6 +612,11 @@ export class AttackSession {
     if (options.target.load) this.load(options.target.load, options.declareWar);
   }
 
+  /** What is attacked and with what; its army is the server's once loaded (`rosterServed`). */
+  get target(): AttackTarget {
+    return this.target_;
+  }
+
   /* ── Lifecycle ──────────────────────────────────────────────────────── */
 
   /**
@@ -623,6 +629,8 @@ export class AttackSession {
   load(response: BaseLoadResponse, declareWar?: boolean): void {
     if (this.phase !== "idle") throw new Error("AttackSession: already loaded");
     this.response = response;
+    // The army the server's replay will let this attack fling, not the map's copy of it.
+    this.target_ = { ...this.target_, roster: rosterServed(this.target_.roster, response.attackerhoused) };
     this.declareWar_ = declareWar ?? false;
     this.countdownSeconds = this.declareWar_
       ? DECLARE_WAR_COUNTDOWN_SECONDS

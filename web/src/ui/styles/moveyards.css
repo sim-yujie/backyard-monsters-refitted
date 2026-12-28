@@ -105,6 +105,25 @@
   font-size: var(--text-sm);
 }
 
+/* The free move (patch 13.1), where the price is. */
+.relocate-dialog__free {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--colour-gain);
+  border-radius: var(--radius-md);
+  background: rgb(12 16 22 / 70%);
+}
+
+.relocate-dialog__free p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.relocate-dialog__free .relocate-dialog__free-title {
+  color: var(--colour-gain);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
 .relocate-dialog__choice {
   display: grid;
   gap: var(--space-2);

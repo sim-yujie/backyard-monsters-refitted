@@ -1,4 +1,5 @@
 import { noteCellOpen, type CellOpenSource } from "@/api/pointerSignal";
+import { nearerOffset } from "@/game/serverClock";
 import { ClusterLayer } from "@/game/maproom/cluster/ClusterLayer";
 import { cellKey } from "@/game/maproom/cluster/clusterRules";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
@@ -50,6 +51,7 @@ import {
   rosterInRange,
   targetKind,
   targetName,
+  yardsInReach,
 } from "@/game/attack/attackEntry";
 import {
   setAttackTarget,
@@ -366,6 +368,8 @@ export class MapRoom2Scene implements Scene {
   private income: IncomePrediction | null = null;
   private incomeCap = 0;
   private clockOffset = 0;
+  /** `clockOffset` is from an answer. */
+  private clockSet = false;
   /** Own outposts' build ends already asked about (`workerFinish.ts`). */
   private readonly workerFinish = new WorkerFinishWatch();
   /** Own cells' next hatch (`nh`): asked again then, like a finished worker (live map, beta 9). */
@@ -1211,7 +1215,7 @@ export class MapRoom2Scene implements Scene {
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);
-      this.clockOffset = base.currenttime - Date.now() / 1000;
+      this.syncClock(base.currenttime);
 
       const home = base.homebase;
       if (home) {
@@ -1407,6 +1411,11 @@ export class MapRoom2Scene implements Scene {
   private tickIncome(): void {
     const pool = this.predictedPool();
     if (pool) this.showResources(pool, this.credits, { float: false });
+  }
+
+  private syncClock(serverNow: number): void {
+    this.clockOffset = nearerOffset(this.clockSet ? this.clockOffset : null, serverNow - Date.now() / 1000);
+    this.clockSet = true;
   }
 
   private predictedPool(): Resources | null {
@@ -1989,6 +1998,9 @@ export class MapRoom2Scene implements Scene {
             if (yard) this.store.invalidateCell(yard.x, yard.y);
           }
         }
+        // The yards in reach gave the army: their zones too, on screen or not, so the
+        // next Attack window does not count monsters that are gone (26 Dec 2026).
+        for (const own of yardsInReach(this.store.ownCells(), cell)) this.store.invalidateCell(own.col, own.row);
         this.store.refreshVisible();
         void this.refreshOwnSave();
         // The army and the pool are spent: what the session remembers for the tribe and level goes,
@@ -2030,8 +2042,9 @@ export class MapRoom2Scene implements Scene {
       setCurrentAllianceBonuses(base.alliancedata);
       this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);
-      this.clockOffset = base.currenttime - Date.now() / 1000;
-      this.showResources(base.resources ?? {}, base.credits);
+      this.syncClock(base.currenttime);
+      // With the income since the server's answer on, as at the first load (report 129).
+      this.showResources(this.predictedPool() ?? base.resources ?? {}, base.credits);
     } catch {
       // The HUD catches up on the next visit; nothing here depends on it.
     }
@@ -2154,6 +2167,8 @@ export class MapRoom2Scene implements Scene {
         outposts: this.outpostCount(),
         held: () => this.resources,
         storage: () => this.storage(),
+        freeUntil: this.ownSave?.freemoveuntil ?? null,
+        now: () => Date.now() / 1000 + this.clockOffset,
         move: (price) => moveMainYard(payload.bid, price),
         onMoved: () => {
           if (oldHome) this.store.invalidateCell(oldHome.col, oldHome.row);

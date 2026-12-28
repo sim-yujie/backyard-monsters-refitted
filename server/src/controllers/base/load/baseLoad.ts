@@ -90,6 +90,7 @@ import { settleRaidOnYardLoad } from "../../../services/raids/raidFlow.js";
 import type { RaidResult } from "../../../services/raids/raidLanding.js";
 import { readSchedule } from "../../../services/raids/raidSchedule.js";
 import { giftView } from "../../../services/raids/christmasGift.js";
+import type { EntryHoused } from "../../../services/yard/attackRoster.js";
 import { startWithSmartMoves, type SmartMoved } from "../../../services/base/autoAttack/smartMove.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { activeEventKinds } from "../../../services/yard/season.js";
@@ -99,6 +100,7 @@ import {
   keepDefenceReplayLoad,
 } from "../../../services/defences/defenceReplayLoad.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
+import { everydayLoadState, everydayOnLoad, type EverydayOnLoad } from "../../../services/wasteland/everyday/everydayOnLoad.js";
 import { krampusClaimState } from "../../../services/wasteland/krampusNotice.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
@@ -201,6 +203,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let attackerRanks: AcademyRanks | undefined;
   // What one fling of the attack may carry (patch 10.1), served as `flingroom`.
   let flingRoom: number | undefined;
+  /** What each yard the attack can fling from housed at its start, as the session holds it: served as `attackerhoused`. */
+  let attackerHoused: EntryHoused | undefined;
   /** No presence mark before this load: the game had been closed (#226, `raidStore.ts`). */
   let gameWasClosed = false;
   /** Smart moving (beta 9): the moves made before this attack started. */
@@ -238,7 +242,7 @@ export const baseLoad: KoaController = async (ctx) => {
       if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
 
       await validateAttack(user, attackData, mapversion, oldPageLog);
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom, attackerHoused } =
         await baseModeAttack({
         user,
         baseid,
@@ -266,7 +270,7 @@ export const baseLoad: KoaController = async (ctx) => {
         smartmoves === undefined
           ? await start(shields === "keep")
           : await startWithSmartMoves(user, baseid, smartmoves, start, shields === "use");
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom, attackerHoused } =
         started);
       smartMoved = (started as { smartMoved?: SmartMoved }).smartMoved;
       break;
@@ -331,6 +335,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
+  /** The everyday Wasteland's five steps and portal, when no Frostmaw run is on (`wasteland/everyday/`). */
+  let everyday: EverydayOnLoad | undefined;
   let underHall: number | undefined;
   /** Inferno monsters the main yard's HCC may hatch, at their Inferno Academy levels (13 Dec 2026). */
   let infernoHatch: Record<string, number> | null = null;
@@ -381,6 +387,10 @@ export const baseLoad: KoaController = async (ctx) => {
       screen ?? "unknown",
       quietLoginOn()
     );
+    // After the event, a finished Town Hall 7 plays the same steps by itself, while the owner has it switched on.
+    if (!frostChain) {
+      everyday = await everydayOnLoad(postgres.em, user.userid, baseSave, getCurrentDateTime(), screen ?? "unknown", quietLoginOn());
+    }
     // Moloch's emergence (docs/design/inferno.md §2.2, §3.2): with the new
     // Inferno on, the cave goes up a level when its next raid is due, written
     // before the raid starts. After the raid cancel above, so a raid this load
@@ -395,7 +405,7 @@ export const baseLoad: KoaController = async (ctx) => {
       infernoConfig.enabled,
       quietLoginOn(),
       screen ?? "unknown",
-      frostChain !== undefined && (frostChain.played !== null || frostChain.raidStep !== null)
+      [frostChain, everyday].some((chain) => chain !== undefined && (chain.played !== null || chain.raidStep !== null))
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
@@ -753,6 +763,10 @@ export const baseLoad: KoaController = async (ctx) => {
     // The fling room the session holds (patch 10.1): the attack meter's "of",
     // and what the server judges every fling by. Absent: 2,250.
     ...(flingRoom !== undefined && { flingroom: flingRoom }),
+    // The army the replay lets the attack fling (`fightableLog`). The map's copy
+    // of it can be old (a Repeat just spent it), and the browser then fought with
+    // monsters the replay left out, so the result was refused (26 Dec 2026).
+    ...(attackerHoused && { attackerhoused: attackerHoused }),
     ...(completed && { completed }),
     ...(notifications !== undefined && { notifications }),
     // The Trojan Horse was just placed on this load (issue #324): the
@@ -775,6 +789,8 @@ export const baseLoad: KoaController = async (ctx) => {
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),
+    // The everyday Wasteland's, in the same field, marked `everyday`.
+    ...(everyday && { frostchain: everydayLoadState(everyday) }),
     ...(isOwner && {
       chatenabled: 1,
       chattoken,

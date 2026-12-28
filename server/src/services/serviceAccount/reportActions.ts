@@ -87,6 +87,7 @@ const replyWords = (sent: Sent, book: ReplyBook, id: ReplyId): string =>
   sent === "sent" ? `Sent the reply "${book[id].name}".` : NOT_SENT[sent];
 
 interface ReportRow {
+  source: string;
   userid: number | null;
   status: TicketStatus;
   owner_notes: string;
@@ -95,7 +96,7 @@ interface ReportRow {
 
 const lockReport = async (tx: EntityManager, id: number): Promise<ReportRow | null> => {
   const [row] = await tx.execute<ReportRow[]>(
-    `SELECT r.userid, r.status, r.owner_notes, (${UNTOUCHED}) AS untouched FROM bym.bug_report r WHERE r.id = ? FOR UPDATE OF r`,
+    `SELECT r.source, r.userid, r.status, r.owner_notes, (${UNTOUCHED}) AS untouched FROM bym.bug_report r WHERE r.id = ? FOR UPDATE OF r`,
     [id]
   );
   return row ? { ...row, userid: row.userid === null ? null : Number(row.userid) } : null;
@@ -181,12 +182,12 @@ export const applyDecision = (
     return done("applied", sent === "sent");
   });
 
-/** Reports the check may take now, oldest first: new since it was first switched on, recent, untouched and not taken. */
+/** Reports the check may take now, oldest first: sent in the game (Discord's are read by the Discord bot), new since it was first switched on, recent, untouched and not taken. */
 export const waitingReports = async (em: EntityManager, firstOnAt: string, now: number, limit: number): Promise<number[]> => {
   const rows = await em.execute<{ id: string }[]>(
     `SELECT r.id FROM bym.bug_report r
        LEFT JOIN bym.service_triage t ON t.bug_report_id = r.id
-      WHERE r.created_at >= ? AND r.created_at > ? AND ${UNTOUCHED}
+      WHERE r.created_at >= ? AND r.created_at > ? AND r.source = 'game' AND ${UNTOUCHED}
         AND (t.bug_report_id IS NULL OR (t.state = 'pending' AND t.claimed_until <= ?))
       ORDER BY r.id LIMIT ?`,
     [new Date(firstOnAt), new Date(now - MAX_REPORT_AGE_MS), new Date(now), limit]
@@ -206,7 +207,9 @@ export type KeyRefusal =
   | "alreadySent"
   | "signedOut"
   | "noPlayer"
-  | "notesFull";
+  | "notesFull"
+  /** From a Discord ticket: the owner answers it there, and closes it. */
+  | "fromDiscord";
 
 export type KeyResult = { readonly ok: true; readonly summary: string } | { readonly ok: false; readonly reason: KeyRefusal };
 
@@ -267,6 +270,7 @@ export const keyReply = (
   book: ReplyBook = REPLIES
 ): Promise<KeyResult> =>
   command(em, id, "reply", now, async (tx, report) => {
+    if (report.source === "discord") return refused("fromDiscord");
     if (!canSend(book[reply])) return refused("notApproved");
     const sent = await sendReply(tx, id, report.userid, reply, book, now, false);
     if (sent === "sent") return { ok: true, summary: replyWords(sent, book, reply) };
@@ -280,6 +284,7 @@ export const keyReply = (
  */
 export const markFixed = (em: EntityManager, id: number, now: number, book: ReplyBook = REPLIES): Promise<KeyResult> =>
   command(em, id, "fixed", now, async (tx, report) => {
+    if (report.source === "discord") return refused("fromDiscord");
     if (report.status === "fixed") {
       if (await ownerSetStatus(tx, id)) return refused("closed");
       return { ok: true, summary: "Already marked fixed. Nothing was changed or sent again." };

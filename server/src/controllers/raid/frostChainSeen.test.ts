@@ -69,7 +69,8 @@ describe("POST /bm/raid/frostchain/seen", () => {
     const err = await refusal(ctxOf({ step: 1 }));
     expect(err?.status).toBe(409);
     expect(err?.data?.reason).toBe("noRaid");
-    expect(executed).toHaveLength(0);
+    // Only the everyday Wasteland's switch was read, and it is off.
+    expect(executed.filter((one) => !one.query.startsWith("SELECT"))).toHaveLength(0);
   });
 
   test("refused for a step that is not a scene, or none", async () => {

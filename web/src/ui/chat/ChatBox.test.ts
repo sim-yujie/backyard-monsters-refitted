@@ -251,7 +251,7 @@ describe("ChatBox", () => {
   it("sends what is typed and clears the input", () => {
     mount([]);
     box.setOpen(true);
-    const input = box.element.querySelector<HTMLInputElement>(".chat-box__input")!;
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
     input.value = "hello world";
     box.element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     expect(socket.sent.at(-1)).toEqual({
@@ -262,10 +262,27 @@ describe("ChatBox", () => {
     expect(input.value).toBe("");
   });
 
+  it("Enter sends a pasted text as one line and closes the emojis (report 130)", async () => {
+    mount([]);
+    box.setOpen(true);
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
+    expect(input.tagName).toBe("TEXTAREA");
+    const smiley = box.element.querySelector<HTMLButtonElement>(".emoji-button")!;
+    smiley.click();
+    await vi.waitFor(() => expect(smiley.getAttribute("aria-expanded")).toBe("true"));
+    input.value = "one\n two";
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(socket.sent.at(-1)).toEqual({ type: "say", channel: CHANNEL, message: "one two" });
+    expect(input.value).toBe("");
+    expect(smiley.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("a rate limit says so kindly and puts the words back", () => {
     mount([]);
     box.setOpen(true);
-    const input = box.element.querySelector<HTMLInputElement>(".chat-box__input")!;
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
     input.value = "too fast";
     box.element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
     socket.hear({ type: "error", code: "rate_limited" });
@@ -543,7 +560,7 @@ describe("ChatBox", () => {
     const status = box.element.querySelector<HTMLElement>(".chat-box__status")!;
     expect(status.hidden).toBe(false);
     expect(status.textContent).toContain("Reconnecting");
-    expect(box.element.querySelector<HTMLInputElement>(".chat-box__input")!.disabled).toBe(
+    expect(box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!.disabled).toBe(
       true,
     );
     // The lines heard so far stay.

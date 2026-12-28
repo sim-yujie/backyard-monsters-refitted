@@ -62,7 +62,7 @@ export const alertConfig = (env: Record<string, string | undefined> = process.en
 };
 
 /** The dashboard sections alerts link to; the admin page answers to each `#name`. */
-export type DashboardSection = "health" | "errors" | "bugs" | "backups" | "moderators" | "moderation";
+export type DashboardSection = "health" | "errors" | "bugs" | "backups" | "moderators" | "moderation" | "suggestions";
 
 /** The link to one dashboard section, or null when there is no dashboard address. */
 export const dashboardLink = (section: DashboardSection, config: AlertConfig = alertConfig()): string | null =>

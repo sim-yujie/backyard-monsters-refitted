@@ -68,17 +68,24 @@ const button = (label: string, className: string, onClick: () => void): HTMLButt
   return node;
 };
 
+/** "3 of 3 paid today" once the day's paid helps are used up (report 128): another help pays nothing until midnight UTC. */
+const allPaidToday = (state: WastelandState): string | null => {
+  const { helpsPaidToday: paid = 0, helpsPerDay: most } = state;
+  return most !== undefined && paid >= most ? `${paid} of ${most} paid today` : null;
+};
+const PAID_AGAIN = "Helps pay Shiny again from midnight UTC.";
+
 /**
  * A called yard's deal as icons and numbers: the call's horn, the damage a
  * helper must deal, and the Shiny it pays; the sentence on hover and for a
  * screen reader.
  */
-const callDeal = (state: WastelandState, sentence: string): HTMLElement => {
+const callDeal = (state: WastelandState, sentence: string, paid: string | null = null): HTMLElement => {
   const line = el("p", "wl-card__note wl-card__deal");
   const horn = el("img", "wl-card__deal-horn");
   horn.src = badgeUrl("call");
   horn.alt = "";
-  line.append(horn, el("span", "wl-card__deal-need", `${state.helperMinDamage}%`), " → ", resourceAmount("shiny", state.helperShiny, { change: "gain" }));
+  line.append(horn, el("span", "wl-card__deal-need", `${state.helperMinDamage}%`), " → ", paid ?? resourceAmount("shiny", state.helperShiny, { change: "gain" }));
   line.title = sentence;
   line.setAttribute("aria-label", sentence);
   return line;
@@ -104,6 +111,13 @@ export const frostTowerWords = (types: readonly number[]): string =>
     : types.length >= 5
       ? "All five frost towers"
       : types.map((type) => FROSTMAW_NAMES[type] ?? "").join(" and ");
+
+/** Why the map does not show. */
+const closedWords = (state: WastelandState): string => {
+  if (state.gone) return "The Frozen Wasteland is gone, buried in the snow.";
+  if (!state.on && !state.everyday) return "The Frozen Wasteland is closed: the Frostmaw event is over.";
+  return "The Frozen Rift has not opened yet.";
+};
 
 export const RING_CAMPS = ["Drifts", "Gates", "Hollows", "Keeps", "Ice Throne"] as const;
 
@@ -201,7 +215,7 @@ export class WastelandRoomHud {
     const zoomOut = button("−", "btn btn--ghost wl-room__zoom-btn", () => actions.zoom(1 / 1.35));
     zoomOut.setAttribute("aria-label", "Zoom out");
     zoom.append(zoomOut, zoomIn);
-    right.append(zoom, this.friends);
+    right.append(zoom);
     this.dockLeft = left;
     this.dockRight = right;
 
@@ -386,12 +400,15 @@ export class WastelandRoomHud {
     this.side.replaceChildren();
     this.element.classList.remove("wl-room--side-open");
     for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.picked);
+    // The everyday Wasteland is the player's alone: no friends' calls (owner, 27 Dec 2026). Before the answer, unknown.
+    if (state && !state.everyday) this.dockRight.append(this.friends);
+    else this.friends.remove();
     if (!state) {
       this.top.append(el("p", "wl-room__goal", "Loading the Frozen Wasteland…"));
       return;
     }
     if (!state.on || !state.riftOpen) {
-      this.top.append(el("p", "wl-room__goal", !state.on ? "The Frozen Wasteland is closed: the Frostmaw event is over." : "The Frozen Rift has not opened yet."));
+      this.top.append(el("p", "wl-room__goal", closedWords(state)));
       return;
     }
     // The goal and the next ring.
@@ -410,8 +427,8 @@ export class WastelandRoomHud {
       when.append(el("span", "wl-room__sep", " · "), `${RING_CAMPS[next.ring] ?? next.name} open in `, this.countdown(next.opensAt, state.now));
       goal.append(when);
     }
-    this.top.append(title, goal, this.rings(state), this.key());
-    this.sideKey.replaceChildren(...this.key().children);
+    this.top.append(title, goal, this.rings(state), this.key(state));
+    this.sideKey.replaceChildren(...this.key(state).children);
 
     this.friendsCount.textContent = String(state.friendCalls.length);
     this.friendsCount.hidden = state.friendCalls.length === 0;
@@ -452,10 +469,11 @@ export class WastelandRoomHud {
   }
 
   /** The key to the badges. */
-  private key(): HTMLElement {
+  private key(state: WastelandState): HTMLElement {
     const list = el("ul", "wl-room__key");
     list.setAttribute("aria-label", "Key");
     for (const [badge, word] of KEY) {
+      if (badge === "call" && state.everyday) continue;
       const item = el("li", `wl-room__key-item wl-room__key-item--${badge}`);
       const img = el("img", "wl-room__key-badge");
       img.src = badgeUrl(badge);
@@ -501,7 +519,7 @@ export class WastelandRoomHud {
     facts.append(el("dt", "wl-facts__quiet", "Danger"), danger);
     if (yard.frostTowers) fact("Frost", frostTowerWords(yard.frostTowers));
     const loot = el("dd", "wl-loot");
-    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus + Krampus Skull Shrine"));
+    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", state.everyday ? "Your own Krampus" : "Your own Krampus + Krampus Skull Shrine"));
     // What beating it flat pays (owner, 9 Dec 2026): the ring's payout from the run's numbers.
     for (const [key, amount] of lootAmounts(state.rings.find((ring) => ring.ring === yard.ring)?.loot)) {
       loot.append(resourceAmount(key, amount, { className: "wl-loot__amount" }));
@@ -543,7 +561,7 @@ export class WastelandRoomHud {
       go.disabled = this.busy || (!own && state.call?.baseid !== yard.baseid);
       go.dataset["attack"] = yard.baseid;
       actions.append(go);
-      if (own) {
+      if (own && !state.everyday) {
         const called = state.call?.baseid === yard.baseid;
         const help = button(called ? "Stop calling" : "Call for help", "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid));
         if (!called) help.title = "Friends who help earn Shiny. Only you can clear it.";
@@ -571,7 +589,9 @@ export class WastelandRoomHud {
     }
     // The helper's Help card (owner, 13 Dec 2026): they weaken the yard, their friend finishes it.
     if (!own && yard.status === "open" && state.call?.baseid === yard.baseid) {
-      body.append(callDeal(state, `${finalBlowWords(state.owner?.username)} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
+      const paid = allPaidToday(state);
+      const deal = paid ? `${paid}. ${PAID_AGAIN}` : `Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`;
+      body.append(callDeal(state, `${finalBlowWords(state.owner?.username)} ${deal}`, paid));
     }
     panel.setContent(body);
     return panel;
@@ -584,8 +604,9 @@ export class WastelandRoomHud {
     for (const call of state.friendCalls) {
       const row = el("div", "wl-call kit-plate");
       const deal = el("span", "wl-call__line");
-      deal.title = `Weaken their yard · +${state.helperShiny} Shiny`;
-      deal.append(resourceAmount("shiny", state.helperShiny, { change: "gain" }));
+      const paid = allPaidToday(state);
+      deal.title = `Weaken their yard · ${paid ? `${paid}. ${PAID_AGAIN}` : `+${state.helperShiny} Shiny`}`;
+      deal.append(paid ?? resourceAmount("shiny", state.helperShiny, { change: "gain" }));
       row.append(
         el("span", "wl-call__name", call.username),
         deal,

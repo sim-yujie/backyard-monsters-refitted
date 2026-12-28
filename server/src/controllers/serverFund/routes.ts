@@ -2,8 +2,10 @@ import type Router from "@koa/router";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Context, Middleware } from "koa";
 
+import { serverFundConfig } from "../../config/ServerFundConfig.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
+import { autoFigures, autoFundOn, loadAutoFund, sourcePanels } from "../../services/serverFund/autoFund.js";
 import {
   MAX_AMOUNT,
   applyServerFundChange,
@@ -12,6 +14,7 @@ import {
   parseServerFundChange,
   saveServerFund,
   serverFundView,
+  type ServerFundChange,
 } from "../../services/serverFund/serverFund.js";
 import { logger } from "../../utils/logger.js";
 
@@ -25,7 +28,11 @@ import { logger } from "../../utils/logger.js";
  * The dashboard's (Announcements → Server fund), owner-only like every `/admin` route:
  *
  *   GET  /api/:apiVersion/admin/server-fund  what is stored, this month's view, who changed it last
- *   POST /api/:apiVersion/admin/server-fund  { goal, donated }: both numbers, the donations for this month
+ *   POST /api/:apiVersion/admin/server-fund  { goal, donated, mode?: "typed" }: the donations typed for this month, or
+ *                                            { goal, mode: "auto", extra }: the automatic ones plus an amount by hand
+ *
+ * The dashboard also gets each automatic source's total, last read and problem
+ * (`auto`, null without keys). The game gets the same three fields as ever.
  *
  * The middleware comes in as arguments so a test can mount these on a bare router.
  */
@@ -52,17 +59,25 @@ export const mountServerFundRoutes = (router: Router, deps: ServerFundRouteDeps)
   const { adminOnly } = deps;
 
   router.get(`${api}/bm/serverfund`, apiVersion, ...deps.signedIn, async (ctx) => {
-    const { value } = await loadServerFund(deps.em());
-    ok(ctx, { fund: serverFundView(value, now()) });
+    const at = now();
+    const config = serverFundConfig();
+    const [{ value }, auto] = await Promise.all([loadServerFund(deps.em()), loadAutoFund(deps.em(), { now: at })]);
+    ok(ctx, { fund: serverFundView(value, at, autoFigures(auto, config)) });
   });
 
   const panel = async (ctx: Context, fresh: boolean) => {
     const at = now();
-    const { value, updatedAt, updatedBy } = await loadServerFund(deps.em(), { fresh, now: at });
+    const config = serverFundConfig();
+    const [{ value, updatedAt, updatedBy }, read] = await Promise.all([
+      loadServerFund(deps.em(), { fresh, now: at }),
+      loadAutoFund(deps.em(), { fresh, now: at }),
+    ]);
+    const figures = autoFigures(read, config);
     ok(ctx, {
       stored: value,
       month: fundMonth(at),
-      fund: serverFundView(value, at),
+      fund: serverFundView(value, at, figures),
+      auto: figures && { keepShare: config.keepShare, sources: sourcePanels(read, config) },
       updatedAt,
       updatedBy,
       max: MAX_AMOUNT,
@@ -82,11 +97,15 @@ export const mountServerFundRoutes = (router: Router, deps: ServerFundRouteDeps)
       return;
     }
     const at = now();
-    await saveServerFund(deps.em(), applyServerFundChange(change.value, at), ctx.authUser.userid, at);
-    logger.info("Dashboard: server fund set by {userid}: ${donated} of ${goal}", {
+    const { value: before } = await loadServerFund(deps.em(), { fresh: true, now: at });
+    // A dashboard page from before the keys sends no mode: its number is meant to be what shows.
+    const value: ServerFundChange =
+      change.value.mode || !autoFundOn(serverFundConfig()) ? change.value : { ...change.value, mode: "typed" };
+    await saveServerFund(deps.em(), applyServerFundChange(value, at, before), ctx.authUser.userid, at);
+    logger.info("Dashboard: server fund set by {userid}: {donations} of ${goal}", {
       userid: ctx.authUser.userid,
-      donated: change.value.donated,
-      goal: change.value.goal,
+      donations: value.mode === "auto" ? `automatic + $${value.extra}` : `$${value.donated}`,
+      goal: value.goal,
     });
     await panel(ctx, false);
   });

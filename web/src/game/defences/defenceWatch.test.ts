@@ -82,6 +82,22 @@ describe("the version check", () => {
     expect(watchRefusal({ ...flung, defence: { ...flung.defence, rulesVersion: CLIENT_RULES_VERSION } })).toBeNull();
   });
 
+  it("plays beta 13's replays (kept compatible) unless a Defensive Fomor was flung in them: he now stays with his group", () => {
+    const old = "263b5454c9a18c59";
+    expect(watchRefusal(run(old))).toBeNull();
+    const base = run(old);
+    const flung = (champion: Record<string, unknown>) => ({
+      ...base,
+      replay: { ...base.replay, events: [{ kind: "fling", t: 900, x: 0, y: 0, r: 100, monsters: {}, champion }] },
+    });
+    expect(watchRefusal(flung({ t: 3, l: 4, s: "defensive" }))).toBe("update");
+    for (const same of [{ t: 3, l: 4, s: "hybrid" }, { t: 3, l: 4, s: "offensive" }, { t: 3, l: 4 }, { t: 1, l: 4, s: "defensive" }]) {
+      expect(watchRefusal(flung(same))).toBeNull();
+    }
+    const now = flung({ t: 3, l: 4, s: "defensive" });
+    expect(watchRefusal({ ...now, defence: { ...now.defence, rulesVersion: CLIENT_RULES_VERSION } })).toBeNull();
+  });
+
   it("says why in the owner's words", () => {
     expect(DEFENCE_REFUSAL_TEXT.update).toBe("Recorded before beta 10");
     expect(DEFENCE_REFUSAL_TEXT.missing).toBe("Replay not available");

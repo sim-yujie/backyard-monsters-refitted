@@ -401,6 +401,23 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("a Defensive Fomor stays with his group only when the session's rules are exactly these (patch 13.3)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).fomorStays).toBe(true);
+    for (const old of ["263b5454c9a18c59", "9a8915907a969c6d", "360e219400be7aa3", "9f05c4c5b956e6fd", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).fomorStays).toBe(false);
+    }
+  });
+
+  test("an attack started on beta 13 to 13.2 and landed after patch 13.3 keeps every other rule it was fought with", () => {
+    const now = inputOf(sent, sessionOf(RULES_VERSION));
+    const before = inputOf(sent, sessionOf("263b5454c9a18c59"));
+    for (const rule of ["krampusCrystals", "housedWounds", "outpostBank", "fomorAerialFirst", "footprintCells", "wallStopsChase", "wholeZombieHealth", "wholeHealth", "flashKrallen"] as const) {
+      expect(before[rule]).toBe(true);
+      expect(now[rule]).toBe(true);
+    }
+    expect(before.powerlessKorath).toBe(now.powerlessKorath);
+  });
+
   test("an attack started on 12.5 or 12.6 and landed after the Goo Jam (beta 13) keeps every rule it was fought with", () => {
     const now = inputOf(sent, sessionOf(RULES_VERSION));
     const before = inputOf(sent, sessionOf("9a8915907a969c6d"));

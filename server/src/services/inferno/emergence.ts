@@ -47,7 +47,7 @@ export interface CaveSave {
  * The Town Hall's level: the higher of the buildings' and the `thlevel`
  * column's, so a read of only some columns (the raid ping's) still sees it.
  */
-const townHallOf = (save: CaveSave): number =>
+export const townHallOf = (save: CaveSave): number =>
   Math.max(townHallLevel(save.buildingdata), Number(save.thlevel) || 0);
 
 /**

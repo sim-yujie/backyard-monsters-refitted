@@ -395,6 +395,17 @@
  * the fifth yard's powers. Yards nobody had attacked before, so every other
  * battle plays as it did, and the Giants' version, 74a85d5971b25e41, is
  * listed too.
+ *
+ * Fomor stays with his group in Defensive (owner, 25 Dec 2026, patch 13.3,
+ * `BattleOptions.fomorStays`): with nobody hurt he follows the biggest group
+ * instead of picking his own building. That moves a battle an attacking Fomor
+ * was flung into in Defensive and no other, so beta 13's (13 to 13.2)
+ * 263b5454c9a18c59 is listed and the versions before it stay; the web viewer
+ * refuses only their replays with such a Fomor in them
+ * ({@link fomorPickedAlone}, `defenceWatch.ts`). Every page on an older
+ * version must reload before it starts an attack (`rulesStamp.ts`,
+ * `RELOAD_PAGE_RULES_VERSIONS`), and an attack one started before the release
+ * replays with him picking his own building (`battle.ts`, `fomorStays`).
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
@@ -403,6 +414,7 @@ export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "6911a2cd02932ea0",
   "67961ef58a34fea3",
   "74a85d5971b25e41",
+  "263b5454c9a18c59",
 ];
 
 /**
@@ -412,6 +424,15 @@ export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
  * owned Krampus fought in it.
  */
 export const KRAMPUS_BY_LEVEL_RULES: readonly string[] = ["9f05c4c5b956e6fd"];
+
+/**
+ * Whether battles stamped `stamp` fought a Defensive Fomor who picked his own
+ * building while nobody was hurt (before patch 13.3): every compatible version
+ * so far. A later version that already has him stay with his group must be
+ * left out here when it joins {@link COMPATIBLE_RULES_VERSIONS}.
+ */
+export const fomorPickedAlone = (stamp: string): boolean =>
+  COMPATIBLE_RULES_VERSIONS.includes(stamp);
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored

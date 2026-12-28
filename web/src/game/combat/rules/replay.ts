@@ -162,6 +162,11 @@ export interface ReplayInput {
    */
   readonly fomorAerialFirst?: boolean;
   /**
+   * False has a Defensive Fomor pick his own building whenever nobody is
+   * hurt, as the rules before patch 13.3 did (`BattleOptions.fomorStays`).
+   */
+  readonly fomorStays?: boolean;
+  /**
    * False fights a player's own Krampus by his level, as the rules before
    * patch 12.4 did (`BattleOptions.krampusCrystals`).
    */
@@ -343,6 +348,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
     ...(input.footprintCells === false ? { footprintCells: false } : {}),
     ...(input.fomorAerialFirst === false ? { fomorAerialFirst: false } : {}),
+    ...(input.fomorStays === false ? { fomorStays: false } : {}),
     ...(input.krampusCrystals === false ? { krampusCrystals: false } : {}),
     ...(input.housedWounds === false ? { housedWounds: false } : {}),
     ...(input.outpostBank === false ? { outpostBank: false } : {}),

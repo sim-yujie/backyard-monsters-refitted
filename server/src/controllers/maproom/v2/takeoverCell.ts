@@ -267,11 +267,12 @@ export const takeoverCell: KoaController = async (ctx) => {
     cellSave.mainpointsearned = 0;
 
     cellSave.takeoverDate = new Date();
+    // Traps that went off before are not the new owner's to arm (bug 125).
+    cellSave.firedtraps = [];
 
     if (cellSave.type === BaseType.TRIBE) {
       cellSave.type = BaseType.OUTPOST;
       cellSave.buildingdata = {};
-      cellSave.firedtraps = [];
       // A camp saved by the tribe yard editor carries its large plot as
       // yardage (`campPlot.ts`); the outpost starts on its own, like any other.
       cellSave.storedata = withoutYardage(cellSave.storedata);

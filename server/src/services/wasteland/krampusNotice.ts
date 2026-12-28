@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { OWNED_KRAMPUS_READY } from "../../game-data/events/wastelandNumbers.js";
+import { everydayOn } from "./everyday/everydaySwitch.js";
 
 /**
  * "Krampus unlocked" (patch 11.10, owner 16-17 Dec 2026; migration
@@ -27,17 +28,27 @@ export interface KrampusClaimState {
 
 const NONE: KrampusClaimState = { claim: false, notice: false };
 
-/** Whether the claim is open, and whether the next load shows "Krampus unlocked". */
+/**
+ * Whether the claim is open, and whether the next load shows "Krampus
+ * unlocked": for the event's Ice Throne, or the everyday map's while that is
+ * switched on (`everyday/`). One Krampus ever: claimed on either, the other's
+ * Throne opens no claim.
+ */
 export const krampusClaimState = async (
   em: EntityManager,
   userid: number,
-  ready = OWNED_KRAMPUS_READY
+  ready = OWNED_KRAMPUS_READY,
+  everyday?: boolean
 ): Promise<KrampusClaimState> => {
   if (!ready) return NONE;
   const rows = await sql(em).execute<{ notice: boolean }[]>(
-    `SELECT (krampus_notice_at IS NULL) AS notice FROM bym.frostmaw_wasteland
-      WHERE userid = ? AND throne_cleared_at IS NOT NULL AND krampus_claimed_at IS NULL`,
-    [userid]
+    `SELECT (COALESCE(w.krampus_notice_at, e.krampus_notice_at) IS NULL) AS notice
+       FROM (SELECT ?::int AS userid) p
+       LEFT JOIN bym.frostmaw_wasteland w ON w.userid = p.userid
+       LEFT JOIN bym.everyday_wasteland e ON e.userid = p.userid
+      WHERE COALESCE(w.krampus_claimed_at, e.krampus_claimed_at) IS NULL
+        AND (w.throne_cleared_at IS NOT NULL OR (? AND e.throne_cleared_at IS NOT NULL))`,
+    [userid, everyday ?? (await everydayOn(em))]
   );
   const row = rows[0];
   return row ? { claim: true, notice: row.notice === true } : NONE;
@@ -57,5 +68,11 @@ export const markKrampusNoticeSeen = async (em: EntityManager, userid: number, n
      RETURNING userid`,
     [now, userid]
   );
-  return rows.length > 0;
+  const everyday = await sql(em).execute<{ userid: number }[]>(
+    `UPDATE bym.everyday_wasteland SET krampus_notice_at = to_timestamp(?), updated_at = now()
+      WHERE userid = ? AND throne_cleared_at IS NOT NULL AND krampus_notice_at IS NULL
+     RETURNING userid`,
+    [now, userid]
+  );
+  return rows.length > 0 || everyday.length > 0;
 };

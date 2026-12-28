@@ -135,7 +135,7 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
     prizes: brukwarPrizes(),
-    banner: { modern: "/events/brukwar-banner.jpg", classic: "/events/brukwar-banner-classic.jpg" },
+    banner: { modern: "/events/brukkarg-war-banner.jpg", classic: "/events/brukwar-banner-classic.jpg" },
   },
 ];
 

@@ -148,7 +148,7 @@ const databaseCounts = async (em: EntityManager, days: readonly string[]) => {
   );
   const bugReports = await em.execute<{ day: string; n: number | string }[]>(
     `SELECT ${dayOf("created_at")} AS day, count(*) AS n FROM bym.bug_report
-      WHERE created_at >= ? AND created_at < ? GROUP BY 1`,
+      WHERE source = 'game' AND created_at >= ? AND created_at < ? GROUP BY 1`,
     [from, to]
   );
   const eventNew = await em.execute<{ day: string; event_id: string; n: number | string }[]>(
@@ -545,7 +545,8 @@ export const getDailySummary = async (day: string, deps?: StatsDeps, now: number
     [from, to]
   );
   const reports = await use.em.execute<{ id: number | string; message: string }[]>(
-    `SELECT id, message FROM bym.bug_report WHERE created_at >= ? AND created_at < ? ORDER BY id LIMIT 10`,
+    // Reports from Discord tickets stay on the dashboard: their words do not go to Telegram.
+    `SELECT id, message FROM bym.bug_report WHERE source = 'game' AND created_at >= ? AND created_at < ? ORDER BY id LIMIT 10`,
     [from, to]
   );
   const [open] = await use.em.execute<{ n: number | string }[]>(

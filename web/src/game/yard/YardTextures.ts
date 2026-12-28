@@ -6,6 +6,17 @@ import { LOAD_TRIES, loadWithRetries } from "./retryLoad";
 import { stripCells } from "./yardAnim";
 
 /**
+ * The waits before a strip that failed is asked for again, each time with
+ * `loadWithRetries`' own tries; after the last it is left until the yard is
+ * opened again. Without its strip a building is drawn from its still picture
+ * (`YardBuildings`), so there is no hurry (report 134).
+ */
+export const STRIP_RETRY_MS: readonly number[] = [15_000, 60_000, 240_000];
+
+/** How long a strip may be on its way before the still picture stands in for it. */
+export const STRIP_LATE_MS = 8_000;
+
+/**
  * Textures for the yard, fetched once per URL and shared by every building that
  * wants them.
  *
@@ -24,7 +35,8 @@ import { stripCells } from "./yardAnim";
  * `strip` is the same bargain for animation layers: one base texture per file,
  * cut into one sub-texture per cell, cached under the strip's own key. Every
  * sniper tower in the yard therefore shares one array of thirty textures rather
- * than cutting its own.
+ * than cutting its own. A strip that failed is asked for a few times more,
+ * minutes apart ({@link STRIP_RETRY_MS}).
  */
 export class YardTextures {
   /** Whether `destroy` has run: a retry still waiting then gives up. */
@@ -34,6 +46,10 @@ export class YardTextures {
   private readonly strips = new Map<string, Texture[]>();
   private readonly pending = new Map<string, Promise<void>>();
   private readonly failed = new Set<string>();
+  /** Strips still on their way after {@link STRIP_LATE_MS}. */
+  private readonly late = new Set<string>();
+  /** The waits now running (`after`), cleared with the yard. */
+  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   /** Cells copied out of an oversized picture: they own their canvas, so they are destroyed with it. */
   private readonly owned = new Set<Texture>();
 
@@ -118,40 +134,71 @@ export class YardTextures {
     if (cached) return cached;
     if (this.failed.has(key) || this.pending.has(key)) return null;
 
+    // One that neither arrives nor fails: the watchers are told, so the building's still picture can stand in.
+    this.after(STRIP_LATE_MS, () => {
+      if (!this.pending.has(key)) return;
+      this.late.add(key);
+      this.announce(key);
+    });
     this.pending.set(
       key,
-      this.load(anim.url)
-        .then((texture) => {
-          // Fitted to the file rather than trusted: nine strips in the props
-          // table describe an image the server does not have. See `stripCells`.
-          const cut = stripCells(anim, texture.source.width, texture.source.height);
-          const cells: Texture[] = [];
-          const columns = cut.columns ?? cut.frames;
-          for (let i = 0; i < cut.frames; i++) {
-            cells.push(
-              this.cell(texture, {
-                x: (i % columns) * cut.width,
-                y: Math.floor(i / columns) * cut.height,
-                width: cut.width,
-                height: cut.height,
-              }),
-            );
-          }
-          this.strips.set(key, cells);
-          this.announce(key);
-        })
-        .catch((caught: unknown) => {
-          console.warn(`Building animation ${anim.url} did not load in ${LOAD_TRIES} tries; skipping the layer.`, caught);
-          reportGraphicsProblem("sheet-failed", pictureName(anim.url), errorWords(caught));
-          this.failed.add(key);
-          this.announce(key);
-        })
-        .finally(() => {
-          this.pending.delete(key);
-        }),
+      this.fetchStrip(anim, key, 0).finally(() => {
+        this.pending.delete(key);
+        this.late.delete(key);
+      }),
     );
 
     return null;
+  }
+
+  /**
+   * Loads a strip and cuts it. One that fails counts as missing, so nothing
+   * waits for it, and is asked for again after each of
+   * {@link STRIP_RETRY_MS}; it stops being missing if it arrives.
+   */
+  private async fetchStrip(anim: ResolvedAnim, key: string, round: number): Promise<void> {
+    try {
+      const texture = await this.load(anim.url);
+      if (this.destroyed) return;
+      // Fitted to the file rather than trusted: nine strips in the props
+      // table describe an image the server does not have. See `stripCells`.
+      const cut = stripCells(anim, texture.source.width, texture.source.height);
+      const cells: Texture[] = [];
+      const columns = cut.columns ?? cut.frames;
+      for (let i = 0; i < cut.frames; i++) {
+        cells.push(
+          this.cell(texture, {
+            x: (i % columns) * cut.width,
+            y: Math.floor(i / columns) * cut.height,
+            width: cut.width,
+            height: cut.height,
+          }),
+        );
+      }
+      this.strips.set(key, cells);
+      this.failed.delete(key);
+      this.late.delete(key);
+      this.announce(key);
+    } catch (caught) {
+      if (this.destroyed) return;
+      const wait = STRIP_RETRY_MS[round];
+      if (wait !== undefined) this.after(wait, () => void this.fetchStrip(anim, key, round + 1));
+      if (round > 0) return;
+      console.warn(`Building animation ${anim.url} did not load in ${LOAD_TRIES} tries; skipping the layer.`, caught);
+      reportGraphicsProblem("sheet-failed", pictureName(anim.url), errorWords(caught));
+      this.failed.add(key);
+      this.late.delete(key);
+      this.announce(key);
+    }
+  }
+
+  /** Runs `then` after `ms`, unless this yard is gone by then. */
+  private after(ms: number, then: () => void): void {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      then();
+    }, ms);
+    this.timers.add(timer);
   }
 
   /**
@@ -171,9 +218,15 @@ export class YardTextures {
     return loadWithRetries(url, () => this.destroyed);
   }
 
-  /** True once this strip is known not to be coming. */
+  /** True once this strip has failed; it is still asked for now and then ({@link STRIP_RETRY_MS}). */
   isStripMissing(anim: ResolvedAnim): boolean {
     return this.failed.has(stripKey(anim));
+  }
+
+  /** True while there is no strip to draw: it failed, or it has kept the yard waiting for {@link STRIP_LATE_MS}. */
+  isStripAbsent(anim: ResolvedAnim): boolean {
+    const key = stripKey(anim);
+    return this.failed.has(key) || this.late.has(key);
   }
 
   /** True once this image is known not to be coming. */
@@ -193,6 +246,8 @@ export class YardTextures {
    * back re-uses them instead of re-downloading.
    */
   destroy(): void {
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
     for (const [key, texture] of this.ready) {
       // Only the strip sub-textures are ours to destroy; a whole image belongs
       // to the Assets cache and may still be wanted by another screen.
@@ -205,6 +260,7 @@ export class YardTextures {
     this.strips.clear();
     this.ready.clear();
     this.failed.clear();
+    this.late.clear();
     this.pending.clear();
     this.watchers.clear();
     this.destroyed = true;

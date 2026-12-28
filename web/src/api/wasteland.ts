@@ -8,6 +8,7 @@ import type { ApiEnvelope, BaseLoadResponse, YardResponse } from "./types";
  *   POST /api/:apiVersion/bm/wasteland/help  baseid     Call for help on one open yard; null ends it
  *   POST /api/:apiVersion/bm/wasteland/helped/seen upTo  the "who helped" note shown (patch 11.9)
  *   POST /api/:apiVersion/bm/wasteland/thanks/seen upTo  the helper's thank-you note shown (patch 11.10)
+ *   POST /api/:apiVersion/bm/wasteland/everyday/gone     the everyday portal is under the snow
  *   POST /api/:apiVersion/bm/yard/wasteland/krampus/claim  the Ice Throne's Krampus (a yard action)
  *   POST /api/:apiVersion/bm/wasteland/dev/attack       DEV only: a stand-in attack until the fight's route exists
  *
@@ -98,8 +99,15 @@ export interface WastelandState extends ApiEnvelope {
   readonly helperShiny: number;
   /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
   readonly helperMinDamage: number;
+  /** Helps the player was paid for today (UTC) and how many a day pay (patch 13.4); absent from an older server. */
+  readonly helpsPaidToday?: number;
+  readonly helpsPerDay?: number;
   /** Real seconds in one of the run's days: only on a dev server's fast Frostmaw clock; absent, a real day. */
   readonly daySeconds?: number;
+  /** The everyday Frozen Wasteland (server `services/wasteland/everyday/`): solo, no end, a ring a day from the player's own portal. */
+  readonly everyday?: true;
+  /** Everyday only: over for this player, buried in the snow. */
+  readonly gone?: true;
 }
 
 const PATH = "/api/:apiVersion/bm/wasteland";
@@ -137,6 +145,9 @@ export const claimKrampus = (): Promise<YardResponse<KrampusClaimReport>> =>
 
 /** "Krampus unlocked" was shown (patch 11.10): the main yard's load stops asking for it on any device. */
 export const markKrampusSeen = (): Promise<ApiEnvelope & { readonly marked: boolean }> => postJson(`${PATH}/krampus/seen`, {});
+
+/** The snow has covered the everyday portal: it is gone for good. Refused (`notYet`) until Krampus is claimed. */
+export const markWastelandGone = (): Promise<ApiEnvelope & { readonly gone: boolean }> => postJson(`${PATH}/everyday/gone`, {});
 
 /** DEV only: a stand-in attack on `baseid` doing `damage` (the fight's own route comes from wasteland-fights). */
 export const devWastelandAttack = (

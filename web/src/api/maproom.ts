@@ -170,7 +170,8 @@ export interface RelocateResponse extends ApiEnvelope {
  * Moves the main yard onto one of the player's own outposts, destroying the
  * outpost (`PopupRelocateMe.as`). The server charges its own price; `price`,
  * of each resource, is the one the player was shown, and the move is refused
- * when it costs more by now (`details.data.price` is the new one). A refusal
+ * when it costs more by now (`details.data.price` is the new one). 0 is the
+ * free move (patch 13.1); whether there is one is the server's to say. A refusal
  * is an {@link ApiError} whose message is the reason, for Flash's
  * `msg_err_relocate` prefix.
  */

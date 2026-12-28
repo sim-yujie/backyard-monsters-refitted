@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
+import { buildEngineYard } from "../../game-rules/combat/yard.js";
 
 /**
  * The row-touching half of the army catch-up: attack entry and the map read,
@@ -148,6 +149,48 @@ describe("catchUpArmiesForAttack", () => {
 
     expect(defenderOutpost.monsters.housed).toEqual({ C1: 12 });
     expect(defenderHatched).toEqual({ hatch: 2, "hatch:C1": 2 });
+  });
+
+  test("a defending outpost's buildings that finished while nobody opened it stand finished in the battle (report 135)", async () => {
+    const SNIPER = 21;
+    const kitTower = (id: number, cB: number, extra: Record<string, unknown> = {}) =>
+      ({ id, t: SNIPER, X: 0, Y: id * 80, l: 3, prefab: 3, cB, cL: 64_830, ...extra });
+    const defenderOutpost = {
+      ...yard(6, "2000241209", DEFENDER, 70_000),
+      type: "outpost",
+      academy: {},
+      monsters: {},
+      buildingdata: {
+        "20": kitTower(20, 64_830),
+        "21": kitTower(21, 90_000),
+        "22": kitTower(22, 64_830, { hp: 5, rE: 1 }),
+        "23": { id: 23, t: SNIPER, X: 0, Y: 400, l: 4, cU: 600, cL: 600 },
+      },
+    };
+    rows.push(defenderOutpost);
+    const savedAt = defenderOutpost.savetime;
+    const busy = () =>
+      buildEngineYard({ buildingdata: defenderOutpost.buildingdata as never, kind: "outpost" })
+        .buildings.filter((one) => one.busy)
+        .map((one) => one.id);
+    expect(busy()).toEqual([20, 21, 22, 23]);
+
+    await catchUpArmiesForAttack({
+      user: user(),
+      defender: defenderOutpost as never,
+      cell: { x: 241, y: 209 },
+      mapversion: MapRoomVersion.V2,
+    });
+
+    // Finished: the kit tower at its kit level and the upgrade one level up. Still going: the
+    // longer build, and the one a repair holds up, each as stored, for the clock has not moved.
+    expect(busy()).toEqual([21, 22]);
+    const after = defenderOutpost.buildingdata as Record<string, Record<string, unknown>>;
+    expect(after["20"]).toEqual({ id: 20, t: SNIPER, X: 0, Y: 1600, l: 3 });
+    expect(after["23"]).toMatchObject({ l: 5 });
+    expect(after["21"]).toMatchObject({ cB: 90_000, prefab: 3 });
+    expect(after["22"]).toMatchObject({ cB: 64_830, rE: 1 });
+    expect(defenderOutpost.savetime).toBe(savedAt);
   });
 
   test("an attacker whose own yard is under attack is measured, not written", async () => {

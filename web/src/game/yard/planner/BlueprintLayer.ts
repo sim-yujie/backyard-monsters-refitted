@@ -175,6 +175,8 @@ interface Tile {
   readonly levelText: BitmapText | null;
   /** The pictures this tile wants, bottom to top; empty when it wants none. */
   readonly art: readonly ArtPart[];
+  /** The building's one whole picture, for when a strip among them is absent. */
+  readonly still: ResolvedImage | null;
   /** Those pictures, drawn together, once they have all settled. */
   icon: Container | null;
   /** Where the tile is drawn right now, in yard units. */
@@ -571,7 +573,8 @@ export class BlueprintLayer {
 
     // A stack is drawn all at once or not at all: a base without its gun, then
     // the gun popping in a moment later, reads as the tile changing shape.
-    const gathered = this.gather(art);
+    const still = resolved?.still ?? null;
+    const gathered = this.gather(art, still);
     const draws = !gathered.waiting && gathered.ready.length > 0;
 
     // The name is the icon's understudy: built only while there is no picture
@@ -620,6 +623,7 @@ export class BlueprintLayer {
       pill,
       levelText,
       art,
+      still,
       icon: null,
       x: building.x,
       y: building.y,
@@ -659,9 +663,10 @@ export class BlueprintLayer {
    * Nine strips in the props table name a file the game server does not have,
    * so "settled" is arrived *or* known missing: a Railgun whose gun is on disk
    * and a building whose third layer is not both end up drawn, the second one
-   * with the layers it has.
+   * with the layers it has. A stack with a strip missing is drawn from the
+   * building's whole still picture instead, where it has one (report 134).
    */
-  private gather(art: readonly ArtPart[]): {
+  private gather(art: readonly ArtPart[], still: ResolvedImage | null): {
     ready: { part: ArtPart; texture: Texture }[];
     waiting: boolean;
   } {
@@ -671,6 +676,11 @@ export class BlueprintLayer {
       const texture = this.textureOf(part);
       if (texture) ready.push({ part, texture });
       else if (!this.isPartMissing(part)) waiting = true;
+    }
+    if (still && art.some((part) => part.kind === "anim" && this.textures.isStripAbsent(part.anim))) {
+      const texture = this.textures.get(still);
+      if (texture) return { ready: [{ part: { kind: "image", image: still }, texture }], waiting: false };
+      if (!this.textures.isMissing(still)) waiting = true;
     }
     return { ready, waiting };
   }
@@ -737,7 +747,7 @@ export class BlueprintLayer {
     const still: Tile[] = [];
     for (const tile of this.awaiting) {
       if (tile.icon) continue;
-      const gathered = this.gather(tile.art);
+      const gathered = this.gather(tile.art, tile.still);
       if (gathered.waiting) {
         still.push(tile);
         continue;

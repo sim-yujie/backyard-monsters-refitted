@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 import type { User } from "../../database/models/user.model.js";
 import { baseValueOf, storageCap } from "../../services/base/economy/resourceBudget.js";
@@ -101,6 +101,10 @@ beforeEach(() => {
   db.row = rowOf();
 });
 
+afterEach(() => {
+  setSystemTime();
+});
+
 describe("POST /bm/yard/build", () => {
   test("places a tower under construction: charged, a worker busy, the report", async () => {
     const answer = await build("20", "300", "-300");
@@ -174,6 +178,9 @@ describe("POST /bm/yard/build", () => {
   });
 
   test("a mushroom on the spot does not block it: it pops up elsewhere, in the same write (#263)", async () => {
+    // Outside every yard hunt: the Christmas hunt moves finds in from the edge, whatever is built.
+    setSystemTime(new Date("2026-12-10T12:00:00Z"));
+    db.row = rowOf({ savetime: getCurrentDateTime() });
     db.row!.mushrooms = { l: [[2, 500, 500], [5, 320, -280]], s: getCurrentDateTime() };
     // The first one is outside the plot and covered by nothing: it stays.
     const answer = await build(20, 300, -300);

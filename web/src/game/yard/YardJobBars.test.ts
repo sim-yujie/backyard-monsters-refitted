@@ -11,7 +11,7 @@ import {
 } from "./YardJobBars";
 
 /**
- * The progress bars drawn over running builds and upgrades (#139): which
+ * The progress bars drawn over running builds, upgrades and fortifies (#139): which
  * buildings get one, what it reads, and that a foreign yard gets none.
  */
 
@@ -51,10 +51,10 @@ const mixed = (): BuildingData[] => [
 ];
 
 describe("jobBarStates", () => {
-  it("one bar per running build or upgrade, reading the panel's progress", () => {
+  it("one bar per running build, upgrade or fortify, reading the panel's progress", () => {
     const bars = jobBarStates(yardOf(mixed()), SAVED);
 
-    expect(bars.map((bar) => bar.id).sort()).toEqual([2, 3, 5]);
+    expect(bars.map((bar) => bar.id).sort()).toEqual([2, 3, 4, 5]);
     const byId = new Map(bars.map((bar) => [bar.id, bar]));
     expect(byId.get(2)).toEqual({
       id: 2,
@@ -65,6 +65,16 @@ describe("jobBarStates", () => {
       label: "10m 0s",
     });
     expect(byId.get(3)).toMatchObject({ kind: "build", fraction: 0.5, label: "30s" });
+  });
+
+  it("a fortify counts down like an upgrade, and shows Paused while damaged (bug 123)", () => {
+    const fortify = (extra: Partial<BuildingData> = {}, now = SAVED) =>
+      jobBarStates(yardOf([row(4, { cF: 500, ...extra })]), now);
+    expect(fortify()).toMatchObject([{ kind: "fortify", remaining: 500, label: "8m 20s", paused: false }]);
+    expect(fortify({}, SAVED + 440)).toMatchObject([{ remaining: 60 }]);
+    expect(fortify({}, SAVED + 440)[0]!.fraction).toBeGreaterThan(fortify()[0]!.fraction);
+    expect(fortify({}, SAVED + 500)).toEqual([]);
+    expect(fortify({ hp: 10 })).toMatchObject([{ kind: "fortify", label: "Paused", paused: true }]);
   });
 
   it("a paused job keeps its bar, greyed and marked Paused", () => {
@@ -125,7 +135,7 @@ describe("YardJobBars", () => {
     const yard = yardOf(mixed());
     bars.show(yard);
 
-    const expected = yard.buildings.map((one) => one.id).filter((id) => [2, 3, 5].includes(id));
+    const expected = yard.buildings.map((one) => one.id).filter((id) => [2, 3, 4, 5].includes(id));
     expect(bars.ids).toEqual(expected);
     const first = bars.root.children[0];
     expect(first?.position.x).toBe(expected[0]! * 100);
@@ -167,7 +177,7 @@ describe("YardJobBars", () => {
     expect(bars.ids).not.toContain(2);
     expect(bars.ids).toContain(3);
     // It still has a bar, so its countdown badge stays hidden (#230).
-    expect([...bars.barIds].sort()).toEqual([2, 3, 5]);
+    expect([...bars.barIds].sort()).toEqual([2, 3, 4, 5]);
   });
 
   it("leaves out the bar of the building whose own window is open, and brings it back (15 Dec 2026)", () => {
@@ -291,7 +301,7 @@ describe("YardJobBars: helper badges (beta 8)", () => {
     expect(helperBadgeStates({ ...yardOf(helped()), kind: "inferno" }, SAVED)).toEqual([]);
   });
 
-  it("wears one on each job's bar, at the bar's right end, and beside a fortify's mark", () => {
+  it("wears one on each job's bar, at the bar's right end", () => {
     const bars = new YardJobBars(anchor);
     bars.setClock(() => SAVED);
     bars.show(yardOf(helped()));
@@ -304,8 +314,7 @@ describe("YardJobBars: helper badges (beta 8)", () => {
     // Right of the 64 px bar centred on the anchor, level with the bar.
     expect(upgrade!.position.x).toBeGreaterThan(200 + 32);
     expect(upgrade!.position.y).toBeLessThan(-20);
-    // The fortify has no bar: beside its working mark.
-    expect(fortify!.position.x).toBe(400 + 16);
+    expect(fortify!.position.x - 400).toBe(upgrade!.position.x - 200);
   });
 
   it("goes with the job: at its end, and with no clock", () => {

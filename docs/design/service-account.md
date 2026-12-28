@@ -54,16 +54,22 @@ Off is saved nothing more happens, even in a check that is half way.
 - What it suggested in Suggest only is never carried out later. Those reports
   are the owner's to handle.
 
+Reports that came from a Discord ticket (`source = 'discord'`) are skipped by the
+check, and the key's `reply` and `fixed` refuse them (`fromDiscord`).
+
 Each report is handled once. It is claimed in `service_triage` for 15 minutes;
 a claim left by a crash lapses. Status, note, reply, log line and the "done"
 mark are saved in one transaction with the report's row locked, after checking
 again that the owner has not touched it. `service_reply` allows each reply once
 per report.
 
-## The $10 limit
+## The $20 limit
+
+One limit for this check and the Discord bot (`discord-bot.md`) together (owner,
+26 Dec 2026; $10 for the check alone before).
 
 Before each call the server reserves the most it could cost; if that would
-pass $10 for the calendar month (UTC), the call is not made and checks wait
+pass $20 for the calendar month (UTC), the call is not made and checks wait
 for the next month. After the call the reservation becomes the real cost.
 Retries count. A call that timed out keeps its whole reservation, because it
 may have been billed. With nothing new there is no call. Prices are in
@@ -90,9 +96,9 @@ in a fixed form (category, reply name, status, sure, a short note). So the
 worst a crafted report can do is pick a wrong approved reply, for its own
 sender. The model needs Anthropic's 30-day data retention.
 
-**Privacy page:** it does not name Anthropic yet. Update `web/privacy.html`
-before the check is first switched to Suggest only, because that already sends
-reports.
+**Privacy page:** `web/privacy.html` names Anthropic from patch 13.4 on
+(section 3). It must be live before the check is first switched to Suggest only,
+because that already sends reports.
 
 ## The key
 
@@ -118,7 +124,7 @@ status the owner chose, except Working to Fixed.
 ## Set up (owner)
 
 1. In the Claude Console make a separate workspace for the game, set its
-   monthly spend limit to $10
+   monthly spend limit to $20
    ([how](https://platform.claude.com/docs/en/manage-claude/workspaces#setting-workspace-limits)),
    and create an API key in it.
 2. On this PC, make the limited key in a folder outside the repository:
@@ -181,6 +187,6 @@ All use a pretend Claude.
 
 ## Before Suggest only
 
-The privacy page (section 10) promises to announce big changes before they take
-effect. Publish a short in-game announcement and have the new privacy page live
-before choosing **Suggest only**, which already sends reports to Anthropic.
+The privacy page with Anthropic in its list must be live before choosing
+**Suggest only**, which already sends reports to Anthropic. The website's
+changelog for patch 13.4 announces it; no in-game notice (owner, 26 Dec 2026).

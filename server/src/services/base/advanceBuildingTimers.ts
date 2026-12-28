@@ -86,6 +86,27 @@ export const advanceBuildingTimers = (buildingData: BuildingDataMap, healthData:
 };
 
 /**
+ * The buildings with every countdown that has ended since the last save finished, and every other one exactly as
+ * stored, still counted from the same `savetime`. For a yard that is read or fought without moving its `savetime`:
+ * a visit, and the start of an attack on an outpost. An outpost is written only when its owner opens it, so without
+ * this a Starter Kit's towers read as still being built, and held their fire, for as long as nobody did (report 135).
+ *
+ * @param {BuildingDataMap} buildingData - Stored buildingdata, as of the last save; not mutated
+ * @param {BuildingHealthData | null | undefined} healthData - Stored buildinghealthdata, as of the same save
+ * @param {number} elapsed - Seconds since the last save
+ * @returns {BuildingDataMap} New buildingdata
+ */
+export const finishEndedTimers = (buildingData: BuildingDataMap, healthData: HealthData, elapsed: number): BuildingDataMap => {
+  const advanced = advanceBuildingTimers(buildingData, healthData, elapsed);
+  const result: BuildingDataMap = {};
+  for (const [key, stored] of Object.entries(buildingData)) {
+    const after = advanced[key]!;
+    result[key] = !stored || after.cU || after.cB || after.cF ? stored : after;
+  }
+  return result;
+};
+
+/**
  * Whether a building's countdown was paused as of the last save. The client only counts down buildings
  * at full health that are not repairing; damaged buildings have an entry in buildinghealthdata, and
  * outside MR3 also an hp field in buildingdata.

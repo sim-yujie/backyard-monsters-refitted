@@ -102,3 +102,24 @@ export const previewState = (now = Math.floor(Date.now() / 1000), helpedNew = fa
     helperMinDamage: 20,
   } as WastelandState;
 };
+
+/**
+ * The everyday Wasteland (solo, no end) on its own day 4: the same yards, no
+ * calls and no helps. `day1`: the portal just opened, every outer yard fresh
+ * and the other rings still to come.
+ */
+export const previewEveryday = (now = Math.floor(Date.now() / 1000), day1 = false): WastelandState => {
+  const { helped: _helped, thanks: _thanks, ...busiest } = previewState(now);
+  const start = day1 ? now : now - 3 * DAY - 3600;
+  return {
+    ...busiest,
+    startsAt: start,
+    endsAt: null,
+    rings: busiest.rings.map((ring) => ({ ...ring, opensAt: start + ring.ring * DAY })),
+    yards: day1 ? previewYards().map((yard) => (yard.ring === 0 ? { ...yard, status: "open" } : yard)) : busiest.yards.map((yard) => (yard.ring === 3 ? { ...yard, status: "locked" } : yard)),
+    call: null,
+    friendCalls: [],
+    helperShiny: 0,
+    everyday: true,
+  };
+};

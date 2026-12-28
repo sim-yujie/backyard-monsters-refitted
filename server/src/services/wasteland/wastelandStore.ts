@@ -38,7 +38,11 @@ const json = <T>(value: T | string | null, fallback: T): T => {
 
 const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
 
-const COLUMNS = `run_start, cleared, yards, throne_cleared_at, krampus_claimed_at, call_baseid, call_at`;
+// One Krampus ever: one claimed on the everyday map (`everyday/`) counts as claimed here too.
+const COLUMNS = `run_start, cleared, yards, throne_cleared_at,
+       COALESCE(krampus_claimed_at, (SELECT e.krampus_claimed_at FROM bym.everyday_wasteland e
+                                      WHERE e.userid = frostmaw_wasteland.userid)) AS krampus_claimed_at,
+       call_baseid, call_at`;
 
 const recordOf = (row: WastelandRow | undefined): WastelandRecord => {
   if (!row) return NO_WASTELAND;
@@ -169,6 +173,15 @@ export const helperPaidFacts = async (
 };
 
 const points = (damage: number): number => Math.max(0, Math.min(100, Math.floor(damage)));
+
+/** How many helps `helper` was paid for today (UTC), for the Help cards: counted as {@link helperPaidFacts} counts. */
+export const helpsPaidToday = async (em: EntityManager, helper: number, now: number, daySeconds: number = REAL_DAY_SECONDS): Promise<number> => {
+  const [row] = await sql(em).execute<{ today: number | string }[]>(
+    `SELECT COUNT(*) AS today FROM bym.frostmaw_wasteland_help WHERE helper_userid = ? AND shiny > 0 AND at >= to_timestamp(?)`,
+    [helper, Math.floor(now / daySeconds) * daySeconds]
+  );
+  return Number(row?.today ?? 0);
+};
 
 /**
  * Records a paid help: the Shiny, `at` now (when it was paid), and the points

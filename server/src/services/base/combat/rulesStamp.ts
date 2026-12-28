@@ -91,8 +91,21 @@ export const stampOf = (body: unknown): unknown =>
  *   Its loot counter also runs past an outpost owner's bank (22 Dec 2026),
  *   as 12.3's does; an attack open across the release keeps that counter and
  *   is held to the bank where it lands (`defenderLoss.ts`, `heldToOwnersBank`).
+ * - The rest, up to `263b5454c9a18c59` (v2.0.0-beta.13 to 13.2): their pages
+ *   have a Defensive Fomor pick his own building while nobody is hurt (patch
+ *   13.3: he stays with the biggest group), so their picture of the fight
+ *   would part from the server's. An attack one started before the release
+ *   replays as it was fought (`battle.ts`, `fomorStays`).
  */
-export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["9f05c4c5b956e6fd", "360e219400be7aa3"];
+export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = [
+  "9f05c4c5b956e6fd",
+  "360e219400be7aa3",
+  "9a8915907a969c6d",
+  "6911a2cd02932ea0",
+  "67961ef58a34fea3",
+  "74a85d5971b25e41",
+  "263b5454c9a18c59",
+];
 
 /**
  * Whether a page stamped `stamp` may start an attack: its rules play
@@ -109,11 +122,12 @@ export const pageMayAttack = (
 /**
  * The older rules versions under which Brukkarg War's yards already fight with
  * Brukkarg's powers (owner, 23 Dec 2026, beta 13; `BattleOptions.brukkarg`).
- * None: a page from before the bonus yards (24 Dec 2026) knows no powers for
- * 916-918 and no version with the powers has been live. When a later change
- * moves the version again, list the one it replaces here.
+ * Beta 13's to 13.2's, `263b5454c9a18c59`, which patch 13.3's Fomor replaced.
+ * A page from before the bonus yards (24 Dec 2026) knows no powers for
+ * 916-918 and was never live. When a later change moves the version again,
+ * list the one it replaces here.
  */
-const BRUKKARG_POWERS_RULES: readonly string[] = [];
+const BRUKKARG_POWERS_RULES: readonly string[] = ["263b5454c9a18c59"];
 
 /**
  * Whether a page or a session stamped `stamp` fights Brukkarg War's yards with

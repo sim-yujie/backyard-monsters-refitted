@@ -23,6 +23,7 @@ import {
   RELOCATE_COOLDOWN,
   chargeMove,
   costsMoreThanShown,
+  freeMoveEnds,
   mainYardHealth,
   randomRelocateRefusal,
   relocateTargetRefusal,
@@ -48,7 +49,13 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * refused with the new price (`movePriceChangedErr`) and nothing is charged.
  * A page from before Beta 13 names no price, and its Shiny button is refused
  * (`shinyGone`). The outposts' income is paid up to now first, so the player
- * can spend what the map shows them. Every write lands in one
+ * can spend what the map shows them.
+ *
+ * A player with a free move (patch 13.1, `Save.freemoveuntil`) pays nothing
+ * and does not wait for the cooldown, whatever price their page showed; every
+ * other check holds. The move uses it up and starts the cooldown as usual.
+ *
+ * Every write lands in one
  * transaction, under locks on the main yard row and then the outpost's, so a
  * second copy of the request waits and then meets the cooldown the first one
  * set.
@@ -73,8 +80,10 @@ export const migrateBase: KoaController = async (ctx) => {
   const userSave = currentUser.save!;
   const currentTime = getCurrentDateTime();
 
-  // Check if the user is within the cooldown period.
-  if (userSave.cantmovetill && userSave.cantmovetill > currentTime) {
+  // Within the cooldown only a free move onto an own outpost goes on, to be checked again under the lock.
+  const mayBeFree = type !== BaseType.RANDOM && freeMoveEnds(userSave.freemoveuntil, currentTime) !== null;
+
+  if (!mayBeFree && userSave.cantmovetill && userSave.cantmovetill > currentTime) {
     ctx.status = Status.OK;
     ctx.body = {
       error: 0,
@@ -126,7 +135,9 @@ export const migrateBase: KoaController = async (ctx) => {
 
     const now = getCurrentDateTime();
 
-    if (save.cantmovetill && save.cantmovetill > now)
+    const free = freeMoveEnds(save.freemoveuntil, now) !== null;
+
+    if (!free && save.cantmovetill && save.cantmovetill > now)
       return { cantMoveTill: save.cantmovetill, currenttime: now };
 
     const homeCell = await em.findOne(WorldMapCell, {
@@ -181,22 +192,25 @@ export const migrateBase: KoaController = async (ctx) => {
 
     if (refusal || !outpostCell || !outpostSave) throw relocateRefusedErr(refusal ?? "notFound");
 
-    const owned = save.outposts.length;
-    const price = ownMovePrice(owned);
+    if (free) {
+      save.freemoveuntil = null;
+    } else {
+      const price = ownMovePrice(save.outposts.length);
 
-    if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
-      throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
+      if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
+        throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
 
-    const charge = chargeMove(save.resources, price);
+      const charge = chargeMove(save.resources, price);
 
-    if (!charge.ok) {
-      const storage = storageCap(save);
-      throw storageTooSmall(save.resources, price, storage)
-        ? moveStorageErr(price, storage)
-        : relocateRefusedErr(charge.reason);
+      if (!charge.ok) {
+        const storage = storageCap(save);
+        throw storageTooSmall(save.resources, price, storage)
+          ? moveStorageErr(price, storage)
+          : relocateRefusedErr(charge.reason);
+      }
+
+      save.resources = charge.resources;
     }
-
-    save.resources = charge.resources;
 
     const [outpostX, outpostY] = [outpostCell.x, outpostCell.y];
 

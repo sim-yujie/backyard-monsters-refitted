@@ -58,7 +58,7 @@ describe("the menu", () => {
     expect(PAGES.flatMap(([id]) => pageViews(id))).toEqual(VIEWS.map(([id]) => id));
     expect(pageHome("moderation")).toBe("moderation");
     expect(pageViews("moderation")).toEqual(["moderation", "photos", "find", "attacks", "flagged", "suspicious", "watch", "moderators", "chatfilter", "modmail"]);
-    expect(pageViews("support")).toEqual(["bugs", "shiny", "chat", "service"]);
+    expect(pageViews("support")).toEqual(["bugs", "suggestions", "discord", "shiny", "chat", "service"]);
     expect(pageViews("announcements")).toEqual(["announcements", "serverfund"]);
     expect(pageViews("events")).toEqual(["events"]);
     expect(pageViews("server")).toEqual(["health"]);

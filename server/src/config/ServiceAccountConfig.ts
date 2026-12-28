@@ -5,7 +5,7 @@
  *   limited key the release script uses. The key itself is never on the
  *   server. Unset or malformed: every service address answers 404.
  * - `ANTHROPIC_API_KEY`: the owner's Claude API key. Unset: the bug report
- *   check never runs.
+ *   check never runs, and neither does the Discord bot.
  *
  * Either may be missing: the server starts normally and that part is off.
  * Read on each call rather than once at import, so tests can change them.
@@ -30,9 +30,16 @@ export const TRIAGE_MODEL = "claude-opus-5-6";
  */
 export const INPUT_MICROS_PER_TOKEN = 4;
 export const OUTPUT_MICROS_PER_TOKEN = 20;
+/** Text Claude keeps for five minutes ($5 per million), or an hour ($8), and text it had kept ($0.20). */
+export const CACHE_WRITE_MICROS_PER_TOKEN = 5;
+export const CACHE_WRITE_HOUR_MICROS_PER_TOKEN = 8;
+export const CACHE_READ_MICROS_PER_TOKEN = 0.2;
 
-/** The owner's limit for one calendar month (UTC): $10. */
-export const MONTHLY_LIMIT_MICROS = 10_000_000;
+/**
+ * The owner's limit for one calendar month (UTC): $20, for the bug report
+ * check and the Discord bot (`services/discordBot/`) together (26 Dec 2026; $10 before).
+ */
+export const MONTHLY_LIMIT_MICROS = 20_000_000;
 
 /** How often new reports are checked. */
 export const CHECK_EVERY_MS = 3 * 3_600_000;

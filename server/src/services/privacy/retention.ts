@@ -9,6 +9,7 @@ import { ERROR_RETENTION_DAYS } from "../errors/errorStore.js";
  * The daily privacy clean-up: deletes in-game mail, battle records
  * (`attack_logs`) and chat reports older than their limits
  * (`config/RetentionConfig.ts`, the Privacy Policy, section 4), the
+ * what the Discord bot noted of a ticket (as long as bug reports), the
  * automatic chat flags (as long as chat reports) and the dashboard's chat log
  * (`CHAT_LOG_RETENTION_DAYS`), and friend
  * requests answered or lapsed more than {@link FRIEND_REQUEST_RETENTION_DAYS}
@@ -238,6 +239,16 @@ export const runRetentionCleanup = async (
     "bug_report",
     "id",
     "created_at",
+    cutoff(now, config.bugReportDays),
+    batchSize,
+    pauseMs
+  );
+  // A Discord ticket's short summary goes with the bug reports, by its last news.
+  await deleteOldRows(
+    em,
+    "discord_ticket",
+    "channel_id",
+    "coalesce(changed_at, opened_at)",
     cutoff(now, config.bugReportDays),
     batchSize,
     pauseMs

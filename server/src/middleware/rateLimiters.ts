@@ -3,6 +3,7 @@ import { Env } from "../enums/Env.js";
 import { Status } from "../enums/StatusCodes.js";
 import type { Context } from "koa";
 import { SPAM_LIMITS, type SpamLimit } from "../config/SpamLimitConfig.js";
+import { LINK_REFUSALS } from "../services/discordLink/refusals.js";
 import { addressBucket } from "../utils/addressBucket.js";
 
 /**
@@ -564,6 +565,15 @@ export const dominionPracticeLimiter = RateLimit.middleware({
     ctx.body = { error: "Please wait a moment before your next practice action." };
   },
 });
+
+const discordLinkRefusal = (ctx: Context) => {
+  ctx.status = Status.TOO_MANY_REQUESTS;
+  ctx.body = { error: LINK_REFUSALS.tooOften, reason: "tooOften" };
+};
+
+/** "Connect Discord": tries started, and returns from Discord handed in (each a few calls to Discord). */
+export const discordLinkStartLimiter = spamLimiter("discord-link-start", SPAM_LIMITS.discordLink, discordLinkRefusal);
+export const discordLinkFinishLimiter = spamLimiter("discord-link-finish", SPAM_LIMITS.discordLink, discordLinkRefusal);
 
 /**
  * Rate limit for the Events page's reads and the "What's new" record

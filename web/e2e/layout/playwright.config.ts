@@ -8,7 +8,7 @@ import { gpuChromiumArgs, gpuEnv, gpuPossible, type GpuCard } from "../support/g
  * The layout check (owner, 15 Nov 2026): every window opened in Safari's
  * engine (Playwright WebKit) on phones, iPads and desktops, failing when a
  * window is cut off or its list is empty. One file, android.spec.ts, runs in
- * Chromium instead: the yard card's buttons must take Android Chrome's taps. The rules it enforces are in
+ * Chromium instead: the yard card's and the chat's buttons must take Android Chrome's taps. The rules it enforces are in
  * .claude/skills/layout-rules/SKILL.md; the screens are in profiles.ts.
  *
  * It starts its own game server (bun, ../server) and its own built web page
@@ -100,7 +100,7 @@ export default defineConfig({
   },
   projects: [
     { name: "webkit", use: { browserName: "webkit" }, testIgnore: /android\.spec\.ts$/ },
-    // Android Chrome's taps on the yard card (live bug, 29 Nov 2026): only android.spec.ts, in Chromium, muted.
+    // Android Chrome's taps on the yard card and round the emoji picker (live bugs, 29 Nov and 26 Dec 2026): only android.spec.ts, in Chromium, muted.
     {
       name: "android-chromium",
       testMatch: /android\.spec\.ts$/,

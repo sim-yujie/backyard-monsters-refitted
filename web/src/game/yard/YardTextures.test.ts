@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Assets, Texture, TextureSource } from "pixi.js";
 import { setDeviceTextureLimit } from "@/game/quality";
 import { RETRY_DELAYS_MS } from "./retryLoad";
-import { YardTextures } from "./YardTextures";
+import { STRIP_LATE_MS, STRIP_RETRY_MS, YardTextures } from "./YardTextures";
 import type { ResolvedAnim, ResolvedImage } from "./buildingArt";
 
 /**
@@ -98,6 +98,66 @@ describe("YardTextures: a picture that does not load", () => {
     await vi.advanceTimersByTimeAsync(0);
     await waitAll();
     expect(textures.isStripMissing(gun)).toBe(true);
+  });
+
+  it("asks for a failed strip again after growing waits, takes it when it comes, and gives up after the last", async () => {
+    let broken = true;
+    const load = vi
+      .spyOn(Assets, "load")
+      .mockImplementation((() => (broken ? Promise.reject(new Error("gone")) : Promise.resolve(Texture.WHITE))) as typeof Assets.load);
+    const arrived: string[] = [];
+    const textures = new YardTextures((key) => arrived.push(key));
+    textures.strip(gun);
+    await vi.advanceTimersByTimeAsync(0);
+    await waitAll();
+    expect(arrived).toHaveLength(1);
+    expect(textures.isStripAbsent(gun)).toBe(true);
+
+    broken = false;
+    await vi.advanceTimersByTimeAsync(STRIP_RETRY_MS[0]!);
+    expect(textures.isStripMissing(gun)).toBe(false);
+    expect(textures.isStripAbsent(gun)).toBe(false);
+    expect(textures.strip(gun)).not.toBeNull();
+    expect(arrived).toHaveLength(2);
+    expect(warn).toHaveBeenCalledOnce();
+
+    broken = true;
+    load.mockClear();
+    const never = new YardTextures(() => {});
+    never.strip({ ...gun, url: "/assets/buildings/none/anim.png" });
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(load).toHaveBeenCalledTimes(5 * (1 + STRIP_RETRY_MS.length));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("calls a strip that neither arrives nor fails absent, not missing, and leaves no wait behind with the yard", async () => {
+    vi.spyOn(Assets, "load").mockImplementation((() => new Promise(() => {})) as typeof Assets.load);
+    const arrived: string[] = [];
+    const textures = new YardTextures((key) => arrived.push(key));
+    textures.strip(gun);
+    expect(textures.isStripAbsent(gun)).toBe(false);
+    await vi.advanceTimersByTimeAsync(STRIP_LATE_MS);
+    expect(textures.isStripAbsent(gun)).toBe(true);
+    expect(textures.isStripMissing(gun)).toBe(false);
+    expect(arrived).toHaveLength(1);
+
+    textures.strip({ ...gun, url: "/assets/buildings/other/anim.png" });
+    expect(vi.getTimerCount()).toBe(1);
+    textures.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not ask for a failed strip again once the yard is gone", async () => {
+    const load = vi
+      .spyOn(Assets, "load")
+      .mockImplementation((() => Promise.reject(new Error("gone"))) as typeof Assets.load);
+    const textures = new YardTextures(() => {});
+    textures.strip(gun);
+    await vi.advanceTimersByTimeAsync(0);
+    await waitAll();
+    textures.destroy();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(load).toHaveBeenCalledTimes(5);
   });
 
   it("stops asking once the yard is gone", async () => {

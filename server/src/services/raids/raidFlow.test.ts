@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
 import type { User } from "../../database/models/user.model.js";
+import { EVERYDAY_RUN } from "../../game-data/events/everydayWasteland.js";
 import { experiencePoints } from "../../game-data/stats/experiencePoints.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
@@ -102,6 +103,8 @@ const db = {
   inferno: null as Row | null,
   /** The player has a Frostmaw chain and has not had its trophy. */
   trophyOpen: false,
+  /** The steps the everyday Wasteland's chain was moved to (`markEverydayStep`). */
+  everydaySteps: [] as unknown[],
   tail: Promise.resolve() as Promise<void>,
   /** Unlocked reads of the whole row (no `fields`), and locked reads. */
   fullReads: 0,
@@ -158,6 +161,7 @@ const em = {
         if (/SET emergence_pending = NULL/.test(sql) && db.inferno?.emergence_pending === params[2]) {
           db.inferno = { ...db.inferno, emergence_pending: null, emergence_last_at: params[0] };
         }
+        if (/UPDATE bym.everyday_wasteland/.test(sql)) db.everydaySteps.push(params[0]);
         // Frostmaw's trophy, once ever (`markFrostPrize`).
         if (/SET prize_at = /.test(sql) && db.trophyOpen) {
           db.trophyOpen = false;
@@ -749,13 +753,13 @@ describe("the finish", () => {
 
 describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {
   /** A raid the sandbox holds, landed as the frost tribe's: after the chain, or its step `chainStep`. */
-  const land = async (chainStep?: number) => {
+  const land = async (chainStep?: number, chainRun = NOW - DAY) => {
     redis.clear();
     at(NOW);
     db.row = rowOf({ researchdata: { b12: 2 } });
     const { id, finishFrom } = await toFight();
     const open = (await readOpenRaid(USER))!;
-    const plan = { ...(open.plan as object), tribe: "Frost", ...(chainStep !== undefined && { chainStep, chainRun: NOW - DAY }) };
+    const plan = { ...(open.plan as object), tribe: "Frost", ...(chainStep !== undefined && { chainStep, chainRun }) };
     await updateOpenRaid(USER, { ...open, plan: plan as never, tribe: "Frost" }, NOW, "fighting");
     return finishOnTime(id, finishFrom);
   };
@@ -781,6 +785,20 @@ describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {
       expect((await land(5)).decoration).toBe(237);
     },
     FIGHT_TIMEOUT_MS * 2
+  );
+
+  test(
+    "the everyday Wasteland's step 5 counts on its own chain and pays no trophy",
+    async () => {
+      db.trophyOpen = true;
+      db.everydaySteps = [];
+      const landed = await land(5, EVERYDAY_RUN);
+      expect(landed.defended).toBe(true);
+      expect(landed.decoration).toBeUndefined();
+      expect(db.trophyOpen).toBe(true);
+      expect(db.everydaySteps).toEqual([5]);
+    },
+    FIGHT_TIMEOUT_MS
   );
 });
 

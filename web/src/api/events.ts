@@ -1,3 +1,4 @@
+import type { DiscordLinkView } from "./discordLink";
 import type { PlayerClears } from "./eventClears";
 import { actionKey, type YardActionResult, type YardStore } from "@/game/yard/YardStore";
 import { get, post, postJson } from "./http";
@@ -156,6 +157,8 @@ export interface EventsBody extends ApiEnvelope {
   starterChecklist?: StarterChecklistStatus | null;
   /** Monster Dominion registration and the player's event roster. */
   dominion?: DominionView | null;
+  /** "Connect Discord", or null while it is off. Absent from an older server. */
+  discordLink?: DiscordLinkView | null;
 }
 
 /**

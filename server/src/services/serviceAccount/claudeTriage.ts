@@ -1,7 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { ZodType } from "zod";
 
-import { INPUT_MICROS_PER_TOKEN, OUTPUT_MICROS_PER_TOKEN, TRIAGE_MODEL } from "../../config/ServiceAccountConfig.js";
+import {
+  CACHE_READ_MICROS_PER_TOKEN,
+  CACHE_WRITE_HOUR_MICROS_PER_TOKEN,
+  CACHE_WRITE_MICROS_PER_TOKEN,
+  INPUT_MICROS_PER_TOKEN,
+  OUTPUT_MICROS_PER_TOKEN,
+  TRIAGE_MODEL,
+} from "../../config/ServiceAccountConfig.js";
 import { browserSummary } from "../admin/bugReportsAdmin.js";
 import { scrubText } from "../errors/errorText.js";
 import { KNOWN_ISSUES, type KnownIssue } from "./knownIssues.js";
@@ -54,15 +62,20 @@ export interface TriagePicture {
 
 const escapeForPattern = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Exactly the fields sent, with addresses, codes and the player's name taken out of the text. */
-export const reportForClaude = (report: TriageReport) => {
-  const name = report.username?.trim() ?? "";
-  // A one- or two-letter name would blank out ordinary words.
-  const named = name.length >= 3 ? new RegExp(escapeForPattern(name), "gi") : null;
-  const clean = (text: string): string => {
+/** Takes addresses, codes and these names out of a text. */
+export const cleanerFor = (names: readonly (string | null | undefined)[]): ((text: string) => string) => {
+  // A one- or two-letter name would blank out ordinary words. Longest first, so no name leaves half of another.
+  const known = [...new Set(names.map((name) => name?.trim() ?? "").filter((name) => name.length >= 3))].sort((a, b) => b.length - a.length);
+  const named = known.length ? new RegExp(known.map(escapeForPattern).join("|"), "gi") : null;
+  return (text) => {
     const scrubbed = scrubText(text);
     return named ? scrubbed.replace(named, "[player]") : scrubbed;
   };
+};
+
+/** Exactly the fields sent, with addresses, codes and the player's name taken out of the text. */
+export const reportForClaude = (report: TriageReport) => {
+  const clean = cleanerFor([report.username]);
   return {
     message: clean(report.message),
     game_version: clean(report.gameVersion),
@@ -141,7 +154,12 @@ export const triageRequest = (
  * tokens than bytes, and the output cannot pass `max_tokens`.
  */
 export const reserveFor = (request: Anthropic.MessageCreateParamsNonStreaming): number => {
-  let input = OVERHEAD_TOKENS + Buffer.byteLength(typeof request.system === "string" ? request.system : "");
+  let input = OVERHEAD_TOKENS;
+  // Text Claude is asked to keep costs more the first time, and may always be the first time.
+  let kept = 0;
+  if (typeof request.system === "string") input += Buffer.byteLength(request.system);
+  else if (request.system?.some((block) => block.cache_control)) kept = request.system.reduce((sum, block) => sum + Buffer.byteLength(block.text), 0);
+  else for (const block of request.system ?? []) input += Buffer.byteLength(block.text);
   for (const message of request.messages) {
     if (typeof message.content === "string") input += Buffer.byteLength(message.content);
     else {
@@ -151,14 +169,21 @@ export const reserveFor = (request: Anthropic.MessageCreateParamsNonStreaming): 
       }
     }
   }
-  return input * INPUT_MICROS_PER_TOKEN + request.max_tokens * OUTPUT_MICROS_PER_TOKEN;
+  return input * INPUT_MICROS_PER_TOKEN + kept * CACHE_WRITE_MICROS_PER_TOKEN + request.max_tokens * OUTPUT_MICROS_PER_TOKEN;
 };
 
-/** What the tokens really cost. Cache tokens are not used here; if any appear they count at the dearest cache price (2x). */
-export const costOf = (usage: Anthropic.Usage): number =>
-  (usage.input_tokens + 2 * (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0)) *
-    INPUT_MICROS_PER_TOKEN +
-  usage.output_tokens * OUTPUT_MICROS_PER_TOKEN;
+/** What the tokens really cost, rounded up to a whole millionth. */
+export const costOf = (usage: Anthropic.Usage): number => {
+  const written = usage.cache_creation_input_tokens ?? 0;
+  const writtenForAnHour = Math.min(written, usage.cache_creation?.ephemeral_1h_input_tokens ?? 0);
+  return Math.ceil(
+    usage.input_tokens * INPUT_MICROS_PER_TOKEN +
+      (written - writtenForAnHour) * CACHE_WRITE_MICROS_PER_TOKEN +
+      writtenForAnHour * CACHE_WRITE_HOUR_MICROS_PER_TOKEN +
+      (usage.cache_read_input_tokens ?? 0) * CACHE_READ_MICROS_PER_TOKEN +
+      usage.output_tokens * OUTPUT_MICROS_PER_TOKEN
+  );
+};
 
 /** The one call the check makes; tests hand in a fake. */
 export interface ClaudeClient {
@@ -182,13 +207,15 @@ export const claudeClient = (apiKey: string): ClaudeClient => {
   return { create: (request) => client.messages.create(request) };
 };
 
-export type CallResult =
-  | { readonly kind: "answer"; readonly answer: Answer }
+export type CallResult<T = Answer> =
+  | { readonly kind: "answer"; readonly answer: T }
   /** Claude would not or could not answer in the agreed form; asking once more can help only with `again`. */
   | { readonly kind: "unusable"; readonly why: string; readonly again: boolean };
 
 /** Reads a reply: only a finished one that fits the schema counts. */
-export const readAnswer = (message: Anthropic.Message): CallResult => {
+export const readAnswer = (message: Anthropic.Message): CallResult => readAnswerAs(message, answerSchema);
+
+export const readAnswerAs = <T>(message: Anthropic.Message, schema: ZodType<T>): CallResult<T> => {
   if (message.stop_reason === "refusal") return { kind: "unusable", why: "refusal", again: false };
   if (message.stop_reason !== "end_turn") {
     return { kind: "unusable", why: message.stop_reason ?? "unknown", again: message.stop_reason === "schema_enforcement_failed" };
@@ -200,7 +227,7 @@ export const readAnswer = (message: Anthropic.Message): CallResult => {
   } catch {
     return { kind: "unusable", why: "not JSON", again: true };
   }
-  const parsed = answerSchema.safeParse(raw);
+  const parsed = schema.safeParse(raw);
   return parsed.success
     ? { kind: "answer", answer: parsed.data }
     : { kind: "unusable", why: "not the agreed form", again: true };

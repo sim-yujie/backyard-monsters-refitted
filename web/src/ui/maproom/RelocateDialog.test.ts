@@ -160,6 +160,85 @@ describe("RelocateDialog", () => {
     expect(host.querySelector(".popup-backdrop")).toBeNull();
   });
 
+  describe("the free move (patch 13.1)", () => {
+    const UNTIL = new Date(2027, 0, 8, 14, 30).getTime() / 1000;
+    const POOR = { r1: 5, r2: 0, r3: 0, r4: 0 };
+    const free = (overrides: Partial<RelocateDialogOptions> = {}) =>
+      open({ freeUntil: UNTIL, now: () => UNTIL - 60, held: () => POOR, ...overrides });
+    const shown = (selector: string): boolean => !host.querySelector<HTMLElement>(selector)!.hidden;
+
+    it("stands where the price is, with its end date, and can be used with no resources", async () => {
+      const { options } = free();
+      expect(host.querySelector(".relocate-dialog__free-title")?.textContent).toBe("Free move");
+      expect(host.querySelector(".relocate-dialog__free-until")?.textContent).toBe(
+        "You can use it once, until 8 January 2027, 14:30.",
+      );
+      expect(shown(".takeover-dialog__cost")).toBe(false);
+      expect(shown(".relocate-dialog__reason")).toBe(false);
+      expect(shown(".takeover-dialog__short")).toBe(false);
+      expect(buttonNamed("Use free move").disabled).toBe(false);
+      buttonNamed("Use free move").click();
+      expect(host.querySelector(".takeover-dialog__confirm-text")?.textContent).toBe(
+        "Move your main yard to (240, 208) with your free move? This outpost and its buildings are destroyed, " +
+          "and its 42 monsters are lost.",
+      );
+      expect(shown(".relocate-dialog__free")).toBe(false);
+      buttonNamed("Move here").click();
+      await flush();
+      expect(options.move).toHaveBeenCalledWith(0);
+      expect(options.onMoved).toHaveBeenCalledWith([241, 208]);
+    });
+
+    it("can be used while the player's resources are not known", () => {
+      free({ held: () => null });
+      expect(buttonNamed("Use free move").disabled).toBe(false);
+    });
+
+    it("none, or one that has ended: the normal price", () => {
+      for (const overrides of [{ freeUntil: null }, { now: () => UNTIL }]) {
+        free({ held: () => RICH, ...overrides });
+        expect(shown(".relocate-dialog__free")).toBe(false);
+        expect(buttonNamed("Pay 30.9M of each").disabled).toBe(false);
+        host.remove();
+      }
+    });
+
+    it("ran out before confirming: the normal price takes its place", async () => {
+      const changed = new ApiError("the price is now 30,900,000 of each resource. Nothing was charged.", {
+        status: 409,
+        details: { status: 409, data: { reason: "priceChanged", price: 30_900_000 } } as never,
+      });
+      free({ held: () => RICH, move: vi.fn(async () => Promise.reject(changed)) });
+      buttonNamed("Use free move").click();
+      buttonNamed("Move here").click();
+      await flush();
+      expect(shown(".relocate-dialog__free")).toBe(false);
+      expect(shown(".takeover-dialog__cost")).toBe(true);
+      expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("30,900,000");
+      expect(buttonNamed("Pay 30.9M of each").disabled).toBe(false);
+    });
+
+    it("used in another window: the wait and the normal price show", async () => {
+      free({ held: () => RICH, move: vi.fn(async () => ({ error: 0, cantMoveTill: 10_000 + 7_260, currenttime: 10_000 })) });
+      buttonNamed("Use free move").click();
+      buttonNamed("Move here").click();
+      await flush();
+      expect(host.querySelector(".takeover-dialog__status")?.textContent).toContain("Try again in 2h 1m");
+      expect(shown(".relocate-dialog__free")).toBe(false);
+      expect(buttonNamed("Pay 30.9M of each").disabled).toBe(true);
+    });
+
+    it("is kept when the move is refused for another reason", async () => {
+      const refusal = new ApiError("that yard is under attack. Try again when the attack is over.", { status: 409 });
+      free({ move: vi.fn(async () => Promise.reject(refusal)) });
+      buttonNamed("Use free move").click();
+      buttonNamed("Move here").click();
+      await flush();
+      expect(shown(".relocate-dialog__free")).toBe(true);
+      expect(buttonNamed("Use free move").disabled).toBe(false);
+    });
+  });
+
   it("closes on Escape even when focus has left it, without moving (#191)", () => {
     const { options } = open();
     buttonNamed("Pay 30.9M of each").click();

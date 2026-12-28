@@ -235,6 +235,26 @@ describe("the map room's HTML", () => {
     hud.destroy();
   });
 
+  it("everyday: the player's alone, with no calls, no trophy and its own closed words (owner, 27 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    hud.setState(busy());
+    expect(document.querySelector(".wl-room__friends")).not.toBeNull();
+    expect(document.querySelector(".wl-room")!.textContent).toContain("Called");
+    const everyday = { ...busy(), everyday: true as const, endsAt: null };
+    hud.setState(everyday);
+    hud.select("305");
+    expect(document.querySelector(".wl-room__card [data-attack='305']")).not.toBeNull();
+    expect(document.querySelector(".wl-room__friends")).toBeNull();
+    expect(document.querySelector(".wl-card__help")).toBeNull();
+    hud.select("343");
+    const words = document.querySelector(".wl-room")!.textContent!;
+    expect(words).toContain("Your own Krampus");
+    expect(words).not.toMatch(/Skull Shrine|Called|friend|event/i);
+    hud.setState({ ...everyday, on: false, riftOpen: false, gone: true });
+    expect(document.querySelector(".wl-room__goal")!.textContent).toBe("The Frozen Wasteland is gone, buried in the snow.");
+    hud.destroy();
+  });
+
   it("tells the owner what a helper earns on the called yard, and that only they clear it (owner, 12-13 Dec 2026)", () => {
     const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
@@ -278,6 +298,23 @@ describe("the map room's HTML", () => {
     // A tap on the own map: the own yard's card, the own words.
     hud.select("304");
     expect(document.querySelector(".wl-meter")!.getAttribute("aria-label")).toContain("Clears at 90%");
+    hud.destroy();
+  });
+
+  it("with the day's paid helps used up, the card and the row say so instead of the Shiny (report 128)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    const used = { helpsPaidToday: 3, helpsPerDay: 3 };
+    hud.setState({ ...busy(), ...used, friendCalls: [{ userid: 7, username: "pal", baseid: "305", at: NOW }] });
+    document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
+    expect(document.querySelector(".wl-call__line")!.textContent).toBe("3 of 3 paid today");
+    hud.showFriendCall({ ...friendCall(), ...used });
+    const note = document.querySelector(".wl-card__note")!;
+    expect(note.textContent).toContain("3 of 3 paid today");
+    expect(note.getAttribute("aria-label")).toBe(
+      "Weaken it: pal lands the final blow. 3 of 3 paid today. Helps pay Shiny again from midnight UTC.",
+    );
+    hud.showFriendCall({ ...friendCall(), helpsPaidToday: 2, helpsPerDay: 3 });
+    expect(document.querySelector(".wl-card__note")!.textContent).not.toContain("paid today");
     hud.destroy();
   });
 

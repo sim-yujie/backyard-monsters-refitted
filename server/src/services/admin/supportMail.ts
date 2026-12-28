@@ -53,12 +53,14 @@ export interface SupportMessage {
 
 /**
  * Why the owner cannot write to a report's player in the game: `signedOut`
- * (sent signed out, so there is no account; the report may have an email) or
- * `noPlayer` (the account is gone).
+ * (sent signed out, so there is no account; the report may have an email),
+ * `noPlayer` (the account is gone) or `discord` (it came from a Discord
+ * ticket, which the owner answers on Discord).
  */
-export type NoReplyReason = "signedOut" | "noPlayer";
+export type NoReplyReason = "signedOut" | "noPlayer" | "discord";
 
-export const noReplyReason = async (em: EntityManager, userid: number | null): Promise<NoReplyReason | null> => {
+export const noReplyReason = async (em: EntityManager, userid: number | null, source = "game"): Promise<NoReplyReason | null> => {
+  if (source === "discord") return "discord";
   if (userid === null) return "signedOut";
   const [row] = await em.execute<{ found: number }[]>(`SELECT 1 AS found FROM bym."user" WHERE userid = ?`, [userid]);
   return row ? null : "noPlayer";
@@ -140,13 +142,13 @@ export const replyToReport = async (
   now: number
 ): Promise<ReplyOutcome> => {
   const outcome = await em.transactional(async (tx): Promise<ReplyOutcome> => {
-    const [row] = await tx.execute<{ userid: number | null; mail_thread_id: number | null }[]>(
-      `SELECT userid, mail_thread_id FROM bym.bug_report WHERE id = ? FOR UPDATE`,
+    const [row] = await tx.execute<{ userid: number | null; mail_thread_id: number | null; source: string }[]>(
+      `SELECT userid, mail_thread_id, source FROM bym.bug_report WHERE id = ? FOR UPDATE`,
       [id]
     );
     if (!row) return "notFound";
     const userid = row.userid === null ? null : Number(row.userid);
-    const refusal = await noReplyReason(tx, userid);
+    const refusal = await noReplyReason(tx, userid, row.source);
     if (refusal || userid === null) return refusal ?? "signedOut";
     const threadid = await writeTeamMessage(tx, {
       userid,

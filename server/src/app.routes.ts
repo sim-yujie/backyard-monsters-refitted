@@ -105,6 +105,7 @@ import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState,
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { loginTipClaim, loginTipQuiet, loginTipShown } from "./controllers/loginTip/loginTip.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
+import { everydayWastelandGone } from "./controllers/wasteland/everydayWasteland.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -163,6 +164,7 @@ import { getModerationNotice, seeModerationNotice } from "./controllers/moderati
 import { getDefenceReplay, getDefences } from "./controllers/defences/routes.js";
 import { mountFriendsRoutes } from "./controllers/friends/routes.js";
 import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
+import { mountDiscordLinkRoutes } from "./controllers/discordLink/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
@@ -338,6 +340,8 @@ router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, ve
 router.post("/api/:apiVersion/bm/wasteland/helped/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandHelpedSeen);
 // The helper's thank-you note shown (patch 11.10), likewise.
 router.post("/api/:apiVersion/bm/wasteland/thanks/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandThanksSeen);
+// The everyday Wasteland's portal is gone under the snow (`controllers/wasteland/everydayWasteland.ts`).
+router.post("/api/:apiVersion/bm/wasteland/everyday/gone", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, everydayWastelandGone);
 // Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
 router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
 // The player's answer to Frostmaw after a landed attack (owner, 13 Dec 2026): trash talk makes the next yard angry.
@@ -538,6 +542,8 @@ router.get("/alliance/news", verifyUserAuth, logRequest, allianceNewsController)
 * ──────────────────────────────────────────────── */
 // The Events page and "What's new" (`controllers/events/routes.ts`); the claims are yard actions.
 mountEventsRoutes(router);
+// "Connect Discord" (`controllers/discordLink/routes.ts`), off until its keys and its switch are on.
+mountDiscordLinkRoutes(router);
 // The rare "Support the game" reminder's record (`controllers/support/routes.ts`).
 mountSupportRoutes(router);
 
@@ -596,8 +602,8 @@ mountAnnouncementRoutes(router, {
 });
 
 /**  ────────────────────────────────────────────────
-* 📦 Server fund (beta 12): this month's donations and server cost, typed by the owner on the
-* dashboard, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
+* 📦 Server fund (beta 12): this month's donations (read from Patreon and Stripe, or typed by the owner on
+* the dashboard) and server cost, shown on the Notice Board's News tab (`controllers/serverFund/routes.ts`).
 * ──────────────────────────────────────────────── */
 mountServerFundRoutes(router, {
   em: () => postgres.em.fork(),

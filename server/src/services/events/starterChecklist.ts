@@ -20,9 +20,10 @@ import { rookieEndedAt, rookieStore, type RookieSave } from "./rookiePass.js";
  *    goal WM1 (`goals/counters.ts`), so WM1 would tick at once; the list
  *    keeps the tribe counters' total when it is first read
  *    ({@link ChecklistRecord.tribes}) and ticks once the total is above it.
- * 4. Join the Discord: the game cannot see membership, so it ticks when the
- *    player taps the step's button, which opens the invite
- *    (`events/checklist/discord`, {@link markDiscord}).
+ * 4. Join the Discord: ticks when the player's Discord is connected
+ *    (`services/discordLink/`). While that is switched off the game cannot see
+ *    membership, so it ticks when the player taps the step's button, which
+ *    opens the invite (`events/checklist/discord`, {@link markDiscord}).
  *
  * Steps tick as they are done, in any order. The list is for the same
  * accounts as the Rookie Pass (made after its launch, tutorial ended) and goes
@@ -51,7 +52,7 @@ export interface ChecklistRecord {
   endedAt: number;
   /** The tribe counters' total when the list was first read. */
   tribes: number;
-  /** Unix seconds the Discord step was tapped. */
+  /** Unix seconds the Discord step was tapped, or Discord was connected. */
   discordAt?: number;
 }
 

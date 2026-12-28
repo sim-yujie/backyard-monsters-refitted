@@ -109,7 +109,7 @@ describe("the Alliance tab", () => {
     tabs()[1]!.click();
     expect(session.current.channel).toBe(ALLIANCE_ROOM);
     expect(rule().hidden).toBe(true);
-    const input = box.element.querySelector<HTMLInputElement>(".chat-box__input")!;
+    const input = box.element.querySelector<HTMLTextAreaElement>(".chat-box__input")!;
     expect(input.placeholder).toBe("Say something to Goo Gang…");
     input.value = "on my way";
     box.element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));

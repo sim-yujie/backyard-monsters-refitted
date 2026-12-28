@@ -3,7 +3,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
 
 /**
- * The owner's $10 a month (UTC calendar month), kept in `bym.service_usage`.
+ * The owner's $20 a month (UTC calendar month) for the bug report check and the
+ * Discord bot together, kept in `bym.service_usage`.
  * The most a call can cost is reserved before it is made, and replaced by
  * what it did cost once Claude answers. A call that never says (a timeout, a
  * crash, a server error) keeps its whole reservation, so the total can be
@@ -24,13 +25,19 @@ export const spentMicros = async (em: EntityManager, now: number): Promise<numbe
 };
 
 /** Reserves a call's highest cost; the usage row's id, or null when it would pass the limit (nothing is written). */
-export const reserveCall = (em: EntityManager, reportId: number, micros: number, now: number): Promise<number | null> =>
+export const reserveCall = (
+  em: EntityManager,
+  reportId: number | null,
+  micros: number,
+  now: number,
+  usedFor: "reports" | "discord" = "reports"
+): Promise<number | null> =>
   em.transactional(async (tx) => {
     await tx.execute(`SELECT pg_advisory_xact_lock(?)`, [BUDGET_LOCK]);
     if ((await spentMicros(tx, now)) + micros > MONTHLY_LIMIT_MICROS) return null;
     const [row] = await tx.execute<{ id: string }[]>(
-      `INSERT INTO bym.service_usage (at, month, bug_report_id, reserved_micros) VALUES (?, ?, ?, ?) RETURNING id`,
-      [new Date(now), monthOf(now), reportId, micros]
+      `INSERT INTO bym.service_usage (at, month, bug_report_id, reserved_micros, used_for) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+      [new Date(now), monthOf(now), reportId, micros, usedFor]
     );
     return Number(row!.id);
   });

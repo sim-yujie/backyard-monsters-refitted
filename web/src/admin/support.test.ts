@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import type { BugReportDetail, BugReportSummary, ShinyAwardView } from "./api";
-import { BugsView, threadView } from "./bugs";
+import { BugsView, changeText, threadView } from "./bugs";
 import { amountProblem, awardForm, needsConfirm, ShinyView } from "./shiny";
 import { THEME_STORAGE_KEY, applyTheme, readTheme, themePicker } from "./theme";
 
@@ -230,6 +230,23 @@ describe("a bug report", () => {
     expect(view.element.querySelector("form.award")).toBeNull();
   });
 
+  it("shows a Discord ticket's report with its link and pictures, and no way to write or give Shiny", async () => {
+    const discord = { url: "https://discord.com/channels/1/2", pictures: "A black map.", sure: false, openedAt: null, changedAt: null, closedAt: null };
+    const { view } = await open(detail({ userid: null, username: null, source: "discord", cannotReply: "discord", discord }));
+    await view.show(7);
+    expect(view.element.querySelector(".discord-open")?.getAttribute("href")).toBe(discord.url);
+    expect(view.element.textContent).toContain("A black map.");
+    expect(view.element.textContent).toContain("not sure this is a bug");
+    expect(view.element.textContent).not.toContain("Signed out");
+    expect(view.element.querySelector("#reply-text")).toBeNull();
+    expect(view.element.querySelector("form.award")).toBeNull();
+    // Its ticket gone from Discord, the short summary stays without a link.
+    const gone = await open(detail({ userid: null, username: null, source: "discord", cannotReply: "discord", discord: { ...discord, url: null, pictures: "" } }));
+    await gone.view.show(7);
+    expect(gone.view.element.querySelector(".discord-open")).toBeNull();
+    expect(gone.view.element.textContent).toContain("deleted on Discord");
+  });
+
   it("gives Shiny from the report, shows it there and tells the Shiny log", async () => {
     const { view, said } = await open(detail());
     await view.show(7);
@@ -411,7 +428,7 @@ describe("the bug lists", () => {
   it("starts on New, asks the server for one status, and follows the address", async () => {
     const { view, lists } = await mount();
     const segs = [...view.element.querySelectorAll<HTMLButtonElement>(".bugs-side .seg")];
-    expect(segs.map((s) => s.textContent)).toEqual(["New", "Working", "Closed", "All"]);
+    expect(segs.map((s) => s.textContent)).toEqual(["New", "Working", "Replies", "Closed", "All"]);
     expect(segs[0]!.getAttribute("aria-pressed")).toBe("true");
     // The mock-up's segment buttons.
     expect(view.element.querySelector(".bugs-side .segments")).not.toBeNull();
@@ -438,5 +455,72 @@ describe("the bug lists", () => {
     await view.show(null);
     expect(view.element.classList.contains("has-open")).toBe(false);
     expect(view.element.querySelector<HTMLElement>(".bugs-detail")!.hidden).toBe(true);
+  });
+
+  it("a new tag shows in the list at once, and Next goes on from where the report was", async () => {
+    const { view, routed } = await mount();
+    await view.show(8);
+    await settle();
+    routes["POST /admin/bugreports/8/ticket"] = { error: 0, report: detail({ id: 8, status: "working" }) };
+    routes["GET /admin/bugreports"] = { error: 0, reports: [summary({ id: 7, status: "new" }), summary({ id: 9, status: "new" })], nextBefore: null };
+    view.element.querySelector<HTMLButtonElement>(".status-working")!.click();
+    await settle();
+    expect([...view.element.querySelectorAll<HTMLElement>(".bug-row")].map((row) => row.dataset["bug"])).toEqual(["7", "9"]);
+    expect(view.element.querySelector(".report-head .pill")?.classList.contains("pill-working")).toBe(true);
+    button(view.element, "Next").click();
+    button(view.element, "Previous").click();
+    expect(routed).toEqual([9, 7]);
+  });
+
+  const answered = (over: Partial<BugReportDetail> = {}) =>
+    detail({
+      id: 8,
+      status: "working",
+      thread: [{ id: "m1", from: "player", text: "It still happens", at: "2026-10-23T10:00:00Z", unread: true }],
+      ...over,
+    });
+
+  it("a look for news shows a player's answer without a press", async () => {
+    const { view } = await mount();
+    await view.show(8);
+    await settle();
+    routes["GET /admin/bugreports"] = { error: 0, reports: [summary({ id: 8, status: "working", unreadReplies: 1 })], nextBefore: null };
+    routes["GET /admin/bugreports/8"] = { error: 0, report: answered() };
+    await view.poll();
+    expect(view.element.querySelector(".thread")?.textContent).toContain("It still happens");
+    expect(view.element.querySelector(".bug-row .chip")).toBeNull();
+    // Nothing new: the open report is not read again, and stays as drawn.
+    routes["GET /admin/bugreports"] = { error: 0, reports: [summary({ id: 8, status: "working" })], nextBefore: null };
+    const drawn = view.element.querySelector(".report");
+    const before = calls.length;
+    await view.poll();
+    expect(calls).toHaveLength(before + 1);
+    expect(view.element.querySelector(".report")).toBe(drawn);
+  });
+
+  it("never draws over what the owner is typing, and keeps typed notes when a tag is saved", async () => {
+    const { view } = await mount();
+    await view.show(8);
+    await settle();
+    const notes = view.element.querySelector<HTMLTextAreaElement>("#owner-notes")!;
+    notes.focus();
+    notes.value = "half a thought";
+    notes.dispatchEvent(new Event("input"));
+    routes["GET /admin/bugreports"] = { error: 0, reports: [summary({ id: 8, status: "working", unreadReplies: 1 })], nextBefore: null };
+    routes["GET /admin/bugreports/8"] = { error: 0, report: answered() };
+    await view.poll();
+    expect(view.element.querySelector("#owner-notes")).toBe(notes);
+    // The answer still waits as unread in the list.
+    expect(view.element.querySelector(".bug-row .chip")?.textContent).toBe("New reply");
+    routes["POST /admin/bugreports/8/ticket"] = { error: 0, report: answered({ status: "fixed" }) };
+    view.element.querySelector<HTMLButtonElement>(".status-fixed")!.click();
+    await settle();
+    expect(view.element.querySelector<HTMLTextAreaElement>("#owner-notes")!.value).toBe("half a thought");
+  });
+
+  it("the history says when a player's answer opened the report again", () => {
+    const change = { at: "2026-10-23T10:00:00Z", by: 42, status: { from: "fixed", to: "working" }, notes: null } as const;
+    expect(changeText(change, 42)).toContain("Opened again by the player's answer");
+    expect(changeText({ ...change, by: 9 }, 42)).not.toContain("player");
   });
 });

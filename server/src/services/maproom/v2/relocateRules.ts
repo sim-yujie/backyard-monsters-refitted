@@ -35,6 +35,18 @@ export const OLD_PAGE_MOVE_PRICE = 30_000_000;
  */
 export const RELOCATE_COOLDOWN = 24 * 60 * 60;
 
+/**
+ * When the player's one free move onto their own outpost ends (patch 13.1,
+ * `Save.freemoveuntil`), or null when they have none: never given, used, or
+ * run out. It costs nothing and does not wait for {@link RELOCATE_COOLDOWN},
+ * but starts a new one.
+ *
+ * @param until - The main yard's `freemoveuntil`.
+ * @param now - Unix seconds.
+ */
+export const freeMoveEnds = (until: number | null | undefined, now: number): number | null =>
+  until && until > now ? until : null;
+
 /** Why a relocation was refused. */
 export type RelocateRefusal =
   | "notMapRoom2"
