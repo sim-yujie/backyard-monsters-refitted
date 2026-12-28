@@ -115,3 +115,16 @@ describe("ownArmies, Housing finished while the outpost was closed (patch, 24 No
     expect(yards[2]!.capacity).toBe(450);
   });
 });
+
+describe("ownArmies, Housing repaired while the outpost was closed (report 139)", () => {
+  test("a wrecked outpost whose repairs have ended has its room", async () => {
+    Object.assign(saves[1]!, {
+      savetime: Math.floor(Date.now() / 1000) - 3 * 86_400,
+      monsters: { housed: {} },
+      buildingdata: { "1": { id: 1, t: 15, l: 6, hp: 0, rE: 1 } },
+      buildinghealthdata: { "1": 0 },
+    });
+    const { yards } = await run();
+    expect(yards[1]).toMatchObject({ housed: {}, capacity: 540 });
+  });
+});

@@ -228,3 +228,30 @@ describe("transferBatch, Housing finished while the outpost was closed (patch, 2
     expect(flushed).toBe(0);
   });
 });
+
+describe("transferBatch, a wrecked outpost nobody has opened since its repairs ended (report 139)", () => {
+  const wreck = (repairedFor: number) =>
+    Object.assign(saves[2]!, {
+      savetime: Math.floor(Date.now() / 1000) - repairedFor,
+      buildingdata: { "1": { id: 1, t: 15, l: 6, hp: 0, rE: 1 } },
+      buildinghealthdata: { "1": 0 },
+    });
+
+  test("takes monsters, keeps them through the next move, and gives them back", async () => {
+    wreck(3 * 86_400);
+    expect((await run(movesBody([{ from: MAIN, to: B, moved: { C1: 30 } }]))).ok).toBe(true);
+    expect(housedOf(2)).toEqual({ C1: 30 });
+    expect((await run(movesBody([{ from: MAIN, to: B, moved: { C1: 24 } }]))).ok).toBe(true);
+    expect(housedOf(2)).toEqual({ C1: 54 });
+    // Full now: 540 room, no more.
+    expect((await run(movesBody([{ from: MAIN, to: B, moved: { C1: 1 } }]))).ok).toBe(false);
+    expect((await run(movesBody([{ from: B, to: MAIN, moved: { C1: 54 } }]))).ok).toBe(true);
+    expect(housedOf(0)).toEqual({ C1: 100, C12: 2 });
+  });
+
+  test("is still refused under attack", async () => {
+    wreck(3 * 86_400);
+    sessions.add(901);
+    expect((await run(movesBody([{ from: MAIN, to: B, moved: { C1: 1 } }]))).rule).toBe("underAttack");
+  });
+});

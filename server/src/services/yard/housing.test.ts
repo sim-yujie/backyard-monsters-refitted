@@ -44,11 +44,11 @@ describe("housingCapacityNow", () => {
     expect(housingCapacityNow(running, false, NOW)).toBe(450);
   });
 
-  test("a damaged or repairing building's countdown stays paused, as the catch-up keeps it", () => {
+  test("a damaged building's countdown stays paused; a repair flag on a whole one pauses nothing, as the catch-up has it", () => {
     const damaged = { ...outpost({ "1": { id: 1, t: 15, l: 1, cB: 600 } }), buildinghealthdata: { "1": 500 } };
     expect(housingCapacityNow(damaged, false, NOW)).toBe(0);
     const repairing = outpost({ "1": { id: 1, t: 15, l: 5, cU: 600, rE: 1 } });
-    expect(housingCapacityNow(repairing, false, NOW)).toBe(450);
+    expect(housingCapacityNow(repairing, false, NOW)).toBe(540);
   });
 
   test("a row with no savetime advances nothing: a running build still does not count", () => {

@@ -296,11 +296,11 @@ export const watchVisit = (row: LegacyYard, today: BuildingDataMap, now: number)
   compare(on, "visit", row, now, () => compareReader(row, today, now, { running: "asStored", missed: "D4" }));
 };
 
-/** The buildings an army is caught up with (`catchUpArmy`), sampled. */
-export const watchArmy = (row: LegacyYard, today: BuildingDataMap | null | undefined, now: number): void => {
+/** The buildings an army was caught up with before report 139 (`catchUpArmy`), sampled; worked out only when compared. */
+export const watchArmy = (row: LegacyYard, today: () => BuildingDataMap | null | undefined, now: number): void => {
   const on = watch;
   if (!on || on.random() >= SAMPLE.army) return;
-  compare(on, "army", row, now, () => compareReader(row, today, now, { running: "movedOn", missed: "D4" }));
+  compare(on, "army", row, now, () => compareReader(row, today(), now, { running: "movedOn", missed: "D4" }));
 };
 
 /** The worker the owner's map shows on an outpost, sampled. */

@@ -1,12 +1,12 @@
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
-import { advanceBuildingTimers } from "../base/advanceBuildingTimers.js";
 import {
   HOUSING_EXPANSION_ITEMS,
   deriveHousingCapacity,
   housingUsed,
 } from "../monsters/transferRules.js";
 import { yardKindOf } from "../yardplanner/costs.js";
+import { fromLegacy, toLegacy } from "./clock/legacy.js";
 
 /**
  * Monster Housing on the server (`docs/design/yard-buildings.md` §4.5,
@@ -65,26 +65,21 @@ export interface StoredHousingYard extends HousingYard {
 /**
  * What a stored yard can house at `now`, rather than as of its last write.
  *
- * A yard's countdowns are only advanced when the server writes it (a load, a
- * yard action), so Housing whose build or upgrade finished since then, on an
- * outpost nobody has opened, still reads as under construction or at its old
- * level in the stored row. This plays the countdowns forward on a copy the
- * way the yard's own catch-up would (`advanceBuildingTimers`: paused while
- * damaged or repairing, an upgrade counting at its new level once done and at
- * its old one until then), and measures that. The row is not changed.
+ * A yard's countdowns and repairs are only advanced when the server writes it
+ * (a load, a yard action), so on an outpost nobody has opened, Housing whose
+ * build, upgrade or repair finished since then still reads as under
+ * construction, at its old level or wrecked in the stored row. This reads the
+ * yard as of `now` through the yard clock (`clock/`), as its own catch-up
+ * would leave it: a repair that has ended counts (report 139), one still
+ * running counts with the health it has reached, and a countdown waits for
+ * the repair before it. The row is not changed.
  *
  * @param yard - Buildings, health and `savetime`.
  * @param expansion - Whether EXH counts.
  * @param now - Unix seconds.
  */
-export const housingCapacityNow = (yard: StoredHousingYard, expansion: boolean, now: number): number => {
-  const savedAt = Number(yard.savetime);
-  const elapsed = Number.isFinite(savedAt) && savedAt > 0 ? now - savedAt : 0;
-  const buildingdata = yard.buildingdata
-    ? advanceBuildingTimers(yard.buildingdata, yard.buildinghealthdata, elapsed)
-    : yard.buildingdata;
-  return housingCapacity({ ...yard, buildingdata }, expansion);
-};
+export const housingCapacityNow = (yard: StoredHousingYard, expansion: boolean, now: number): number =>
+  housingCapacity({ ...yard, ...toLegacy(fromLegacy(yard, now), now) }, expansion);
 
 /** Space a roster takes at the given academy levels (`HOUSING.as:79-85`). */
 export const housingUsedBy = (
