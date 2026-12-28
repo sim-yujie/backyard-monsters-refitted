@@ -1,52 +1,53 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { AWAY_SECONDS, NOTICE_WAIT_SECONDS, RETRY_SECONDS, SEND_AT_ONCE, STALE_SECONDS, radioSetup, type RadioSetup } from "../../config/RadioTowerConfig.js";
+import { AWAY_SECONDS, CLAIM_AT_ONCE, NOTICE_WAIT_SECONDS, RETRY_SECONDS, SEND_AT_ONCE, STALE_SECONDS, radioSetup, type RadioSetup } from "../../config/RadioTowerConfig.js";
 import { logger } from "../../utils/logger.js";
 import { decide } from "./decide.js";
 import { discordCalls, type Answer, type CallFetch, type DiscordCalls } from "./discordCalls.js";
 import { eventsOf, lookAt, readYards } from "./look.js";
-import { radioSeenAt, readRadioOn, setRadioHooks, setRadioOn } from "./state.js";
-import { returnSignals, signalsWaiting, takeSignals, type Signal } from "./signal.js";
+import { forgetSignals, returnSignals, signalsWaiting, takeLost, takeSignals, type Signal } from "./signal.js";
+import { radioSeenAt, readRadioOn, seenStored, seenToStore, setRadioHooks, setRadioOn } from "./state.js";
 import {
-  backToWaiting,
+  beginTry,
   budgetOf,
   claimLooks,
-  claimMessages,
-  dropAllAlerts,
+  clearNews,
   dropExpired,
-  duePlayers,
-  endMessage,
+  endTry,
+  endTurn,
   finishLook,
   keepChannel,
   keepWaiting,
   lookSoon,
   markNoted,
-  markTrying,
   missedNotices,
   nextDue,
   noteNews,
   pastNonce,
-  postpone,
-  queueMessage,
   quietOf,
+  RANK,
   readNotices,
-  retryAt,
   seenByOnline,
   sendersAmong,
-  takeMessage,
-  takeWaiting,
-  type End,
+  storeSeen,
+  takeTower,
+  takeTurns,
+  tryAgain,
+  type CatchUp,
+  type Heard,
   type LookJob,
-  type MessageRow,
-  type TowerRow,
+  type Taken,
+  type Turn,
 } from "./store.js";
+import { testText } from "./words.js";
 
 /**
  * The Radio Tower's background work (docs/design/radio-tower.md): news from
- * the game, due looks, due alerts, and the messages to Discord. One pass does
- * everything due, a batch at a time with the dashboard's switch read before
- * each, then sleeps until the nearest stored time, half a minute at most.
- * Nothing in the game waits for it.
+ * the game, due looks, and the players whose turn it is to be sent something.
+ * One pass does everything due, a batch at a time with the dashboard's switch
+ * read before each, then sleeps until the nearest stored time, half a minute
+ * at most. Nothing in the game waits for it. While it is off, all it does is
+ * throw away what waited.
  */
 
 export interface RadioDeps {
@@ -60,11 +61,8 @@ export interface RadioDeps {
 }
 
 const LOOKS_AT_ONCE = 50;
-const DECIDE_AT_ONCE = 50;
-const CLAIM_AT_ONCE = SEND_AT_ONCE * 2;
 const NEWS_AT_ONCE = 200;
 const EXPIRED_AT_ONCE = 1_000;
-const CATCH_UP_MOST = 5_000;
 /** Between two looks for a notice whose attack has not committed yet. */
 const NOTICE_SLEEP_MS = 5_000;
 const LONGEST_SLEEP_MS = 30_000;
@@ -82,10 +80,15 @@ export const makeRadio = (deps: RadioDeps) => {
     ...(deps.sleep && { sleep: deps.sleep }),
   });
 
-  /** The last sign of each player's game: this process's memory, or the mark every server shares. */
-  const seenAt = async (userids: readonly number[]): Promise<(number | null)[]> => {
-    const shared = await deps.lastSeen(userids);
-    return userids.map((userid, i) => Math.max(shared[i] ?? 0, radioSeenAt(userid) ?? 0) || null);
+  /** The last sign of each player's game: this process's memory, the mark every server shares for two minutes, or what was stored. */
+  const seenAt = async (some: readonly { readonly userid: number; readonly seen_at: number }[]): Promise<number[]> => {
+    const shared = await deps.lastSeen(some.map((one) => one.userid));
+    return some.map((one, i) => Math.max(shared[i] ?? 0, radioSeenAt(one.userid) ?? 0, one.seen_at));
+  };
+  const storeLastSeen = async (all = false): Promise<void> => {
+    const due = seenToStore(now(), all);
+    await storeSeen(em(), due);
+    seenStored(due);
   };
 
   /** Due looks, a batch at a time. Returns how many players were looked at. */
@@ -93,12 +96,12 @@ export const makeRadio = (deps: RadioDeps) => {
     const at = now();
     const jobs = await claimLooks(em(), at, LOOKS_AT_ONCE);
     if (jobs.length === 0) return 0;
-    const seen = await seenAt(jobs.map((job) => job.userid));
+    const seen = await seenAt(jobs);
     const online: number[] = [];
-    const away: [LookJob, number | null][] = [];
+    const away: [LookJob, number][] = [];
     jobs.forEach((job, i) => {
-      const last = seen[i] ?? null;
-      if (last !== null && at - last < AWAY_SECONDS) online.push(job.userid);
+      const last = seen[i]!;
+      if (at - last < AWAY_SECONDS) online.push(job.userid);
       else away.push([job, last]);
     });
     if (online.length > 0) await seenByOnline(em(), online, at);
@@ -106,8 +109,7 @@ export const makeRadio = (deps: RadioDeps) => {
     for (const [job, last] of away) {
       try {
         const yards = await readYards(em(), job.userid, job.kinds);
-        const { found, next } = lookAt(yards, job.kinds, Math.max(job.told_to, last ?? 0, at - STALE_SECONDS), at, events);
-        await finishLook(em(), job, found, at, next);
+        await finishLook(em(), job, lookAt(yards, job.kinds, Math.max(job.told_to, last, at - STALE_SECONDS), at, events), at);
       } catch (error) {
         // Its turn comes again in two minutes (`claimLooks`).
         logger.warn(`Radio Tower: the yards of user ${job.userid} could not be looked at: ${String(error)}`);
@@ -116,205 +118,230 @@ export const makeRadio = (deps: RadioDeps) => {
     return jobs.length;
   };
 
-  let caughtUp = false;
+  /** Where the search for notices missed before the start is; null once it is done. */
+  let catchUp: CatchUp | null = { until: now(), after: null };
+
+  /** Makes alerts of what was heard. Returns the players for whom it failed. */
+  const note = async (heard: readonly Heard[], at: number): Promise<Set<number>> => {
+    const senders = await sendersAmong(em(), [...new Set(heard.map((one) => one.userid))]);
+    await markNoted(em(), heard.flatMap((one) => (one.notice === null || senders.has(one.userid) ? [] : [one.notice])), at);
+    const failed = new Set<number>();
+    for (const [userid, some] of Map.groupBy(heard, (one) => one.userid)) {
+      if (!senders.has(userid)) continue;
+      try {
+        await noteNews(em(), userid, some, at);
+      } catch (error) {
+        failed.add(userid);
+        logger.warn(`Radio Tower: news for user ${userid} not noted: ${String(error)}`);
+      }
+    }
+    return failed;
+  };
+
   /** News from the game becomes alerts. Returns how many pieces were read. */
   const news = async (): Promise<number> => {
-    if (!caughtUp) {
-      const at = now();
-      returnSignals((await missedNotices(em(), at, CATCH_UP_MOST)).map((notice) => ({ notice, at })));
-      caughtUp = true;
+    const lost = takeLost();
+    if (lost > 0) logger.warn(`Radio Tower: ${lost} pieces of news found no room in memory and are lost`);
+    const at = now();
+    let read = 0;
+    if (catchUp) {
+      const { heard, next } = await missedNotices(em(), catchUp, NEWS_AT_ONCE);
+      const failed = await note(heard, at);
+      returnSignals(heard.flatMap((one) => (failed.has(one.userid) ? [{ notice: one.notice, at }] : [])));
+      catchUp = next;
+      read = heard.length;
     }
     const signals = takeSignals(NEWS_AT_ONCE);
-    if (signals.length === 0) return 0;
-    const at = now();
-    /** Asked again, unless it is too long ago: rolled back, or the database is away. */
-    const again = (some: readonly Signal[]): void => returnSignals(some.filter((one) => at - one.at < NOTICE_WAIT_SECONDS));
+    if (signals.length === 0) return read;
+    let left: readonly Signal[] = signals;
     try {
       const committed = await readNotices(em(), signals.flatMap((one) => ("notice" in one ? [one.notice] : [])));
-      const heard = [...committed, ...signals.flatMap((one) => ("notice" in one ? [] : [{ ...one, notice: null }]))];
-      const senders = await sendersAmong(em(), [...new Set(heard.map((one) => one.userid))]);
-      await markNoted(em(), committed.flatMap((one) => (senders.has(one.userid) ? [] : [one.notice!])), at);
-      const failed = new Set<number>();
-      for (const [userid, some] of Map.groupBy(heard, (one) => one.userid)) {
-        if (!senders.has(userid)) continue;
-        try {
-          await noteNews(em(), userid, some, at);
-        } catch (error) {
-          failed.add(userid);
-          logger.warn(`Radio Tower: news for user ${userid} not noted: ${String(error)}`);
-        }
-      }
+      const failed = await note([...committed, ...signals.flatMap((one) => ("notice" in one ? [] : [{ ...one, notice: null }]))], at);
       const byNotice = new Map(committed.map((one) => [one.notice, one.userid]));
-      const left = signals.filter((one) => {
+      left = signals.filter((one) => {
         const userid = "notice" in one ? byNotice.get(one.notice) : one.userid;
         return userid === undefined || failed.has(userid);
       });
-      again(left);
-      return signals.length - left.length;
-    } catch (error) {
-      again(signals);
-      throw error;
+    } finally {
+      // Not there after five minutes: rolled back, or the database is away.
+      returnSignals(left.filter((one) => at - one.at < NOTICE_WAIT_SECONDS));
     }
+    return read + signals.length - left.length;
   };
 
-  /** One player's waiting alerts: dropped, asked again later, or made into a message. False: another server has them. */
-  const settle = async (userid: number, gameUrl: string): Promise<boolean> => {
-    const [seen] = await seenAt([userid]);
-    return em().transactional(async (tx) => {
-      const at = now();
-      const taken = await takeWaiting(tx, userid);
-      if (!taken) return false;
-      const { tower, sends, busy, alerts } = taken;
-      if (!sends) await dropAllAlerts(tx, userid);
-      // The last message is still on its way: one at a time.
-      else if (busy) await postpone(tx, userid, at + 60);
-      else {
-        const decision = decide({ ...wishes(tower), now: at, alerts, budget: budgetOf(tower), seenAt: seen ?? null, gameUrl });
-        if (decision.do === "drop") await dropAllAlerts(tx, userid);
-        else if (decision.do === "wait") await keepWaiting(tx, userid, decision.alerts, decision.until);
-        else await queueMessage(tx, tower, decision.alerts, decision, at);
-      }
-      return true;
+  type Verdict = { readonly do: "send"; readonly content: string; readonly rank: number } | { readonly do: "wait"; readonly until: number; readonly alerts: Taken["alerts"] } | { readonly do: "drop" };
+
+  /** What is to become of this player's turn right now. The player's row is locked, and only then is anything read, the time and their last sign too. */
+  const judge = async ({ tower, sends, account, alerts }: Taken, turn: Turn, gameUrl: string): Promise<Verdict> => {
+    const [seen] = await seenAt([tower]);
+    const at = now();
+    if (pastNonce(turn.unsureAt, at)) return { do: "drop" };
+    if (tower.test_until !== null) return tower.is_on && account !== null && at < tower.test_until ? { do: "send", content: testText(gameUrl), rank: RANK.chat } : { do: "drop" };
+    if (!sends) return { do: "drop" };
+    const decision = decide({
+      now: at,
+      // Of a message that may have arrived already, only its own alerts.
+      alerts: turn.unsureAt === null ? alerts : alerts.filter((alert) => alert.id < tower.try_id!),
+      kinds: tower.kinds,
+      daily: tower.daily,
+      quiet: quietOf(tower),
+      tz: tower.tz,
+      budget: budgetOf(tower),
+      attackSentAt: tower.attack_sent_at,
+      seenAt: seen!,
+      gameUrl,
     });
-  };
-
-  const alerts = async (gameUrl: string): Promise<number> => {
-    // While Discord rests, news goes on joining instead of piling up as messages.
-    if (calls.rest() > 0) return 0;
-    const players = await duePlayers(em(), now(), DECIDE_AT_ONCE);
-    let settled = 0;
-    for (const userid of players) if (await settle(userid, gameUrl)) settled += 1;
-    return settled;
-  };
-
-  const end = async (row: MessageRow, how: End, why: string): Promise<void> => {
-    if (await endMessage(em(), row, how, now())) logger.info(`Radio Tower: a message to user ${row.userid} was dropped: ${why}`);
-  };
-
-  /** Tries again later what surely did not arrive this time; an earlier try may have (`row.unsure_at`). */
-  const later = async (row: MessageRow, seconds: number | null, tries = row.tries): Promise<void> => {
-    const how = row.unsure_at === null ? "failed" : "unsure";
-    if (seconds === null && tries >= RETRY_SECONDS.length) return end(row, how, "no luck after every try");
-    const at = now() + wholeSeconds(Math.max(seconds ?? RETRY_SECONDS[tries]!, calls.rest()));
-    if (at >= row.expires_at) return end(row, how, "too late by the next try");
-    if (pastNonce(row.unsure_at, at)) return end(row, how, "an earlier try may have arrived");
-    await retryAt(em(), row, at, tries);
-  };
-
-  /** 50007 or 50278: ask the server which it is. Anything unclear is our problem, never the player's. */
-  const unreachable = async (row: MessageRow): Promise<void> => {
-    const member = await calls.member(row.account);
-    const why = member.kind === "ok" ? "blocked" : member.kind === "refused" && (member.code === 10007 || member.code === 10013) ? "left" : null;
-    return why ? end(row, why, why) : later(row, 600);
+    if (decision.do !== "send") return decision;
+    return { do: "send", content: decision.content, rank: decision.attack ? RANK.attack : RANK.other };
   };
 
   /**
-   * The last word before a call: whether the message may still go to that
-   * account, in that chat (null: its chat is opened first), and with what. All
-   * of it is read again under the player's lock: the link, the test, the
-   * switches, and for alerts also whether they are away, their quiet hours,
-   * kinds and day.
+   * Decides on all that waits for one player. When something is to be sent it
+   * is written down first that a try begins, so a server that stops half way
+   * never sends it again. Without a kept chat nothing is tried yet.
    */
-  const lastWord = async (row: MessageRow, channel: string | null, gameUrl: string): Promise<string | null> => {
-    const [seen] = row.test ? [null] : await seenAt([row.userid]);
-    let over: End | null = null;
-    const content = await em().transactional(async (tx) => {
-      const at = now();
-      const taken = await takeMessage(tx, row, channel);
-      // Switched off for everybody: it stays until it is too old.
+  const prepare = (turn: Turn, gameUrl: string): Promise<{ account: string; channel: string | null } | null> =>
+    em().transactional(async (tx) => {
+      const taken = await takeTower(tx, turn);
+      // Switched off for everybody: the next round throws it away.
       if (!taken?.on) return null;
-      const maybe = row.unsure_at !== null;
-      if (!taken.wanted || at >= row.expires_at || pastNonce(row.unsure_at, at)) {
-        over = maybe ? "unsure" : "failed";
-        return null;
+      const { tower, account } = taken;
+      const verdict = await judge(taken, turn, gameUrl);
+      if (verdict.do === "send") {
+        const channel = tower.discord_id === account ? tower.channel_id : null;
+        await beginTry(tx, turn, channel === null ? RANK.chat : verdict.rank, channel !== null, now());
+        return { account: account!, channel };
       }
-      if (row.test) {
-        if (channel) await markTrying(tx, row, at, null);
-        return taken.content;
-      }
-      const decision = decide({ ...wishes(taken.tower), now: at, alerts: taken.alerts, budget: taken.budget, seenAt: seen ?? null, gameUrl, leaving: true });
-      if (decision.do === "wait" && !maybe) {
-        await backToWaiting(tx, taken.tower, row, decision.alerts, decision.until, at);
-        return null;
-      }
-      if (decision.do !== "send") {
-        over = maybe ? "unsure" : "failed";
-        return null;
-      }
-      if (channel) await markTrying(tx, row, at, decision);
-      return decision.content;
+      if (verdict.do === "wait" && turn.unsureAt === null) await keepWaiting(tx, turn.userid, verdict.alerts, verdict.until);
+      // One that may have arrived is not kept for later: it could come twice.
+      else await endTry(tx, tower, turn.unsureAt, turn.unsureAt === null && tower.test_until === null);
+      return null;
     });
-    if (over) await end(row, over, "no longer wanted, or too late");
-    return content;
+
+  /**
+   * The one last gate, with the player's row locked until the request has
+   * started: a disconnecting, a switch or a deletion is either before it, and
+   * nothing is sent, or after it. False leaves the decision to the next turn.
+   */
+  const lastGate = <T>(turn: Turn, account: string, channel: string | null, gameUrl: string, go: (what: T) => boolean, what: (content: string) => T): Promise<void> =>
+    em().transactional(async (tx) => {
+      await tx.execute(`SET LOCAL lock_timeout = '3s'`);
+      const taken = await takeTower(tx, turn);
+      if (!taken?.on || taken.account !== account || (channel !== null && taken.tower.channel_id !== channel)) return;
+      const verdict = await judge(taken, turn, gameUrl);
+      if (verdict.do === "send") go(what(verdict.content));
+    });
+
+  /** Asks again later what surely did not arrive this time (an earlier try may have), as long as the news is fresh. `tried`: Discord was really asked. */
+  const later = async (turn: Turn, seconds: number | null, tried: boolean): Promise<void> => {
+    const at = now() + wholeSeconds(Math.max(seconds ?? RETRY_SECONDS[turn.tries] ?? RETRY_SECONDS.at(-1)!, calls.rest()));
+    if (pastNonce(turn.unsureAt, at)) return end(turn, { how: "failed", unsureAt: turn.unsureAt }, "an earlier try may have arrived");
+    await tryAgain(em(), turn, at, turn.tries + (tried ? 1 : 0), turn.unsureAt);
+  };
+  const end = async (turn: Turn, how: Parameters<typeof endTurn>[2], why: string): Promise<void> => {
+    if (await endTurn(em(), turn, how, now())) logger.info(`Radio Tower: a message to user ${turn.userid} was dropped: ${why}`);
+  };
+  /** The last gate said no: what is true now is decided on at once. */
+  const again = (turn: Turn): Promise<unknown> => tryAgain(em(), turn, now(), turn.tries, turn.unsureAt);
+
+  /** 50007 or 50278: ask the server which it is. Anything unclear is our problem, never the player's. */
+  const unreachable = async (turn: Turn, account: string): Promise<void> => {
+    const member = await calls.member(account);
+    const how = member.kind === "ok" ? "blocked" : member.kind === "refused" && (member.code === 10007 || member.code === 10013) ? "left" : null;
+    return how ? end(turn, { how, unsureAt: turn.unsureAt }, how) : later(turn, 600, true);
   };
 
-  const deliver = async (row: MessageRow, gameUrl: string): Promise<void> => {
-    let { channel } = row;
-    if (!channel) {
-      const wait = calls.takeOpening();
-      if (wait > 0) return later(row, wait);
-      const opened = await calls.open(row.account, async () => ((await lastWord(row, null, gameUrl)) === null ? null : true));
-      if (opened.kind === "stopped") return;
-      if (opened.kind === "ok" && /^\d{1,21}$/.test(String(opened.data?.id))) {
-        channel = String(opened.data.id);
-        await keepChannel(em(), row, channel);
-      } else if (opened.kind === "refused" && UNREACHABLE.has(opened.code)) return unreachable(row);
-      // Opening twice gives the same chat, so an unclear answer is safe to repeat.
-      else return later(row, opened.kind === "later" ? opened.seconds : null, row.tries + 1);
+  /** Opens the account's chat and keeps it. True: go on. */
+  const openChat = async (turn: Turn, account: string, gameUrl: string): Promise<boolean> => {
+    const wait = calls.openIn();
+    if (wait > 0) {
+      await later(turn, wait, false);
+      return false;
     }
+    const opened = await calls.open((go) => lastGate(turn, account, null, gameUrl, go, () => ({ account })));
+    if (opened.kind === "ok" && /^\d{1,21}$/.test(String(opened.data?.id))) {
+      await keepChannel(em(), turn, account, String(opened.data.id));
+      return true;
+    }
+    if (opened.kind === "stopped") await again(turn);
+    else if (opened.kind === "refused" && UNREACHABLE.has(opened.code)) await unreachable(turn, account);
+    // Opening twice gives the same chat, so an unclear answer is safe to repeat.
+    else await later(turn, opened.kind === "later" ? opened.seconds : null, opened.kind !== "later" || opened.asked);
+    return false;
+  };
 
-    const chat = channel;
-    const sent: Answer = await calls.send(chat, () => lastWord(row, chat, gameUrl), `radio-${row.id}`);
-    if (sent.kind === "stopped") return;
-    if (sent.kind === "ok") return void (await endMessage(em(), row, "arrived", now()));
-    if (sent.kind === "later") return later(row, sent.seconds, row.tries + 1);
-    if (sent.kind === "unsure") {
-      const at = now() + wholeSeconds(Math.max(RETRY_SECONDS[0], calls.rest()));
-      if (pastNonce(row.unsure_at ?? now(), at)) return end(row, "unsure", "it may have arrived");
-      return void (await retryAt(em(), row, at, row.tries + 1, true));
+  const deliver = async (turn: Turn, gameUrl: string): Promise<void> => {
+    let ready = await prepare(turn, gameUrl);
+    if (ready && ready.channel === null) {
+      if (!(await openChat(turn, ready.account, gameUrl))) return;
+      ready = await prepare(turn, gameUrl);
     }
-    if (UNREACHABLE.has(sent.code)) return unreachable(row);
+    if (!ready) return;
+    const { account, channel } = ready;
+    if (channel === null) return later(turn, null, true);
+
+    const triedAt = now();
+    const sent: Answer = await calls.send((go) => lastGate(turn, account, channel, gameUrl, go, (content) => ({ channel, content, nonce: `radio-${turn.tryId}` })));
+    if (sent.kind === "stopped") return void (await again(turn));
+    if (sent.kind === "ok") return void (await endTurn(em(), turn, { how: "arrived", account }, now()));
+    if (sent.kind === "later") return later(turn, sent.seconds, sent.asked);
+    if (sent.kind === "unsure") {
+      const unsureAt = turn.unsureAt ?? triedAt;
+      const at = now() + wholeSeconds(Math.max(RETRY_SECONDS[0], calls.rest()));
+      if (pastNonce(unsureAt, at)) return end(turn, { how: "failed", unsureAt }, "it may have arrived");
+      return void (await tryAgain(em(), turn, at, turn.tries + 1, unsureAt));
+    }
+    if (UNREACHABLE.has(sent.code)) return unreachable(turn, account);
     // "Unknown Channel": the kept chat is gone; the next try opens it again.
     if (sent.code === 10003) {
-      await keepChannel(em(), row, null);
-      return later(row, 1, row.tries + 1);
+      await keepChannel(em(), turn, account, null);
+      return later(turn, turn.tries === 0 ? 1 : null, true);
     }
     logger.warn(`Radio Tower: Discord refused a message (${sent.status}, code ${sent.code || "none"})`);
-    return end(row, row.unsure_at === null ? "failed" : "unsure", "refused");
+    return end(turn, { how: "failed", unsureAt: turn.unsureAt }, "refused");
   };
 
-  const messages = async (gameUrl: string): Promise<number> => {
+  /** The players whose turn it is, a batch at a time. While Discord rests, news goes on joining. */
+  const turns = async (gameUrl: string): Promise<number> => {
     if (calls.rest() > 0) return 0;
-    const rows = await claimMessages(em(), now(), CLAIM_AT_ONCE);
-    const queue = [...rows];
+    // A test message usually opens a chat first, and those open one by one.
+    const taken = await takeTurns(em(), now(), CLAIM_AT_ONCE, calls.openIn() > 0 ? 0 : 1);
+    const queue = [...taken];
     const lane = async (): Promise<void> => {
-      for (let row = queue.shift(); row; row = queue.shift()) {
+      for (let turn = queue.shift(); turn; turn = queue.shift()) {
         try {
-          await deliver(row, gameUrl);
+          await deliver(turn, gameUrl);
         } catch (error) {
-          // It is tried again in a minute (`claimMessages`).
-          logger.warn(`Radio Tower: message ${row.id} stopped: ${String(error)}`);
+          // Their turn comes again in a minute (`takeTurns`).
+          logger.warn(`Radio Tower: the turn of user ${turn.userid} stopped: ${String(error)}`);
         }
       }
     };
     await Promise.all(Array.from({ length: SEND_AT_ONCE }, lane));
-    return rows.length;
+    return taken.length;
   };
+
+  /** Off, and something is left to throw away. */
+  let toClear = true;
 
   /** Everything due now. Returns the milliseconds to sleep. */
   const pass = async (stopped: () => boolean = () => false): Promise<number> => {
     const current = setup();
-    // While more messages wait than one round sends, news goes on joining.
-    let full = false;
-    for (let busy = true; busy && !stopped(); ) {
+    for (let busy = true, first = true; busy && !stopped(); first = false) {
       const on = await readRadioOn(em(), current);
       setRadioOn(on);
-      if (!on || !current) return LONGEST_SLEEP_MS;
+      if (!on || !current) {
+        forgetSignals();
+        catchUp = null;
+        if (toClear) toClear = await clearNews(em(), now(), EXPIRED_AT_ONCE);
+        return LONGEST_SLEEP_MS;
+      }
+      toClear = true;
+      if (first) await storeLastSeen();
       const read = await news();
       const old = await dropExpired(em(), now(), EXPIRED_AT_ONCE);
-      const [looked, settled, sent]: number[] = await Promise.all([looks(), full || old >= EXPIRED_AT_ONCE ? 0 : alerts(current.gameUrl), messages(current.gameUrl)]);
-      full = sent >= CLAIM_AT_ONCE;
-      busy = read + looked + settled + sent > 0 || old >= EXPIRED_AT_ONCE;
+      const [looked, sent]: number[] = await Promise.all([looks(), old >= EXPIRED_AT_ONCE ? 0 : turns(current.gameUrl)]);
+      busy = read + looked + sent > 0 || old >= EXPIRED_AT_ONCE;
     }
     const next = await nextDue(em());
     const wait = next === null ? LONGEST_SLEEP_MS : next * 1000 - nowMs();
@@ -322,19 +349,8 @@ export const makeRadio = (deps: RadioDeps) => {
     return Math.min(longest, Math.max(SHORTEST_SLEEP_MS, wait, Math.min(LONGEST_SLEEP_MS, calls.rest() * 1000)));
   };
 
-  return { pass, news, calls, now };
+  return { pass, news, storeLastSeen, calls, now };
 };
-
-/** What the player chose, as `decide` takes it. */
-const wishes = (tower: TowerRow) => ({
-  kinds: tower.kinds,
-  daily: tower.daily,
-  quiet: quietOf(tower),
-  tz: tower.tz,
-  attackSentAt: tower.attack_sent_at,
-  since: tower.since,
-});
-
 /** "Cannot send messages to this user", and the same "due to having no mutual guilds". */
 const UNREACHABLE: ReadonlySet<number> = new Set([50007, 50278]);
 
@@ -386,6 +402,7 @@ export const startRadio = (deps: RadioDeps): (() => Promise<void>) => {
     setRadioHooks(null);
     if (timer) clearTimeout(timer);
     await running;
+    await radio.storeLastSeen(true).catch((error) => logger.warn(`Radio Tower: ${String(error)}`));
   };
 };
 

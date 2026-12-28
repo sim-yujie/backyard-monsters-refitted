@@ -12,7 +12,7 @@ import { makeRadio } from "./run.js";
 import { changeRadio, forgetRadioAccount, radioView, type RadioChange } from "./settings.js";
 import { forgetSignals, signalFriend, signalMail, signalsWaiting } from "./signal.js";
 import { forgetRadioSeen, noteRadioSeen, setRadioHooks, setRadioOn } from "./state.js";
-import { claimLooks, finishLook, lookSoon } from "./store.js";
+import { claimLooks, finishLook, lookSoon, takeTurns } from "./store.js";
 
 /**
  * The Radio Tower from the switch to the message, against a pretend Discord
@@ -56,7 +56,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await radio.news();
     return Number((await sql(`SELECT count(*) AS n FROM bym.radio_alert WHERE userid IN (?, ?)`, [A, B]))[0]!.n);
   };
-  const queued = async () => Number((await sql(`SELECT count(*) AS n FROM bym.radio_message WHERE userid IN (?, ?)`, [A, B]))[0]!.n);
+  const queued = async () => Number((await sql(`SELECT count(*) AS n FROM bym.radio_tower WHERE userid IN (?, ?) AND (try_id IS NOT NULL OR test_until IS NOT NULL)`, [A, B]))[0]!.n);
   const change = (what: RadioChange & { test?: boolean }, userid = A, buildings: object = TOWER) =>
     changeRadio(em(), userid, { buildingdata: buildings as never, savetime: clock }, what, clock, setup());
   /** Switched on, its test message arrived, and gone from the game. */
@@ -64,6 +64,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     expect(await change({ on: true, ...what }, userid)).toBeNull();
     await radio.pass();
     expect((await tower(userid)).tested).toBe(true);
+    await sql(`UPDATE bym.radio_tower SET seen_at = 0 WHERE userid = ?`, [userid]);
     discord.inbox.length = 0;
   };
   /** An attack as its landing tells it: the in-game notice, in a transaction. */
@@ -74,7 +75,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     sql(`UPDATE bym.save SET buildingdata = ?::jsonb, buildinghealthdata = '{}', savetime = ? WHERE userid = ? AND type = 'main'`, [JSON.stringify(buildings), clock, userid]);
 
   const clean = async () => {
-    for (const table of ["radio_alert", "radio_message", "radio_tower", "radio_noted"]) await sql(`DELETE FROM bym.${table}`);
+    for (const table of ["radio_alert", "radio_tower", "radio_noted"]) await sql(`DELETE FROM bym.${table}`);
     await sql(`DELETE FROM bym.message WHERE targetid IN (?, ?)`, [A, B]);
     await sql(`DELETE FROM bym.thread WHERE targetid IN (?, ?)`, [A, B]);
     await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (?, ?)`, [A, B]);
@@ -178,6 +179,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     expect(discord.inbox.length).toBe(1);
     expect(discord.inbox[0]!.content.split("\n")[0]).toBe("New message from Zed.");
     await change({ kinds: { friends: true } });
+    clock += 5;
     signalFriend(A, { news: "request", name: "Yan" }, clock);
     await at(clock + JOIN_SECONDS);
     expect(discord.inbox[1]!.content).toContain("Yan wants to be your friend.");
@@ -256,10 +258,12 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await attack();
     expect([await waiting(), await queued()]).toEqual([0, 0]);
     // Still shut out
+    clock += 5;
     await change({ test: true });
     await radio.pass();
     expect(await radioView(em(), A, clock, setup())).toMatchObject({ paused: "blocked", test: "lost" });
     discord.blocked.clear();
+    clock += 5;
     await change({ test: true });
     await radio.pass();
     expect(await radioView(em(), A, clock, setup())).toMatchObject({ paused: null, test: "arrived" });
@@ -381,7 +385,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await radio.pass();
     expect(discord.inbox).toEqual([]);
     await attack();
-    expect(await waiting()).toBe(1);
+    expect(await waiting()).toBe(0);
     expect(await change({ on: true })).toBe("off");
     // Nor is anything saved or shown.
     const row = await tower();
@@ -469,7 +473,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
   test("1: nor a player who switched alerts off, or deleted the account", async () => {
     for (const end of [
       async () => void (await Promise.all([change({ on: false }, A), change({ on: false }, B)])),
-      async () => void (await sql(`DELETE FROM bym.radio_tower`), await sql(`DELETE FROM bym.radio_message`)),
+      async () => void (await sql(`DELETE FROM bym.radio_alert`), await sql(`DELETE FROM bym.radio_tower`)),
     ]) {
       await sql(`DELETE FROM bym.radio_tower`);
       radio = start();
@@ -529,7 +533,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await ready();
     let landed = false;
     await em().transactional(async (tx) => {
-      await tx.execute(`LOCK TABLE bym.radio_alert, bym.radio_tower, bym.radio_message IN ACCESS EXCLUSIVE MODE`);
+      await tx.execute(`LOCK TABLE bym.radio_alert, bym.radio_tower, bym.radio_noted IN ACCESS EXCLUSIVE MODE`);
       await Promise.race([attack().then(() => (landed = true)), Bun.sleep(1500)]);
     });
     expect(landed).toBe(true);
@@ -603,7 +607,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     const FIRST = 6_000_000;
     const N = 40_000;
     const drop = () => sql(`DELETE FROM bym."user" WHERE userid >= ? AND userid < ?`, [FIRST, FIRST + N]);
-    const left = async (table: string) => Number((await sql(`SELECT count(*) AS n FROM bym.${table} WHERE userid >= ?`, [FIRST]))[0]!.n);
+    const left = async (from: string) => Number((await sql(`SELECT count(*) AS n FROM bym.${from} AND userid >= ?`, [FIRST]))[0]!.n);
     await drop();
     await ready();
     try {
@@ -614,8 +618,8 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
       );
       const expires = clock + JOIN_SECONDS + STALE_SECONDS;
       await sql(
-        `INSERT INTO bym.radio_tower (userid, is_on, kinds, daily, tested, discord_id, channel_id, due_at, urgent)
-         SELECT n, true, '{attacks,mail}', 10, true, (700000000000000000 + n)::text, n::text, ?, n % 2 = 0 FROM generate_series(?::int, ?::int) n`,
+        `INSERT INTO bym.radio_tower (userid, is_on, kinds, daily, tested, discord_id, channel_id, due_at, rank)
+         SELECT n, true, '{attacks,mail}', 10, true, (700000000000000000 + n)::text, n::text, ?, n % 2 * 2 FROM generate_series(?::int, ?::int) n`,
         [clock, FIRST, FIRST + N - 1]
       );
       await sql(
@@ -632,14 +636,13 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
       }
       expect(longest).toBeLessThan(5_000);
       // Only a handful of the news became messages; the rest goes on joining.
-      expect(await left("radio_message")).toBeLessThan(1_000);
+      expect(await left("radio_tower WHERE try_id IS NOT NULL")).toBeLessThan(1_000);
       expect(discord.calls.length - calls).toBeLessThan(200);
       await at(expires + 1);
       for (let i = 0; i < 4; i += 1) await at(clock + 600);
-      expect([await left("radio_alert"), await left("radio_message")]).toEqual([0, 0]);
+      expect([await left("radio_alert WHERE true"), await left("radio_tower WHERE due_at IS NOT NULL")]).toEqual([0, 0]);
     } finally {
       await sql(`DELETE FROM bym.radio_alert WHERE userid >= ?`, [FIRST]);
-      await sql(`DELETE FROM bym.radio_message WHERE userid >= ?`, [FIRST]);
       await drop();
     }
   }, 120_000);
@@ -687,7 +690,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
 
   test("8: back for three minutes to start an upgrade: its end is told", async () => {
     await ready();
-    await at(START + 100);
+    await at(START + 400);
     expect((await tower()).look_at).toBeNull();
     noteRadioSeen(A, clock);
     radio = start();
@@ -707,7 +710,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
 
   test("9: Protection won while away is told before it ends, also with attack alerts off", async () => {
     await ready({ kinds: { attacks: false, protection: true } });
-    await at(START + 100);
+    await at(START + 400);
     expect((await tower()).look_at).toBeNull();
     await sql(`UPDATE bym.save SET protected = ? WHERE userid = ? AND type = 'main'`, [clock + 36 * 3600, A]);
     const ends = clock + 36 * 3600;
@@ -802,6 +805,8 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     expect(broke).toBe(true);
     radio = start();
     await at(clock + 61);
+    // A look at the same player may have held their row in that round.
+    await radio.pass();
     expect((await tower()).tested).toBe(true);
     expect(discord.inbox.length).toBe(1);
   });
@@ -867,7 +872,260 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await sql(`UPDATE bym.radio_tower SET look_at = ? WHERE userid = ?`, [clock, A]);
     const [job] = await claimLooks(em(), clock, 1);
     await lookSoon(em(), A, clock);
-    await finishLook(em(), job!, [], clock, null);
-    expect(Number((await tower()).look_at)).toBe(clock + 75);
+    await finishLook(em(), job!, { found: [], next: null, scan: clock + 60 }, clock);
+    expect(Number((await tower()).look_at)).toBe(clock + 300);
+  });
+
+  /* ── What the second review found (its numbers) ── */
+
+  /** Whether another connection holds the player's row now. */
+  const isLocked = async (userid = A): Promise<boolean> => {
+    try {
+      await sql(`SELECT 1 FROM bym.radio_tower WHERE userid = ? FOR UPDATE NOWAIT`, [userid]);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+
+  test("D1: the request starts while the player's row is held, and the answer is waited for without it", async () => {
+    await ready();
+    await attack();
+    const held: boolean[] = [];
+    radio = makeRadio({
+      em,
+      setup,
+      lastSeen: async (ids) => ids.map(() => null),
+      nowMs: () => clock * 1000,
+      sleep: async () => {},
+      fetch: async () => {
+        held.push(await isLocked());
+        while (await isLocked()) await Bun.sleep(5);
+        held.push(false);
+        return Response.json({ id: "1" });
+      },
+    });
+    await radio.pass();
+    expect(held).toEqual([true, false]);
+    expect((await tower()).day_count).toBe(1);
+  });
+
+  /** Holds the player's row as the second of two messages waits its turn; runs `then` before letting go. */
+  const heldAtTheGate = (then: (userid: number) => unknown) =>
+    whileWaiting(async () => {
+      const other = discord.inbox[0]!.to === ACCOUNT[A] ? B : A;
+      let holding = () => {};
+      const held = new Promise<void>((done) => (holding = done));
+      void em().transactional(async (tx) => {
+        await tx.execute(`SELECT 1 FROM bym.radio_tower WHERE userid = ? FOR UPDATE`, [other]);
+        holding();
+        await Bun.sleep(150);
+        await then(other);
+      });
+      await held;
+    });
+
+  test("D2: they come back while the last word waits for their row: nothing is sent", async () => {
+    await bothAttacked();
+    radio = heldAtTheGate((userid) => noteRadioSeen(userid, clock));
+    await radio.pass();
+    expect(discord.inbox.length).toBe(1);
+  });
+
+  test("D2: quiet hours begin while the last word waits: it comes when they end", async () => {
+    const quiet = { quiet: { on: true, from: 13 * 60, to: 20 * 60 }, tz: "UTC" };
+    await bothAttacked();
+    for (const userid of [A, B]) {
+      await change(quiet, userid);
+      await sql(`UPDATE bym.radio_tower SET seen_at = 0 WHERE userid = ?`, [userid]);
+    }
+    clock = START + 3600 - 1;
+    radio = heldAtTheGate(() => (clock += 2));
+    await radio.pass();
+    expect(discord.inbox.length).toBe(1);
+    await at(START + 8 * 3600);
+    expect(discord.inbox.length).toBe(2);
+  });
+
+  test("D2: the two minutes of an unclear try pass while the last word waits: it is not sent again", async () => {
+    await bothAttacked();
+    discord.next.push({ status: 500, taken: true, only: "send" }, { status: 500, taken: true, only: "send" });
+    await radio.pass();
+    expect(discord.inbox.length).toBe(2);
+    discord.forgetNonces();
+    discord.inbox.length = 0;
+    clock += 119;
+    radio = heldAtTheGate(() => (clock += 5));
+    await radio.pass();
+    expect(discord.inbox.length).toBe(1);
+    for (let i = 0; i < 5; i += 1) await at(clock + 60);
+    expect([discord.inbox.length, await queued()]).toEqual([1, 0]);
+  });
+
+  test("D6: what they saw during quiet hours is not told after them, though the server restarted", async () => {
+    await ready({ quiet: { on: true, from: 11 * 60, to: 20 * 60 }, tz: "UTC" });
+    await attack();
+    await radio.pass();
+    // They look in for two minutes and leave.
+    for (let i = 0; i < 4; i += 1) {
+      noteRadioSeen(A, clock + 600 + i * 30);
+      await at(clock + (i === 0 ? 600 : 30));
+    }
+    await at(clock + 100);
+    forgetRadioSeen();
+    radio = start();
+    await at(START + 8 * 3600);
+    expect(discord.inbox).toEqual([]);
+    expect(await waiting()).toBe(0);
+  });
+
+  test("D6: a server that is stopped stores the last sign of every game", async () => {
+    await ready();
+    noteRadioSeen(A, clock + 10);
+    await radio.storeLastSeen();
+    noteRadioSeen(A, clock + 40);
+    await radio.storeLastSeen(true);
+    expect(Number((await tower()).seen_at)).toBe(clock + 40);
+  });
+
+  test("D7: news from before it was switched off is not told a day later, and nothing of it is kept meanwhile", async () => {
+    await ready();
+    signalMail(A, { from: "Early" }, clock);
+    await radio.news();
+    signalMail(A, { from: "Zed" }, clock);
+    await switchLink(em(), false, A);
+    await radio.pass();
+    expect(Number((await sql(`SELECT count(*) AS n FROM bym.radio_alert`))[0]!.n)).toBe(0);
+    await at(clock + 24 * 3600);
+    await switchLink(em(), true, A);
+    await radio.pass();
+    await at(clock + JOIN_SECONDS + 5);
+    expect(discord.inbox).toEqual([]);
+  });
+
+  test("D7: a piece of news that lay in memory too long is dropped", async () => {
+    await ready();
+    signalMail(A, { from: "Zed" }, clock);
+    clock += 24 * 3600;
+    await radio.pass();
+    await at(clock + JOIN_SECONDS + 5);
+    expect(discord.inbox).toEqual([]);
+  });
+
+  test("D8: what came while a message could not be sent goes along with it", async () => {
+    await ready();
+    signalMail(A, { from: "Zed" }, clock);
+    discord.down = 503;
+    await at(clock + JOIN_SECONDS);
+    clock += 5;
+    await attack();
+    signalMail(A, { from: "Yan" }, clock);
+    await radio.news();
+    discord.down = null;
+    for (let i = 0; i < 40; i += 1) await at(clock + 60);
+    expect(discord.inbox.length).toBe(1);
+    for (const words of ["attacked your yard", "Zed", "Yan"]) expect(discord.inbox[0]!.content).toContain(words);
+  });
+
+  test("D9: a message that may have arrived counts, though the player then shut the bot out", async () => {
+    await ready();
+    discord.next.push({ status: 500, taken: true, only: "send" });
+    await attack();
+    const sentAt = clock;
+    await radio.pass();
+    discord.blocked.add(ACCOUNT[A]!);
+    await at(clock + 20);
+    expect(await tower()).toMatchObject({ paused: "blocked", day_count: 1 });
+    expect(Number((await tower()).attack_sent_at)).toBe(sentAt);
+  });
+
+  test("D9: a message that surely never left counts for nothing when they switch off or disconnect", async () => {
+    for (const stop of [() => change({ on: false }), async () => disconnectLink({ em, redis: null as never }, await userOf(A))]) {
+      await sql(`DELETE FROM bym.radio_tower`);
+      await sql(`UPDATE bym."user" SET discord_id = ?, discord_verified = true WHERE userid = ?`, [ACCOUNT[A], A]);
+      await ready();
+      await held();
+      await stop();
+      expect(await tower()).toMatchObject({ day_count: 0, attack_sent_at: null });
+      clock += 3600;
+    }
+  });
+
+  test("D12: a started server reads every notice of the last half hour, however many", async () => {
+    await ready();
+    const insert = (from: number, to: number, target: number) =>
+      sql(
+        `INSERT INTO bym.message (id, threadid, updatetime, userid, targetid, messagetype, user_unread, target_unread, message, subject, created_at)
+         SELECT 'zz_many_' || n, 0, ?, 0, ?, 'yardattacked', 0, 1, 'x', 'Somebody attacked your yard', to_timestamp(? + n * 0.01) FROM generate_series(?::int, ?::int) n`,
+        // An old in-game time: only when it was written counts.
+        [clock - 4000, target, clock - 1500, from, to]
+      );
+    try {
+      await insert(1, 1, A);
+      await insert(2, 5600, B);
+      await sql(`UPDATE bym.radio_tower SET seen_at = 0, told_to = 0 WHERE userid = ?`, [A]);
+      radio = start();
+      await radio.pass();
+      expect(Number((await sql(`SELECT count(*) AS n FROM bym.radio_noted WHERE id LIKE 'zz\\_many\\_%'`))[0]!.n)).toBe(5600);
+    } finally {
+      await sql(`DELETE FROM bym.message WHERE id LIKE 'zz\\_many\\_%'`);
+    }
+  }, 30_000);
+
+  test("D13: with many outposts nothing brings the next look nearer than ten minutes", async () => {
+    await ready({ kinds: { protection: true } });
+    await sql(`UPDATE bym.save SET outposts = (SELECT jsonb_agg(jsonb_build_array(n, n, n::text)) FROM generate_series(1, 1600) n) WHERE userid = ? AND type = 'main'`, [A]);
+    clock += 700;
+    await lookSoon(em(), A, clock - 300);
+    await at(clock);
+    const looked = clock;
+    clock += 90;
+    await lookSoon(em(), A, clock);
+    expect(Number((await tower()).look_at)).toBe(looked + 600);
+    // Protection is looked up by itself.
+    await sql(`UPDATE bym.save SET protected = ? WHERE userid = ? AND type = 'main'`, [clock + 3600, A]);
+    await attack();
+    await radio.news();
+    expect(Number((await tower()).look_at)).toBe(looked + 600);
+  });
+
+  test("D17: a failure is tried again after 15 seconds", async () => {
+    await ready();
+    discord.next.push({ status: 503, only: "send" });
+    await attack();
+    await radio.pass();
+    expect(discord.inbox.length).toBe(0);
+    await at(clock + 16);
+    expect(discord.inbox.length).toBe(1);
+  });
+
+  test("D10: players whose chat must be opened wait in one line and hold up nobody else", async () => {
+    await bothAttacked();
+    await sql(`UPDATE bym.radio_tower SET channel_id = NULL WHERE userid IN (?, ?)`, [A, B]);
+    clock += 10;
+    await radio.pass();
+    // One chat opened; the other player is asked about once and then left alone.
+    expect(discord.calls.filter((call) => call.endsWith("/@me/channels")).length).toBeLessThanOrEqual(1 + 2);
+    const [line] = await sql(`SELECT rank FROM bym.radio_tower WHERE userid IN (?, ?) AND due_at IS NOT NULL`, [A, B]);
+    expect(line?.rank).toBe(1);
+    expect(await takeTurns(em(), clock + 100, 24, 0)).toEqual([]);
+    await at(clock + 5);
+    expect(discord.inbox.length).toBe(2);
+  });
+
+  test("D10: attacks are taken before the rest, however long that has waited", async () => {
+    await bothAttacked();
+    await radio.news();
+    await sql(`UPDATE bym.radio_tower SET rank = 2, due_at = ? WHERE userid = ?`, [clock - 5000, B]);
+    const turns = await takeTurns(em(), clock, 1, 0);
+    expect(turns.map((turn) => turn.userid)).toEqual([A]);
+  });
+
+  test("whoever wants no news of their yards is not looked at, however lately they were", async () => {
+    await ready();
+    await at(clock + 400);
+    expect(Number((await tower()).scan_at)).toBeGreaterThan(0);
+    await change({ kinds: { buildings: false } });
+    expect((await tower()).look_at).toBeNull();
   });
 });

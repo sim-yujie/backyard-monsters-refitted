@@ -233,7 +233,6 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "fame received", table: "fame", where: `receiver_userid = ?`, params: [u] },
   { label: "Radio Tower settings", table: "radio_tower", where: `userid = ?`, params: [u] },
   { label: "Radio Tower alerts waiting", table: "radio_alert", where: `userid = ?`, params: [u] },
-  { label: "Radio Tower messages not sent yet", table: "radio_message", where: `userid = ?`, params: [u] },
   { label: "banners owned", table: "player_banner", where: `userid = ?`, params: [u] },
   { label: "profile (bio and photo)", table: "player_profile", where: `userid = ?`, params: [u] },
   { label: "outpost names and pins", table: "outpost_label", where: `userid = ?`, params: [u] },

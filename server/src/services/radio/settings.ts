@@ -9,8 +9,7 @@ import type { LegacyYard } from "../yard/clock/types.js";
 import { sentIn, zoneNamed } from "./quiet.js";
 import type { RadioRefusal } from "./refusals.js";
 import { readRadioOn, wakeRadio } from "./state.js";
-import { budgetOf, dropAllAlerts, lockTower, readTower } from "./store.js";
-import { testText } from "./words.js";
+import { budgetOf, endTry, lockTower, RANK, readTower, stopNews, type TowerRow } from "./store.js";
 
 /** The tower's window: what it shows, and what the player changes in it. */
 
@@ -84,10 +83,9 @@ export const radioView = async (em: EntityManager, userid: number, now: number, 
   if (!(await readRadioOn(em, setup))) return OFF_VIEW;
   const [tower, [user]] = await Promise.all([
     readTower(em, userid),
-    em.execute<{ discord_id: string | null; discord_tag: string | null; testing: boolean }[]>(
-      `SELECT CASE WHEN discord_verified THEN discord_id END AS discord_id, discord_tag,
-              EXISTS (SELECT 1 FROM bym.radio_message m WHERE m.userid = u.userid AND m.test) AS testing
-         FROM bym."user" u WHERE userid = ?`,
+    em.execute<{ discord_id: string | null; discord_tag: string | null }[]>(
+      `SELECT CASE WHEN discord_verified THEN discord_id END AS discord_id, discord_tag
+         FROM bym."user" WHERE userid = ?`,
       [userid]
     ),
   ]);
@@ -98,7 +96,7 @@ export const radioView = async (em: EntityManager, userid: number, now: number, 
     available: true,
     discord: linked ? user!.discord_tag || "Discord" : null,
     on: linked && tower?.is_on === true,
-    test: user?.testing ? "sending" : tower?.test_failed ? "lost" : arrived ? "arrived" : "none",
+    test: tower?.test_until ? "sending" : tower?.test_failed ? "lost" : arrived ? "arrived" : "none",
     paused: linked ? (tower?.paused ?? null) : null,
     kinds: Object.fromEntries(RADIO_KINDS.map(({ id }) => [id, kinds.includes(id)])) as Record<RadioKind, boolean>,
     daily: tower?.daily ?? DAILY_FIRST,
@@ -110,24 +108,21 @@ export const radioView = async (em: EntityManager, userid: number, now: number, 
 };
 
 /**
- * Queues the test message for the connected account. One still on its way
- * stays instead. Every way to ask for one comes through here and shares the
- * hour's {@link TESTS_AN_HOUR}; false when they are used up.
+ * Asks for the test message. One still on its way stays instead. Every way to
+ * ask for one comes through here and shares the hour's {@link TESTS_AN_HOUR};
+ * false when they are used up. An alert being tried is given up for it.
  */
-const queueTest = async (tx: EntityManager, userid: number, account: string, times: readonly number[], now: number, gameUrl: string): Promise<boolean> => {
-  await tx.execute(`DELETE FROM bym.radio_message WHERE userid = ? AND test AND account <> ?`, [userid, account]);
-  const waiting = await tx.execute<unknown[]>(`SELECT 1 FROM bym.radio_message WHERE userid = ? AND test`, [userid]);
-  if (waiting.length > 0) return true;
-  const recent = times.filter((at) => at > now - 3600);
+const queueTest = async (tx: EntityManager, tower: TowerRow, now: number): Promise<boolean> => {
+  if (tower.test_until !== null) return true;
+  const recent = tower.test_times.filter((at) => at > now - 3600);
   if (recent.length >= TESTS_AN_HOUR) return false;
-  await tx.execute(`INSERT INTO bym.radio_message (userid, account, test, content, expires_at, next_try_at) VALUES (?, ?, true, ?, ?, ?)`, [
-    userid,
-    account,
-    testText(gameUrl),
+  if (tower.try_id !== null) await endTry(tx, tower, tower.unsure_at, false);
+  await tx.execute(`UPDATE bym.radio_tower SET test_until = ?, due_at = ?, rank = ${RANK.chat}, test_failed = false, test_times = ?::bigint[] WHERE userid = ?`, [
     now + TEST_SECONDS,
     now,
+    `{${[...recent, now].join(",")}}`,
+    tower.userid,
   ]);
-  await tx.execute(`UPDATE bym.radio_tower SET test_failed = false, test_times = ?::bigint[] WHERE userid = ?`, [`{${[...recent, now].join(",")}}`, userid]);
   return true;
 };
 
@@ -150,35 +145,27 @@ export const changeRadio = async (
   const refusal = await em.transactional(async (tx): Promise<RadioRefusal | null> => {
     await tx.execute(`INSERT INTO bym.radio_tower (userid, kinds, daily) VALUES (?, ?::text[], ?) ON CONFLICT DO NOTHING`, [userid, `{${FIRST_KINDS.join(",")}}`, DAILY_FIRST]);
     await lockTower(tx, userid);
-    const [row] = await tx.execute<{ kinds: RadioKind[]; test_times: (number | string)[]; reached: boolean; account: string | null; is_on: boolean }[]>(
-      `SELECT r.kinds, r.is_on, r.test_times, CASE WHEN u.discord_verified THEN u.discord_id END AS account,
-              (r.tested AND r.paused IS NULL AND r.discord_id = u.discord_id) IS TRUE AS reached
-         FROM bym.radio_tower r JOIN bym."user" u ON u.userid = r.userid WHERE r.userid = ?`,
-      [userid]
-    );
-    if (starting && !row!.account) return "notConnected";
-    if (change.on !== false && (change.test || (change.on && !row!.reached))) {
-      if (!(await queueTest(tx, userid, row!.account!, row!.test_times.map(Number), now, setup.gameUrl))) return "tooOften";
-    }
+    const tower = (await readTower(tx, userid))!;
+    const [user] = await tx.execute<{ account: string | null }[]>(`SELECT CASE WHEN discord_verified THEN discord_id END AS account FROM bym."user" WHERE userid = ?`, [userid]);
+    const reached = tower.tested && tower.paused === null && tower.discord_id === user?.account;
+    if (starting && !user?.account) return "notConnected";
+    if (change.on !== false && (change.test || (change.on && !reached)) && !(await queueTest(tx, tower, now))) return "tooOften";
 
-    const kinds = RADIO_KINDS.map(({ id }) => id).filter((id) => change.kinds?.[id] ?? row!.kinds.includes(id));
-    const set: [string, unknown][] = [];
+    const kinds = RADIO_KINDS.map(({ id }) => id).filter((id) => change.kinds?.[id] ?? tower.kinds.includes(id));
+    // They are in the game: what happened before now is no news.
+    const set: [string, unknown][] = [[`seen_at = GREATEST(seen_at, ?)`, now]];
     if (change.on !== undefined || change.test) set.push([`is_on = ?`, change.on ?? true]);
     if (change.kinds) set.push([`kinds = ?::text[]`, `{${kinds.join(",")}}`]);
     if (change.daily !== undefined) set.push([`daily = ?`, change.daily]);
     if (change.quiet) set.push([`quiet_on = ?`, change.quiet.on], [`quiet_from = ?`, change.quiet.from], [`quiet_to = ?`, change.quiet.to]);
     if (change.tz !== undefined) set.push([`tz = ?`, change.tz]);
-    // What ended before now is no news: they are in the game.
     if (starting || change.kinds) {
-      const looks = (change.on ?? (change.test ? true : row!.is_on)) && kinds.some((kind) => LOOK_KINDS.includes(kind));
-      set.push([`told_to = ?`, now], [`since = ?`, now], [`look_at = ?`, looks ? now + 60 : null]);
+      const looks = (change.on ?? (change.test ? true : tower.is_on)) && kinds.some((kind) => LOOK_KINDS.includes(kind));
+      set.push([`told_to = ?`, now], looks ? [`look_at = GREATEST(scan_at, ?)`, now + 60] : [`look_at = ?`, null]);
     }
-    if (set.length > 0) await tx.execute(`UPDATE bym.radio_tower SET ${set.map(([sql]) => sql).join(", ")} WHERE userid = ?`, [...set.map(([, value]) => value), userid]);
+    await tx.execute(`UPDATE bym.radio_tower SET ${set.map(([sql]) => sql).join(", ")} WHERE userid = ?`, [...set.map(([, value]) => value), userid]);
 
-    if (change.on === false) {
-      await dropAllAlerts(tx, userid);
-      await tx.execute(`DELETE FROM bym.radio_message WHERE userid = ?`, [userid]);
-    }
+    if (change.on === false) await stopNews(tx, userid);
     return null;
   });
   if (refusal === null && starting) wakeRadio();
@@ -190,10 +177,10 @@ export const changeRadio = async (
  * the choices stay. In the caller's transaction, with the disconnecting itself.
  */
 export const forgetRadioAccount = async (tx: EntityManager, userid: number): Promise<void> => {
+  if (!(await lockTower(tx, userid))) return;
+  await stopNews(tx, userid);
   await tx.execute(
     `UPDATE bym.radio_tower SET is_on = false, tested = false, test_failed = false, paused = NULL, discord_id = NULL, channel_id = NULL, look_at = NULL WHERE userid = ?`,
     [userid]
   );
-  await dropAllAlerts(tx, userid);
-  await tx.execute(`DELETE FROM bym.radio_message WHERE userid = ?`, [userid]);
 };

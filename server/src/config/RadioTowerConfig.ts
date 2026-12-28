@@ -62,6 +62,8 @@ export const TESTS_AN_HOUR = 10;
 export const TEST_SECONDS = 10 * 60;
 /** No sign of the game for this long is away: it pings every 30 seconds while it is on screen. */
 export const AWAY_SECONDS = 75;
+/** How often the last sign of a player who stays in the game is stored; the last one is when they leave. */
+export const SEEN_STORE_SECONDS = 60;
 
 /** How soon a player who is in the game is looked at again. */
 export const ONLINE_LOOK_SECONDS = 5 * 60;
@@ -80,14 +82,16 @@ export const EVENT_END_AHEAD_SECONDS = 24 * 60 * 60;
 /** Sending: calls a second to Discord at most (its own limit is 50 for the whole bot), and how many at once. */
 export const CALLS_A_SECOND = 20;
 export const SEND_AT_ONCE = 6;
+/** Players taken at once, so few that the last one's turn comes well within {@link LEASE_SECONDS}. */
+export const CLAIM_AT_ONCE = 24;
 export const CALL_TIMEOUT_MS = 10_000;
 /** The least time between two new private chats. */
 export const OPEN_GAP_MS = 2_000;
 export const OPEN_TOO_FAST_SECONDS = 10 * 60;
-/** How long a message being tried is one server's. */
+/** How long a player whose turn it is stays one server's. */
 export const LEASE_SECONDS = 60;
-/** Waits before the next try when a message was surely not sent. */
-export const RETRY_SECONDS = [15, 60, 240, 600, 600] as const;
+/** Waits before the next try when a message was surely not sent; the last one again and again, until its news is too old. */
+export const RETRY_SECONDS: readonly number[] = [15, 60, 240, 600];
 /** How long a repeat of a message that may have arrived is safe (Discord checks the nonce for "the past few minutes"). */
 export const NONCE_SECONDS = 2 * 60;
 /** Answers of 401, 403 or 429 in ten minutes that stop the sender, and for how long. */

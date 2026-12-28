@@ -36,7 +36,6 @@ const input = (extra: Partial<DecideInput> = {}): DecideInput => ({
   quiet: { on: false, from: 1380, to: 480 },
   tz: "UTC",
   budget: { count: 0, endsAt: 0 },
-  since: 0,
   attackSentAt: null,
   seenAt: null,
   gameUrl: GAME,
@@ -115,7 +114,7 @@ describe("quiet hours, in the player's time zone", () => {
 
 describe("what becomes of waiting alerts", () => {
   test("the first attack goes at once; one soon after waits until 30 minutes have passed", () => {
-    expect(decide(input())).toMatchObject({ do: "send", attack: true, budget: { count: 1, endsAt: MIDNIGHT } });
+    expect(decide(input())).toMatchObject({ do: "send", attack: true });
     const sent = NOON - 10 * 60;
     expect(decide(input({ attackSentAt: sent }))).toMatchObject({ do: "wait", until: sent + JOIN_SECONDS });
     expect(decide(input({ attackSentAt: NOON - JOIN_SECONDS }))).toMatchObject({ do: "send" });
@@ -159,7 +158,7 @@ describe("what becomes of waiting alerts", () => {
   ] as const) {
     test(`${daily} a day: the last ${kept} are for attacks`, () => {
       const others = (count: number) => decide(input({ daily, ...sent(count), alerts: [mail("a")] }));
-      expect(others(daily - kept - 1)).toMatchObject({ do: "send", ...sent(daily - kept) });
+      expect(others(daily - kept - 1)).toMatchObject({ do: "send" });
       expect((others(daily - kept - 1) as { content: string }).content).toContain("only attacks are sent");
       expect(others(daily - kept)).toEqual({ do: "drop" });
       const last = decide(input({ daily, ...sent(daily - 1) }));
@@ -168,8 +167,8 @@ describe("what becomes of waiting alerts", () => {
     });
   }
   test("a new day starts at nothing, and with attacks off no place is kept", () => {
-    expect(decide(input(sent(10, NOON)))).toMatchObject({ do: "send", ...sent(1, NOON + 36 * HOUR) });
-    expect(decide(input({ kinds: ["mail"], ...sent(9), alerts: [mail("a")] }))).toMatchObject({ do: "send", ...sent(10) });
+    expect(decide(input(sent(10, NOON)))).toMatchObject({ do: "send" });
+    expect(decide(input({ kinds: ["mail"], ...sent(9), alerts: [mail("a")] }))).toMatchObject({ do: "send" });
   });
 });
 
@@ -232,7 +231,7 @@ describe("looking at a yard", () => {
     expect(found.some((one) => (one.detail as { name: string }).name === "Storage Silo")).toBe(false);
   });
   test("with nothing to come there is no next look", () => {
-    expect(look([row({ buildingdata: {} })], ["buildings"])).toEqual({ found: [], next: null });
+    expect(look([row({ buildingdata: {} })], ["buildings"])).toMatchObject({ found: [], next: null });
   });
   test("so are they when only one of them has a job", () => {
     const rows = [row({ buildingdata: {}, owned: 1600 }), row({ type: "outpost", baseid: "10000100010", buildingdata: { "1": { id: 1, t: 6, X: 0, Y: 0, l: 1, cU: 2 * HOUR + 5 } as never } })];
@@ -246,7 +245,7 @@ describe("looking at a yard", () => {
   test("Protection is told an hour before it ends", () => {
     const { found } = look([row({ buildingdata: {}, protected: NOON + HOUR - 5 })], ["protection"]);
     expect(found).toMatchObject([{ kind: "protection", at: NOON - 5 }]);
-    expect(look([row({ buildingdata: {}, protected: NOON + 2 * HOUR })], ["protection"])).toEqual({ found: [], next: NOON + HOUR });
+    expect(look([row({ buildingdata: {}, protected: NOON + 2 * HOUR })], ["protection"])).toMatchObject({ found: [], next: NOON + HOUR });
   });
   test("monsters: a level trained, a champion hungry and an egg to come", () => {
     const { found, next } = look(
@@ -303,62 +302,98 @@ describe("Discord's limits", () => {
     const calls = discordCalls({ config: () => config, fetch, nowMs: () => clock, sleep: async (ms) => void (clock += ms) });
     return { calls, asked, pass: (seconds: number) => (clock += seconds * 1000) };
   };
+  const send = (calls: ReturnType<typeof rig>["calls"], nonce = "n") => calls.send(async (go) => void go({ channel: "5", content: "hi", nonce }));
   const answer = (status: number, body: object = {}, headers: Record<string, string> = {}) => () => Response.json(body, { status, headers });
 
   test("a message pings nobody, shows no preview and carries a nonce", async () => {
     const { calls, asked } = rig([answer(200)]);
-    expect((await calls.send("5", "hi", "radio-1")).kind).toBe("ok");
+    expect((await send(calls, "radio-1")).kind).toBe("ok");
     expect(JSON.parse(String(asked[0]!.init.body))).toEqual({ content: "hi", nonce: "radio-1", enforce_nonce: true, allowed_mentions: { parse: [] }, flags: 4 });
     expect(asked[0]!.init.signal).toBeInstanceOf(AbortSignal);
   });
   test("20 calls a second at most", async () => {
     const { calls, asked } = rig([answer(200)]);
-    for (let i = 0; i < 41; i += 1) await calls.send("5", "hi", `n${i}`);
+    for (let i = 0; i < 41; i += 1) await send(calls, `n${i}`);
     expect(asked[40]!.at - asked[0]!.at).toBeGreaterThanOrEqual(2000);
   });
   test("a limit on one chat waits as told; one for the whole bot stops everything", async () => {
     const one = rig([answer(429, { retry_after: 7 }, { "retry-after": "7" })]);
-    expect(await one.calls.send("5", "hi", "n")).toEqual({ kind: "later", seconds: 7 });
+    expect(await send(one.calls)).toEqual({ kind: "later", seconds: 7, asked: true });
     expect(one.calls.rest()).toBe(0);
     const all = rig([answer(429, { retry_after: 9, global: true }, { "retry-after": "9" })]);
-    await all.calls.send("5", "hi", "n");
+    await send(all.calls);
     expect(all.calls.rest()).toBeGreaterThan(8);
-    expect((await all.calls.send("5", "hi", "n")).kind).toBe("later");
+    expect((await send(all.calls)).kind).toBe("later");
     expect(all.asked.length).toBe(1);
   });
   test("a refused token stops all calls for an hour", async () => {
     const { calls, asked } = rig([answer(401)]);
-    expect((await calls.send("5", "hi", "n")).kind).toBe("later");
+    expect((await send(calls)).kind).toBe("later");
     expect(calls.rest()).toBeGreaterThan(3500);
-    await calls.send("5", "hi", "n");
+    await send(calls);
     expect(asked.length).toBe(1);
   });
   test("50 refusals in ten minutes stop all calls for half an hour, far under Discord's 10,000", async () => {
     const { calls, asked } = rig([answer(403, { code: 50001 })]);
-    for (let i = 0; i < 60; i += 1) await calls.send("5", "hi", "n");
+    for (let i = 0; i < 60; i += 1) await send(calls);
     expect(asked.length).toBe(50);
     expect(calls.rest()).toBeGreaterThan(1700);
   });
   test("three failures in a row rest a minute, and longer each time after", async () => {
     const { calls, asked, pass } = rig([answer(500)]);
-    for (let i = 0; i < 5; i += 1) expect(["unsure", "later"]).toContain((await calls.send("5", "hi", "n")).kind);
+    for (let i = 0; i < 5; i += 1) expect(["unsure", "later"]).toContain((await send(calls)).kind);
     expect(asked.length).toBe(3);
     pass(61);
-    await calls.send("5", "hi", "n");
+    await send(calls);
     expect(calls.rest()).toBeGreaterThan(110);
   });
   test("no connection is surely not sent; a cut one is unsure", async () => {
     const fail = (code: string) => () => Promise.reject(Object.assign(new Error("x"), { code }));
-    expect(await rig([fail("ConnectionRefused")]).calls.send("5", "hi", "n")).toEqual({ kind: "later", seconds: null });
-    expect(await rig([fail("ECONNRESET")]).calls.send("5", "hi", "n")).toEqual({ kind: "unsure" });
+    expect(await send(rig([fail("ConnectionRefused")]).calls)).toEqual({ kind: "later", seconds: null, asked: true });
+    expect(await send(rig([fail("ECONNRESET")]).calls)).toEqual({ kind: "unsure" });
   });
   test("chats open one every two seconds, and ten minutes apart once Discord says it is too fast", async () => {
     const { calls, pass } = rig([answer(403, { code: 40003 })]);
-    expect(calls.takeOpening()).toBe(0);
-    expect(calls.takeOpening()).toBeGreaterThan(1.9);
-    pass(3);
-    await calls.open("9");
-    expect(calls.takeOpening()).toBeGreaterThan(590);
+    const open = () => calls.open(async (go) => void go({ account: "9" }));
+    expect(calls.openIn()).toBe(0);
+    await open();
+    expect(calls.openIn()).toBeGreaterThan(590);
+    const fine = rig([answer(200, { id: "7" })]);
+    await fine.calls.open(async (go) => void go({ account: "9" }));
+    expect(fine.calls.openIn()).toBeGreaterThan(1.9);
+    fine.pass(3);
+    expect(fine.calls.openIn()).toBe(0);
+    pass(1);
+  });
+  test("the whole bot's rest that begins while a call has its last word holds that call too", async () => {
+    let refuse = (_: Response) => {};
+    const { calls, asked } = rig([() => new Promise<Response>((done) => (refuse = done)), answer(200)]);
+    const first = send(calls);
+    while (asked.length === 0) await Bun.sleep(1);
+    const second = calls.send(async (go) => {
+      refuse(answer(401)());
+      await first;
+      go({ channel: "5", content: "hi", nonce: "m" });
+    });
+    expect(await second).toMatchObject({ kind: "later", asked: false });
+    expect(asked.length).toBe(1);
+  });
+  test("calls whose last word took long still start one by one", async () => {
+    const { calls, asked, pass } = rig([answer(200)]);
+    await Promise.all(Array.from({ length: 6 }, (_, i) => calls.send(async (go) => { await Bun.sleep(2); if (i === 0) pass(5); go({ channel: "5", content: "hi", nonce: `n${i}` }); })));
+    for (let i = 1; i < 6; i += 1) expect(asked[i]!.at - asked[i - 1]!.at).toBeGreaterThanOrEqual(50);
+  });
+  test("two who ask to open a chat at once: only one opens", async () => {
+    const { calls, asked } = rig([answer(200, { id: "7" })]);
+    const open = () => calls.open(async (go) => void go({ account: "9" }));
+    const both = await Promise.all([open(), open()]);
+    expect(both.map((one) => one.kind)).toEqual(["ok", "later"]);
+    expect(asked.length).toBe(1);
+  });
+  test("a last word that fails holds nobody up", async () => {
+    const { calls } = rig([answer(200)]);
+    expect(await calls.send(async () => { throw new Error("no lock"); })).toEqual({ kind: "stopped" });
+    expect((await send(calls)).kind).toBe("ok");
   });
 });
 

@@ -28,15 +28,20 @@ export type Answer =
   | { readonly kind: "ok"; readonly data: any }
   /** Refused, with Discord's own error number (0 for none). */
   | { readonly kind: "refused"; readonly status: number; readonly code: number }
-  /** Not taken: ask again after `seconds`, or when the caller likes. */
-  | { readonly kind: "later"; readonly seconds: number | null }
+  /** Not taken: ask again after `seconds`, or when the caller likes. `asked` false: no request was made at all. */
+  | { readonly kind: "later"; readonly seconds: number | null; readonly asked: boolean }
   /** No clear answer: it may have been done. */
   | { readonly kind: "unsure" }
-  /** Not asked: what {@link Last} said. */
+  /** Not asked: its {@link Gate} did not let it go. */
   | { readonly kind: "stopped" };
 
-/** Run when the call has its turn, right before it goes out: what to send, or null for not to. */
-export type Last<T> = () => Promise<T | null>;
+/**
+ * The last word before a call. It runs when the call has its turn, with a
+ * player's lock held, and starts the request by `go` before it lets go of the
+ * lock; `go` says false when Discord's rest began meanwhile. The answer is
+ * waited for afterwards, outside.
+ */
+export type Gate<T> = (go: (what: T) => boolean) => Promise<unknown>;
 
 /** Errors of a call that never reached Discord. */
 const NOT_SENT = new Set(["ConnectionRefused", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "FailedToOpenSocket", "DNSException"]);
@@ -44,10 +49,10 @@ const NOT_SENT = new Set(["ConnectionRefused", "ECONNREFUSED", "ENOTFOUND", "EAI
 export interface DiscordCalls {
   /** Seconds until the next call is allowed; 0 now. */
   rest(): number;
-  /** Seconds until a new private chat may be opened; 0 now, and then the turn is taken. */
-  takeOpening(): number;
-  open(account: string, last?: Last<true>): Promise<Answer>;
-  send(channel: string, content: string | Last<string>, nonce: string): Promise<Answer>;
+  /** Seconds until a new private chat may be opened; 0 now. */
+  openIn(): number;
+  open(gate: Gate<{ account: string }>): Promise<Answer>;
+  send(gate: Gate<{ channel: string; content: string; nonce: string }>): Promise<Answer>;
   member(account: string): Promise<Answer>;
 }
 
@@ -62,7 +67,8 @@ export const discordCalls = ({
   nowMs?: () => number;
   sleep?: (ms: number) => Promise<unknown>;
 }): DiscordCalls => {
-  let slot = 0;
+  let startedAt = -Infinity;
+  let turns: Promise<unknown> = Promise.resolve();
   let restUntil = 0;
   let openAt = 0;
   let failures = 0;
@@ -84,17 +90,40 @@ export const discordCalls = ({
     if (failures >= 3) restFor(Math.min(600, 60 * 2 ** (failures - 3)), `${what} failed, ${failures} in a row`);
   };
 
-  const call = async (what: string, method: string, path: string, bodyOf?: Last<object>): Promise<Answer> => {
-    const setup = config();
-    if (!setup) return { kind: "later", seconds: 60 };
-    // One place in the queue each, so all lanes together keep the pace.
-    slot = Math.max(nowMs(), slot) + 1000 / CALLS_A_SECOND;
-    const wait = slot - 1000 / CALLS_A_SECOND - nowMs();
-    if (wait > 0) await sleep(wait);
-    if (nowMs() < restUntil) return { kind: "later", seconds: (restUntil - nowMs()) / 1000 };
-    const body = await bodyOf?.();
-    if (body === null) return { kind: "stopped" };
+  const openIn = (): number => Math.max(0, (openAt - nowMs()) / 1000);
 
+  /**
+   * Starts calls one after another, `1 / CALLS_A_SECOND` apart as they really
+   * start. The rest is looked at again in the same breath as the start.
+   */
+  const inTurn = async (what: string, gate: Gate<{ method: string; path: string; body?: object }>): Promise<Answer> => {
+    let answer: Promise<Answer> | null = null;
+    let held = false;
+    const turn = turns.then(async () => {
+      const wait = startedAt + 1000 / CALLS_A_SECOND - nowMs();
+      if (wait > 0) await sleep(wait);
+      if (nowMs() < restUntil) return void (held = true);
+      await gate(({ method, path, body }) => {
+        const setup = config();
+        held = answer === null && (!setup || nowMs() < restUntil);
+        if (held || answer || !setup) return false;
+        startedAt = nowMs();
+        answer = request(setup, what, method, path, body);
+        return true;
+      });
+    });
+    turns = turn.catch(() => {});
+    try {
+      await turn;
+    } catch (error) {
+      logger.warn(`Radio Tower: ${what} was held up: ${String(error)}`);
+    }
+    if (answer) return answer;
+    return held ? { kind: "later", seconds: Math.max(1, (restUntil - nowMs()) / 1000), asked: false } : { kind: "stopped" };
+  };
+
+  /** The request leaves before this returns its promise, which never fails. */
+  const request = async (setup: DiscordLinkConfig, what: string, method: string, path: string, body?: object): Promise<Answer> => {
     let response: Response;
     let data: any = null;
     try {
@@ -112,12 +141,12 @@ export const discordCalls = ({
       data = await response.json().catch(() => null);
     } catch (error) {
       failed(what);
-      return NOT_SENT.has(String((error as { code?: unknown }).code)) ? { kind: "later", seconds: null } : { kind: "unsure" };
+      return NOT_SENT.has(String((error as { code?: unknown }).code)) ? { kind: "later", seconds: null, asked: true } : { kind: "unsure" };
     }
     const { status } = response;
     if (status >= 500) {
       failed(what);
-      return status === 503 ? { kind: "later", seconds: null } : { kind: "unsure" };
+      return status === 503 ? { kind: "later", seconds: null, asked: true } : { kind: "unsure" };
     }
     failures = 0;
     if (response.ok) {
@@ -131,37 +160,47 @@ export const discordCalls = ({
       if (response.headers.get("x-ratelimit-scope") !== "shared") countInvalid();
       if (data?.global === true || response.headers.get("x-ratelimit-global") === "true") restFor(seconds, "Discord's limit for the whole bot");
       else if (path === "/users/@me/channels") openAt = Math.max(openAt, nowMs() + seconds * 1000);
-      return { kind: "later", seconds };
+      return { kind: "later", seconds, asked: true };
     }
     const code = Number(data?.code) || 0;
     if (status === 401) {
       restFor(BAD_TOKEN_REST_SECONDS, "it refused the bot token (DISCORD_LINK_BOT_TOKEN)");
-      return { kind: "later", seconds: BAD_TOKEN_REST_SECONDS };
+      return { kind: "later", seconds: BAD_TOKEN_REST_SECONDS, asked: true };
     }
     if (status === 403) countInvalid();
     // "You are opening direct messages too fast"
     if (code === 40003) {
       openAt = Math.max(openAt, nowMs() + OPEN_TOO_FAST_SECONDS * 1000);
-      return { kind: "later", seconds: OPEN_TOO_FAST_SECONDS };
+      return { kind: "later", seconds: OPEN_TOO_FAST_SECONDS, asked: true };
     }
     return { kind: "refused", status, code };
   };
 
   return {
     rest: () => Math.max(0, (restUntil - nowMs()) / 1000),
-    takeOpening: () => {
-      const wait = openAt - nowMs();
-      if (wait > 0) return wait / 1000;
-      openAt = nowMs() + OPEN_GAP_MS;
-      return 0;
+    openIn,
+    open: async (gate) => {
+      let tooSoon = false;
+      const answer = await inTurn("opening a chat", async (go) => {
+        // Another one may have been opened while this one waited its turn.
+        tooSoon = openIn() > 0;
+        if (tooSoon) return;
+        await gate(({ account }) => {
+          if (!go({ method: "POST", path: "/users/@me/channels", body: { recipient_id: account } })) return false;
+          openAt = Math.max(openAt, nowMs() + OPEN_GAP_MS);
+          return true;
+        });
+      });
+      return tooSoon ? { kind: "later", seconds: openIn(), asked: false } : answer;
     },
-    open: (account, last) => call("opening a chat", "POST", "/users/@me/channels", async () => (last && !(await last()) ? null : { recipient_id: account })),
-    send: (channel, content, nonce) =>
-      call("a message", "POST", `/channels/${channel}/messages`, async () => {
-        const text = typeof content === "string" ? content : await content();
-        // SUPPRESS_EMBEDS: the game's address makes no preview.
-        return text === null ? null : { content: text, nonce, enforce_nonce: true, allowed_mentions: { parse: [] }, flags: 1 << 2 };
-      }),
-    member: (account) => call("the membership check", "GET", `/guilds/${config()?.guildId ?? "0"}/members/${account}`),
+    send: (gate) =>
+      inTurn("a message", (go) =>
+        gate(({ channel, content, nonce }) =>
+          // SUPPRESS_EMBEDS: the game's address makes no preview.
+          go({ method: "POST", path: `/channels/${channel}/messages`, body: { content, nonce, enforce_nonce: true, allowed_mentions: { parse: [] }, flags: 1 << 2 } })
+        )
+      ),
+    member: (account) =>
+      inTurn("the membership check", async (go) => go({ method: "GET", path: `/guilds/${config()?.guildId ?? "0"}/members/${account}` })),
   };
 };

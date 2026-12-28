@@ -137,14 +137,14 @@ export const eventsOf = (now: number, shown = visibleEvents(now)): Found[] =>
     return [start, { kind: "events", at: endsAt - EVENT_END_AHEAD_SECONDS, detail: { news: "eventEnd", name: event.title, until: endsAt } }];
   });
 
-/** What `rows` hold for a player who wants `kinds`: news after `since` up to `now`, and when to look again. */
+/** What `rows` hold for a player who wants `kinds`: news after `since` up to `now`, when to look again, and before when not to (`scan`), whatever asks. */
 export const lookAt = (
   rows: readonly LookRow[],
   kinds: readonly string[],
   since: number,
   now: number,
   events: readonly Found[] = kinds.includes("events") ? eventsOf(now) : []
-): { found: Found[]; next: number | null } => {
+): { found: Found[]; next: number | null; scan: number } => {
   const all: Found[] = [];
   let next = Infinity;
   let outposts = 0;
@@ -169,7 +169,8 @@ export const lookAt = (
     else if (one.at > since) found.push(one);
   }
   const gap = outposts > MANY_OUTPOSTS && kinds.includes("buildings") ? LOOK_GAP_MANY_SECONDS : LOOK_GAP_SECONDS;
-  return { found: found.sort((a, b) => a.at - b.at), next: Number.isFinite(next) ? Math.max(next, now + gap) : null };
+  const scan = now + gap;
+  return { found: found.sort((a, b) => a.at - b.at), next: Number.isFinite(next) ? Math.max(next, scan) : null, scan };
 };
 
 const MAIN_COLUMNS = `baseid::text AS baseid, type, savetime, createtime, buildingdata, buildinghealthdata, protected, lockerdata, academy, storedata, champion, CASE WHEN jsonb_typeof(outposts) = 'array' THEN jsonb_array_length(outposts) END AS owned`;

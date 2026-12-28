@@ -1,5 +1,4 @@
 import { SIGNALS_MOST, type RadioKind } from "../../config/RadioTowerConfig.js";
-import { logger } from "../../utils/logger.js";
 import { radioOn, wakeRadio } from "./state.js";
 import type { MailDetail, NewsDetail } from "./words.js";
 
@@ -19,16 +18,15 @@ export type Signal =
   | { readonly userid: number; readonly kind: Extract<RadioKind, "mail" | "friends">; readonly detail: MailDetail | NewsDetail; readonly at: number };
 
 let waiting: Signal[] = [];
-let full = false;
+let lost = 0;
 
 const add = (signal: Signal): void => {
   if (!radioOn()) return;
   if (waiting.length >= SIGNALS_MOST) {
-    if (!full) logger.warn(`Radio Tower: ${SIGNALS_MOST} pieces of news wait already; the rest is not kept`);
-    full = true;
+    // The worker says so: a log line here would hold up the attack.
+    lost += 1;
     return;
   }
-  full = false;
   waiting.push(signal);
   wakeRadio();
 };
@@ -46,6 +44,12 @@ export const takeSignals = (limit: number): Signal[] => waiting.splice(0, limit)
 /** Not there yet, or the database failed: asked again. */
 export const returnSignals = (signals: readonly Signal[]): void => {
   waiting = [...waiting, ...signals].slice(0, SIGNALS_MOST);
+};
+/** How many found no room since last asked. */
+export const takeLost = (): number => {
+  const n = lost;
+  lost = 0;
+  return n;
 };
 export const signalsWaiting = (): number => waiting.length;
 export const forgetSignals = (): void => void (waiting = []);

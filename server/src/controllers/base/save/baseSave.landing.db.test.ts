@@ -420,7 +420,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
           let credited: Record<string, number> | undefined;
           if (trouble === "held") {
             await em().transactional(async (tx) => {
-              await tx.execute(`LOCK TABLE bym.radio_tower, bym.radio_alert, bym.radio_message, bym.radio_noted IN ACCESS EXCLUSIVE MODE`);
+              await tx.execute(`LOCK TABLE bym.radio_tower, bym.radio_alert, bym.radio_noted IN ACCESS EXCLUSIVE MODE`);
               credited = await Promise.race([land(), Bun.sleep(3000).then(() => undefined)]);
             });
           } else {
