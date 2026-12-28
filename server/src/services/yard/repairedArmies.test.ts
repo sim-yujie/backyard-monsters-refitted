@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { withClock } from "../../testing/clockSwitches.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { LANDING_HOLD_SECONDS } from "../base/attackWindow.js";
 import { catchUpArmyRow } from "./armies.js";
 import { catchUpYard, type CatchUpSave } from "./catchUp.js";
 
@@ -97,7 +98,7 @@ describe("an attack on the yard", () => {
   const held = (buildings: Record<string, object>, health: Record<string, number> = {}) =>
     outpost(buildings, health, { attackid: 9, attacks: [{ starttime: T0 + 60, asof: T0 + 60, seed: 1, fought: true }] });
   /** The attack is over and has yet to land. */
-  const during = T0 + 900;
+  const during = T0 + 60 + 480 + Math.floor(LANDING_HOLD_SECONDS / 2);
 
   test("holds Housing that would be done by now: nothing is housed in it", async () => {
     await withClock(["map", "attacks"], () => {

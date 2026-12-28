@@ -4,6 +4,7 @@ import { type EntityManager, MikroORM } from "@mikro-orm/postgresql";
 import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
 import ormConfig from "../../mikro-orm.config.js";
+import { LANDING_HOLD_SECONDS } from "../base/attackWindow.js";
 import { setClockSwitches } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 import type { OutpostJob } from "./finishedOnOutposts.js";
@@ -329,7 +330,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
       await attack();
       await checkpointed();
-      await wait(480 + 599);
+      await wait(480 + LANDING_HOLD_SECONDS - 1);
       expect(await open(OWNER)).toEqual([]);
       await wait(2);
       expect((await open(OWNER)).map((job) => job.kind)).toEqual(["upgrade"]);
