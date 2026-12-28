@@ -56,8 +56,13 @@ interface NewsFeed {
   failed: boolean;
 }
 
-const feed: NewsFeed = { list: null, fund: null, readAt: 0, loading: false, failed: false };
+const emptyFeed = (): NewsFeed => ({ list: null, fund: null, readAt: 0, loading: false, failed: false });
+
+/** The newest board's news. A new board starts a new feed, and a read still on its way for the old one is dropped. */
+let feed = emptyFeed();
 let boardCtx: BoardContext | null = null;
+/** Every board followed so far: an older one never takes the tab back, or two would make each other read without end. */
+const followed = new WeakSet<BoardContext>();
 let stopGifts: (() => void) | null = null;
 /** Announcements dismissed from this page, so a redraw does not send it again. */
 const dismissedHere = new Set<number>();
@@ -65,28 +70,30 @@ const dismissedHere = new Set<number>();
 const releasesSeen = new Set<string>();
 
 const load = (ctx: BoardContext): void => {
-  if (feed.loading) return;
-  feed.loading = true;
+  const mine = feed;
+  if (mine.loading) return;
+  mine.loading = true;
   const news = fetchAnnouncements().then(
     (answer) => {
-      feed.list = answer.announcements;
-      feed.failed = false;
+      mine.list = answer.announcements;
+      mine.failed = false;
     },
     () => {
-      feed.failed = feed.list === null;
+      mine.failed = mine.list === null;
     },
   );
   // The fund's read failing only keeps what was shown (or no card): it never fails the tab.
   const fund = fetchServerFund().then(
     (answer) => {
-      feed.fund = answer.fund ?? null;
+      mine.fund = answer.fund ?? null;
     },
     () => undefined,
   );
   void Promise.all([news, fund]).finally(() => {
-    feed.loading = false;
-    feed.readAt = Date.now();
-    ctx.changed();
+    mine.loading = false;
+    mine.readAt = Date.now();
+    // Another yard's board has the tab now.
+    if (feed === mine) ctx.changed();
   });
 };
 
@@ -385,12 +392,11 @@ const statusPoster = (ctx: BoardContext): PosterSpec => ({
 /* ── The tab ───────────────────────────────────────────────────────────── */
 
 const follow = (ctx: BoardContext): void => {
-  if (boardCtx === ctx) return;
+  if (followed.has(ctx)) return;
+  followed.add(ctx);
   stopGifts?.();
   boardCtx = ctx;
-  feed.list = null;
-  feed.fund = null;
-  feed.readAt = 0;
+  feed = emptyFeed();
   stopGifts = onGiftClaimed(() => load(ctx));
   // A release this device has seen already (its pop-up, before the board) is not NEW.
   const release = latestRelease();
@@ -431,7 +437,7 @@ export const newsTab: BoardTab = {
   emptyLine: "No news right now.",
   posters: (ctx) => {
     follow(ctx);
-    if (showingNews(ctx) && Date.now() - feed.readAt > NEWS_FRESH_MS) load(ctx);
+    if (boardCtx === ctx && showingNews(ctx) && Date.now() - feed.readAt > NEWS_FRESH_MS) load(ctx);
     return newsPosters(feed.list, feed.failed, CHANGELOG, feed.fund);
   },
 };
@@ -439,16 +445,12 @@ export const newsTab: BoardTab = {
 /** Puts the real News tab on the board (in place of the placeholder). */
 export const registerNewsTab = (): void => registerBoardTab(newsTab);
 
-/** Forgets the feed, for tests. */
+/** Forgets the feed, for tests and when the yard goes. */
 export const resetNewsTab = (): void => {
   stopGifts?.();
   stopGifts = null;
   boardCtx = null;
-  feed.list = null;
-  feed.fund = null;
-  feed.readAt = 0;
-  feed.loading = false;
-  feed.failed = false;
+  feed = emptyFeed();
   dismissedHere.clear();
   releasesSeen.clear();
 };

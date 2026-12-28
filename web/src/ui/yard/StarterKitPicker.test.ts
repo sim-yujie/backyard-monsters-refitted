@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, Resources } from "@/api/types";
 import type { StarterKitActions, StarterKitReport } from "@/api/yardStarterKit";
 import { kitSummary, kitTopUpShiny } from "@/game/yard/starterKits";
@@ -71,7 +71,7 @@ const report = (pay: "resources" | "shiny"): StarterKitReport => ({
 
 describe("StarterKitPicker", () => {
   let picker: StarterKitPicker | null = null;
-  let buy: ReturnType<typeof vi.fn>;
+  let buy: Mock;
   let actions: StarterKitActions;
 
   beforeEach(() => {

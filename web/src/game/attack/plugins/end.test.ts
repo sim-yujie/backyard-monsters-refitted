@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError, NetworkError, setAuthToken } from "@/api/http";
 import type { AttackSavePayload, BaseLoadResponse, BaseSaveResponse } from "@/api/types";
 import { AttackPresentation } from "@/game/attack/attackPresentation";
@@ -83,8 +83,8 @@ describe("the end plugin", () => {
   let clock = 0;
   let modal: HTMLElement;
   let notices: Notices;
-  let goToMap: ReturnType<typeof vi.fn>;
-  let creditLoot: ReturnType<typeof vi.fn>;
+  let goToMap: Mock;
+  let creditLoot: Mock;
   let session: AttackSession;
   let teardown: (() => void) | void;
 

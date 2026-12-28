@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { SupportPanelOptions } from "@/ui/support/SupportPanel";
 import { PLAY_MINUTES, SupportReminder, type SupportReminderDeps } from "./supportReminder";
 
@@ -17,9 +17,9 @@ let visible: boolean;
 let popupOpen: boolean;
 let local: { off?: boolean; shownAt?: number };
 let deps: SupportReminderDeps & {
-  fetchDue: ReturnType<typeof vi.fn>;
-  record: ReturnType<typeof vi.fn>;
-  open: ReturnType<typeof vi.fn>;
+  fetchDue: Mock;
+  record: Mock;
+  open: Mock;
 };
 const container = document.createElement("div");
 

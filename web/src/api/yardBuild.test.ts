@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "./types";
 import type { YardApi } from "./yard";
 import { YardStore } from "@/game/yard/YardStore";
@@ -92,7 +92,7 @@ const setup = (
     build: vi.fn((_type: number, x: number, y: number) => Promise.resolve(placed(2, x, y, {}))),
     instant: vi.fn(),
     cancel: vi.fn(),
-  } as unknown as BuildApi & { build: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> };
+  } as unknown as BuildApi & { build: Mock; cancel: Mock };
   const store = new YardStore({
     save: {
       error: 0,
@@ -146,7 +146,7 @@ describe("buildActions", () => {
   it("a wall line clicked quickly goes out one block at a time, each re-checked", async () => {
     // 1,000 twigs a block and 1,500 held: the second block is refused before it is sent.
     const { api, actions, store } = setup([HALL], { r1: 1500, r2: 0, r3: 0, r4: 0 });
-    (api.build as ReturnType<typeof vi.fn>).mockImplementation((_t: number, x: number, y: number) =>
+    (api.build as Mock).mockImplementation((_t: number, x: number, y: number) =>
       Promise.resolve({
         error: 0,
         savetime: T0,
@@ -227,7 +227,7 @@ describe("buildActions", () => {
 
   it("cancel goes out for a building under construction", async () => {
     const { api, actions } = setup([HALL, { id: 2, t: 20, X: 300, Y: 300, cB: 20 }]);
-    (api.cancel as ReturnType<typeof vi.fn>).mockResolvedValue({
+    (api.cancel as Mock).mockResolvedValue({
       error: 0,
       savetime: T0,
       currenttime: T0,

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
 import type { PlanNode } from "@/game/yard/planner/placement";
 import { Plan } from "@/game/yard/planner/plan";
@@ -67,7 +67,7 @@ interface Harness {
   root: HTMLElement;
   confirm: HTMLButtonElement;
   levels: HTMLButtonElement[];
-  onConfirm: ReturnType<typeof vi.fn>;
+  onConfirm: Mock;
 }
 
 const open = (yard: Yard, ids: readonly number[]): Harness => {
