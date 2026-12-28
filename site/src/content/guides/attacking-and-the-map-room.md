@@ -61,11 +61,11 @@ The map has no edge. Scroll past any side and you come out on the other side: af
 
 Tap one of your outposts on the map and choose **Move main yard here**. Your main yard takes the outpost's place. The outpost and its buildings are gone, and Wild Monsters take your old spot.
 
-- **Price:** 30M of each resource, plus 1% for each outpost you own. With 10 outposts that is 33M of each, with 100 it is 60M.
-- **Invitation to move:** if you accept another player's invitation, you both pay 15M of each resource, plus 1% for each of your own outposts.
-- You can move once in 24 hours. You can't pay with Shiny.
+- **Price:** 30M of each resource, or 1,500 Shiny. It is the same however many outposts you own.
+- **Invitation to move:** if you accept another player's invitation, you both pay 15M of each resource, or 750 Shiny. Each of you picks how to pay.
+- You can move once in 24 hours.
 
-<img class="narrow" src="/images/guides/move-main-yard.webp" alt="The Move Main Yard Here window: 33,300,000 of each resource with 11 outposts" width="720" height="541" loading="lazy">
+<img class="narrow" src="/images/guides/move-main-yard.webp" alt="The Move Main Yard Here window: 30,000,000 of each resource, or 1,500 Shiny" width="720" height="541" loading="lazy">
 
 ## Repeat attack
 

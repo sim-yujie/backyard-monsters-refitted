@@ -1,14 +1,15 @@
 import type { RelocateResponse } from "@/api/maproom";
 import type { OffsetCell } from "@/game/HexGrid";
 import { ApiError } from "@/api/http";
+import { shinyLocked } from "@/game/shinyLock";
 import { RELOCATE_TEXT, cooldownText, countsList, freeMoveText, shortOf, type MonsterCount } from "@/game/maproom/moveYards";
 import {
-  OWN_MOVE_BASE,
-  movePriceReason,
+  OWN_MOVE_PRICE,
   movePriceText,
-  ownMovePrice,
   storageBelowText,
   storageTooSmall,
+  type MovePayment,
+  type MovePrice,
 } from "@/game/maproom/rules/movePrice";
 import { monsterPortrait, showPortrait } from "@/game/portraits";
 import { monsterName } from "@/ui/attack/ArmyPanel";
@@ -21,11 +22,12 @@ import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount } from "@/ui/resourceIcon
  * one of the player's own outposts, with its warning, its price and, as the
  * owner decided, the list of this outpost's monsters, which are lost with it.
  *
- * The price is 30,000,000 of each resource plus 1% for every outpost the
- * player owns, in resources only (Beta 13, `game/maproom/rules/movePrice.ts`).
- * Each resource shows the price and what the player holds, a short one in
- * red; when their storage cannot hold the price, the note says so. Paying is followed by a confirm that names the price again, since the
- * move cannot be undone.
+ * The price is 30,000,000 of each resource, or 1,500 Shiny
+ * (`game/maproom/rules/movePrice.ts`), one button each. Each resource shows
+ * the price and what the player holds, a short one in red; when their storage
+ * cannot hold the price, the note under its button says so. The Shiny button's
+ * note says what they hold, or that their Shiny is locked. Paying is followed
+ * by a confirm that names the price again, since the move cannot be undone.
  *
  * A player with a free move (patch 13.1) sees "Free move" and its end date
  * where the price is, and can use it whatever they hold.
@@ -41,16 +43,16 @@ export interface RelocateDialogOptions {
   readonly lost: Readonly<Record<string, number>>;
   /** The outpost's cell, which becomes the main yard's. */
   readonly cell: OffsetCell;
-  /** How many outposts the player owns, this one included. */
-  readonly outposts: number;
   /** What the player holds now; null when it is not known. */
   readonly held: () => Readonly<Record<string, number | undefined>> | null;
+  /** The Shiny the player holds now; null when it is not known. */
+  readonly shiny: () => number | null;
   /** The most of each resource the player can store; 0 when it is not known. */
   readonly storage: () => number;
   /** When the player's free move ends, unix seconds; null or left out when they have none. */
   readonly freeUntil?: number | null;
-  /** Moves the main yard here at the price shown, of each resource (0: the free move); rejects with the server's refusal. */
-  readonly move: (price: number) => Promise<RelocateResponse>;
+  /** Moves the main yard here at the price shown, paid that way (0: the free move); rejects with the server's refusal. */
+  readonly move: (payment: MovePayment, price: number) => Promise<RelocateResponse>;
   /** The main yard is here now. The dialog has closed itself by then. */
   readonly onMoved: (coords: readonly [number, number] | null) => void;
   /** Unix seconds now, for the cooldown and the free move. */
@@ -64,7 +66,7 @@ export class RelocateDialog {
 
   private readonly options: RelocateDialogOptions;
   private readonly lead: HTMLElement;
-  private readonly reason: HTMLElement;
+  private readonly priceLine: HTMLElement;
   private readonly cost: HTMLElement;
   private readonly choice: HTMLElement;
   private readonly confirm: HTMLElement;
@@ -73,9 +75,13 @@ export class RelocateDialog {
   private readonly backButton: HTMLButtonElement;
   private readonly payButton: HTMLButtonElement;
   private readonly shortNote: HTMLElement;
+  private readonly shinyOption: HTMLElement;
+  private readonly shinyButton: HTMLButtonElement;
+  private readonly shinyNote: HTMLElement;
   private readonly status: HTMLElement;
   private readonly freeNote: HTMLElement;
-  private price: number;
+  private price: MovePrice = OWN_MOVE_PRICE;
+  private payment: MovePayment = "resources";
   /** When the free move ends, while there is one to use. */
   private freeUntil: number | null;
   private step: Step = "choose";
@@ -86,7 +92,6 @@ export class RelocateDialog {
     this.options = options;
     const freeUntil = options.freeUntil ?? null;
     this.freeUntil = freeUntil !== null && freeUntil > this.now() ? freeUntil : null;
-    this.price = this.freeUntil === null ? ownMovePrice(options.outposts) : 0;
     this.popup = new Popup({ title: RELOCATE_TEXT.title, className: "takeover-dialog relocate-dialog kit win-maproom" });
 
     this.lead = text("p", "takeover-dialog__lead", `Move your main yard to ${this.place}.`);
@@ -104,16 +109,20 @@ export class RelocateDialog {
     this.cost = document.createElement("ul");
     this.cost.className = "takeover-dialog__cost";
     this.cost.setAttribute("aria-label", "Price, of each resource");
-    this.reason = text("p", "relocate-dialog__reason", "");
+    this.priceLine = text("p", "relocate-dialog__price", "");
     this.freeNote = document.createElement("div");
     this.freeNote.className = "relocate-dialog__free";
 
     this.payButton = button("", "btn btn--primary relocate-dialog__pay");
-    this.payButton.addEventListener("click", () => this.askConfirm());
+    this.payButton.addEventListener("click", () => this.askConfirm("resources"));
     this.shortNote = text("p", "takeover-dialog__note takeover-dialog__short", "");
+    this.shinyButton = button("", "btn btn--primary relocate-dialog__pay");
+    this.shinyButton.addEventListener("click", () => this.askConfirm("shiny"));
+    this.shinyNote = text("p", "takeover-dialog__note", "");
+    this.shinyOption = option(this.shinyButton, this.shinyNote);
     this.choice = document.createElement("div");
-    this.choice.className = "relocate-dialog__choice";
-    this.choice.append(this.shortNote, this.payButton);
+    this.choice.className = "takeover-dialog__choice relocate-dialog__choice";
+    this.choice.append(option(this.payButton, this.shortNote), this.shinyOption);
 
     this.confirmText = text("p", "takeover-dialog__confirm-text", "");
     this.backButton = button("Back", "btn btn--ghost takeover-dialog__back");
@@ -132,7 +141,7 @@ export class RelocateDialog {
     this.status.setAttribute("aria-live", "polite");
     this.status.hidden = true;
 
-    this.popup.setContent(this.lead, warning, lostBlock, this.freeNote, this.reason, this.cost, this.choice, this.confirm, this.status);
+    this.popup.setContent(this.lead, warning, lostBlock, this.freeNote, this.priceLine, this.cost, this.choice, this.confirm, this.status);
     this.setStep("choose");
   }
 
@@ -156,7 +165,7 @@ export class RelocateDialog {
     return `(${col}, ${row})`;
   }
 
-  /** The price against what the player holds now, and whether they can pay it. */
+  /** Both prices against what the player holds now, and which they can pay. */
   private drawPrice(): void {
     if (this.freeUntil !== null) {
       this.freeNote.replaceChildren(
@@ -164,35 +173,52 @@ export class RelocateDialog {
         text("p", "relocate-dialog__free-until", freeMoveText(this.freeUntil)),
       );
       this.shortNote.hidden = true;
+      this.shinyOption.hidden = true;
       this.payButton.textContent = RELOCATE_TEXT.useFree;
       this.payButton.disabled = false;
       return;
     }
     const held = this.options.held();
-    const short = held ? shortOf(held, this.price) : [];
-    this.reason.textContent = `Price: ${movePriceReason(OWN_MOVE_BASE, this.price)}.`;
+    const { resources: price, shiny: shinyPrice } = this.price;
+    const short = held ? shortOf(held, price) : [];
+    this.priceLine.textContent = `Price: ${formatShort(price)} of each resource, or ${movePriceText(shinyPrice, "shiny")}.`;
     this.cost.replaceChildren(
       ...RESOURCE_KEYS.map((key) => {
         const item = document.createElement("li");
         item.classList.toggle("relocate-dialog__tile--short", short.includes(key));
-        item.append(resourceAmount(key, this.price));
+        item.append(resourceAmount(key, price));
         if (held) item.append(text("span", "relocate-dialog__held", `Have ${formatAmount(Number(held[key] ?? 0))}`));
         return item;
       }),
     );
     const storage = this.options.storage();
     if (!held) this.shortNote.textContent = RELOCATE_TEXT.noPool;
-    else if (storageTooSmall(held, this.price, storage)) this.shortNote.textContent = storageBelowText("The move", this.price, storage);
+    else if (storageTooSmall(held, price, storage)) this.shortNote.textContent = storageBelowText("The move", price, storage);
     else this.shortNote.textContent = `Not enough ${namesOf(short.map((key) => RESOURCE_NAMES[key]))}.`;
     this.shortNote.hidden = held !== null && short.length === 0;
-    this.payButton.textContent = `Pay ${formatShort(this.price)} of each`;
+    this.payButton.textContent = `Pay ${formatShort(price)} of each`;
     this.payButton.disabled = this.coolingDown || !this.shortNote.hidden;
+
+    // While the lock is on the balance reads 0, so the lock is said and not the 0.
+    const locked = shinyLocked();
+    const shiny = this.options.shiny();
+    const shinyShort = shiny !== null && shiny < shinyPrice;
+    this.shinyOption.hidden = false;
+    this.shinyButton.textContent = `Pay ${movePriceText(shinyPrice, "shiny")}`;
+    this.shinyButton.disabled = this.coolingDown || locked || shinyShort;
+    this.shinyNote.textContent = locked
+      ? RELOCATE_TEXT.shinyLocked
+      : shiny === null
+        ? ""
+        : `${shinyShort ? "Not enough Shiny. " : ""}You have ${formatAmount(shiny)}.`;
+    this.shinyNote.classList.toggle("takeover-dialog__short", !locked && shinyShort);
   }
 
-  private askConfirm(): void {
+  private askConfirm(payment: MovePayment): void {
+    this.payment = payment;
     const lost = countsList(this.options.lost).reduce((sum, row) => sum + row.count, 0);
     this.confirmText.textContent =
-      `Move your main yard to ${this.place} ${this.freeUntil === null ? `for ${movePriceText(this.price)}` : "with your free move"}? This outpost and its buildings are destroyed` +
+      `Move your main yard to ${this.place} ${this.freeUntil === null ? `for ${movePriceText(this.price[payment], payment)}` : "with your free move"}? This outpost and its buildings are destroyed` +
       (lost > 0 ? `, and its ${lost} monsters are lost.` : ".");
     this.status.hidden = true;
     this.setStep("confirm");
@@ -204,12 +230,12 @@ export class RelocateDialog {
     this.showStatus(RELOCATE_TEXT.busy, false);
     let answer: RelocateResponse;
     try {
-      answer = await this.options.move(this.price);
+      answer = await this.options.move(this.payment, this.freeUntil === null ? this.price[this.payment] : 0);
     } catch (caught) {
       const price = newPriceOf(caught);
       if (price !== undefined) {
         // A free move that ran out or was used meanwhile is refused with the normal price.
-        this.price = price;
+        this.price = { ...this.price, [this.payment]: price };
         this.freeUntil = null;
       }
       this.showStatus(failureText(caught), true);
@@ -222,7 +248,6 @@ export class RelocateDialog {
       if (this.freeUntil !== null) {
         // The server has no free move left for them: used in another window.
         this.freeUntil = null;
-        this.price = ownMovePrice(this.options.outposts);
       }
       this.showStatus(cooldownText(answer.cantMoveTill, now), true);
       this.setStep("choose");
@@ -241,13 +266,13 @@ export class RelocateDialog {
     this.lead.hidden = step !== "choose";
     const free = this.freeUntil !== null;
     this.freeNote.hidden = step !== "choose" || !free;
-    this.reason.hidden = step !== "choose" || free;
+    this.priceLine.hidden = step !== "choose" || free;
     this.cost.hidden = step !== "choose" || free;
     this.confirmButton.disabled = step === "busy";
     this.backButton.disabled = step === "busy";
     if (step === "choose") this.drawPrice();
     if (step === "confirm") this.backButton.focus();
-    else if (step === "choose" && !this.payButton.disabled) this.payButton.focus();
+    else if (step === "choose") [this.payButton, this.shinyButton].find((one) => !one.disabled)?.focus();
   }
 
   private showStatus(message: string, failed: boolean): void {
@@ -306,6 +331,14 @@ const text = (tag: "p" | "span", className: string, content: string): HTMLElemen
   const element = document.createElement(tag);
   element.className = className;
   element.textContent = content;
+  return element;
+};
+
+/** A way to pay: its button, and the note under it. */
+const option = (action: HTMLButtonElement, note: HTMLElement): HTMLElement => {
+  const element = document.createElement("div");
+  element.className = "takeover-dialog__option";
+  element.append(action, note);
   return element;
 };
 

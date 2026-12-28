@@ -97,9 +97,7 @@ export interface MessageInvite extends ThreadTruce {
   readonly cell: OffsetCell | null;
   /** Both players pay a share (beta 7); false on one sent before, which the invited player alone pays. */
   readonly shared: boolean;
-  /** What the reader pays if it is accepted now, or null for nothing. */
-  readonly price: number | null;
-  /** The one who invited pays theirs in Shiny: only on one sent before Beta 13. */
+  /** The one who invited chose to pay theirs in Shiny. */
   readonly hostShiny: boolean;
 }
 
@@ -229,13 +227,12 @@ export const allianceInviteOf = (
 
 /** A message's invitation to move, as the server gives it (#205). */
 const inviteOf = (
-  message: Pick<MailMessage, "migratestate" | "migrateexpire" | "coords" | "hostpayment" | "moveprice">,
+  message: Pick<MailMessage, "migratestate" | "migrateexpire" | "coords" | "hostpayment">,
 ): MessageInvite => ({
   status: message.migratestate ?? "requested",
   until: Number(message.migrateexpire) > 0 ? Number(message.migrateexpire) : null,
   cell: noticeCell(message),
   shared: !!message.hostpayment,
-  price: typeof message.moveprice === "number" ? message.moveprice : null,
   hostShiny: message.hostpayment === "shiny",
 });
 

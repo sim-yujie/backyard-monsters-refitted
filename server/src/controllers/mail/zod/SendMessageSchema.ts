@@ -55,14 +55,15 @@ export const SendMessageSchema = z.object({
   baseid: z.string().optional(),
 
   /**
-   * For migraterequest, from a page from before Beta 13: how the one inviting
-   * pays their share. Shiny is refused.
+   * For migraterequest: how the one inviting pays their share. Left out by a
+   * page from Beta 13 to patch 13.7: resources.
    */
   hostpayment: z.enum(["shiny", "resources"]).optional(),
 
   /**
-   * For migraterequest: the share of each resource the one inviting was shown.
-   * Refused when it is higher by now. Left out by a page from before Beta 13.
+   * For migraterequest: the share the one inviting was shown, in the way they
+   * chose to pay. Refused when it is higher by now. Left out by a page from
+   * before Beta 13.
    */
   hostprice: z.coerce.number().nonnegative().optional(),
 });

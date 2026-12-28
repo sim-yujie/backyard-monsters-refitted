@@ -41,9 +41,9 @@ describe("reading an own cell", () => {
 
 describe("the relocate price and cooldown", () => {
   it("names each resource the player is short of", () => {
-    const rich = { r1: 30_300_000, r2: 30_300_000, r3: 30_300_000, r4: 30_300_000 };
-    expect(shortOf(rich, 30_300_000)).toEqual([]);
-    expect(shortOf({ ...rich, r2: 0, r4: 30_299_999 }, 30_300_000)).toEqual(["r2", "r4"]);
+    const rich = { r1: 30_000_000, r2: 30_000_000, r3: 30_000_000, r4: 30_000_000 };
+    expect(shortOf(rich, 30_000_000)).toEqual([]);
+    expect(shortOf({ ...rich, r2: 0, r4: 29_999_999 }, 30_000_000)).toEqual(["r2", "r4"]);
     expect(shortOf(null, 1)).toEqual(["r1", "r2", "r3", "r4"]);
   });
 

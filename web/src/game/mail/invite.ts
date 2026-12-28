@@ -2,10 +2,11 @@ import type { OffsetCell } from "@/game/HexGrid";
 import { dayText, type MailItem, type MessageInvite, type ThreadTruce } from "./mailbox";
 import { spanText } from "./truce";
 import {
-  INVITE_BASE,
-  LEGACY_INVITE_BASE,
-  movePriceReason,
+  INVITE_PRICE,
+  invitedMovePrice,
   movePriceText,
+  type MovePayment,
+  type MovePrice,
 } from "@/game/maproom/rules/movePrice";
 
 /**
@@ -15,10 +16,9 @@ import {
  * A player invites another to move their main yard onto one of their own
  * outposts (Flash's `migraterequest`). The one invited accepts and their main
  * yard replaces the outpost, whose buildings and monsters are lost; or they
- * decline. Both pay a share, in resources, each by their own outposts
- * (Beta 13, `game/maproom/rules/movePrice.ts`); the server says what the
- * reader's is (`moveprice`). On one sent before both paid, the invited player
- * alone pays. The one who
+ * decline. Both pay a share, each choosing resources or Shiny
+ * (`game/maproom/rules/movePrice.ts`), the one who invited when sending. On
+ * one sent before both paid, the invited player alone pays. The one who
  * invited may withdraw it while it waits. It lapses after 7 days unanswered,
  * and is void once the outpost changes hands. The server keeps it as the
  * request message's `migratestate` and says when it lapses (`migrateexpire`)
@@ -99,29 +99,29 @@ export const inviteTag = (state: InviteState): { label: string; tone: InviteTone
 /** "(241, 208)", or "" when the cell is not known. */
 const at = (cell: OffsetCell | null): string => (cell ? ` at (${cell.col}, ${cell.row})` : "");
 
-/** What an invitation costs its reader. */
-export type InviteDeal = Pick<MessageInvite, "shared" | "price" | "hostShiny">;
+/** How an invitation is paid: by both or by the invited player alone, and the sender's way. */
+export type InviteDeal = Pick<MessageInvite, "shared" | "hostShiny">;
 
-const baseOf = (deal: Pick<InviteDeal, "shared">): number => (deal.shared ? INVITE_BASE : LEGACY_INVITE_BASE);
+/** "15,000,000 of each resource or 750 Shiny". */
+const eitherPrice = (price: MovePrice): string =>
+  `${movePriceText(price.resources)} or ${movePriceText(price.shiny, "shiny")}`;
 
-/**
- * What the invited player pays, of each resource: the price shown, posted with
- * the answer. The base while the server has not said, which it then corrects.
- */
-export const invitedPays = (deal: InviteDeal): number => deal.price ?? baseOf(deal);
+/** Accept's second step: the button that pays one way and moves, "Pay 750 Shiny". */
+export const invitePayLabel = (price: MovePrice, payment: MovePayment): string =>
+  payment === "shiny" ? `Pay ${movePriceText(price.shiny, "shiny")}` : `Pay ${price.resources / 1_000_000}M of each`;
 
-/** Accept's second step: its button. The price is in the words above it. */
-export const INVITE_PAY_LABEL = "Move";
-
-/** Accept's second step: what happens, the price and why it is that. */
-export const invitePayDetail = (deal: InviteDeal, otherName: string, cell: OffsetCell | null): string =>
+/** Accept's second step: what happens and the price, above the buttons that pay it. */
+export const invitePayDetail = (
+  price: MovePrice,
+  shared: boolean,
+  otherName: string,
+  cell: OffsetCell | null,
+  shinyLocked: boolean,
+): string =>
   `Your main yard moves${cell ? ` to (${cell.col}, ${cell.row})` : ""} at once, for ` +
-  `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal), invitedPays(deal))}). ` +
-  (deal.shared ? `${otherName} pays their own share. ` : "") +
+  `${shinyLocked ? `${movePriceText(price.resources)} (your Shiny is locked)` : eitherPrice(price)}. ` +
+  (shared ? `${otherName} pays their own share. ` : "") +
   "Your outposts stay yours, and wild monsters claim your old spot. It cannot be undone.";
-
-/** The form that sends an invitation: "You pay", the sender's own share. */
-export const inviteSharePays = (price: number): string => `${movePriceText(price)} (${movePriceReason(INVITE_BASE, price)})`;
 
 /** The form that sends an invitation: what it does, under the price. */
 export const INVITE_ABOUT =
@@ -129,10 +129,10 @@ export const INVITE_ABOUT =
   `They have ${INVITE_DAYS} days to answer, and you can withdraw it until then.`;
 
 /** What the one who invited pays, as a clause of their card; "" when nothing. */
-const hostPays = (deal: InviteDeal): string => {
-  if (!deal.shared) return "";
-  if (deal.price === null) return ", and you pay your share";
-  return `, and you pay ${deal.hostShiny ? `${deal.price.toLocaleString("en-US")} Shiny` : movePriceText(deal.price)}`;
+const hostPays = ({ shared, hostShiny }: InviteDeal): string => {
+  if (!shared) return "";
+  const payment: MovePayment = hostShiny ? "shiny" : "resources";
+  return `, and you pay ${movePriceText(INVITE_PRICE[payment], payment)}`;
 };
 
 /**
@@ -157,7 +157,7 @@ export const inviteCard = (
           `replaced by their yard${hostPays(deal)}.` +
           `${until === null ? "" : ` It lapses on${when}.`}`
         : `${otherName} invites you to move your main yard onto their outpost${at(cell)}, for ` +
-          `${movePriceText(invitedPays(deal))} (${movePriceReason(baseOf(deal), invitedPays(deal))})` +
+          eitherPrice(invitedMovePrice(deal.shared)) +
           `${deal.shared ? `. ${otherName} pays their own share` : ""}. Your outposts stay yours, and wild ` +
           `monsters claim your old spot.${until === null ? "" : ` Answer by${when}.`}`;
       break;
