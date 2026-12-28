@@ -11,6 +11,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { freeMoveEnds } from "../maproom/v2/relocateRules.js";
 import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
+import { watchVisit } from "../yard/clockWatch.js";
 
 type OwnerSave = Pick<Save, "resources">;
 
@@ -146,11 +147,9 @@ export const buildSaveData = (
   // itself is brought up to date only when its owner opens it. Not an attack's yard, which the attack's
   // own start has seen to (`catchUpArmiesForAttack`): the page and the server fight the same list.
   if (!options.attack && filteredSave.buildingdata && Number(save.savetime) > 0 && masksFor(save, user.userid)) {
-    filteredSave.buildingdata = finishEndedTimers(
-      filteredSave.buildingdata,
-      save.buildinghealthdata,
-      getCurrentDateTime() - save.savetime
-    );
+    const now = getCurrentDateTime();
+    filteredSave.buildingdata = finishEndedTimers(filteredSave.buildingdata, save.buildinghealthdata, now - save.savetime);
+    watchVisit(save, filteredSave.buildingdata, now);
   }
 
   // Someone only looking at a player's yard gets no traps and no levels

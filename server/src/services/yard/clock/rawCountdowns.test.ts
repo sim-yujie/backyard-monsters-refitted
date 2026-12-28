@@ -60,6 +60,8 @@ const TODAY = new Set<string>([
   "services/yard/catchUpRepairs.ts",
   "services/yard/chamber.ts",
   "services/yard/champion.ts",
+  // The silent comparison reads the old fields to check them; it goes with them (step 7).
+  "services/yard/clock/compare.ts",
   "services/yard/clock/legacy.ts",
   "services/yard/derivedLevels.ts",
   "services/yard/fortify.ts",

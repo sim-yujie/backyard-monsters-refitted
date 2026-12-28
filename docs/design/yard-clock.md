@@ -1,7 +1,8 @@
 # The yard clock: every building timer as an absolute time
 
-Status, 27 Dec 2026: step 1 of 7 (§10). This page, the pure core
-(`server/src/services/yard/clock/`) and its tests exist. **Nothing in the running game uses them yet.**
+Status, 28 Dec 2026: steps 1 and 2 of 7 are built (§10): the pure core (`server/src/services/yard/clock/`) and
+the silent comparison with today's timers (`clockWatch.ts`), off unless `YARD_CLOCK_COMPARE=on`.
+**Nothing a player sees uses the clock yet.** Step 2 ships in a patch; steps 3 and 4 are for the beta after it.
 
 Owner decisions behind it: one set of rules for every yard and camp; the screen changes by itself at the
 exact second; damage freezes the time left as of the attack; no polling; safe steps that can each be undone.
@@ -72,7 +73,8 @@ While an attack runs, readers ask for the attack's start (`readingMoment`). Othe
 as finished, and its points paid, before the landing says it was frozen.
 
 The guard, `rawCountdowns.test.ts`, fails when a file outside its list names a raw countdown field or one of
-today's replay functions. The list holds today's 64 files and may only shrink. **Its limit:** it cannot see
+today's replay functions. The list holds today's 64 files and the comparison of step 2, which goes with the old
+fields, and may only shrink. **Its limit:** it cannot see
 code that loads a stale row and reads only `l` or health. Step 3 closes that by giving the raw column a type
 that only the clock can open.
 
@@ -209,8 +211,8 @@ written beside the new ones at every write, so turning the switch off at any mom
 | --- | --- | --- |
 | D1 | A building that is hit keeps the time it had left at the attack's **start**. Today the countdown runs on until the landing, and can finish there. | Owner's rule |
 | D2 | A repair on an outpost nobody has open counts for the battle and is kept after it. | Fixes W1 |
-| D3 | A repair on a building that is not hit runs on during the battle. Today it stands still. | Same rule for all |
-| D4 | The map, sight, range, housing, armies and visits count finished repairs. | Fixes W4-W8 |
+| D3 | A repair runs on during the battle, and from the battle's end on a building that is hit. Today it stands still until the landing. | Same rule for all |
+| D4 | The map, sight, range, housing, armies and visits count finished repairs, and take a stale full health reading (bug #79) for whole. | Fixes W4-W8 |
 | D5 | Jobs finished by an attack's start or landing pay points and count for quests and achievements. | Fixes W2 |
 | D6 | While an attack runs, other screens show the yard as of its start. | So nothing is shown finished and then frozen |
 | D7 | Before an outpost changes hands it is settled, and what had ended is paid to the **old** owner. Today the new owner is paid. | It was their job |
@@ -252,11 +254,35 @@ watched yard resets its timer. While an attack runs the timer waits for the land
 | 6 | One grouped notice when outposts finish, from the online owner's nearest `next`. | Flag |
 | 7 | Old fields and `advanceBuildingTimers` removed, triggers changed. At least one release after step 4, once no old page is left. | A migration back through `toLegacy` |
 
-**What step 2 logs.** Per comparison point, counters every hour: compared, equal, and different by cause
-(D1-D9, or *unexplained*). For each unexplained one, at most 20 an hour: the point, the row's id, the building
-type, the field, both values, `savetime` and the moment. No names, no whole rows. Also the counts of odd rows
-(two countdowns, unreadable values, no `savetime`) and the time spent. Step 3 starts when a full week shows no
-unexplained difference.
+**Step 2, the silent comparison.** `YARD_CLOCK_COMPARE=on` and a restart turn it on; anything else, or no value,
+is off. The rules are in `clock/compare.ts` (pure), the counting in `clockWatch.ts`.
+
+| Point | Where | Compared |
+| --- | --- | --- |
+| `catchUp` | the repairs and buildings steps of every `catchUpYard`, raids and Inferno attacks included | every call, with what finished and when |
+| `attackStart` | `catchUpArmiesForAttack`, an outpost under attack (a main yard's is a `catchUp`) | every call |
+| `landing` | `baseSave.ts` and `finaliseAttack.ts`, main yards and outposts | every call |
+| `visit` | `buildSaveData` for a visitor | 1 in 5 |
+| `map` | the worker of an own outpost, `ownOutpostsNow` | 1 in 50 |
+| `army` | the buildings `catchUpArmy` counts with | 1 in 50 |
+| `roundTrip` | the row to the clock and back, every field of every building | 1 in 5 catch-ups |
+
+- A difference counts under a cause of §8 only when today's value is **exactly** what that cause predicts;
+  otherwise it is unexplained.
+- Once an hour, one line `yard-clock-compare`: per point how many yards were compared, equal and unexplained and how
+  many buildings differed by each cause; the round trip; odd rows (two countdowns, unreadable countdowns or health,
+  stale health, no `savetime`); time spent, skipped and failed. It is also logged as the server stops.
+- With it, at most 20 lines `yard-clock-unexplained`: the point, the row and building id, the building type, the field,
+  both values, `savetime` and the moment. No names, no rows, no addresses.
+- Read them with `bun src/scripts/yard-clock-report.ts <log files>`, or pipe the lines in. The files are kept 7 days, so
+  read them before the first day goes.
+- **It cannot harm a request:** what it throws is caught and counted, it writes only its own counters, and after 5 ms in
+  any one second (1 of them kept for attacks) the rest of that second is skipped and counted: about half a percent of one
+  processor, at any number of players.
+- **Not compared:** the Flinger's level (W5) and Housing room (W6), the same replay as `army`; the landing of a wild
+  monster raid or an Inferno attack (their catch-ups are); D6 and D7, which are rules on when to read and whom to pay.
+
+The switch (step 4) waits for a full week with no unexplained difference, the round trip included.
 
 ## 11. Cost
 
@@ -270,6 +296,20 @@ Measured on the development PC, a yard of 100 buildings (about 4 KB), per call:
 | `toLegacy` | 33 µs |
 | Today: `finishEndedTimers` | 31 µs |
 | Today: repairs and buildings steps, with the copy they need | 96 µs |
+
+Step 2, per comparison, by buildings in the yard (measured beside a full test run, so on the high side):
+
+| Work | 12 | 100 | 300 |
+| --- | --- | --- | --- |
+| Catch-up, odd rows included | 15 µs | 150 µs | 450 µs |
+| Attack start, visit or army | 11 µs | 123 µs | 347 µs |
+| Landing | 18 µs | 200 µs | 526 µs |
+| Map worker | 7 µs | 72 µs | 203 µs |
+| Round trip | 20 µs | 185 µs | 577 µs |
+| Switched off | nothing measurable (under 1 ns) | | |
+
+These are for code that has run thousands of times. On a real server just started, a load of a large main yard spent
+about 1 ms comparing, 3.6 ms at the worst; the budget above holds it whatever it costs.
 
 An owner's map with 400 outposts costs about 4 ms with stored ends and 18 ms while converting on read, less in
 practice because the map reads the slice, not the whole yard. No sweep, no query is added; the only standing

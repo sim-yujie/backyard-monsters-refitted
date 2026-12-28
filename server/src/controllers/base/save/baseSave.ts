@@ -28,6 +28,7 @@ import { monsterUpdateHandler, monsterUpdateMode } from "./handlers/monsterUpdat
 import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
+import { watchLanding } from "../../../services/yard/clockWatch.js";
 import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
 import { championHandler } from "./handlers/championHandler.js";
@@ -108,7 +109,7 @@ import { championsAfterLessons } from "../../../services/base/combat/championBra
 import { countAttackLoot } from "../../../services/events/lootEvents.js";
 import { plunderPercent, withPlunderBonus } from "../../../services/events/weekendBoosts.js";
 import { attackLootPercent, mapByPercent } from "../../../services/alliance/allianceBonuses.js";
-import { RESOURCE_KEYS, type ResourceAmounts } from "../../../game-rules/combat/index.js";
+import { RESOURCE_KEYS, TICKS_PER_SECOND, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { recordAttackPlan, type PlanRecord } from "../../../services/base/autoAttack/attackPlanStore.js";
 import { discardDefenceReplayLoad } from "../../../services/defences/defenceReplayLoad.js";
 import { recordDefenceReplay } from "../../../services/defences/recordDefenceReplay.js";
@@ -531,6 +532,10 @@ const saveBase = async (
   }
 
   const storedHealthData = baseSave.buildinghealthdata;
+  const clockCompared =
+    lands && battle && session && (baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST)
+      ? watchLanding(baseSave, session.startedat, battle.tick / TICKS_PER_SECOND)
+      : undefined;
   // The yard's damage before this attack, for its defence replay (#359).
   const damageBefore = baseSave.damage ?? 0;
 
@@ -885,6 +890,7 @@ const saveBase = async (
   const flingerBefore = baseSave.flinger;
   if (isAttack && baseSave.buildingdata) {
     baseSave.buildingdata = advanceBuildingTimers(baseSave.buildingdata, storedHealthData, now - baseSave.savetime);
+    clockCompared?.(baseSave, now);
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(baseSave);
   }

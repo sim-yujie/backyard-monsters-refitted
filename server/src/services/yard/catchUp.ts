@@ -20,6 +20,7 @@ import {
 } from "./catchUpLocker.js";
 import { catchUpMonsters, type CatchUpMonstersSave, type MonsterJob } from "./catchUpMonsters.js";
 import { catchUpMushrooms } from "./catchUpMushrooms.js";
+import { watchCatchUp } from "./clockWatch.js";
 import { catchUpRepairs, type RepairJob } from "./catchUpRepairs.js";
 import {
   catchUpResearch,
@@ -181,8 +182,7 @@ export const catchUpYard = (save: CatchUpSave, now: number, productionFactor: Pr
     ...migrateYard(save, now),
     ...catchUpLocker(save, from, now),
     ...catchUpSiege(save, from, now),
-    ...catchUpRepairs(save, from, now),
-    ...catchUpBuildings(save, from, now),
+    ...catchUpTimers(save, from, now),
   ];
   completed.push(...catchUpMonsters(save, from, now, completed));
   catchUpHarvesters(save, from, now, completed, "main", productionFactor);
@@ -216,7 +216,7 @@ export const catchUpOutpost = (save: CatchUpSave, now: number): CompletedJob[] =
   // A core that has just gone in has stood for no time at all.
   const from = Number.isFinite(stored) && stored > 0 && !cored ? stored : now;
 
-  const completed: CompletedJob[] = catchUpOutpostBuildings(save, from, now);
+  const completed: CompletedJob[] = catchUpTimers(save, from, now);
   completed.push(...catchUpMonsters(save, from, now, completed));
   catchUpDamage(save);
 
@@ -240,6 +240,14 @@ export const catchUpOutpostBuildings = (
   now: number
 ): CompletedJob[] => [...catchUpRepairs(save, from, now), ...catchUpBuildings(save, from, now)];
 
+/** {@link catchUpOutpostBuildings} for every kind of yard, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
+const catchUpTimers = (save: CatchUpSave, from: number, now: number): CompletedJob[] => {
+  const compared = watchCatchUp(save, from, now);
+  const completed = catchUpOutpostBuildings(save, from, now);
+  compared?.(completed);
+  return completed;
+};
+
 /**
  * The Inferno yard's catch-up (the file comment): the Locker, repairs,
  * building countdowns, the Incubators, the harvesters, the Academy, the
@@ -257,8 +265,7 @@ export const catchUpInferno = (save: CatchUpSave, now: number): CompletedJob[] =
   unlockStarterMonster(save);
   const completed: CompletedJob[] = [
     ...catchUpLocker(save, from, now),
-    ...catchUpRepairs(save, from, now),
-    ...catchUpBuildings(save, from, now),
+    ...catchUpTimers(save, from, now),
   ];
   // Beta 12's level 6 Compound grant, once per yard: after the buildings (a
   // running upgrade to level 6 may have finished) and before the monsters, so

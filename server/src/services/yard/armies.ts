@@ -19,6 +19,7 @@ import {
   type EntryHoused,
 } from "./attackRoster.js";
 import { academyLevels, catchUpArmy, type ArmyRow, type MonsterJob } from "./catchUpMonsters.js";
+import { watchAttackStart } from "./clockWatch.js";
 import { jobQuestEvents } from "../quests/hooks.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
 
@@ -156,7 +157,9 @@ export const catchUpArmiesForAttack = async ({
     // After the monsters, which read when each building finished off the same row. `savetime` stays: the
     // attack's landing moves it, and brings the countdowns still running forward (`advanceBuildingTimers`).
     if (defender.buildingdata && Number(defender.savetime) > 0) {
-      defender.buildingdata = finishEndedTimers(defender.buildingdata, defender.buildinghealthdata, now - defender.savetime);
+      const finished = finishEndedTimers(defender.buildingdata, defender.buildinghealthdata, now - defender.savetime);
+      watchAttackStart(defender, finished, now);
+      defender.buildingdata = finished;
     }
   }
 
