@@ -129,7 +129,8 @@ export interface FrostChainLoadState {
   /**
    * The player has seen the scene of the step done now (1 or 2) on some
    * device (patch 11.1, `POST /bm/raid/frostchain/seen`): it does not come
-   * back. False on the load that plays the step, and from step 3 on.
+   * back. False on the load that plays the step, and from step 3 on. True
+   * for every scene once the chain has stopped for the run's last days.
    */
   readonly seen: boolean;
   /** The everyday Wasteland's (`wasteland/everyday/everydayOnLoad.ts`), not the event's: the player's alone, no friend's help. */
@@ -142,8 +143,8 @@ export interface FrostChainLoadState {
 export const frostChainLoadState = (found: FrostChainOnLoad): FrostChainLoadState => ({
   step: found.chain.step,
   played: found.played,
-  footprints: found.chain.step === 2,
+  footprints: found.chain.step === 2 && found.notDue !== "closing",
   nextAt: nextStepAt(found.chain, found.window),
   rift: chainDone(found.chain),
-  seen: found.played === null && sceneSeen(found.chain),
+  seen: found.notDue === "closing" || (found.played === null && sceneSeen(found.chain)),
 });

@@ -16,6 +16,7 @@ import {
   plannerAccessFor,
   refusalNotice,
   storageText,
+  visitsPlayer,
   whoseYard,
   yardDockOptions,
   type YardDockActions,
@@ -257,8 +258,19 @@ describe("infernoViewFailureText", () => {
   });
 });
 
+describe("visitsPlayer: whose buildings a visitor's tap opens nothing on (owner, 28 Dec 2026)", () => {
+  it("another player's yard, outpost or a friend's; not a camp, a Wasteland View or the own yard", () => {
+    expect(visitsPlayer({ kind: "main" })).toBe(true);
+    expect(visitsPlayer({ kind: "outpost" })).toBe(true);
+    expect(visitsPlayer({ kind: "friend" })).toBe(true);
+    expect(visitsPlayer({ kind: "wild" })).toBe(false);
+    expect(visitsPlayer({ kind: "wild", wastelandLook: {} as never })).toBe(false);
+    expect(visitsPlayer(null)).toBe(false);
+  });
+});
+
 describe("whoseYard", () => {
-  it("names another player's Inferno yard as one, for the status line of a look (WP 3.4)", () => {
+  it("names another player's Inferno yard as one, for its loading line (WP 3.4)", () => {
     expect(whoseYard({ ...visit("main"), inferno: true }, MAIN_YARD)).toBe("Abunakki's Inferno yard");
     expect(whoseYard(visit("main"), MAIN_YARD)).toBe("Abunakki's yard");
     expect(whoseYard(null, INFERNO_YARD)).toBe("your Inferno yard");
