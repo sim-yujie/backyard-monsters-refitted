@@ -38,6 +38,7 @@ import { startChatServer } from "./chat/chatServer.js";
 import { pageBuildContext } from "./middleware/pageBuild.js";
 import { closeConnectionsWhileStopping, keepCaddyConnections, stopGracefullyOnSigterm } from "./utils/gracefulShutdown.js";
 import { dispose as disposeLogs } from "@logtape/logtape";
+import { setYardWrites, YARD_WRITES_CHANNEL } from "./services/yard/live/yardWrites.js";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { startSightNotices } from "./services/maproom/sight/sightNotices.js";
 import { publishMailNudge } from "./chat/chatControl.js";
@@ -163,6 +164,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // The live map (beta 9): zone versions bumped by every write a map cell shows, published once a
   // second (`services/maproom/live/liveZones.ts`), and the online flag's check every 15 s.
   startLiveMap();
+  // Visits under way hear what is written to the yard they show (`services/yard/live/yardWrites.ts`).
+  if (yardClockConfig.push) setYardWrites((message) => redis.publish(YARD_WRITES_CHANNEL, message));
 
   // While a release stops this server, every answer closes its connection (B10-24, `gracefulShutdown.ts`).
   app.use(closeConnectionsWhileStopping);

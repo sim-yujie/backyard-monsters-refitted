@@ -115,7 +115,7 @@ const COUNTDOWNS = [
  * Points for one finished job, from the step it finished. `fort` is the
  * fortification a fortify job reached.
  */
-const pointsFor = (
+export const pointsFor = (
   kind: BuildingJob["kind"],
   type: number,
   from: number,
@@ -237,7 +237,14 @@ export const catchUpBuildings = (
   const jobs = finishedJobs(before, after, from, yardKindOf(save));
 
   if (save.buildingdata) save.buildingdata = after;
+  return [...jobs, ...settleJobs(save, jobs, now)];
+};
 
+/**
+ * What finishing `jobs` does to the rest of the save: their points, the
+ * cached levels, and the store buffs that ran out, which are returned.
+ */
+export const settleJobs = (save: CatchUpBuildingsSave, jobs: readonly BuildingJob[], now: number): StoreItemJob[] => {
   const points = jobs.reduce((total, job) => total + job.detail.points, 0);
   if (points > 0) save.points = String(Number(save.points ?? "0") + points);
   // On an outpost, the part the empire board also counts is booked (patch 8.1).
@@ -245,5 +252,5 @@ export const catchUpBuildings = (
 
   syncDerivedLevels(save);
 
-  return [...jobs, ...expireStoreItems(save, now)];
+  return expireStoreItems(save, now);
 };

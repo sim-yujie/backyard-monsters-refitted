@@ -49,10 +49,17 @@ interface StandIn {
   flush: () => Promise<void>;
 }
 
+/** The transaction before this one: they run one after the other, as two do that lock the same rows. */
+let before: Promise<unknown> = Promise.resolve();
+
 const em: StandIn = {
   findOne: async (entity, where) => (tables.get(entity) ?? []).find((row) => matchesWhere(row, where)) ?? null,
   find: async (entity, where) => (tables.get(entity) ?? []).filter((row) => matchesWhere(row, where)),
-  transactional: async (run) => run(em),
+  transactional: (run) => {
+    const mine = before.then(() => run(em));
+    before = mine.catch(() => {});
+    return mine;
+  },
   create: (_entity, data) => data,
   persist: () => {},
   // One statement: the rows that match are changed before anything else runs.

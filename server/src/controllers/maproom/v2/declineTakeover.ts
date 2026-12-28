@@ -43,7 +43,7 @@ export const declineTakeover: KoaController = async (ctx) => {
 
   if (!cell?.save) throw takeoverRefusedErr("notFound");
 
-  const protectedUntil = await postgres.em.transactional(async (em) => {
+  const { protectedUntil, grant } = await postgres.em.transactional(async (em) => {
     const outpost = await em.findOne(
       Save,
       { basesaveid: cell.save!.basesaveid },
@@ -61,10 +61,9 @@ export const declineTakeover: KoaController = async (ctx) => {
     em.persist(outpost);
     await em.flush();
 
-    await endTakeoverGrant(outpost.basesaveid);
-
-    return outpost.protected;
+    return { protectedUntil: outpost.protected, grant: grant! };
   });
+  await endTakeoverGrant(grant);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, protectedUntil };

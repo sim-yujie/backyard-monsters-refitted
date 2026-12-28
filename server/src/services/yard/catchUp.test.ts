@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { withClock } from "../../testing/clockSwitches.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
 import { catchUpYard, type CatchUpSave } from "./catchUp.js";
 import { FLINGER_TYPE } from "./derivedLevels.js";
@@ -172,8 +173,8 @@ describe("catchUpYard — guarantees", () => {
     expect(save.points).toBe(String(1000 + CANNON_UPGRADE_POINTS));
   });
 
-  test("elapsed time is clamped to 30 days", () => {
-    const save = saveOf({
+  test("elapsed time is clamped to 30 days, unless the clock runs the catch-up", async () => {
+    const away = () => saveOf({
       savetime: SAVED - 60 * DAY,
       buildingdata: {
         "1": building(1, 20, { l: 1, cU: 40 * DAY }),
@@ -181,12 +182,16 @@ describe("catchUpYard — guarantees", () => {
       },
     });
 
-    const completed = catchUpYard(save, SAVED);
+    const save = away();
+    const completed = await withClock([], () => catchUpYard(save, SAVED));
 
     // Only 30 of the 60 days count: the 40-day job has 10 days left.
     expect(save.buildingdata!["1"]).toMatchObject({ l: 1, cU: 10 * DAY });
     expect(completed.map((job) => job.id)).toEqual([2]);
     expect(save.savetime).toBe(SAVED);
+
+    // `docs/design/yard-clock.md` D8: a job ends at its end. No job is longer than 14 days, so no player sees either.
+    expect((await withClock(["store"], () => catchUpYard(away(), SAVED))).map((job) => job.id)).toEqual([2, 1]);
   });
 
   test("a save that was never saved (savetime 0) replays no time at all", () => {

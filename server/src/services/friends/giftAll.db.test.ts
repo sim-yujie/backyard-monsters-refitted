@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "b
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
+import { behindWrite } from "../../testing/behindWrite.js";
 import type { User } from "../../database/models/user.model.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
@@ -159,6 +160,16 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     // NEW (an hour's friendship), LOW (level), BOT and BLOCKER are left out by the single gift's gate.
     expect(await giftRows()).toEqual([]);
     expect(await held()).toMatchObject({ r1: 1000, r2: 5000, r3: 1000, r4: 1000 });
+  });
+
+  // Its second is read before it waits for the yard's lock; the write it waited for began a job 5 seconds later.
+  test("gifts sent behind another write never take the yard back in time (review 3, no. 2)", async () => {
+    await setHeld({ r1: 5000, r2: 5000, r3: 5000, r4: 5000 });
+    const building = JSON.stringify({ "0": HALL, "7": { id: 7, t: 20, x: 9, y: 9, l: 2, cU: 100, cL: 100 } });
+    const answer = await behindWrite(orm, `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE userid = ? AND type = 'main'`, [T0 + 5, building, S], () => sendAll());
+    expect(answer.gifts).toHaveLength(4);
+    const [row] = await sql(`SELECT savetime, buildingdata FROM bym.save WHERE userid = ? AND type = 'main'`, [S]);
+    expect([Number(row!.savetime), row!.buildingdata["7"].cU]).toEqual([T0 + 5, 100]);
   });
 
   test("the sender's pick for friends with no wish", async () => {

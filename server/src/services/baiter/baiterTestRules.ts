@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-import type { Save } from "../../database/models/save.model.js";
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
 import {
   CHAMPION_MAX_FOOD_BONUS,
@@ -17,6 +16,7 @@ import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { AbandonedAttacker, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { levelOf } from "../yardplanner/costs.js";
+import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 
 /**
  * Friend tests of a yard (beta 9 feature #4, owner grilling 21 Nov 2026 and
@@ -269,8 +269,8 @@ export const eventsFit = (events: readonly FlingEvent[], army: TestArmy): boolea
 };
 
 /** The level of the inviter's standing Wild Monster Baiter, 0 when there is none. */
-export const baiterLevelOf = (save: Pick<Save, "buildingdata"> | null | undefined): number =>
-  Object.values(save?.buildingdata ?? {}).reduce((best, building) => {
+export const baiterLevelOf = (save: TimedRow | null | undefined): number =>
+  Object.values((save && buildingsNow(save)) ?? {}).reduce((best, building) => {
     if (!building || Number(building.t) !== BAITER_TYPE) return best;
     return Math.max(best, levelOf(building));
   }, 0);

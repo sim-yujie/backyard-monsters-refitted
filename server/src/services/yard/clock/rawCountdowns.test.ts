@@ -39,6 +39,8 @@ const TODAY = new Set<string>([
   "services/dominion/yardArmy.ts",
   "services/events/yards/bonusYardCopy.ts",
   "services/events/yards/ownYardCopy.ts",
+  // Names the fields to take them out of what a visitor is sent, on a yard already read as of now (step 5).
+  "services/base/viewMask.ts",
   "services/friends/helpFacts.ts",
   "services/friends/helpRules.ts",
   "services/inferno/compoundGrant.ts",

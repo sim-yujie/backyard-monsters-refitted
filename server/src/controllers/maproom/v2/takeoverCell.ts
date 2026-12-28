@@ -1,4 +1,4 @@
-import { LockMode, type EntityManager } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/core";
 import { takeoverPercent } from "../../../services/alliance/allianceBonuses.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
@@ -15,6 +15,7 @@ import {
   RESOURCE_KEYS,
   updateResources,
 } from "../../../services/base/updateResources.js";
+import { buildingsNow } from "../../../services/yard/yardNow.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { validateRange } from "../../../services/maproom/v2/validateRange.js";
 import {
@@ -29,22 +30,21 @@ import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { quoteTakeover } from "../../../services/maproom/v2/takeoverCost.js";
 import { takeoverRefusal } from "../../../services/maproom/v2/takeoverRules.js";
 import { withoutYardage } from "../../../services/maproom/v2/campPlot.js";
-import { holdsTakeoverGrant } from "../../../services/maproom/v2/takeoverGrant.js";
+import { atMostOffered, holdsTakeoverGrant } from "../../../services/maproom/v2/takeoverGrant.js";
 import { endTakeoverGrant, readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
+import { settleLockedOutpost } from "../../yard/yardAction.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
+import { lockToSettle } from "../../../services/base/lockYards.js";
 import { isAttackActive } from "../../../services/base/isAttackActive.js";
 import { readAttackSession } from "../../../services/base/attackSessionStore.js";
 import { recordAchievements, unseenAchievements } from "../../../services/achievements/record.js";
 import type { AchievementEvents } from "../../../services/achievements/evaluate.js";
 import { claimWelcome, onMapRoom2, readWelcome, welcomeReady } from "../../../services/events/mr2Welcome.js";
-import { noteTakeover } from "../../../services/alliance/allianceProgress.js";
+import { countAfterCommit, noteTakeover } from "../../../services/alliance/allianceProgress.js";
 import { countTakeover, takeoverPoints } from "../../../services/events/takeoverEvents.js";
 import { calculateTribeLevel } from "../../../services/maproom/v2/calculateTribeLevel.js";
 import { outpostValue } from "../../../services/maproom/v2/outpostValue.js";
 import { Tribes } from "../../../enums/Tribes.js";
-
-/** `SELECT … FOR UPDATE` on one save row, refreshed into the identity map. */
-const lockSave = (em: EntityManager, where: { basesaveid: number } | { userid: number; type: string }) =>
-  em.findOne(Save, where, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
 
 /**
  * Locks the taker's main yard, the cell's save and its owner's main yard in `basesaveid` order, the
@@ -53,19 +53,14 @@ const lockSave = (em: EntityManager, where: { basesaveid: number } | { userid: n
  * row the other wanted: Postgres deadlocks (live, 9 and 10 Dec 2026). The owner's main yard is
  * found from the cell as read before the lock; {@link takeoverCell} checks it under the lock.
  *
- * @returns Each locked row by `basesaveid` (absent: gone), and the owner's main yard's id, if any.
+ * @returns Each locked row by `basesaveid` (absent: gone), the second they were all held at, and the owner's main yard's id, if any.
  */
 const lockTakeoverRows = async (em: EntityManager, takerId: number, cellSave: Save) => {
   const ownerMain = cellSave.userid
     ? ((await em.findOne(Save, { userid: cellSave.userid, type: BaseType.MAIN }, { fields: ["basesaveid"] }))?.basesaveid ?? null)
     : null;
-  const ids = [...new Set([takerId, cellSave.basesaveid, ...(ownerMain === null ? [] : [ownerMain])])].sort((a, b) => a - b);
-  const locked = new Map<number, Save>();
-  for (const id of ids) {
-    const row = await lockSave(em, { basesaveid: id });
-    if (row) locked.set(id, row);
-  }
-  return { locked, ownerUserid: cellSave.userid, ownerMain };
+  const { locked, now } = await lockToSettle(em, [takerId, cellSave.basesaveid, ownerMain]);
+  return { locked, now, ownerUserid: cellSave.userid, ownerMain };
 };
 
 /**
@@ -131,15 +126,15 @@ export const takeoverCell: KoaController = async (ctx) => {
   const welcomeOpen =
     wildCamp && welcomeReady(await readWelcome(postgres.em, currentUser.userid, onMapRoom2(userSave), readAt), "takeover", readAt);
 
-  const result = await postgres.em.transactional(async (em) => {
+  const result = await countAfterCommit(() => postgres.em.transactional(async (em) => {
     const rows = await lockTakeoverRows(em, userSave.basesaveid, cell.save!);
     const taker = rows.locked.get(userSave.basesaveid) ?? null;
     const cellSave = rows.locked.get(cell.save!.basesaveid) ?? null;
 
-    if (!taker || !cellSave) throw takeoverRefusedErr("notFound");
+    // Changed hands between the read and the lock: the owner to pay is not among the locked rows. The next try is.
+    if (!taker || !cellSave || cellSave.userid !== rows.ownerUserid) throw takeoverRefusedErr("notFound");
 
-    const now = getCurrentDateTime();
-
+    const { now } = rows;
     const underAttack =
       isAttackActive(cellSave) || (await readAttackSession(cellSave.basesaveid)) !== null;
 
@@ -173,14 +168,15 @@ export const takeoverCell: KoaController = async (ctx) => {
     // below rolls it back and two takeovers cannot both have it.
     const welcome = welcomeOpen && !useShiny && (await claimWelcome(em, currentUser.userid, "takeover", now));
 
-    const { resources: cost, shiny: shinyCost } = quoteTakeover({
-      cell,
-      isWildMonster: wildCamp,
-      buildingdata: cellSave.buildingdata,
-      takerHomebase: taker.homebase,
-      welcome,
-      alliancePercent: await takeoverPercent(em, currentUser.userid, wildCamp ? null : cellSave.saveuserid),
-    });
+    // Priced with what has finished by now, and never above what the attacker was offered.
+    const standing = buildingsNow(cellSave, now);
+    const alliancePercent = await takeoverPercent(em, currentUser.userid, wildCamp ? null : cellSave.saveuserid);
+    const priced = (buildingdata: Save["buildingdata"]) =>
+      quoteTakeover({ cell, isWildMonster: wildCamp, buildingdata, takerHomebase: taker.homebase, welcome, alliancePercent });
+
+    // A chance made before the server kept the offer with it: they were shown the price of the row as stored.
+    const offered = grant && !grant.offered ? { ...grant, offered: priced(cellSave.buildingdata) } : grant;
+    const { resources: cost, shiny: shinyCost } = wildCamp ? priced(standing) : atMostOffered(priced(standing), offered);
 
     if (useShiny) {
       if (taker.credits < shinyCost) throw takeoverRefusedErr("notEnoughShiny");
@@ -205,21 +201,23 @@ export const takeoverCell: KoaController = async (ctx) => {
     const points = takeoverPoints({
       tribe: wildCamp,
       level: wildCamp ? calculateTribeLevel(cell.x, cell.y, Tribes[(cell.x + cell.y) % Tribes.length]!) : 0,
-      empireValue: wildCamp ? 0 : outpostValue(cellSave.buildingdata),
+      empireValue: wildCamp ? 0 : outpostValue(standing),
     });
 
     // Clean up previous owner's save if the cell was player-owned
-    // Locked above with the others, unless the cell changed hands before the lock (then late, as before).
-    const previousOwner = !cellSave.userid
-      ? null
-      : cellSave.userid === rows.ownerUserid && rows.ownerMain !== null
-        ? (rows.locked.get(rows.ownerMain) ?? null)
-        : await lockSave(em, { userid: cellSave.userid, type: BaseType.MAIN });
+    const previousOwner = rows.ownerMain === null ? null : (rows.locked.get(rows.ownerMain) ?? null);
 
     // Achievements (issue #204, `docs/design/achievements.md` §7.2): a wild
     // camp counts towards "Camp Crusher", a player's outpost "Empire Builder".
     const events: AchievementEvents =
       cellSave.type === BaseType.TRIBE ? { wmoutpost: 1 } : previousOwner ? { playeroutpost: 1 } : {};
+
+    // The points of a finished job go to whoever owned the yard at the second it ended (owner, 28 Dec
+    // 2026): what ended by now is the old owner's, what still runs will be the new owner's.
+    const finished =
+      previousOwner && cellSave.type === BaseType.OUTPOST
+        ? await settleLockedOutpost(em, previousOwner, cellSave, now)
+        : [];
 
     if (previousOwner) {
       previousOwner.outposts = previousOwner.outposts.filter(
@@ -297,14 +295,15 @@ export const takeoverCell: KoaController = async (ctx) => {
 
     em.persist([cellSave, cell, taker]);
     await em.flush();
+    if (previousOwner) await tellFinished(em, previousOwner.userid, String(baseid), finished);
 
-    // Spent: the chance was one takeover.
-    if (grant) await endTakeoverGrant(cellSave.basesaveid);
+    return { grant, originCell, achievements: unseenAchievements(taker), previousOwnerId: previousOwner?.userid, points, now };
+  }));
 
-    return { originCell, achievements: unseenAchievements(taker), previousOwnerId: previousOwner?.userid, points, now };
-  });
+  const { grant, originCell: isOriginCell, achievements, previousOwnerId, points, now } = result;
 
-  const { originCell: isOriginCell, achievements, previousOwnerId, points, now } = result;
+  // Spent: the chance was one takeover.
+  if (grant) await endTakeoverGrant(grant);
 
   // Takeover events (Monster Madness): after the commit, never failing the takeover.
   const eventPoints = await countTakeover(postgres.em, currentUser.userid, userSave, String(baseid), points, now);

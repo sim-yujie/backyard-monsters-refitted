@@ -8,6 +8,7 @@ import { ATTACK_SESSION_TTL, checkAttackBinding, sessionWindowSeconds } from "./
 import {
   ATTACK_WINDOW_SPARE_SECONDS,
   LONGEST_ATTACK_WINDOW_SECONDS,
+  LANDING_HOLD_SECONDS,
   attackEndsAt,
   attackWindowSeconds,
 } from "./attackWindow.js";
@@ -47,6 +48,18 @@ const savesAt = (declareWar: boolean, elapsed: number): boolean =>
     storedAttackId: ATTACK_ID,
     now: START + elapsed,
   }).ok;
+
+test("an attack with something to land holds a yard it took by the clock past its window, and not for ever", () => {
+  const at = (elapsed: number, extra: object) => {
+    setSystemTime(new Date((START + elapsed) * 1000));
+    return isAttackActive({ attackid: ATTACK_ID, attacks: [{ name: "Raider", starttime: START, ...extra }] } as never);
+  };
+  const end = 480 + LANDING_HOLD_SECONDS;
+  expect([479, 480, end - 1, end].map((elapsed) => at(elapsed, { asof: START, fought: true }))).toEqual([true, true, true, false]);
+  // Nothing dropped yet, or landing the old way: its window alone.
+  for (const extra of [{ asof: START }, { fought: true }, {}]) expect([at(479, extra), at(480, extra)]).toEqual([true, false]);
+  expect(at(600 + LANDING_HOLD_SECONDS - 1, { asof: START, fought: true, declarewar: true })).toBe(true);
+});
 
 describe("attackWindowSeconds", () => {
   test("is the countdown, the retreat grace and a spare minute", () => {

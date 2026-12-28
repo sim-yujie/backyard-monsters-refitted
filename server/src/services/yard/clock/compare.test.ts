@@ -3,7 +3,7 @@ import { generate, moments, T0, type Rand, type Row } from "../../../testing/clo
 import { seeded } from "../../../testing/outpostIncome.js";
 import type { BuildingData, BuildingHealthData } from "../../../types/BuildingData.js";
 import { advanceBuildingTimers, finishEndedTimers } from "../../base/advanceBuildingTimers.js";
-import { outpostWorkerAt } from "../../maproom/v2/idleWorkers.js";
+import { replayedWorkerAt } from "../../maproom/v2/idleWorkers.js";
 import { catchUpOutpostBuildings } from "../catchUp.js";
 import {
   compareCatchUp,
@@ -82,7 +82,7 @@ describe("today's code on generated rows", () => {
       visit.add(compareReader(row, finished, at, { running: "asStored", missed: "D4" }), `visit ${seed}`);
       attack.add(compareReader(row, finished, at, { running: "asStored", missed: "D2", writes: true }), `attack ${seed}`);
       army.add(compareReader(row, movedOn, at, { running: "movedOn", missed: "D4" }), `army ${seed}`);
-      map.add(compareWorker(row, outpostWorkerAt(row, at), at), `map ${seed}`);
+      map.add(compareWorker(row, replayedWorkerAt(row, at), at), `map ${seed}`);
     }
     expect(Object.keys(visit.causes)).toEqual(["D4"]);
     expect(Object.keys(army.causes)).toEqual(["D4"]);

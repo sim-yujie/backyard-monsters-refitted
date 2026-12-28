@@ -6,7 +6,7 @@ import type { BuildingDataMap } from "../../../types/BuildingData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { catchUpArmyRow, type ArmyOwner } from "../../yard/armies.js";
 import { watchWorker } from "../../yard/clockWatch.js";
-import { outpostWorkerAt } from "./idleWorkers.js";
+import { outpostWorkerAt, replayedWorkerAt } from "./idleWorkers.js";
 
 /**
  * The owner's map for their own outposts (patch 11.8, server lag fix 1): each
@@ -65,7 +65,7 @@ const SLICE_OR_LAYOUT = `CASE WHEN jsonb_typeof(mapdata) = 'object' AND mapdata-
  * (`monstersForMapMany`'s) and the worker (`outpostWorkerSaves`'s) read, with
  * the slice in place of the layout where it can be trusted.
  */
-const MAP_COLUMNS = `basesaveid, type, savetime, monsters, buildinghealthdata, storedata, academy, resources, outposts, mapversion, points, ${SLICE_OR_LAYOUT}`;
+const MAP_COLUMNS = `basesaveid, type, savetime, monsters, buildinghealthdata, storedata, academy, resources, outposts, mapversion, points, yardclock, attackid, attacks, ${SLICE_OR_LAYOUT}`;
 
 /** One row of {@link MAP_COLUMNS}, as the database driver gives it. */
 type MapRow = Pick<
@@ -82,6 +82,9 @@ type MapRow = Pick<
   | "outposts"
   | "mapversion"
   | "points"
+  | "yardclock"
+  | "attackid"
+  | "attacks"
 >;
 
 /** A Postgres int array literal of the ids. */
@@ -137,6 +140,9 @@ export const ownOutpostsNow = async (
       outposts: row.outposts,
       mapversion: row.mapversion,
       points: row.points,
+      yardclock: row.yardclock,
+      attackid: row.attackid,
+      attacks: row.attacks,
     };
 
     // As `monstersForMapMany`: a main yard is its own owner.
@@ -145,7 +151,7 @@ export const ownOutpostsNow = async (
 
     // As `outpostWorkerSaves`.
     const worker = outpostWorkerAt(yard, now);
-    watchWorker(yard, worker, now);
+    watchWorker(yard, () => replayedWorkerAt(yard, now), now);
     if (worker.busy) answer.busy.set(row.basesaveid, worker.finishAt);
     else answer.idle.add(row.basesaveid);
   }

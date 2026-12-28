@@ -9,10 +9,14 @@ import { TICKS_PER_SECOND, type DefenderForces } from "../../game-rules/combat/i
 import { rulesPlay } from "../../game-rules/combat/rulesCompat.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { JsonObject } from "../../types/JsonObject.js";
+import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { withoutEnds } from "../base/viewMask.js";
 import { parseFlingLog } from "../base/attackCheckpoint.js";
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { defenceReplayLoadOf } from "../defences/defenceReplayFields.js";
 import type { RunTicketStore } from "./baiterRunStore.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { settledRow } from "../yard/yardNow.js";
 import {
   INVITE_SECONDS,
   MAX_INVITES_PER_SEND,
@@ -121,7 +125,7 @@ const baiterLevels = async (em: EntityManager, ids: readonly number[]): Promise<
   const saves = await em.find(
     Save,
     { saveuserid: { $in: [...new Set(ids)] }, type: BaseType.MAIN },
-    { fields: ["saveuserid", "buildingdata"] }
+    { fields: ["saveuserid", "type", "buildingdata", "buildinghealthdata", "savetime", "yardclock"] }
   );
   return new Map(saves.map((save) => [Number(save.saveuserid), baiterLevelOf(save)]));
 };
@@ -249,23 +253,37 @@ export const cancelAnswer = async (em: EntityManager, user: User, body: unknown,
  * reads (the defence replay's allow-list), the defenders it puts up, and no
  * resources (a test takes nothing, so the tester is not shown the pool).
  */
-export const testLoadOf = (save: Save, forces: DefenderForces, now: number): JsonObject => ({
-  ...defenceReplayLoadOf({
-    type: BaseType.MAIN,
-    basename: save.basename,
-    level: save.level,
-    buildingdata: save.buildingdata ?? {},
-    buildinghealthdata: save.buildinghealthdata ?? {},
-    champion: save.champion ?? [],
-    mushrooms: save.mushrooms ?? {},
-    savetime: save.savetime,
-    currenttime: now,
-    defenderforces: forces as unknown as JsonObject,
-    storedata: save.storedata,
-  }),
-  baseid: String(save.baseid),
-  resources: {},
-});
+export const testLoadOf = (save: Save, forces: DefenderForces, now: number): JsonObject => {
+  // The yard as it stands now, not as last written (W10, `docs/design/yard-clock.md`).
+  const { buildingdata, buildinghealthdata, savetime } = yardClockConfig.visits ? settledRow(save, now) : save;
+  return {
+    ...defenceReplayLoadOf({
+      type: BaseType.MAIN,
+      basename: save.basename,
+      level: save.level,
+      buildingdata: buildingdata ?? {},
+      buildinghealthdata: buildinghealthdata ?? {},
+      champion: save.champion ?? [],
+      mushrooms: save.mushrooms ?? {},
+      savetime,
+      currenttime: now,
+      defenderforces: forces as unknown as JsonObject,
+      storedata: save.storedata,
+    }),
+    baseid: String(save.baseid),
+    resources: {},
+  };
+};
+
+/**
+ * What of {@link testLoadOf} the tester is sent: a visitor sees that a
+ * building is busy, never until when (owner, 28 Dec 2026). The fight goes by
+ * whether it is, so the page's comes out as the server's on the whole yard.
+ */
+const shownToTester = (load: JsonObject, now: number): JsonObject =>
+  yardClockConfig.visits
+    ? { ...load, buildingdata: withoutEnds(load.buildingdata as BuildingDataMap) as unknown as JsonObject[string], savetime: now }
+    : load;
 
 const randomSeed = (): number => Math.floor(Math.random() * 0x7fff_ffff) + 1;
 
@@ -293,7 +311,7 @@ export const startAnswer = async (em: EntityManager, user: User, body: unknown, 
     baiterLevel,
     inviter: { userid: inviter, name: card?.username ?? "" },
     expiresAt: invite.expiresAt,
-    load,
+    load: shownToTester(load, now),
   };
 };
 

@@ -1,4 +1,5 @@
 import type { EntityManager } from "@mikro-orm/core";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { Message, type AttackStats } from "../../../database/models/message.model.js";
 import { Thread } from "../../../database/models/thread.model.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -247,23 +248,29 @@ export interface OutpostNoticeJob {
 /**
  * The owner's outpost notices not shown yet, oldest first, marked read as
  * they are handed over: the away notice shows each once, and the mailbox
- * keeps them.
+ * keeps them. Taken and marked in one step, so of two loads at once each
+ * notice goes to one; one that is just being taken is passed over, not waited for.
+ *
+ * @param em - The transaction that also writes the away notice, so a notice is taken only if it is told.
  */
 export const takeOutpostNotices = async (em: EntityManager, userid: number): Promise<OutpostNoticeJob[]> => {
+  const types = [...ATTACK_NOTICE_TYPES];
+  const taken = await (em as SqlEntityManager).execute<{ id: string }[]>(
+    `UPDATE bym.message SET target_unread = 0
+      WHERE id IN (
+        SELECT id FROM bym.message
+         WHERE targetid = ? AND target_unread = 1 AND userid = ? AND messagetype IN (${types.map(() => "?").join(", ")})
+         FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id`,
+    [userid, SYSTEM_SENDER, ...types],
+  );
+  if (taken.length === 0) return [];
   const unread = await em.find(
     Message,
-    {
-      targetid: userid,
-      userid: SYSTEM_SENDER,
-      targetUnread: 1,
-      messagetype: { $in: [...ATTACK_NOTICE_TYPES] },
-    },
-    { orderBy: { updatetime: "ASC" } },
+    { id: { $in: taken.map(({ id }) => id) } },
+    { orderBy: { updatetime: "ASC" }, disableIdentityMap: true },
   );
-  if (unread.length === 0) return [];
-
-  for (const message of unread) message.targetUnread = 0;
-  await em.flush();
   await refreshUnread(em, userid);
 
   return unread.map((message) => ({

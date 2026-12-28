@@ -251,7 +251,8 @@ const tryRoundTrip = (on: Watch, save: object, row: LegacyYard, now: number): vo
 
 /**
  * Around `catchUpYard`'s repairs and buildings steps. Called before them;
- * what it returns is called after them, with what they finished.
+ * what it returns is called after them, with what they finished, and with the
+ * row they left when that is not `save` itself (a copy, once the clock runs the catch-up).
  *
  * @param from - The second the steps count from (`savetime`, or `now` for a yard just begun).
  */
@@ -259,7 +260,7 @@ export const watchCatchUp = (
   save: LegacyYard,
   from: number,
   now: number
-): ((completed: readonly TodaysJob[]) => void) | undefined => {
+): ((completed: readonly TodaysJob[], after?: LegacyYard) => void) | undefined => {
   const on = watch;
   if (!on) return undefined;
   const { basesaveid } = save as { basesaveid?: unknown };
@@ -273,9 +274,9 @@ export const watchCatchUp = (
   });
   const before = row;
   if (!before) return undefined;
-  return (completed) => {
+  return (completed, after = save) => {
     const named = { basesaveid, savetime: from };
-    compare(on, "catchUp", named, now, () => compareCatchUp(before, save, completed, now));
+    compare(on, "catchUp", named, now, () => compareCatchUp(before, after, completed, now));
     if (on.random() < SAMPLE.roundTrip) tryRoundTrip(on, named, before, now);
   };
 };
@@ -289,26 +290,40 @@ export const watchAttackStart = (row: LegacyYard, today: BuildingDataMap, now: n
   );
 };
 
+/**
+ * What today's code makes of a row. Where a reader already goes by the clock
+ * (step 3) it is a function, so the old way is worked out only for the reads
+ * that are compared.
+ */
+type Today<Value> = Value | (() => Value);
+const valueOf = <Value extends object | null | undefined>(today: Today<Value>): Value =>
+  typeof today === "function" ? (today as () => Value)() : today;
+
 /** A visitor's look at a yard, sampled. */
-export const watchVisit = (row: LegacyYard, today: BuildingDataMap, now: number): void => {
+export const watchVisit = (row: LegacyYard, today: Today<BuildingDataMap>, now: number): void => {
   const on = watch;
   if (!on || on.random() >= SAMPLE.visit) return;
-  compare(on, "visit", row, now, () => compareReader(row, today, now, { running: "asStored", missed: "D4" }));
+  compare(on, "visit", row, now, () => compareReader(row, valueOf(today), now, { running: "asStored", missed: "D4" }));
 };
 
 /** The buildings an army is caught up with (`catchUpArmy`), sampled. */
-export const watchArmy = (row: LegacyYard, today: BuildingDataMap | null | undefined, now: number): void => {
+export const watchArmy = (row: LegacyYard, today: Today<BuildingDataMap | null | undefined>, now: number): void => {
   const on = watch;
   if (!on || on.random() >= SAMPLE.army) return;
-  compare(on, "army", row, now, () => compareReader(row, today, now, { running: "movedOn", missed: "D4" }));
+  compare(on, "army", row, now, () => compareReader(row, valueOf(today), now, { running: "movedOn", missed: "D4" }));
 };
 
 /** The worker the owner's map shows on an outpost, sampled. */
-export const watchWorker = (row: LegacyYard, today: WorkerState, now: number): void => {
+export const watchWorker = (row: LegacyYard, today: Today<WorkerState>, now: number): void => {
   const on = watch;
   if (!on || on.random() >= SAMPLE.map) return;
-  compare(on, "map", row, now, () => compareWorker(row, today, now));
+  compare(on, "map", row, now, () => compareWorker(row, valueOf(today), now));
 };
+
+interface LandedColumns {
+  buildingdata?: BuildingDataMap | null;
+  buildinghealthdata?: BuildingHealthData | null;
+}
 
 /**
  * Around an attack's landing on a player's yard. Called before anything of it
@@ -322,7 +337,7 @@ export const watchLanding = (
   save: LegacyYard,
   startedAt: number,
   fought: number
-): ((landed: { buildingdata?: BuildingDataMap | null; buildinghealthdata?: BuildingHealthData | null }, now: number) => void) | undefined => {
+): ((landed: Today<LandedColumns>, now: number) => void) | undefined => {
   const on = watch;
   if (!on) return undefined;
   let row: LegacyYard | undefined;
@@ -334,6 +349,6 @@ export const watchLanding = (
   const { basesaveid } = save as { basesaveid?: unknown };
   return (landed, now) =>
     compare(on, "landing", { basesaveid, savetime: before.savetime }, now, () =>
-      compareLanding(before, landed, { start: startedAt, over: startedAt + Math.ceil(fought), landedAt: now })
+      compareLanding(before, valueOf(landed), { start: startedAt, over: startedAt + Math.ceil(fought), landedAt: now })
     );
 };

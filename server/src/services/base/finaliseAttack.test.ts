@@ -149,7 +149,11 @@ mock.module("../../server.js", () => ({
         return data;
       },
       count: async () => 0,
-      nativeUpdate: async () => 0,
+      nativeUpdate: async (_entity: unknown, where: Record<string, unknown>, data: { attackid?: number }) => {
+        if (data.attackid !== 0 || where.basesaveid !== BASESAVEID || where.attackid !== defender.attackid) return 0;
+        defender.attackid = 0;
+        return 1;
+      },
       persist: () => {},
       upsert,
       flush,
@@ -258,6 +262,7 @@ const {
   releaseUnfoughtAttackOf,
 } = await import("./finaliseAttack.js");
 const { watchedHour } = await import("../../testing/clockWatching.js");
+const { withClock } = await import("../../testing/clockSwitches.js");
 const { storeCheckpoint, acquireFinalLock, releaseFinalLock } = await import("./attackCheckpointStore.js");
 const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("./attackCheckpoint.js");
 const { attackSessionKey, attackerSessionKey } = await import("./attackSession.js");
@@ -1442,38 +1447,99 @@ describe("a countdown the attack's catch-up finishes", () => {
     store.set(`sight:${DEFENDER_OWNER}`, JSON.stringify({ sources: [], revealed: [] }));
     await arm();
 
-    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+    expect(await withClock([], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
 
     expect(defender.buildingdata["594"].l).toBe(4);
     expect(defender.flinger).toBe(4);
     expect(store.has(`sight:${DEFENDER_OWNER}`)).toBe(false);
   }, REPLAY_TIMEOUT_MS);
 
-  // Pinned as it is today, not as it should be: `docs/design/yard-clock.md` §6, W1 and W2.
-  // The step that moves the landing onto the clock turns these two round.
-  test("today: a repair that ran while nobody had the outpost open is lost when an attack lands (W1)", async () => {
+  // The faults W1 and W2 of `docs/design/yard-clock.md` §6, with YARD_CLOCK_ATTACKS off and on.
+  test("off: a repair that ran while nobody had the outpost open is lost when an attack lands (W1)", async () => {
     Object.assign(defender, { type: "outpost", mapversion: 2, savetime: now() - 2 * 3_600 });
     // Any repair takes an hour at most, so this one was over an hour ago.
     defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 900, hp: 1, rE: 1 };
     defender.buildinghealthdata = { "594": 1 };
     await arm();
 
-    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+    expect(await withClock([], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
 
     // Still at most at the health it had two hours ago, its upgrade not a second further.
     expect(defender.buildinghealthdata["594"]).toBeLessThanOrEqual(1);
     expect(defender.buildingdata["594"]).toMatchObject({ l: 3, cU: 900, rE: 1 });
   }, REPLAY_TIMEOUT_MS);
 
-  test("today: an upgrade the landing finishes pays its owner no points (W2)", async () => {
+  test("off: an upgrade the landing finishes pays its owner no points (W2)", async () => {
     Object.assign(defender, { type: "main", mapversion: 2, points: "0" });
     defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 30 };
     await arm();
 
-    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+    expect(await withClock([], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
 
     expect(defender.buildingdata["594"].l).toBe(4);
     expect(defender.points).toBe("0");
+  }, REPLAY_TIMEOUT_MS);
+
+  // How it lands is in the attack's own entry: a restart with the switch turned, either way, changes nothing for it.
+  test.each([[["attacks"]], [[]]] as const)("settled at its start, the switch now %p: the landing finishes nothing, so the owner's next load does and is paid; a building that was hit keeps its time (W1, W2)", async (on) => {
+    // Attacked at the moment it was caught up, landed 40 minutes later: every job below was over by then.
+    const start = now() - 2_400;
+    Object.assign(defender, { type: "main", mapversion: 2, points: "0", savetime: start, storedata: {}, attacks: [{ name: "a", starttime: start, asof: start }] });
+    for (const building of Object.values<Record<string, any>>(defender.buildingdata)) {
+      if (Number(building.l) > 0 && !building.cB && !building.cF && building.t !== 14) {
+        // A level below, so that every upgrade is one the game knows, with its points.
+        Object.assign(building, { l: Math.max(1, building.l - 1), cU: 600 });
+      }
+    }
+    const levels = Object.fromEntries(Object.entries<Record<string, any>>(defender.buildingdata).map(([id, one]) => [id, one.l]));
+    await arm({ startedat: start });
+
+    expect(await withClock(on, () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
+
+    expect(defender.savetime).toBe(start);
+    expect(defender.points).toBe("0");
+    const jobs = Object.entries<Record<string, any>>(defender.buildingdata).filter(([, one]) => one.cU);
+    const hit = jobs.filter(([id]) => id in defender.buildinghealthdata);
+    expect(hit.length).toBeGreaterThan(0);
+    expect(jobs.length).toBeGreaterThan(hit.length);
+    for (const [id, one] of jobs) expect(one).toMatchObject({ cU: 600, l: levels[id] });
+
+    const { catchUpYard } = await import("../yard/catchUp.js");
+    const done = catchUpYard(defender as never, now()).filter((job) => job.kind === "upgrade");
+    expect(done).toHaveLength(jobs.length - hit.length);
+    expect(Number(defender.points)).toBeGreaterThan(0);
+    for (const [id] of hit) expect(defender.buildingdata[id]).toMatchObject({ cU: 600, l: levels[id] });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("started before the switch was turned on: lands the old way", async () => {
+    Object.assign(defender, { type: "main", mapversion: 2, points: "0", attacks: [{ name: "a", starttime: now() - 60 }] });
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 30 };
+    await arm();
+    expect(await withClock(["attacks"], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
+    expect(defender.buildingdata["594"].l).toBe(4);
+    expect(defender.savetime).toBeGreaterThanOrEqual(now() - 2);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the owner has used the yard since: nothing of the attack lands, and the yard is let go", async () => {
+    const start = now() - 7_200;
+    const used = now() - 600;
+    Object.assign(defender, { type: "main", mapversion: 2, points: "77", savetime: used, storedata: {}, attacks: [{ name: "a", starttime: start, asof: start, fought: true }] });
+    // Started after the battle: a late landing used to pause it with 6,600 s more than it takes.
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], cU: 3_600 };
+    const before = structuredClone(defender);
+    await arm({ startedat: start });
+    // Switched off or on by then: the row says how it lands.
+    for (const on of [["attacks"], []] as const) {
+      expect(await withClock(on, () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe(on.length ? "stale" : "none");
+    }
+    expect(defender).toEqual({ ...before, attackid: 0 });
+    expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("on: a wild camp lands as before, its 12 hours to regrow counted from the landing", async () => {
+    await arm();
+    expect(await withClock(["attacks", "store"], () => finaliseAbandonedAttack(BASESAVEID, "test"))).toBe("finalised");
+    expect(defender.savetime).toBeGreaterThanOrEqual(now() - 2);
   }, REPLAY_TIMEOUT_MS);
 
   test("the silent comparison sees both, by their causes", async () => {

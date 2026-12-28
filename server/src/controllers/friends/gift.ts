@@ -29,12 +29,12 @@ import { gateRefusal, refusalDetails } from "../../services/friends/helpRules.js
 import { raidFighting } from "../../services/raids/raidLock.js";
 import { creditResources } from "../../services/yard/credit.js";
 import { notMainYardErr, yardRaidInProgressErr, yardUnderAttackErr } from "../../services/yard/yardErrors.js";
-import type { BuildingDataMap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { catchUpLockedRow } from "../yard/yardAction.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import type { FriendsBody } from "./friends.js";
 import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
+import { buildingsNow, type TimedRow } from "../../services/yard/yardNow.js";
 
 /**
  * The gift routes (`docs/design/friends.md` §3.4, §5 and §6.2, issue #375):
@@ -97,12 +97,18 @@ export const DeleteGiftsSchema = CollectSchema;
 /** The storage-cap slice of each main save, by save id. */
 export const readCaps = async (em: EntityManager, basesaveids: readonly number[]): Promise<Map<number, number>> => {
   const rows = await em.execute<
-    { basesaveid: number | string; buildingdata: BuildingDataMap | null; storedata: JsonObject | null; outposts: unknown[] | null }[]
+    (TimedRow & { basesaveid: number | string; storedata: JsonObject | null; outposts: unknown[] | null })[]
   >(
-    `SELECT basesaveid, buildingdata, storedata, outposts FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
+    `SELECT basesaveid, buildingdata, storedata, outposts, type, buildinghealthdata, savetime, yardclock
+       FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
     [...basesaveids]
   );
-  return new Map(rows.map((row) => [Number(row.basesaveid), storageCap(row as StorageCapSave)]));
+  return new Map(
+    rows.map((row) => {
+      const { storedata, outposts } = row;
+      return [Number(row.basesaveid), storageCap({ storedata, outposts, buildingdata: buildingsNow(row) } as StorageCapSave)];
+    })
+  );
 };
 
 /**
@@ -137,6 +143,8 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     if (!save || save.type !== BaseType.MAIN || save.userid !== from) throw notMainYardErr();
     if (isAttackActive(save)) throw yardUnderAttackErr();
     if (raidFighting(save, now)) throw yardRaidInProgressErr();
+    // It leaves the yard's `savetime`, which nothing here sets again: `now` is from before the wait for the lock, and
+    // the write waited for can be of a later second.
     const completed = await catchUpLockedRow(tx, save, now);
     await recordAchievements(tx, save, now, builtEvents(completed));
 
@@ -148,7 +156,6 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     const gift = await insertGift(tx, { from, to, resource, amount, now, expiresAt: giftExpiresAt(now) });
     if (!gift) throw friendRefusedErr("giftSentToday");
     save.resources = { ...(save.resources ?? {}), [resource]: held - amount };
-    save.savetime = now;
     // Gift Machine (beta 13); a friend takes one gift a UTC day, so no pair can farm it.
     await recordAchievements(tx, save, now, { gifts: 1 });
     await tx.flush();
@@ -248,7 +255,6 @@ export const collectGiftsAnswer = async (em: EntityManager, user: User, body: un
     const total = noAmounts();
     for (const gift of taking) addAmounts(total, { ...noAmounts(), [gift.resource]: gift.amount });
     const credited = creditResources(save, total).credited;
-    save.savetime = now;
     await markCollected(
       tx,
       taking.map((gift) => gift.id),

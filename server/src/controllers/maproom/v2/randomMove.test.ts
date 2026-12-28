@@ -50,6 +50,7 @@ const matches = (row: Row, where: Row) => Object.entries(where).every(([key, wan
 const table = (entity: { name: string }): Row[] => {
   if (entity.name === "Save") return saves;
   if (entity.name === "WorldMapCell") return cells;
+  if (entity.name === "World") return [{ uuid: WORLD }];
   return [];
 };
 
@@ -297,16 +298,12 @@ describe("randomMove", () => {
     untouched();
   });
 
-  test("the outposts are locked as plain rows of the columns it reads, their sessions asked in one MGET", async () => {
+  test("the outposts are locked in one statement, as plain rows, their sessions asked in one MGET", async () => {
     saveFinds.length = 0;
     sessionReads.length = 0;
     expect((await run()).ok).toBe(true);
     expect(saveFinds).toEqual([
-      {
-        fields: ["basesaveid", "baseid", "attackid", "attacks"],
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-        disableIdentityMap: true,
-      },
+      { fields: ["basesaveid"], orderBy: { basesaveid: "asc" }, lockMode: LockMode.PESSIMISTIC_WRITE, disableIdentityMap: true },
     ]);
     // Both of the player's outposts in one round trip.
     expect(sessionReads).toEqual([2]);

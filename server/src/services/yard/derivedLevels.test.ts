@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { withClock } from "../../testing/clockSwitches.js";
+import { attackEndsAt } from "../base/attackWindow.js";
 import { COSTS } from "../../game-data/buildingCosts.js";
 import { baseValueOf } from "../base/economy/resourceBudget.js";
 import { infernoStartBuildingData } from "../inferno/infernoYard.js";
@@ -9,6 +11,7 @@ import {
   derivedLevels,
   flingerClockOf,
   flingerLevelAt,
+  secondsUntilFlingerLevelChanges,
   syncAttackedYardLevels,
   syncBaseValue,
   syncDerivedLevels,
@@ -236,6 +239,22 @@ describe("flingerLevelAt", () => {
     expect(flingerLevelAt({ flinger: 0, buildingdata: kit(500), savetime: NOW - 100 }, NOW)).toBe(0);
     expect(flingerLevelAt({ flinger: 0, buildingdata: kit(100), savetime: NOW - 100 }, NOW)).toBe(4);
   });
+
+  test("by the clock, a yard under attack keeps the reach it had at the start until the attack is over", () =>
+    withClock(["map"], () => {
+      const start = NOW - 60;
+      const attacks = [{ starttime: start, asof: start }];
+      const over = attackEndsAt(attacks[0]!);
+      const save = { flinger: 3, buildingdata: upgrading(30), savetime: start, attackid: 5, attacks };
+      expect(flingerLevelAt(save, NOW)).toBe(3);
+      expect(flingerLevelAt(save, over)).toBe(4);
+      expect(secondsUntilFlingerLevelChanges(save, NOW, 3, 86_400)).toBe(over - NOW);
+      expect(secondsUntilFlingerLevelChanges(save, NOW, 3, 60)).toBeUndefined();
+      // One that ends after the attack: at its own second.
+      const later = { ...save, buildingdata: upgrading(4_000) };
+      expect(secondsUntilFlingerLevelChanges(later, NOW, 3, 86_400)).toBe(start + 4_000 - NOW);
+      expect(flingerLevelAt({ ...save, attackid: 0 }, NOW)).toBe(4);
+    }));
 
   test("a row loaded without its buildings falls back to the stored column", () => {
     expect(flingerLevelAt({ flinger: 2 }, NOW)).toBe(2);

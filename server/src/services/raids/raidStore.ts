@@ -80,6 +80,8 @@ export interface OpenRaid {
   readonly startedAt?: number;
   /** The fight's length at 1x, seconds; set in the fight phase. */
   readonly fightSeconds?: number;
+  /** The second the yard was brought up to for the fight, when its landing goes by the clock (`YARD_CLOCK_ATTACKS` as it began). */
+  readonly asof?: number;
   readonly outcome?: unknown;
 }
 

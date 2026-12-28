@@ -21,6 +21,7 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { RESOURCE_KEYS, noAmounts, type ResourceKey } from "../../base/economy/resourceBudget.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { creditResources, type CreditSave } from "../../yard/credit.js";
+import { healsFrom } from "../../yard/clock/health.js";
 import { catchUpOutpostBuildings } from "../../yard/catchUp.js";
 import type { CatchUpBuildingsSave } from "../../yard/catchUpBuildings.js";
 import { harvesterHealth, overdriveEnd } from "../../yard/catchUpHarvesters.js";
@@ -267,7 +268,7 @@ export const outpostTimeline = (
   // as soon as it has any).
   const replay = harvestersOf(outpost);
   const moments = new Set(catchUpOutpostBuildings(replay, savetime, now).map((job) => job.at));
-  if (buildings.some((building) => isMoving(building) && building!.rE)) moments.add(savetime + 1);
+  for (const building of buildings) if (isMoving(building) && building!.rE) moments.add(healsFrom(building!.rE, savetime) + 1);
 
   const changes: IncomeChange[] = [];
   let previous = stored;
@@ -380,6 +381,16 @@ export const payAutobank = (
   main.buildingresources = { t, ...column };
 
   return { paid: credited, overflow, points, seconds: ticks * AUTOBANK_TICK };
+};
+
+/**
+ * Whether a tick of outpost income has run out since the last was paid. Not
+ * moments after a catch-up of the main yard, and working the rates out again
+ * would read every outpost the player has to pay nothing.
+ */
+export const outpostIncomeOwed = (main: Pick<Save, "buildingresources">, now: number): boolean => {
+  const last = lastPaid(main.buildingresources);
+  return last === undefined || last > now || now - last >= AUTOBANK_TICK;
 };
 
 /** The outpost columns the rate reads. */

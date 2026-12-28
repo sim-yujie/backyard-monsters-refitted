@@ -29,6 +29,10 @@ import { clients, type SocketData } from "./chatState.js";
 import { initTransport, subscribeControl, subscribeLive } from "./chatTransport.js";
 import { closeLive, fanOutOwn, fanOutSight, fanOutZones, initLiveGateway, routeLive } from "./liveGateway.js";
 import { liveGatewayDeps } from "./liveGatewayDeps.js";
+import { closeYard, initYardGateway, routeYard, yardsWritten } from "./yardGateway.js";
+import { readVisitedYard } from "../services/yard/live/readVisitedYard.js";
+import { redeemYardTicket } from "../services/yard/live/yardTicket.js";
+import { YARD_WRITES_CHANNEL } from "../services/yard/live/yardWrites.js";
 import { closeWatch, fanOutWatch, initWatchGateway, routeWatch } from "./watchGateway.js";
 import { redeemWatchTicket } from "../services/watch/watchTicket.js";
 import { WATCH_FEED_CHANNEL } from "../services/watch/watchState.js";
@@ -56,12 +60,15 @@ export const initGateway = () => {
     redeem: (ticket) => redeemWatchTicket((command, args) => redis.send(command, args), ticket),
     warn: (message) => logger.warn(message),
   });
+  // A visit's live yard (`docs/design/yard-clock.md` §9): likewise.
+  initYardGateway({ redeem: redeemYardTicket, read: readVisitedYard, warn: (message) => logger.warn(message) });
   initTransport(() => {
     subscribeControl(handleControlMessage);
     subscribeLive(LIVE_ZONES_CHANNEL, fanOutZones);
     subscribeLive(LIVE_SIGHT_CHANNEL, (payload) => void fanOutSight(payload));
     subscribeLive(LIVE_OWN_CHANNEL, fanOutOwn);
     subscribeLive(WATCH_FEED_CHANNEL, fanOutWatch);
+    subscribeLive(YARD_WRITES_CHANNEL, yardsWritten);
   });
   initMaintenanceWatch();
 };
@@ -226,6 +233,13 @@ export const handleMessage = async (ws: ServerWebSocket<SocketData>, data: strin
   }
 
   try {
+    if (await routeYard(ws, data)) return;
+  } catch (err) {
+    logger.error(`Live yard frame failed: ${err}`);
+    return;
+  }
+
+  try {
     // The live map's frames (`liveGateway.ts`), before chat's sign-in gate: its socket never signs in to chat.
     if (await routeLive(ws, data)) return;
   } catch (err) {
@@ -254,6 +268,7 @@ export const handleClose = (ws: ServerWebSocket<SocketData>): void => {
   clearLoginDeadline(ws);
   if (closeLive(ws)) return;
   if (closeWatch(ws)) return;
+  if (closeYard(ws)) return;
 
   const userId = ws.data.userId;
   if (userId === null) return;
