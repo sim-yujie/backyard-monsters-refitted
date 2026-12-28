@@ -104,6 +104,7 @@ import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
 import { CHRISTMAS_GIFT_MODERN_ART } from "./christmasGiftArt";
 import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
+import { RADIO_TOWER_ART } from "./radioTowerArt";
 import { ROOT_TOWER_ART, ROOT_TOWER_CLASSIC_ART } from "./rootTowerArt";
 
 /**
@@ -1103,6 +1104,7 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
   171: CHRISTMAS_GIFT_MODERN_ART,
   ...FROSTMAW_ART,
   ...ROOT_TOWER_ART,
+  ...RADIO_TOWER_ART,
 };
 
 /**

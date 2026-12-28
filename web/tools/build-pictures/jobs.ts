@@ -17,6 +17,7 @@ import { catalogueFor } from "@/game/yard/buildCatalogue";
 import type { YardKind } from "@/game/yard/buildingCostData";
 import { maxLevel } from "@/game/yard/buildingCosts";
 import { DECORATION_MODERN_ART } from "@/game/yard/decorationModernArt";
+import { RADIO_TOWER_TYPE } from "@/game/yard/radioTowerArt";
 import { isRevampDecoration, REVAMP_DECORATION_ROWS } from "@/game/yard/revampDecorations";
 
 /** The level whose look the menu shows: the one a new building has, as Flash's buttons did. */
@@ -49,6 +50,8 @@ for (const kind of ["main", "inferno"] as const satisfies readonly YardKind[]) {
   if (kind === "main") {
     for (const row of REVAMP_DECORATION_ROWS) types.add(row[0]);
     for (const type of Object.keys(DECORATION_MODERN_ART)) types.add(Number(type));
+    // Its picture is made whether or not a tab lists the Radio Tower yet.
+    types.add(RADIO_TOWER_TYPE);
   }
   for (const type of [...types].sort((a, b) => a - b)) {
     const level = pictureLevel(type, kind);
