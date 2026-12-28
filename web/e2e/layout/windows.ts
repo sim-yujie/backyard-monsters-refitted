@@ -732,7 +732,7 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
   },
   {
-    // The account menu while connecting Discord pays (owner, 28 Dec 2026): "Connect Discord +100 Shiny" on a row of its own.
+    // The account menu with "Connect Discord" on (owner, 28 Dec 2026).
     id: "account-menu-discord",
     label: "Account menu with Connect Discord",
     panel: ".account-menu__list:not([hidden])",
@@ -740,7 +740,6 @@ export const WINDOWS: readonly WindowCase[] = [
     list: ".account-menu__items",
     tabs: false,
     closeButton: null,
-    inSight: ".account-menu__discord",
     open: (page) => openPopupPreview(page, "__discordMenu", ".account-menu__list:not([hidden])"),
   },
   {

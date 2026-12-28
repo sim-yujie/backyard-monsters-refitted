@@ -70,18 +70,3 @@
     flex: 1;
   }
 }
-
-/* The account menu's item: a row of its own while connecting pays, and the button before it fills its own row. */
-.account-menu__discord--offer,
-.account-menu__items > :nth-child(odd):has(+ .account-menu__discord--offer) {
-  grid-column: 1 / -1;
-}
-
-/* First in its group, so a phone on its side shows it without scrolling. */
-.account-menu__discord--offer {
-  order: -1;
-}
-
-.account-menu__discord-shiny {
-  white-space: nowrap;
-}

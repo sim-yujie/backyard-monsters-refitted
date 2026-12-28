@@ -482,22 +482,9 @@ export class AccountMenu {
     const discordWords = document.createElement("span");
     discord.append(discordWords);
     const drawDiscord = (): void => {
+      // Its Shiny is told in the window, not here (owner, 28 Dec 2026).
       const link = discordLink();
-      // While there is something to earn it says so on a row of its own ("Discord +100 Shiny" was not clear: owner, 28 Dec 2026).
-      const offer = link !== null && !link.linked && link.shiny > 0 ? link.shiny : 0;
       discordWords.textContent = link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
-      discord.classList.toggle("account-menu__discord--offer", offer > 0);
-      if (offer > 0) {
-        const shiny = document.createElement("span");
-        shiny.className = "account-menu__discord-shiny";
-        shiny.textContent = ` +${offer} Shiny`;
-        discordWords.append(shiny);
-        discord.setAttribute("aria-label", `Connect Discord: ${offer} Shiny`);
-        discord.title = `Connect Discord: ${offer} Shiny`;
-      } else {
-        discord.removeAttribute("aria-label");
-        discord.removeAttribute("title");
-      }
     };
     drawDiscord();
     this.stopSound.push(onDiscordLink(drawDiscord));
