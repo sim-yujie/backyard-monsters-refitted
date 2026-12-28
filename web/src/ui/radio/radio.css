@@ -232,9 +232,19 @@
   align-items: start;
 }
 
-.radio-set__choices--off {
-  /* Quieter, but still to be read: the lit switches lose their glow, the dark rows stay. */
-  filter: saturate(0.45);
+/* The big switch is off: the choices still to be read, plainly not to be used. */
+.radio-set__choices--locked {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.radio-set__choices--locked :is(button, input, label) {
+  cursor: not-allowed;
+}
+
+/* One fade for all of it, not another on each locked button. */
+:root .radio-window .radio-set__choices--locked :is(button, input):disabled {
+  opacity: 1;
 }
 
 :root[data-skin] .radio-window .radio-kind.notif-settings__row--off {

@@ -33,7 +33,7 @@ export const RADIO_TEXT = {
   switchedOff: "The Radio Tower is switched off right now. Your choices are kept.",
   alerts: "Discord alerts",
   to: (name: string): string => `To ${name}`,
-  offNow: "Off. Nothing is sent.",
+  offNow: "Off. Switch it on to choose your alerts.",
   today: (sent: number, daily: number): string => `${Math.min(sent, daily)} of ${daily} today`,
   sending: "Sending a test message…",
   arrived: "Test message sent. Look in your Discord messages.",
@@ -422,13 +422,18 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
 
   const settings = (now: RadioView): HTMLElement => {
     const box = el("div", "radio-set");
-    const choices = el("div", `radio-set__choices${now.on && !now.paused ? "" : " radio-set__choices--off"}`);
+    const choices = el("div", `radio-set__choices${now.on ? "" : " radio-set__choices--locked"}`);
     const which = el("section", "radio-which");
     which.append(el("h3", "radio-heading", RADIO_TEXT.which), kindsList(now));
     const side = el("div", "radio-set__side");
     side.append(dailyBox(now), quietBox(now));
     if (now.on && !now.paused && now.test !== "sending") side.append(testButton(now.test === "lost" ? "btn--primary" : "btn--ghost"));
     choices.append(which, side);
+    // Off: the choices are kept and shown, but nothing can be set (owner, 28 Dec 2026).
+    if (!now.on) {
+      choices.setAttribute("aria-disabled", "true");
+      for (const one of choices.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input")) one.disabled = true;
+    }
     box.append(mainRow(now));
     if (now.on && now.paused) box.append(pausedPlate(now.paused, now.test === "sending"));
     box.append(choices);
