@@ -5,7 +5,6 @@ import {
   type AttackPlan, type CampKey, type PlanShortfall,
 } from "../base/autoAttack/attackPlan.js";
 import type { PlanSummary } from "../base/autoAttack/autoAttack.js";
-import { repeatFeeFor } from "../base/autoAttack/repeatFee.js";
 import type { RepeatAllowance } from "../base/autoAttack/repeatCap.js";
 import { catapultLevelOf } from "../base/combat/bombSpend.js";
 import { biggestFling } from "../base/combat/flingRoom.js";
@@ -84,18 +83,17 @@ export const allowanceOf = (w: World, slot: number): RepeatAllowance => {
   return { left: budget?.attacksLeft ?? 0, cap: DAILY_ATTACKS, nextBackAt: budget?.resetsAt ?? null };
 };
 
-/** What a camp would repeat, what it costs, and what stands in the way. */
+/** What a camp would repeat and what stands in the way. Unlike Map Room 2, a Repeat costs no putty here (owner, 28 Dec 2026). */
 export function planFor(w: World, slot: number, site: Site) {
   const key = campKeyAt(site);
-  const fee = key && repeatFeeFor(key.level);
-  if (!key || fee === null) throw autoAttackRefusedErr("notACamp");
+  if (!key) throw autoAttackRefusedErr("notACamp");
   const seat = w.seats[slot]!;
   const outOfRange = !reachOf(w, slot)(site.id);
   const stored = seat.plans?.[keyText(key)];
   const view: RepeatPlanView = {
     baseid: String(site.id), plan: null, missing: [], moves: [], movesKey: null, noRoom: null, yards: {}, shielded: [],
     outOfRange: false, underAttack: !!yardUnderAttack(w, site.id), damage: site.damage,
-    fresh: Object.keys(site.health).length === 0, fee, overRoom: null, repeats: allowanceOf(w, slot),
+    fresh: Object.keys(site.health).length === 0, fee: 0, overRoom: null, repeats: allowanceOf(w, slot),
   };
   if (!stored) return { key, view };
 
@@ -103,9 +101,9 @@ export function planFor(w: World, slot: number, site: Site) {
   const needs = planNeeds(plan);
   const army = gather(w, slot, site.id, needs.monsters);
   const { move, shielded, from } = army;
-  // The home champions and Catapult, and the one putty balance.
+  // The home champions, and the Catapult's shots from the one balance.
   const others = planShortfall(needs, {
-    housed: {}, champions: seat.economy.champion, resources: seat.economy.resources, fee,
+    housed: {}, champions: seat.economy.champion, resources: seat.economy.resources,
     catapultLevel: catapultLevelOf({ buildingdata: buildings(homeOf(w, slot)) }),
   }).filter(({ kind }) => kind !== "monster");
   const missing = [...(move.kind === "short" ? monstersShort(move.short) : []), ...others];

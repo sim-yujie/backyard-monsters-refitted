@@ -9,7 +9,6 @@ import { DAY, HOUR } from "./rules.js";
 import { buildings, campProfile, distance, newWorld, SIZE, siteAt, wild, type Site, type World } from "./world.js";
 
 const START = 1_800_000_000;
-const FEE = 1_000_000;
 const ARMY = 7;
 
 const reasonOf = async (work: Promise<unknown>): Promise<Record<string, unknown>> => {
@@ -74,16 +73,16 @@ describe("repeat attack", () => {
     const stopped = await byHand(w, trainer.id);
     expect(Object.keys(seat.plans!)).toEqual(["1:25"]);
     setHoused(w, w.sites[seat.home]!, { C12: ARMY });
-    seat.economy.resources = { r1: 0, r2: 0, r3: FEE, r4: 0 };
+    seat.economy.resources = { r1: 0, r2: 0, r3: 0, r4: 0 };
 
     const plan = await planOf(w, other.id);
     expect(plan).toMatchObject({
       plan: { tribe: "Legionnaire", level: 25, monsters: { C12: ARMY }, recordedOn: { baseid: String(trainer.id) } },
-      fee: FEE, missing: [], moves: [], movesKey: null, fresh: true, damage: 0, repeats: { left: 99, cap: 100, nextBackAt: START + DAY },
+      fee: 0, missing: [], moves: [], movesKey: null, fresh: true, damage: 0, repeats: { left: 99, cap: 100, nextBackAt: START + DAY },
     });
     const view = await repeat(w, other.id, { recordedAt: plan.plan!.recordedAt, fee: plan.fee });
     const result = view.repeatResult!;
-    expect(result).toMatchObject({ level: 25, flung: { C12: ARMY }, fee: FEE, moved: [], repeats: { left: 98 } });
+    expect(result).toMatchObject({ level: 25, flung: { C12: ARMY }, fee: 0, moved: [], repeats: { left: 98 } });
     // The hand attack left after a second. The Repeat fights on.
     expect(result.damageAfter).toBeGreaterThan(stopped.yard!.damage);
     expect(view.lastBattle?.cell).toBe(other.id);
@@ -116,7 +115,6 @@ describe("repeat attack", () => {
     const at = seat.plans!["1:25"]!.at;
     const refusals: [string, (copy: World) => void, object?][] = [
       ["missing", (copy) => { copy.seats[0]!.economy.housed = { C12: ARMY - 1 }; }],
-      ["missing", (copy) => { copy.seats[0]!.economy.resources.r3 = FEE - 1; }],
       ["planChanged", () => {}, { recordedAt: at - 1 }],
       ["planChanged", () => {}, { fee: 1 }],
       ["noPlan", (copy) => { delete copy.seats[0]!.plans; }],
@@ -173,7 +171,7 @@ describe("moving monsters", () => {
     expect(plan.moves).toEqual([{ from: String(post.id), to: String(home.id), monsters: { C12: ARMY - 2 } }]);
     expect(plan.yards[String(home.id)]?.main).toBe(true);
     expect((await reasonOf(repeat(w, other.id))).reason).toBe("movesChanged");
-    // The moves and the fee come back when the battle refuses.
+    // The moves are undone when the battle refuses.
     const copy = structuredClone(w);
     const saved = copy.seats[0]!.plans!["1:25"]!.plan as unknown as { events: LiveFlingEvent[] };
     const [hall] = Object.values(buildings(copy.sites[other.id]!)).filter(({ t }) => t === 14);

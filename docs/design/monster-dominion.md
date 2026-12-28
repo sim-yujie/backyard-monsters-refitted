@@ -85,9 +85,9 @@ Worlds stored with one shared army per seat are converted once, before their clo
 
 A hand attack on an undamaged camp saves one plan for that tribe and level (`services/dominion/repeatPlans.ts`). It works on every camp of that kind in range, the training camp included with the other level 25 Legionnaires. Plans are private and only for camps, never for players.
 
-- `repeat-plan` returns what the camp’s window shows: the army, the fee, the moves needed and the attacks left today. `repeat` carries the plan, fee and moves the player saw, and is refused if any has changed.
-- The putty fee follows Map Room 2: 1M, 1.5M, 2M or 2.5M by level. A Repeat is one of the day’s 100 attacks. It has no limit of its own.
-- The moves, the fee and the attack succeed or fail together. The battle runs to its natural end, even if the hand attack ended early. Protected outposts are left out. From 90% damage a camp can be taken over and Repeat is not offered.
+- `repeat-plan` returns what the camp’s window shows: the army, the moves needed and the attacks left today. `repeat` carries the plan and moves the player saw, and is refused if any has changed.
+- A Repeat costs no putty, unlike in Map Room 2. It is one of the day’s 100 attacks. It has no limit of its own.
+- The moves and the attack succeed or fail together. The battle runs to its natural end, even if the hand attack ended early. Protected outposts are left out. From 90% damage a camp can be taken over and Repeat is not offered.
 - An older save with one plan for one cell becomes a plan if that cell is a camp and the plan has its orders. Others are dropped.
 
 ### Playtest tuning

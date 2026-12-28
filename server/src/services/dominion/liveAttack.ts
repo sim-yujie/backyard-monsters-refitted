@@ -265,7 +265,7 @@ export async function closeExpiredAttacks(w: World): Promise<void> {
 
 /**
  * Repeat the saved attack for this kind of camp, with today's champions, to the
- * battle's natural end. The moves, the fee and the attack all happen, or none do.
+ * battle's natural end. The moves and the attack both happen, or neither does.
  */
 export async function repeatAttack(
   w: World, slot: number, site: Site, shown: ShownRepeat,
@@ -279,7 +279,7 @@ export async function repeatAttack(
   const damageBefore = site.damage;
   return afterMoves(w, slot, moves, async () => {
     try {
-      economy.resources = { ...purse, r3: purse.r3 - fee };
+      economy.resources = { ...purse };
       // Nobody is there to agree to it, so a Repeat never ends an outpost's protection.
       const combat = snapshot(w, slot, site, "keep");
       const { view } = combat;
