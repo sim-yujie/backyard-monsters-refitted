@@ -437,6 +437,16 @@ Whole transactions, on a real database, yards of 100 buildings:
 | The same with 50 due, 250 finished jobs | 120 ms, once |
 | A move to a random spot leaving 1,000 outposts, 5,000 finished jobs | 0.7 s; 0.2 s with `ATTACKS` off |
 
+With 1,600 outposts of 40 buildings each:
+
+| Work | Time | The main yard is locked for |
+| --- | --- | --- |
+| Opening the main yard, nothing due (`AWAY`) | 7 to 10 ms | not at all |
+| The same with 1 due, or 50 due, an hour's outpost income owed | 0.25 to 0.3 s, once | the same |
+| 50 more due at the next loads | 0.1 to 0.2 s | 0.1 to 0.17 s |
+| Another player taking one of the outposts | 0.27 s | 0.22 s |
+| A move to a random spot, nothing due or all 1,600 due | 1.1 s | 1.0 s |
+
 An owner's map with 400 outposts costs about 4 ms with stored ends and 18 ms while converting on read, less in
 practice because the map reads the slice, not the whole yard. No sweep, no query is added; the only standing
 work is one timer per yard being watched. The new fields are about as long as the old ones; writing both
