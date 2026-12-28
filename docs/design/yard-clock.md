@@ -408,6 +408,15 @@ bytes on an average main yard and 270 on an outpost with work going on. The slow
 minutes. Over the same yards at five moments each (16,155 readings) the clock's catch-up left the same yard, told the same jobs
 and paid the same points as today's, without one difference.
 
+Whole transactions, on a real database, yards of 100 buildings:
+
+| Work | Time |
+| --- | --- |
+| An attack's start: settle, pay, mark an outpost with 5 finished jobs (`ATTACKS`) | 30 to 40 ms |
+| Opening the main yard with 1,000 outposts, nothing due (`AWAY`) | 5 ms |
+| The same with 50 due, 250 finished jobs | 120 ms, once |
+| A move to a random spot leaving 1,000 outposts, 5,000 finished jobs | 0.7 s; 0.2 s with `ATTACKS` off |
+
 An owner's map with 400 outposts costs about 4 ms with stored ends and 18 ms while converting on read, less in
 practice because the map reads the slice, not the whole yard. No sweep, no query is added; the only standing
 work is one timer per yard being watched. The new fields are about as long as the old ones; writing both

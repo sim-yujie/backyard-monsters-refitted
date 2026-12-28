@@ -12,7 +12,7 @@ import { randomMoveRefusedErr } from "../../../errors/errors.js";
 import { yardUnderAttack, yardsUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { yardClockConfig } from "../../../config/YardClockConfig.js";
 import { tellFinished } from "../../../services/notifications/notifications.js";
-import type { CompletedJob } from "../../../services/yard/catchUp.js";
+import { outpostJobs } from "../../../services/yard/finishedOnOutposts.js";
 import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
 import { lockManyYards } from "../../../services/base/lockYards.js";
 import { isPlayerAttacking } from "../../../services/base/playerAttacking.js";
@@ -25,7 +25,7 @@ import {
   randomMoveAvailableAt,
   randomMoveRefusal,
 } from "../../../services/maproom/v2/randomMoveRules.js";
-import { catchUpLockedYard, settleOutpostsLeft } from "../../yard/yardAction.js";
+import { catchUpLockedYard, settleOutposts, type SettledOutpost } from "../../yard/yardAction.js";
 
 /**
  * "Move to a random spot" (`POST /worldmapv2/randommove`, issue #366): the
@@ -156,8 +156,8 @@ export const randomMove: KoaController = async (ctx) => {
 
     // What finished on them since they were last saved is still the player's (`YARD_CLOCK_ATTACKS`).
     const finished = yardClockConfig.attacks
-      ? await settleOutpostsLeft(em, save, outposts.map((outpost) => outpost.basesaveid), now)
-      : new Map<string, CompletedJob[]>();
+      ? await settleOutposts(em, save, outposts.map((outpost) => outpost.basesaveid), now, { leaving: true })
+      : ([] as SettledOutpost[]);
 
     await voidInvitesFrom(em, currentUser.userid);
     if (outposts.length > 0)
@@ -182,7 +182,8 @@ export const randomMove: KoaController = async (ctx) => {
 
     em.persist([homeCell, save]);
     await em.flush();
-    for (const [baseid, completed] of finished) await tellFinished(em, currentUser.userid, baseid, completed);
+    // In one notice for them all, each job with the place it was on: the outposts are gone.
+    await tellFinished(em, currentUser.userid, null, finished.flatMap(({ baseid, completed }) => outpostJobs(baseid, completed)));
 
     return { coords: [target.x, target.y], outpostsLost, randommoveat: now };
   }));

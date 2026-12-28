@@ -4,7 +4,7 @@ import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { dueOutposts } from "../../services/yard/dueYards.js";
-import { lockYards, yardIdOf } from "../../services/base/lockYards.js";
+import { lockManyYards, lockYards, yardIdOf } from "../../services/base/lockYards.js";
 import { emitLevelChange } from "../../chat/levelChangeBus.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
@@ -736,45 +736,63 @@ export const settleLockedOutpost = async (
   return completed;
 };
 
-/**
- * {@link settleLockedOutpost} for all of a player's outposts at once, as they
- * are about to be deleted (`randomMove.ts`): the income and the player's
- * records are worked out once, the yards a few at a time, since a player can
- * own 1,000. The main yard is locked and not under attack. Flushed.
- *
- * @returns What finished on each outpost, by `baseid`.
- */
-export const settleOutpostsLeft = async (
-  tx: EntityManager,
-  main: Save,
-  ids: readonly number[],
-  now: number
-): Promise<Map<string, CompletedJob[]>> => {
-  const finished = new Map<string, CompletedJob[]>();
-  if (ids.length === 0) return finished;
-  await autobankYard(tx, main, now, []);
-  for (let i = 0; i < ids.length; i += LEFT_AT_ONCE) {
-    const outposts = await tx.find(Save, { basesaveid: { $in: ids.slice(i, i + LEFT_AT_ONCE) } }, { refresh: true });
-    for (const outpost of outposts) {
-      const completed = catchUpYard(poolView(outpost, main), now);
-      if (completed.length > 0) finished.set(String(outpost.baseid), completed);
-    }
-  }
-  const all = [...finished.values()].flat();
-  await recordAchievements(tx, main, now, builtEvents(all));
-  await refreshQuestFacts(tx, main, now);
-  recordQuests(main, now, jobQuestEvents(all));
-  await tx.flush();
-  return finished;
-};
-
-/** An outpost {@link settleDueOutposts} brought up to now. */
+/** An outpost settled with others of its owner's. */
 export interface SettledOutpost {
   baseid: string;
   completed: CompletedJob[];
   /** Its Flinger level moved, which the map's sight has to hear of. */
   flingerMoved: boolean;
 }
+
+/**
+ * {@link settleLockedOutpost} for many of a player's outposts at once: the
+ * income and the player's records are worked out once, the yards read a few
+ * at a time, since a player can own 1,000. The rows are locked, the main yard
+ * not under attack. An outpost under attack is left alone. Flushed.
+ *
+ * No outpost stays with the entity manager, which compares every row it holds
+ * at every query: with 1,000 of them a move took over a minute.
+ *
+ * @param leaving - The outposts are about to be deleted: paid for, not written.
+ */
+export const settleOutposts = async (
+  tx: EntityManager,
+  main: Save,
+  ids: readonly number[],
+  now: number,
+  { leaving }: { leaving: boolean }
+): Promise<SettledOutpost[]> => {
+  const settled: SettledOutpost[] = [];
+  if (ids.length === 0) return settled;
+  await autobankYard(tx, main, now, []);
+  // The first count of the player's achievements, if it was never made, from the yards as stored; what ends now is added below.
+  await recordAchievements(tx, main, now);
+  for (let i = 0; i < ids.length; i += SETTLED_AT_ONCE) {
+    const outposts = await tx.find(
+      Save,
+      { basesaveid: { $in: ids.slice(i, i + SETTLED_AT_ONCE) }, saveuserid: main.saveuserid, type: BaseType.OUTPOST },
+      leaving ? { disableIdentityMap: true } : { refresh: true }
+    );
+    for (const outpost of outposts) {
+      if (isAttackActive(outpost)) continue;
+      const flinger = outpost.flinger;
+      const completed = catchUpYard(poolView(outpost, main), now);
+      settled.push({ baseid: String(outpost.baseid), completed, flingerMoved: outpost.flinger !== flinger });
+    }
+    if (leaving) continue;
+    await tx.flush();
+    for (const outpost of outposts) tx.getUnitOfWork().unsetIdentity(outpost);
+  }
+  const all = settled.flatMap(({ completed }) => completed);
+  await recordAchievements(tx, main, now, builtEvents(all));
+  await refreshQuestFacts(tx, main, now);
+  recordQuests(main, now, jobQuestEvents(all));
+  await tx.flush();
+  return settled;
+};
+
+/** How many outposts {@link settleOutposts} reads at once. */
+const SETTLED_AT_ONCE = 50;
 
 /**
  * Finishes what has ended on the player's outposts, unopened, as they open
@@ -788,28 +806,13 @@ export const settleDueOutposts = async (em: EntityManager, user: User, now: numb
   return countAfterCommit(() =>
     em.transactional(async (tx) => {
       const mainId = user.save!.basesaveid;
-      const locked = await lockYards(tx, [mainId, ...due]);
-      const main = locked.get(mainId);
+      await lockManyYards(tx, [mainId, ...due]);
+      const main = await tx.findOne(Save, { basesaveid: mainId }, { refresh: true });
       if (!main || isAttackActive(main)) return [];
-      const outposts = due.flatMap((id) => {
-        const outpost = locked.get(id);
-        return outpost && outpost.saveuserid === main.saveuserid && outpost.type === BaseType.OUTPOST && !isAttackActive(outpost)
-          ? [outpost]
-          : [];
-      });
-      const flingers = new Map(outposts.map((outpost) => [outpost, outpost.flinger]));
-      const finished = await settleOutpostsLeft(tx, main, outposts.map((outpost) => outpost.basesaveid), now);
-      return outposts.map((outpost) => ({
-        baseid: String(outpost.baseid),
-        completed: finished.get(String(outpost.baseid)) ?? [],
-        flingerMoved: flingers.get(outpost) !== outpost.flinger,
-      }));
+      return settleOutposts(tx, main, due, now, { leaving: false });
     })
   );
 };
-
-/** How many outposts {@link settleOutpostsLeft} reads at once. */
-const LEFT_AT_ONCE = 50;
 
 /**
  * Marks the Inferno quests met now done on the Inferno yard's view, writing
