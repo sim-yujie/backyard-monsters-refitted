@@ -221,7 +221,7 @@ describe("looking at a yard", () => {
     const yard = row();
     const before = structuredClone(yard);
     const { found, next } = look([yard], ["buildings"]);
-    expect(found).toEqual([{ kind: "buildings", at: NOON - HOUR, detail: { job: "upgrade", name: "Storage Silo", level: 3, place: "main" } }]);
+    expect(found).toEqual([{ key: "main:1:upgrade:3", kind: "buildings", at: NOON - HOUR, detail: { job: "upgrade", name: "Storage Silo", level: 3, place: "main" } }]);
     expect(next).toBe(NOON + HOUR);
     expect(look([yard], ["buildings"], NOON - HOUR).found).toEqual([]);
     expect(yard).toEqual(before);

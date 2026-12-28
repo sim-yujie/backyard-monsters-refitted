@@ -166,6 +166,7 @@ const standIn = (rows: { outposts?: Partial<Save>[]; maproom?: Partial<Maproom> 
     },
     async insertMany(_entity: unknown, data: Record<string, unknown>[]) {
       calls.inserted.push(...data);
+      return data.map((_, i) => i + 1);
     },
     async nativeDelete() {
       calls.pruned++;

@@ -127,6 +127,7 @@ const em = {
       },
       async insertMany(_entity: unknown, rows: Row[]) {
         db.bell.push(...rows);
+        return rows.map((_, i) => i + 1);
       },
       async nativeDelete() {},
       getConnection: () => ({ execute: async () => [] }),

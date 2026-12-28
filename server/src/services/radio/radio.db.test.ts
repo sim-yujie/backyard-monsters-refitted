@@ -872,7 +872,7 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await sql(`UPDATE bym.radio_tower SET look_at = ? WHERE userid = ?`, [clock, A]);
     const [job] = await claimLooks(em(), clock, 1);
     await lookSoon(em(), A, clock);
-    await finishLook(em(), job!, { found: [], next: null, scan: clock + 60 }, clock);
+    await finishLook(em(), job!, { found: [], next: null, scan: clock + 60, to: clock }, clock);
     expect(Number((await tower()).look_at)).toBe(clock + 300);
   });
 
@@ -1333,8 +1333,8 @@ describe.skipIf(!dbName)("Radio Tower, end to end", () => {
     await sql(`UPDATE bym.radio_tower SET look_at = ? WHERE userid = ?`, [clock, A]);
     const [job] = await claimLooks(em(), clock, 1);
     await disconnectLink({ em, redis: null as never }, await userOf(A));
-    const found = [{ kind: "buildings" as const, at: clock, detail: { what: "upgrade", name: "Zed", level: 2 } as never }];
-    expect(await finishLook(em(), job!, { found, next: clock + 500, scan: clock + 60 }, clock)).toBe(false);
+    const found = [{ key: "main:2:upgrade:2", kind: "buildings" as const, at: clock, detail: { what: "upgrade", name: "Zed", level: 2 } as never }];
+    expect(await finishLook(em(), job!, { found, next: clock + 500, scan: clock + 60, to: clock }, clock)).toBe(false);
     await seenByOnline(em(), [A], clock);
     expect((await tower()).look_at).toBeNull();
     expect(await waiting()).toBe(0);

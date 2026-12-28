@@ -95,6 +95,7 @@ const txEm = {
   },
   insertMany: async (_entity: unknown, rows: Row[]) => {
     bell.push(...rows);
+    return rows.map((_, i) => i + 1);
   },
   nativeDelete: async () => 0,
   getConnection: () => ({ execute: async () => [] }),

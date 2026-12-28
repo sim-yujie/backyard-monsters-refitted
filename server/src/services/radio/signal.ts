@@ -7,14 +7,17 @@ import type { MailDetail, NewsDetail } from "./words.js";
  * process's memory. Nothing here touches the database, waits or throws, so an
  * attack, a mail or a friend request can neither fail nor be held up by it.
  *
- * An attack is told by its notice's id alone: the worker reads the notice once
- * it is committed, so one that is rolled back is never told, and at a start it
- * looks for the last half hour's notices nobody read. A mail or friend notice
+ * An attack, and the jobs somebody else's request finished in a yard
+ * (`tellFinished`), are told by their notice's id alone: the worker reads the
+ * notice once it is committed, so one that is rolled back is never told, and at
+ * a start it looks for the last half hour's notices nobody read. A mail or friend notice
  * that waits here when the server stops is lost; the game's bell still has it.
  */
 
 export type Signal =
   | { readonly notice: string; readonly at: number }
+  /** `notification.id`. */
+  | { readonly finished: number; readonly at: number }
   | { readonly userid: number; readonly kind: Extract<RadioKind, "mail" | "friends">; readonly detail: MailDetail | NewsDetail; readonly at: number };
 
 let waiting: Signal[] = [];
@@ -32,6 +35,7 @@ const add = (signal: Signal): void => {
 };
 
 export const signalAttack = (notice: string, at: number): void => add({ notice, at });
+export const signalFinished = (finished: number, at: number): void => add({ finished, at });
 export const signalMail = (userid: number, detail: MailDetail, at: number): void => {
   if (userid > 0) add({ userid, kind: "mail", detail, at });
 };

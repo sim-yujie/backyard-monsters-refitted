@@ -45,7 +45,7 @@ const em = {
         return [];
       },
       // An achievement's notification (`recordNotifications`).
-      async insertMany() {},
+      insertMany: async () => [],
       async nativeDelete() {},
       getConnection: () => ({ async execute() {} }),
       async flush() {},
