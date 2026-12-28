@@ -24,12 +24,12 @@ import { beginAttackLanding, commitAttackLanding, rollbackAttackLanding } from "
 import { recordMonsterUsage, rowFacts } from "../stats/monsterUsage.js";
 import {
   ATTACK_CHECKPOINT_TTL,
-  MAX_CHECKPOINT_TICK,
   checkpointExpired,
   checkpointSession,
-  landingRetryDelaySeconds,
+  landingOverdue,
   type AttackCheckpoint,
 } from "./attackCheckpoint.js";
+import { noteLandedBattle } from "./landedBattle.js";
 import { recordLandedResult } from "./landedResult.js";
 import {
   acquireFinalLock,
@@ -40,9 +40,9 @@ import {
 } from "./attackCheckpointStore.js";
 import { attackerSessionKey } from "./attackSession.js";
 import { awaitOwnLanding } from "./awaitOwnLanding.js";
-import { finaliseExpiredRowlessAttacks, finaliseRowlessAttacksOf } from "./finaliseRowlessAttack.js";
+import { finaliseExpiredRowlessAttacks, finaliseRowlessAttacksOf, releaseUnfoughtRowlessAttacksOf } from "./finaliseRowlessAttack.js";
 import { endAttackSession, readAttackSession } from "./attackSessionStore.js";
-import { buildingDataWithout, spendFlung, withoutRefusedDrops, type SourceCell } from "./combat/abandonedAttack.js";
+import { buildingDataWithout, flungOf, siegeAfter, spendFlung, withoutRefusedDrops, type SourceCell } from "./combat/abandonedAttack.js";
 import { battleReplayInput, foughtLoot } from "./combat/battle.js";
 import { isReplayDeferred, isReplayWorkerLoadError, replayAbandonedInWorker } from "./combat/replayRunner.js";
 import { attackLootOf, bankAttackLoot } from "./combat/attackLoot.js";
@@ -83,8 +83,9 @@ import { isPlayerYard, noteOutpostDefended } from "../alliance/allianceProgress.
  * used to hand the attacker everything back. So the server finishes it from
  * the last checkpoint (`attackCheckpoint.ts`): the replay in
  * `combat/abandonedAttack.ts` derives what the save would have carried, its
- * battle fought on to its natural end with only what the checkpoint's log
- * flung (owner's fix A, patch 10.2: see {@link finaliseLocked}), and
+ * battle stopped at the checkpoint's tick (owner, 28 Dec 2026: leaving stops
+ * the battle, and what it would still have won is lost; only a Repeat
+ * attack's own plan is fought to its end), and
  * this writes it the way `baseSave.ts` writes an attack save that carries
  * `over` — flung monsters out of the attacker's cells, bombs charged
  * (`combat/bombSpend.ts`), loot credited, the defender's damage, loss, fired
@@ -110,10 +111,16 @@ import { isPlayerYard, noteOutpostDefended } from "../alliance/allianceProgress.
  *   row, once the window has closed (the attacker could still save before);
  * - from a sweep every minute, once the window has closed.
  *
+ * The server has {@link LANDING_HOLD_SECONDS} past the window to land it.
+ * After that a player's yard is no longer kept waiting: the attack is given
+ * up ({@link giveUp}), the defender loses nothing and the monsters flung stay
+ * spent. A camp has no owner waiting, so its attack is still tried once more
+ * and given up only when that fails.
+ *
  * Exactly once: the final save and this take the same lock
  * (`acquireFinalLock`), and each ends the attack session or drops the
  * checkpoint before letting go, so whichever comes second finds nothing to do.
- * A final save that comes second, from a phone that slept through the fight
+ * A final save that comes second, from a page that came back too late
  * or as a copy of a save that landed, is told it is saved, with what the
  * landing answered (`landedResult.ts`, `baseSave.ts`), not refused.
  */
@@ -232,36 +239,6 @@ const sourceCells = async (
 };
 
 /**
- * Writes an abandoned attack's result. Runs inside its own ORM context and
- * holding the final lock.
- */
-/**
- * The mark that a row's checkpointed attack could not be landed just now: its
- * replay worker failed to load or ran past its deadline, so nothing was
- * learnt about the battle and the attack waits for the next pass. While the
- * mark names the checkpoint still held, a new attack on that row is refused
- * ({@link attackLandingDeferred}): its first checkpoint would replace this
- * one and lose the attack (22 Nov 2026). A replay that fails for any other
- * reason clears the mark, and so does a third deadline in a row
- * ({@link LANDING_DEFER_TIMEOUTS}): a checkpoint that can never land must
- * not keep the yard from being attacked for the checkpoint's 7 days. Worker
- * load failures are not counted; the server restarts itself on those
- * (`replayWorkerWatch.ts`). The mark holds `attackid:deadlines`.
- */
-export const landingDeferredKey = (basesaveid: number): string => `attack-landing-deferred:${basesaveid}`;
-
-/** Deadlines in a row after which a row's attack no longer holds the row (the rowless rule's 3). */
-export const LANDING_DEFER_TIMEOUTS = 3;
-
-const parseDeferredMark = (marked: string | null): { attackid: number; timeouts: number } | null => {
-  if (!marked) return null;
-  const [attackid, timeouts = "0"] = marked.split(":");
-  const id = Number(attackid);
-  const count = Number(timeouts);
-  return Number.isSafeInteger(id) && Number.isSafeInteger(count) ? { attackid: id, timeouts: count } : null;
-};
-
-/**
  * When a row's attack whose replay ran past its deadline may be tried again
  * by a load or the sweep (patch 9.5). Without it every `/base/load` of the
  * attacker ran the same 20 s replay again and timed out again (bases 22775
@@ -277,10 +254,6 @@ const parseDeferredMark = (marked: string | null): { attackid: number; timeouts:
  */
 export const landingRetryKey = (basesaveid: number): string => `attack-landing-retry:${basesaveid}`;
 
-// The wait itself lives beside the checkpoint, so the rowless finaliser
-// (`finaliseRowlessAttack.ts`, which this file imports) shares it.
-export { landingRetryDelaySeconds };
-
 const parseRetryMark = (marked: string | null): { attackid: number; timeouts: number; notBefore: number } | null => {
   if (!marked) return null;
   const [attackid, timeouts, notBefore] = marked.split(":").map(Number);
@@ -289,19 +262,25 @@ const parseRetryMark = (marked: string | null): { attackid: number; timeouts: nu
     : null;
 };
 
+/** How long a load or the sweep leaves a timed-out landing: short, so it is tried again before it is given up. */
+export const ROW_RETRY_SECONDS = 50;
+
 const noteLandingTimeout = async (basesaveid: number, attackid: number): Promise<void> => {
   const key = landingRetryKey(basesaveid);
-  const held = parseRetryMark(await redis.get(key));
-  const timeouts = (held?.attackid === attackid ? held.timeouts : 0) + 1;
-  const delay = landingRetryDelaySeconds(timeouts);
-  await redis.setex(key, ATTACK_CHECKPOINT_TTL, `${attackid}:${timeouts}:${getCurrentDateTime() + delay}`);
-  logger.warn("An attack's replay ran past its deadline; loads leave it for {delay} s", {
-    event: "attack-landing-backoff",
-    basesaveid,
-    attackid,
-    timeouts,
-    delay,
-  });
+  try {
+    const held = parseRetryMark(await redis.get(key));
+    const timeouts = (held?.attackid === attackid ? held.timeouts : 0) + 1;
+    await redis.setex(key, ATTACK_CHECKPOINT_TTL, `${attackid}:${timeouts}:${getCurrentDateTime() + ROW_RETRY_SECONDS}`);
+    logger.warn("An attack's replay ran past its deadline; loads leave it for {delay} s", {
+      event: "attack-landing-backoff",
+      basesaveid,
+      attackid,
+      timeouts,
+      delay: ROW_RETRY_SECONDS,
+    });
+  } catch (err) {
+    logger.warn(`The retry mark of the attack on ${basesaveid} was not written: ${err}`);
+  }
 };
 
 /**
@@ -319,65 +298,131 @@ export const landingBackedOff = async (basesaveid: number, attackid: number, now
   }
 };
 
-const noteLandingFailure = async (basesaveid: number, attackid: number, err: unknown): Promise<void> => {
-  const key = landingDeferredKey(basesaveid);
-  try {
-    if (isReplayDeferred(err) && !isReplayWorkerLoadError(err)) await noteLandingTimeout(basesaveid, attackid);
-  } catch (markErr) {
-    logger.warn(`The retry mark of the attack on ${basesaveid} was not written: ${markErr}`);
-  }
-  try {
-    if (!isReplayDeferred(err)) {
-      await redis.del(key);
-      return;
-    }
-    const held = parseDeferredMark(await redis.get(key));
-    const before = held?.attackid === attackid ? held.timeouts : 0;
-    const timeouts = isReplayWorkerLoadError(err) ? before : before + 1;
-    if (timeouts >= LANDING_DEFER_TIMEOUTS) {
-      await redis.del(key);
-      logger.warn("An attack's replay ran past its deadline again; its row may be attacked again", {
-        event: "attack-landing-defer-ended",
-        basesaveid,
-        attackid,
-        timeouts,
-      });
-      return;
-    }
-    await redis.setex(key, ATTACK_CHECKPOINT_TTL, `${attackid}:${timeouts}`);
-  } catch (markErr) {
-    logger.warn(`The landing mark of the attack on ${basesaveid} was not written: ${markErr}`);
-  }
+/**
+ * The attack on a row that still has something to land, or null: a new attack
+ * on that row must wait, or its first checkpoint would replace this one and
+ * the monsters it flung would never be spent (`baseModeAttack.ts`). It never
+ * waits for long: the attack lands, or is given up ({@link giveUp}), and one
+ * that could not even be given up in its time holds nobody back.
+ *
+ * @param row - The row about to be attacked, as just read.
+ */
+export const unlandedAttackOn = async (row: Pick<Save, "basesaveid" | "attackid">): Promise<AttackCheckpoint | null> => {
+  const checkpoint = await readCheckpoint(row.basesaveid);
+  if (checkpoint === null || checkpoint.attackid !== row.attackid) return null;
+  return landingOverdue(checkpoint, getCurrentDateTime()) ? null : checkpoint;
+};
+
+/** The row is another attack's by now, or nobody's: the checkpoint is dropped, nothing of it can be written. */
+const movedOn = async (basesaveid: number, checkpoint: AttackCheckpoint, trigger: string, storedAttackId: number | null): Promise<Finalised> => {
+  await discardCheckpoint(basesaveid);
+  logger.warn("Abandoned attack on {basesaveid} could not be finalised: the row moved on", {
+    event: "attack-finalise-stale",
+    basesaveid,
+    trigger,
+    attackid: checkpoint.attackid,
+    storedAttackId,
+  });
+  return { status: "stale" };
 };
 
 /**
- * Whether the row still holds an attack the finaliser could not land just
- * now ({@link landingDeferredKey}): a new attack on it must wait
- * (`lastAttackLandingErr`, `baseModeAttack.ts`).
+ * Takes the monsters flung out of the attacker's cells, on the rows the
+ * landing holds locked. Returns what hatched there meanwhile, for the quests.
  *
- * @param basesaveid - The row about to be attacked.
+ * @param endShields - Whether a cell that flung loses its shield (desk card pvp-war1).
  */
-export const attackLandingDeferred = async (basesaveid: number): Promise<boolean> => {
-  const held = parseDeferredMark(await redis.get(landingDeferredKey(basesaveid)));
-  if (!held) return false;
-  const checkpoint = await readCheckpoint(basesaveid);
-  return checkpoint !== null && checkpoint.attackid === held.attackid;
+const spendFromCells = async (
+  { basesaveid, checkpoint, attacker, userSave, now }: { basesaveid: number; checkpoint: AttackCheckpoint; attacker: User; userSave: Save; now: number },
+  flung: Record<string, number>,
+  endShields: boolean
+): Promise<QuestEvents> => {
+  const { cells, rows, hatched } = await sourceCells(checkpoint, attacker, userSave, now);
+  const { updates, unpaid, taken } = spendFlung(cells, flung);
+  for (const update of updates) {
+    if (update.baseid === userSave.baseid) {
+      userSave.monsters = update.m;
+      continue;
+    }
+    const row = rows.get(update.baseid);
+    if (!row) continue;
+    if (endShields && gaveAny(taken[update.baseid])) row.protected = 0;
+    row.monsters = update.m;
+    postgres.em.persist(row);
+  }
+  if (Object.keys(unpaid).length > 0) {
+    logger.warn("Abandoned attack on {basesaveid} flung monsters its cells no longer hold", {
+      event: "attack-finalise-unpaid",
+      basesaveid,
+      attackerid: attacker.userid,
+      unpaid,
+    });
+  }
+  return hatched;
 };
 
-/** Drops an attack that cannot land any more, and lets go of a yard it holds by the clock. */
-const giveUp = async (basesaveid: number, checkpoint: AttackCheckpoint, held: boolean, trigger: string, reason: string): Promise<Finalised> => {
-  if (held) await giveUpAttack(basesaveid, checkpoint.attackid);
+/** Why an attack is given up. */
+type GivenUp = "yardUsedSince" | "tooLate" | "nothingFought";
+
+/**
+ * Gives an attack up that can no longer land (owner, 28 Dec 2026): the
+ * defender loses nothing and has the yard back, and the attacker has still
+ * spent what the log flung, monsters, bombs and siege weapons alike. All in
+ * one transaction with `attackid = 0`, so it is spent once.
+ *
+ * @param log - What the attack flung, held to what it could have.
+ */
+const giveUp = async (
+  { basesaveid, checkpoint, defender, attacker, userSave, trigger }: { basesaveid: number; checkpoint: AttackCheckpoint; defender: Save; attacker: User; userSave: Save; trigger: string },
+  log: FlingLog,
+  reason: GivenUp,
+  repeat: boolean
+): Promise<Finalised> => {
+  await beginAttackLanding(userSave, defender, null, flungFrom(checkpoint));
+  if (defender.attackid !== checkpoint.attackid) {
+    await rollbackAttackLanding();
+    return movedOn(basesaveid, checkpoint, trigger, defender.attackid);
+  }
+  const now = getCurrentDateTime();
+  const flung = flungOf(log.events);
+  const hatched = await spendFromCells({ basesaveid, checkpoint, attacker, userSave, now }, flung, false);
+  const bombs = bombSpendOf(log, {
+    resources: checkpoint.attackerResources ?? userSave.resources,
+    catapultLevel: catapultLevelOf(userSave),
+  });
+  if (bombs.charges.length > 0) userSave.resources = chargeBombSpend(bombs.spend, userSave.resources);
+  const siege = siegeAfter(userSave.siege, log.events);
+  if (siege) userSave.siege = siege;
+  defender.attackid = 0;
+  postgres.em.persist(userSave);
+  postgres.em.persist(defender);
+  await postgres.em.flush();
+  await commitAttackLanding();
+
+  if (!repeat) {
+    await noteLandedBattle(checkpoint, null);
+    await recordYardLanded(attacker.userid, basesaveid, checkpoint.attackid, { r1: 0, r2: 0, r3: 0, r4: 0 }, defender, null, userSave);
+  }
+  await recordQuestEvents(postgres.em, userSave.basesaveid, hatched, now);
+  await endAttackSession(basesaveid);
   await discardCheckpoint(basesaveid);
+  await discardDefenceReplayLoad(basesaveid);
   logger.warn("Abandoned attack on {basesaveid} was given up: {reason}", {
     event: "attack-given-up",
     basesaveid,
     trigger,
     attackid: checkpoint.attackid,
+    attackerid: attacker.userid,
     reason,
+    flung,
   });
   return { status: "stale" };
 };
 
+/**
+ * Writes an abandoned attack's result. Runs inside its own ORM context and
+ * holding the final lock.
+ */
 const finaliseLocked = async (basesaveid: number, trigger: string, options: LandOptions): Promise<Finalised> => {
   const checkpoint = await readCheckpoint(basesaveid);
   if (!checkpoint) return { status: "none" };
@@ -387,25 +432,15 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // The row has moved on: the attack was saved after all, or a new one began.
   // Nothing of this one can be written against it any more.
   if (!defender || defender.attackid !== checkpoint.attackid) {
-    await discardCheckpoint(basesaveid);
-    logger.warn("Abandoned attack on {basesaveid} could not be finalised: the row moved on", {
-      event: "attack-finalise-stale",
-      basesaveid,
-      trigger,
-      attackid: checkpoint.attackid,
-      storedAttackId: defender?.attackid ?? null,
-    });
-    return { status: "stale" };
+    return movedOn(basesaveid, checkpoint, trigger, defender?.attackid ?? null);
   }
-
-  // It held the yard for as long as it may, unlanded, and the owner has used it since: the jobs and buildings the
-  // battle was fought on are not these any more, so nothing of it can land.
-  const asof = settledFor(defender);
-  if (asof !== null && !asTheAttackFoundIt(defender, asof)) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
 
   const attacker = await postgres.em.findOne(User, { userid: checkpoint.attackerid }, { populate: ["save"] });
   const userSave = attacker?.save;
-  if (!attacker || !userSave) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "attackerGone");
+  if (!attacker || !userSave) {
+    await giveUpAttack(basesaveid, checkpoint.attackid);
+    return movedOn(basesaveid, checkpoint, trigger, null);
+  }
 
   const outpostOwnerSave = await getOutpostOwnerSave(defender, attacker);
   const height = await combatCellHeight(defender);
@@ -415,17 +450,12 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   const session = checkpointSession(checkpoint);
   const pool = (outpostOwnerSave ?? defender).resources;
 
-  // The same battle the attack save replays (`battle.ts`), fought on to its
-  // natural end: only what the checkpoint's log flung, never a new drop, until
-  // the yard falls, every flung monster is dead or home, or the countdown runs
-  // out (`AbandonedInput.fightOn`). A Repeat attack always fought on (bug #77),
-  // to its own checkpoint's cap; every other landing now does too (owner's fix
-  // A, patch 10.2), the checkpoint's tick no cap: it is only when the attacker
-  // was last seen, and a phone put to sleep mid-fight was last seen as it
-  // slept, while the woken phone plays the same battle on (`battleWallClock.ts`)
-  // and showed more than landed. In a worker, off the event loop (issue #23,
-  // C5): a replay past its deadline throws and the checkpoint stays for the
-  // next pass.
+  // The same battle the attack save replays (`battle.ts`), to the tick the
+  // attacker was last seen at and no further: what it would still have won is
+  // lost, however it was left (owner, 28 Dec 2026). A Repeat attack nobody
+  // left fights on to its natural end instead (bug #77), its checkpoint's tick
+  // only the cap. In a worker, off the event loop (issue #23, C5): a replay
+  // past its deadline throws and the checkpoint stays for the next pass.
   const input = battleReplayInput({
     flinglog: checkpoint.flinglog,
     session,
@@ -437,19 +467,32 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
       height,
     },
     attacker: userSave,
-    tick: checkpoint.fightOn ? checkpoint.tick : MAX_CHECKPOINT_TICK,
+    tick: checkpoint.tick,
     left: options.left ?? true,
-    fightOn: true,
+    fightOn: checkpoint.fightOn === true,
     // Only a Repeat's checkpoint is the server's own (never a client's): its
     // plan was held to the drop rule before it ran (patch 11.4).
     serverPlan: checkpoint.fightOn === true,
   });
-  if (!input) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "nothingFought");
+  const attack = { basesaveid, checkpoint, defender, attacker, userSave, trigger };
+  const abandon = (reason: GivenUp) => giveUp(attack, input?.log ?? checkpoint.flinglog, reason, options.repeat ?? false);
+
+  // It held the yard for as long as it may, unlanded, and the owner has used it since: the jobs and buildings the
+  // battle was fought on are not these any more, so nothing of it can land.
+  const asof = settledFor(defender);
+  if (asof !== null && !asTheAttackFoundIt(defender, asof)) return abandon("yardUsedSince");
+  const overdue = landingOverdue(checkpoint, getCurrentDateTime());
+  if (overdue && defender.type !== BaseType.TRIBE) return abandon("tooLate");
+  if (!input) return abandon("nothingFought");
   let outcome: AbandonedOutcome;
   try {
     outcome = await replayAbandonedInWorker(input);
   } catch (err) {
-    await noteLandingFailure(basesaveid, checkpoint.attackid, err);
+    if (overdue) {
+      logger.error(`The attack on ${basesaveid} could not be replayed in its time: ${err}`);
+      return abandon("tooLate");
+    }
+    if (isReplayDeferred(err) && !isReplayWorkerLoadError(err)) await noteLandingTimeout(basesaveid, checkpoint.attackid);
     throw err;
   }
 
@@ -487,19 +530,11 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   await beginAttackLanding(userSave, defender, outpostOwnerSave, flungFrom(checkpoint));
   if (defender.attackid !== checkpoint.attackid) {
     await rollbackAttackLanding();
-    await discardCheckpoint(basesaveid);
-    logger.warn("Abandoned attack on {basesaveid} could not be finalised: the row moved on", {
-      event: "attack-finalise-stale",
-      basesaveid,
-      trigger,
-      attackid: checkpoint.attackid,
-      storedAttackId: defender.attackid,
-    });
-    return { status: "stale" };
+    return movedOn(basesaveid, checkpoint, trigger, defender.attackid);
   }
   if (asof !== null && !asTheAttackFoundIt(defender, asof)) {
     await rollbackAttackLanding();
-    return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
+    return abandon("yardUsedSince");
   }
 
   // Read under the locks: the replay takes seconds, and a source yard used meanwhile is already of a later one than
@@ -511,28 +546,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
 
   // The attacker: what was flung leaves its cells for good, and the rest of
   // the attacker's keys land as the save would land them (`baseSave.ts`).
-  const { cells, rows, hatched } = await sourceCells(checkpoint, attacker, userSave, now);
-  const { updates, unpaid, taken } = spendFlung(cells, outcome.flung);
-  for (const update of updates) {
-    if (update.baseid === userSave.baseid) {
-      userSave.monsters = update.m;
-      continue;
-    }
-    const row = rows.get(update.baseid);
-    if (!row) continue;
-    // Only a cell that flung loses its shield (desk card pvp-war1).
-    if (gaveAny(taken[update.baseid])) row.protected = 0;
-    row.monsters = update.m;
-    postgres.em.persist(row);
-  }
-  if (Object.keys(unpaid).length > 0) {
-    logger.warn("Abandoned attack on {basesaveid} flung monsters its cells no longer hold", {
-      event: "attack-finalise-unpaid",
-      basesaveid,
-      attackerid: attacker.userid,
-      unpaid,
-    });
-  }
+  const hatched = await spendFromCells({ basesaveid, checkpoint, attacker, userSave, now }, outcome.flung, true);
 
   if (outcome.attackerchampion) userSave.champion = outcome.attackerchampion;
   // Each champion that fought learns from it, once, under the final lock (issue #219).
@@ -661,6 +675,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   defender.savetime = savetime;
   postgres.em.persist(defender);
   await postgres.em.flush();
+  // For the attacker's page, should it come back too late: before the landing is there to answer with.
+  if (!options.repeat) await noteLandedBattle(checkpoint, outcome);
   // The loot on both sides and `attackid = 0` together.
   await commitAttackLanding();
   await invalidateSightAfterLanding(defender, flingerBefore);
@@ -907,8 +923,8 @@ const finaliseWhere = async (
   const now = getCurrentDateTime();
   for (const { basesaveid, checkpoint } of await listCheckpoints()) {
     if (!choose(checkpoint)) continue;
-    // A landing that just ran past its deadline waits its turn (patch 9.5).
-    if (mayWait && (await landingBackedOff(basesaveid, checkpoint.attackid, now))) continue;
+    // A landing that just ran past its deadline waits its turn (patch 9.5), but not past its last chance.
+    if (mayWait && !landingOverdue(checkpoint, now) && (await landingBackedOff(basesaveid, checkpoint.attackid, now))) continue;
     try {
       if ((await finaliseAbandonedAttack(basesaveid, trigger)) === "finalised") finalised++;
     } catch (err) {
@@ -942,19 +958,24 @@ export const finaliseAttacksFor = (userid: number, trigger: string, startingAtta
 /**
  * Before a new attack on a row: its previous attack, if that one's window has
  * closed without a save. Without this, the new attack's `attackid` would
- * leave the old checkpoint nothing to be written against.
+ * leave the old checkpoint nothing to be written against. Never throws: one
+ * that did not land still holds the row ({@link unlandedAttackOn}).
  *
  * @param baseid - The row about to be attacked.
  */
 export const finaliseExpiredOnBase = async (baseid: string): Promise<void> => {
   const now = getCurrentDateTime();
-  const row = await RequestContext.create(postgres.orm.em, () =>
-    postgres.em.findOne(Save, { baseid }, { fields: ["basesaveid"] })
-  );
-  if (!row?.basesaveid) return;
-  const checkpoint = await readCheckpoint(row.basesaveid);
-  if (checkpoint && checkpointExpired(checkpoint, now)) {
-    await finaliseAbandonedAttack(row.basesaveid, "superseded");
+  try {
+    const row = await RequestContext.create(postgres.orm.em, () =>
+      postgres.em.findOne(Save, { baseid }, { fields: ["basesaveid"] })
+    );
+    if (!row?.basesaveid) return;
+    const checkpoint = await readCheckpoint(row.basesaveid);
+    if (checkpoint && checkpointExpired(checkpoint, now)) {
+      await finaliseAbandonedAttack(row.basesaveid, "superseded");
+    }
+  } catch (err) {
+    logger.error(`Finalising the expired attack on ${baseid} before a new one failed: ${err}`);
   }
 };
 
@@ -974,25 +995,36 @@ export const finaliseExpiredOnBase = async (baseid: string): Promise<void> => {
 export const releaseUnfoughtAttackOf = async (userid: number): Promise<boolean> => {
   const basesaveid = Number(await redis.get(attackerSessionKey(userid)));
   if (!Number.isSafeInteger(basesaveid) || basesaveid <= 0) return false;
+  return releaseUnfoughtAttack(basesaveid, userid);
+};
 
-  return RequestContext.create(postgres.orm.em, async () => {
+/**
+ * Releases `userid`'s attack on one row if it has nothing to land (the rule
+ * above).
+ *
+ * @param attackid - Only this attack, when given: the page that left names the one it left.
+ */
+export const releaseUnfoughtAttack = (basesaveid: number, userid: number, attackid?: number): Promise<boolean> =>
+  RequestContext.create(postgres.orm.em, async () => {
     // The lock a save or the finaliser holds: whichever has the row first wins.
     if (!(await acquireFinalLock(basesaveid))) return false;
+    // Another row's session, when the player has moved on, keeps its pointer.
+    const forgetPointer = async () => {
+      if (Number(await redis.get(attackerSessionKey(userid))) === basesaveid) await redis.del(attackerSessionKey(userid));
+    };
     try {
       const session = await readAttackSession(basesaveid);
       if (!session || session.attackerid !== userid) {
-        await redis.del(attackerSessionKey(userid));
+        await forgetPointer();
         return false;
       }
-      if (await readCheckpoint(basesaveid)) return false;
+      if (attackid !== undefined && session.attackid !== attackid) return false;
+      // One left by an earlier attack on the row is not this one's.
+      if ((await readCheckpoint(basesaveid))?.attackid === session.attackid) return false;
 
-      const defender = await postgres.em.findOne(Save, { basesaveid });
-      if (defender && defender.attackid === session.attackid) {
-        defender.attackid = 0;
-        await postgres.em.flush();
-      }
+      await postgres.em.nativeUpdate(Save, { basesaveid, attackid: session.attackid }, { attackid: 0 });
       await endAttackSession(basesaveid);
-      await redis.del(attackerSessionKey(userid));
+      await forgetPointer();
       logger.info("Released an attack left with nothing fought", {
         event: "attack-released-unfought",
         basesaveid,
@@ -1004,38 +1036,29 @@ export const releaseUnfoughtAttackOf = async (userid: number): Promise<boolean> 
       await releaseFinalLock(basesaveid);
     }
   });
-};
 
 /**
- * What `/base/load` runs first (`baseLoad.ts`), before it reads a single row:
- * after waiting out any of the player's own attacks still landing
- * (`awaitOwnLanding.ts`), on the player's own yard load and before their next attack, every attack
- * they left without a save, and their open attack with nothing fought
- * released; before an attack, the target's previous attack if it expired
- * unsaved. Never throws — a failure here must not cost the player
- * their yard; the sweep tries again.
+ * What a player's yard load runs first (`baseLoad.ts`), before it reads a
+ * single row: after waiting out any of the player's own attacks still landing
+ * (`awaitOwnLanding.ts`), every attack they left without a save lands, and
+ * their open attacks with nothing fought are released. Never throws — a
+ * failure here must not cost the player their yard; the sweep tries again. A
+ * load that starts an attack has the stricter `ownAttacks.ts`.
  *
  * @param userid - The player loading.
- * @param mode - The load's `type`.
- * @param baseid - The base being loaded.
- * @param attacking - Whether the load starts an attack.
+ * @param mode - The load's `type`, for the log line.
  */
-export const finaliseBeforeLoad = async (
-  userid: number,
-  mode: string,
-  baseid: string,
-  attacking: boolean
-): Promise<void> => {
+export const finaliseBeforeLoad = async (userid: number, mode: string): Promise<void> => {
   try {
     // A save of this player's attack still landing (one sent as they left by
     // a reload or Back, say) lands first, so the yard never shows it undone.
     await awaitOwnLanding(userid);
-    await finaliseAttacksFor(userid, mode, attacking);
+    await finaliseAttacksFor(userid, mode, false);
     // So is one on a Map Room 1 tribe, a Descent yard or a Moloch tribe
     // (`finaliseRowlessAttack.ts`), which have no row of their own.
-    await finaliseRowlessAttacksOf(userid, mode, attacking);
+    await finaliseRowlessAttacksOf(userid, mode, false);
     await releaseUnfoughtAttackOf(userid);
-    if (attacking) await finaliseExpiredOnBase(baseid);
+    await releaseUnfoughtRowlessAttacksOf(userid);
   } catch (err) {
     logger.error(`Finalising abandoned attacks before a ${mode} load failed: ${err}`);
   }

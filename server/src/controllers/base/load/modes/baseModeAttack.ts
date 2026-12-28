@@ -22,7 +22,8 @@ import { claimAttack, mintAttackId } from "../../../../services/base/claimAttack
 import { claimsOnClock, lastAttacks, settleAndClaim } from "../../../../services/base/settleAndClaim.js";
 import { raidFighting } from "../../../../services/raids/raidLock.js";
 import { baseNotFoundErr, baseUnderAttackErr, baseProtectedErr, userOnlineErr, truceActiveErr, mapRoom3ClosedErr, lastAttackLandingErr } from "../../../../errors/errors.js";
-import { attackLandingDeferred } from "../../../../services/base/finaliseAttack.js";
+import { checkpointExpired } from "../../../../services/base/attackCheckpoint.js";
+import { unlandedAttackOn } from "../../../../services/base/finaliseAttack.js";
 import { readRowlessCheckpoint } from "../../../../services/base/rowlessCheckpoint.js";
 import { ATTACK_ONLINE_SECONDS, isPlayerOnline } from "../../../../services/user/online.js";
 import { isTruceActive } from "../../../../services/mail/isTruceActive.js";
@@ -182,11 +183,13 @@ export const baseModeAttack = async ({
     save?.type === BaseType.TRIBE &&
     isWildMonsterExpired(save, getCurrentDateTime());
   if (regrown && (await isCampInPlay(save!.basesaveid))) throw baseUnderAttackErr();
-  // The row's last attack could not be landed just now (its replay worker
-  // failed to load or timed out, `finaliseAttack.ts`): a new attack would put
-  // its first checkpoint over that one and lose it (22 Nov 2026).
-  if (save?.basesaveid && !MR1_TRIBE_IDS.has(baseid) && (await attackLandingDeferred(save.basesaveid))) {
-    throw lastAttackLandingErr();
+  // An attack on the row still has something to land: a new one would put its
+  // first checkpoint over that one, and the monsters it flung would never be
+  // spent. A camp being fought by another player is refused here too: its row
+  // lists no attacks, so `isAttackActive` below cannot tell.
+  if (save?.basesaveid && !MR1_TRIBE_IDS.has(baseid)) {
+    const unlanded = await unlandedAttackOn(save);
+    if (unlanded) throw checkpointExpired(unlanded, getCurrentDateTime()) ? lastAttackLandingErr() : baseUnderAttackErr();
   }
   const readSavetime = save?.savetime ?? 0;
   // The attack id the checks below see, which the claim compares against.

@@ -30,9 +30,7 @@ import { readInfernoProgress } from "../../services/inferno/infernoProgress.js";
 import { catchUpArmiesForAttack } from "../../services/yard/armies.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
-import { closeInfernoPlayerAttacksOf } from "../../services/inferno/infernoPlayerFinalise.js";
-import { finaliseRowlessAttacksOf } from "../../services/base/finaliseRowlessAttack.js";
-import { readRowlessCheckpoint, rowlessKindOf } from "../../services/base/rowlessCheckpoint.js";
+import { startOnceLanded } from "../../services/base/ownAttacks.js";
 import { requirePageRules, stampOf } from "../../services/base/combat/rulesStamp.js";
 import { startInfernoPlayerAttack, type InfernoPlayerAttackStart } from "./playerAttack.js";
 import { startInfernoTribeAttack, type InfernoTribeAttackStart } from "./tribeAttack.js";
@@ -178,24 +176,19 @@ export const infernoAttackStart: KoaController = async (ctx) => {
   // read or spent (owner's fix 1, 23 Nov 2026, `rulesStamp.ts`).
   requirePageRules(ctx, ctx.authUser, stampOf(body), `inferno:${String(body.kind)}`);
   const baseid = String(body.baseid ?? "");
-  let start: DescentAttackStart | InfernoTribeAttackStart | InfernoPlayerAttackStart | PitAttackStart;
-  // A player attack the caller left is closed first: a new attack never
-  // undoes the last one (`infernoPlayerFinalise.ts`).
-  await closeInfernoPlayerAttacksOf(ctx.authUser.userid, `attack-start:${String(body.kind)}`);
-  // So is a Descent or Moloch tribe attack they left (`finaliseRowlessAttack.ts`),
-  // whose session the new one would replace.
-  await finaliseRowlessAttacksOf(ctx.authUser.userid, `attack-start:${String(body.kind)}`);
-  // One the finaliser could not land just now still holds its checkpoint: a
-  // new attack on that yard would replace it and lose that attack (22 Nov 2026).
-  const rowlessKind = rowlessKindOf(baseid);
-  if (rowlessKind && rowlessKind !== "mr1" && (await readRowlessCheckpoint({ kind: rowlessKind, userid: ctx.authUser.userid, baseid }))) {
-    throw infernoAttackRefusedErr("lastAttackLanding");
-  }
-  if (body.kind === "descent") start = await startDescentAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
-  else if (body.kind === "tribe") start = await startInfernoTribeAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
-  else if (body.kind === "pit") start = await startPitAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
-  else if (body.kind === "player") start = await startInfernoPlayerAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
-  else throw infernoAttackRefusedErr("kindNotReady");
+  // Every attack the caller left lands first, and holds this one up until it has.
+  const start = await startOnceLanded(
+    ctx.authUser.userid,
+    `attack-start:${String(body.kind)}`,
+    async (): Promise<DescentAttackStart | InfernoTribeAttackStart | InfernoPlayerAttackStart | PitAttackStart> => {
+      const now = getCurrentDateTime();
+      if (body.kind === "descent") return startDescentAttack(postgres.em, ctx.authUser, baseid, now);
+      if (body.kind === "tribe") return startInfernoTribeAttack(postgres.em, ctx.authUser, baseid, now);
+      if (body.kind === "pit") return startPitAttack(postgres.em, ctx.authUser, baseid, now);
+      if (body.kind === "player") return startInfernoPlayerAttack(postgres.em, ctx.authUser, baseid, now);
+      throw infernoAttackRefusedErr("kindNotReady");
+    }
+  );
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...start };

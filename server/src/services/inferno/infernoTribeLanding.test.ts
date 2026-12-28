@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { afterPlaying } from "../../testing/afterPlaying.js";
 import type { Context } from "koa";
 
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
@@ -470,7 +471,7 @@ const sendCheckpoint = async (baseid: string, log: unknown, tick: number, source
     ip: "127.0.0.1",
   } as unknown as Context & { body: Record<string, unknown> };
   try {
-    await attackCheckpoint(ctx, async () => {});
+    await afterPlaying(tick, async () => attackCheckpoint(ctx, async () => {}));
     return ctx.body;
   } catch (caught) {
     return caught as { data?: { reason?: string } };
@@ -494,8 +495,9 @@ describe("a Moloch tribe attack left without a save", () => {
 
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
     expect(inputs).toHaveLength(1);
-    // Fought on past the moment the attacker was last seen, to its natural end (patch 10.2).
-    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+    // To the moment the attacker was last seen, and no further (owner, 28 Dec 2026).
+    expect(inputs[0]).toMatchObject({ tick: 1_200, left: true });
+    expect(inputs[0]!.fightOn).toBeUndefined();
     expect((userSave.iresources as Record<string, number>).r1).toBe(purse + 200);
     expect(inferno.points).toBe("200");
     expect((inferno.monsters as { housed: Record<string, number> }).housed).toEqual({ IC1: 24, IC2: 5 });
@@ -513,7 +515,7 @@ describe("a Moloch tribe attack left without a save", () => {
     expect(inferno.points).toBe("200");
   });
 
-  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+  describe("a page gone mid-fight, back after the window (owner, 28 Dec 2026)", () => {
     /** Twenty Spurtz and five of the next: enough to do real damage once they get going. */
     const ARMY_LOG = {
       v: 1,
@@ -530,7 +532,7 @@ describe("a Moloch tribe attack left without a save", () => {
         }),
       });
 
-    test("the sweep lands the whole battle, as the woken phone plays it, and its late save is told it is saved", async () => {
+    test("the sweep lands the battle to its last checkpoint, never what the page played on, and its late save is told so", async () => {
       try {
         startSession();
         sets.clear();
@@ -539,18 +541,18 @@ describe("a Moloch tribe attack left without a save", () => {
         expect(await finaliseExpiredRowlessAttacks()).toBe(1);
 
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
-        const plain = { ...inputs[0]!, fightOn: undefined };
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
+        const plain = inputs[0]!;
         const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
         const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
         expect(cut.damage).toBeLessThan(whole.damage);
-        expect(tribeState()?.damage).toBe(Math.max(0, Math.min(100, Math.floor(whole.damage))));
-        expect(tribeState()?.tribeHealthData).toEqual(whole.buildinghealthdata);
+        expect(tribeState()?.damage).toBe(Math.max(0, Math.min(100, Math.floor(cut.damage))));
+        expect(tribeState()?.tribeHealthData).toEqual(cut.buildinghealthdata);
         const landed = structuredClone({ purse: userSave.iresources, army: inferno.monsters, tribe: tribeState() });
 
         const late = wokenSave();
         expect(await run(late)).toBeNull();
-        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, tribe: { damage: Math.floor(whole.damage) } });
+        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, tribe: { damage: Math.floor(cut.damage) }, landedbattle: { damage: cut.damage, sent: 25 } });
         expect(structuredClone({ purse: userSave.iresources, army: inferno.monsters, tribe: tribeState() })).toEqual(landed);
         expect(inputs).toHaveLength(1);
       } finally {
@@ -558,7 +560,7 @@ describe("a Moloch tribe attack left without a save", () => {
       }
     });
 
-    test("a late save that beats the sweep lands the whole battle itself, then is told it is saved", async () => {
+    test("a late save that beats the sweep lands the last checkpoint itself, then is told so", async () => {
       try {
         startSession();
         sets.clear();
@@ -570,7 +572,7 @@ describe("a Moloch tribe attack left without a save", () => {
         expect(await run(late)).toBeNull();
         expect(late.body).toMatchObject({ alreadysaved: 1, tribe: { damage: 55, loot: { r1: 90 } } });
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
         expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
         expect(await finaliseExpiredRowlessAttacks()).toBe(0);
       } finally {

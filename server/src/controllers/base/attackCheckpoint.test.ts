@@ -145,14 +145,24 @@ describe("attackCheckpoint", () => {
     expect(stored().flinglog.events).toHaveLength(2);
   });
 
-  test("a row no longer under attack refuses it", async () => {
+  test("a row no longer under attack refuses it, with the reason that stops the page's battle", async () => {
     row = { basesaveid: BASESAVEID, attackid: 0, saveuserid: OWNER };
-    expect(await run(ctxFor(ATTACKER, [fling(400)]))).toBeTruthy();
+    const caught = (await run(ctxFor(ATTACKER, [fling(400)]))) as { data?: { reason?: string } };
+    expect(caught?.data?.reason).toBe("no-session");
     expect(stored()).toBeNull();
   });
 });
 
 describe("checkpoint spacing", () => {
+  test("a checkpoint of more battle than the clock allows, at 2x, is refused: left there, it would land it", async () => {
+    // The session began 20 s ago: 40 s of battle at 2x, and 5 s to spare.
+    const caught = (await run(ctxFor(ATTACKER, [fling(400)], 60 * TICKS_PER_SECOND))) as { data?: { reason?: string } };
+    expect(caught?.data?.reason).toBe("ahead");
+    expect(stored()).toBeNull();
+    expect(await run(ctxFor(ATTACKER, [fling(400)], 40 * TICKS_PER_SECOND))).toBeNull();
+    expect(stored()).toMatchObject({ tick: 40 * TICKS_PER_SECOND });
+  });
+
   for (const kind of ["surface", "rowless", "inferno"] as const) {
     test.each([5, 10, 17])(`keeps ${kind} checkpoints %i seconds apart`, async (gap) => {
       const startedat = Math.floor(Date.now() / 1000);

@@ -9,10 +9,9 @@ import { readRowlessCheckpoint, type RowlessRef } from "./rowlessCheckpoint.js";
  * What an attack that has landed answered, kept for a late final save of the
  * same attack (owner's fix A for every attack, patch 10.2).
  *
- * A phone put to sleep mid-fight is "last seen" when it slept; once the
- * attack's window closes the server lands it from its last checkpoint, its
- * battle fought on to its natural end (`AbandonedInput.fightOn`). The woken
- * phone plays the same battle on and sends its save long after: that save,
+ * An attack whose attacker's page fell silent (a phone put to sleep, a lost
+ * connection) lands from its last checkpoint once its window closes. The page
+ * may come back after that, having played the battle on: that save,
  * and a copy of a save that landed whose answer never arrived, is told it is
  * saved, with what the landing answered, never "no longer yours to save".
  * Map Room 1 tribes keep their own record (`mr1TribeSession.ts`); this holds

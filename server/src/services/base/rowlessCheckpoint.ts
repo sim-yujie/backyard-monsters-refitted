@@ -4,6 +4,7 @@ import { MR1_TRIBE_IDS } from "../../game-data/tribes/v1/index.js";
 import {
   acquireDescentFinalLock,
   descentSessionKey,
+  parseDescentSession,
   readDescentSession,
   releaseDescentFinalLock,
 } from "../inferno/descentSession.js";
@@ -16,7 +17,7 @@ import {
 } from "../inferno/infernoTribeSession.js";
 import { isInfernoTribeBaseid } from "../inferno/infernoTribes.js";
 import { isPitBaseid } from "../inferno/pit.js";
-import { isEventYardId } from "../../game-data/tribes/events/index.js";
+import { EVENT_YARDS_MAP, isEventYardId } from "../../game-data/tribes/events/index.js";
 import {
   acquireEventYardFinalLock,
   eventYardSessionKey,
@@ -35,7 +36,7 @@ import {
   serialiseCheckpoint,
   type AttackCheckpoint,
 } from "./attackCheckpoint.js";
-import type { AttackSession } from "./attackSession.js";
+import { parseAttackSession, type AttackSession } from "./attackSession.js";
 import { readReplayTimeoutMark, type ReplayTimeoutMark } from "./replayTimeoutMark.js";
 import { isWastelandBaseid } from "../../game-data/events/wastelandMap.js";
 import {
@@ -226,6 +227,28 @@ export const readRowlessSession = async ({ kind, userid, baseid }: RowlessRef): 
         ? await readWastelandSession(userid)
         : await readInfernoTribeSession(userid);
   return stored && stored.baseid === baseid ? stored : null;
+};
+
+/**
+ * Every attack session a player has open on yards with no row, one MGET for
+ * all of them (each Map Room 1 tribe and event yard has a key of its own).
+ */
+export const listRowlessSessions = async (userid: number): Promise<{ ref: RowlessRef; session: AttackSession }[]> => {
+  const refs: RowlessRef[] = [
+    ...[...MR1_TRIBE_IDS].map((baseid) => ({ kind: "mr1" as const, userid, baseid: String(baseid) })),
+    ...[...EVENT_YARDS_MAP.keys()].map((baseid) => ({ kind: "event" as const, userid, baseid })),
+    // One session per attacker, which names its yard.
+    ...(["descent", "inferno-tribe", "wasteland"] as const).map((kind) => ({ kind, userid, baseid: "" })),
+  ];
+  const raws = await redis.mget(...refs.map(sessionKeyOf));
+  return refs.flatMap((ref, index) => {
+    if (perYard(ref.kind)) {
+      const session = parseAttackSession(raws[index]);
+      return session ? [{ ref, session }] : [];
+    }
+    const stored = parseDescentSession(raws[index]);
+    return stored ? [{ ref: { ...ref, baseid: stored.baseid }, session: stored.session }] : [];
+  });
 };
 
 const sessionKeyOf = ({ kind, userid, baseid }: RowlessRef): string =>

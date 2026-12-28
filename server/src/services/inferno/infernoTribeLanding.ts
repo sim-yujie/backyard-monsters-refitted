@@ -19,7 +19,8 @@ import type { TribeData } from "../../types/TribeData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import { flungOf, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../base/rowlessCheckpoint.js";
@@ -85,8 +86,7 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * the session is kept for a resent save). An attack left without a final
  * save lands from its last checkpoint, through this same landing
  * (`landInfernoTribeFromCheckpoint`, `finaliseRowlessAttack.ts`; owner,
- * 2 Nov 2026), its battle fought on to its natural end (owner's fix A, patch
- * 10.2). A final save that comes after its attack has landed (a phone that
+ * 2 Nov 2026) as far as its battle had got. A final save that comes after its attack has landed (a phone that
  * slept through the fight, or a copy of a save that landed) is told it is
  * saved, with that landing's `tribe` (`alreadySaved`, `landedResult.ts`).
  */
@@ -300,12 +300,8 @@ const writeInfernoTribeLanding = async (
  * the Housing Bunkers, the tribe is won only if the battle brought its Under
  * Hall down, and its damage and loot land.
  *
- * The battle is fought on to its natural end (owner's fix A, patch 10.2, as
- * `landMR1TribeFromCheckpoint`): only what the checkpoint's log flung, never
- * a new drop, until the tribe falls, every flung monster is dead or home, or
- * the countdown runs out (`AbandonedInput.fightOn`). It used to stop at the
- * moment the attacker was last seen, which for a phone put to sleep mid-fight
- * is the moment it slept, while the woken phone plays the same battle on.
+ * The battle stops at the moment the attacker was last seen, the checkpoint's
+ * tick: what it would still have won is lost (owner, 28 Dec 2026).
  *
  * With `replay`
  * false (a replay that keeps failing) there is no battle: every monster the
@@ -329,11 +325,12 @@ export const landInfernoTribeFromCheckpoint = async (
 
   let battle: AbandonedOutcome | null = null;
   if (replay && tribe.session.entryHoused) {
-    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
-    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    // Up to the moment the attacker was last seen, and no further.
+    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, checkpoint.tick, true);
     if (input) battle = await replayAbandonedInWorker(input);
   }
 
+  await noteLandedBattle(checkpoint, battle);
   return writeInfernoTribeLanding(user, tribe, served, battle, battle?.flung ?? flungOf(fightable.events), now);
 };
 
@@ -373,16 +370,14 @@ export const lockArmyYard = async (tx: EntityManager, user: User, main: Save): P
 /**
  * The replay input for a Moloch tribe attack: the log cut to what the attack
  * can do (`descentFightableLog`), over the tribe as an Inferno yard with the
- * defence the start served, to `tick`, or with `fightOn` on to the battle's
- * natural end. Shared by the save and the finaliser.
+ * defence the start served, to `tick`. Shared by the save and the finaliser.
  */
 export const tribeReplayInput = (
   tribe: InfernoTribeSession,
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ) =>
   battleReplayInput({
     flinglog: descentFightableLog(log, tribe.flingerCapacity, tribe.session.attackerAcademy),
@@ -399,7 +394,6 @@ export const tribeReplayInput = (
     attacker: { champion: [], catapult: 0, siege: null },
     tick,
     left,
-    ...(fightOn && { fightOn }),
   });
 
 /**

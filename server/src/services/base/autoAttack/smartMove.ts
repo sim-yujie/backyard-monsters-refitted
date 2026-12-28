@@ -9,7 +9,7 @@ import { playerMapVersion } from "../../maproom/playerMapVersion.js";
 import { ownYardsInReach } from "../../maproom/v2/ownYardsInReach.js";
 import { rangeCheckV2 } from "../../maproom/v2/validateRange.js";
 import { isCampInPlay } from "../../maproom/campInPlay.js";
-import { attackLandingDeferred } from "../finaliseAttack.js";
+import { unlandedAttackOn } from "../finaliseAttack.js";
 import { isAttackActive } from "../isAttackActive.js";
 import { TRIBE_NAMES, planNeeds, type PlanShortfall } from "./attackPlan.js";
 import { findAttackPlan, type StoredPlan } from "./attackPlanStore.js";
@@ -217,7 +217,7 @@ export const startWithSmartMoves = async <T>(
     // The attack load's own refusals that need no write, asked before anything moves.
     if (camp.row && !camp.expired && isAttackActive(camp.row)) throw baseUnderAttackErr();
     if (camp.row && camp.expired && (await isCampInPlay(camp.row.basesaveid))) throw baseUnderAttackErr();
-    if (camp.row && (await attackLandingDeferred(camp.row.basesaveid))) throw lastAttackLandingErr();
+    if (camp.row && (await unlandedAttackOn(camp.row))) throw lastAttackLandingErr();
 
     const stored = await findAttackPlan(userid, camp.key);
     if (!stored) throw autoAttackRefusedErr("noPlan");

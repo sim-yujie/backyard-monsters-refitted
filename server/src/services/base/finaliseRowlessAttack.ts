@@ -11,8 +11,10 @@ import { landPitFromCheckpoint } from "../inferno/pitLanding.js";
 import { isPitBaseid } from "../inferno/pit.js";
 import { landMR1TribeFromCheckpoint } from "../maproom/v1/scaledMR1Tribes.js";
 import { landEventYardFromCheckpoint } from "../events/yards/eventYardLanding.js";
+import { releaseWastelandYard } from "../wasteland/wastelandFight.js";
 import { landWastelandFromCheckpoint } from "../wasteland/wastelandLanding.js";
-import { checkpointExpired } from "./attackCheckpoint.js";
+import { readWastelandFacts } from "../wasteland/wastelandSession.js";
+import { checkpointExpired, landingOverdue } from "./attackCheckpoint.js";
 import { isReplayDeferred, isReplayWorkerLoadError } from "./combat/replayRunner.js";
 import {
   acquireRowlessFinalLock,
@@ -21,8 +23,10 @@ import {
   endRowlessAttack,
   isInfernoKind,
   listRowlessCheckpoints,
+  listRowlessSessions,
   readRowlessCheckpoint,
   readRowlessCloseFailures,
+  readRowlessSession,
   releaseRowlessFinalLock,
   rowlessLanded,
   type RowlessCheckpoint,
@@ -30,7 +34,7 @@ import {
   rowlessLandingRetryKey,
   type RowlessRef,
 } from "./rowlessCheckpoint.js";
-import { REPLAY_TIMEOUT_GRACE_SECONDS, noteReplayTimeout, replayBackedOff } from "./replayTimeoutMark.js";
+import { noteReplayTimeout, replayBackedOff } from "./replayTimeoutMark.js";
 
 /**
  * Finishes an attack on a yard with no row — a Map Room 1 tribe, a Descent
@@ -49,13 +53,11 @@ import { REPLAY_TIMEOUT_GRACE_SECONDS, noteReplayTimeout, replayBackedOff } from
  * flung spent, the damage, the loot, the Descent's or the tribe's progress, a
  * yard won only if the battle won it. Never more than its log flung.
  *
- * The battle is fought on to its natural end with only what its log flung
- * (owner's fix A, patch 10.2, `AbandonedInput.fightOn`): a phone put to sleep
- * mid-fight was "last seen" at the moment it slept, while the woken phone
- * plays the same battle on, so stopping at the last checkpoint landed less
- * than the phone showed. A late final save of an attack landed here is
- * answered as saved (`scaledMR1Tribes.ts` `answerLateSave`, and for the
- * other kinds `landedResult.ts` `lateRowlessAnswer`).
+ * The battle stops at the checkpoint's tick, the moment the attacker was last
+ * seen: what it would still have won is lost (owner, 28 Dec 2026). A late
+ * final save of an attack landed here is answered as saved
+ * (`scaledMR1Tribes.ts` `answerLateSave`, and for the other kinds
+ * `landedResult.ts` `lateRowlessAnswer`).
  *
  * When it runs, as on Map Room 2:
  * - the attacker's next yard load (`/base/load`, `/bm/inferno/load`) and next
@@ -82,12 +84,13 @@ import { REPLAY_TIMEOUT_GRACE_SECONDS, noteReplayTimeout, replayBackedOff } from
  * lost. It is left for later instead, as Map Room 2 does
  * (`finaliseAttack.ts` `noteLandingTimeout`): yard loads and the sweep leave
  * it for 2, 4, 8, 16 minutes, then every 30 ({@link rowlessLandingBackedOff});
- * an attack start and a late save still try it at once. Not for ever: once
- * {@link ROWLESS_TIMEOUT_GRACE_SECONDS} have passed since its first missed
- * deadline, a battle that still cannot be replayed in time is one that fails,
- * and each further miss counts as before. So such an attack lands with no
- * battle a few hours on, rather than its checkpoint running out after 7 days
- * and nothing landing at all.
+ * an attack start and a late save still try it at once.
+ *
+ * But never for long (owner, 28 Dec 2026): the attacker may start no new
+ * attack until this one has landed, so once the server has had its time
+ * (`landingOverdue`, two minutes past the attack's window) a try that fails,
+ * for whatever reason, lands it at once with no battle, its flung monsters
+ * spent.
  */
 
 export type RowlessOutcome = "finalised" | "none" | "busy" | "stale";
@@ -95,29 +98,22 @@ export type RowlessOutcome = "finalised" | "none" | "busy" | "stale";
 /** How many failed replays an attack gets before it lands with no battle. */
 export const ROWLESS_CLOSE_ATTEMPTS = 3;
 
-/** How long after its first missed deadline a timed-out replay is only left for later (`replayTimeoutMark.ts`). */
-export const ROWLESS_TIMEOUT_GRACE_SECONDS = REPLAY_TIMEOUT_GRACE_SECONDS;
-
 /**
  * Notes a replay that ran past its deadline: the next try waits
- * ({@link rowlessLandingBackedOff}). Returns whether the miss counts as a
- * failed replay (the grace is over). A mark that cannot be written counts
- * nothing: Redis that cannot write it could not count the failure either.
+ * ({@link rowlessLandingBackedOff}). A mark that cannot be written only means
+ * the next try comes sooner.
  */
-const noteRowlessTimeout = async (ref: RowlessRef, attackid: number, facts: object): Promise<boolean> => {
+const noteRowlessTimeout = async (ref: RowlessRef, attackid: number, facts: object): Promise<void> => {
   try {
-    const { mark, delay, counted } = await noteReplayTimeout(rowlessLandingRetryKey(ref), attackid);
+    const { mark, delay } = await noteReplayTimeout(rowlessLandingRetryKey(ref), attackid);
     logger.warn("A rowless attack's replay ran past its deadline; loads leave it for {delay} s", {
       event: "attack-landing-backoff",
       ...facts,
       timeouts: mark.timeouts,
       delay,
-      counted,
     });
-    return counted;
   } catch (markErr) {
     logger.warn(`The retry mark of the ${ref.kind} attack of ${ref.userid} on ${ref.baseid} was not written: ${markErr}`);
-    return false;
   }
 };
 
@@ -175,18 +171,22 @@ const finaliseLocked = async (ref: RowlessRef, trigger: string): Promise<Rowless
     return "stale";
   }
 
-  const replay = failures < ROWLESS_CLOSE_ATTEMPTS;
+  const now = getCurrentDateTime();
+  let replay = failures < ROWLESS_CLOSE_ATTEMPTS;
   try {
-    await LANDERS[ref.kind](user, stored, getCurrentDateTime(), replay);
+    try {
+      await LANDERS[ref.kind](user, stored, now, replay);
+    } catch (err) {
+      if (!replay || !landingOverdue(stored.checkpoint, now)) throw err;
+      logger.error(`The ${ref.kind} attack of ${ref.userid} on ${ref.baseid} could not be landed in its time; it is given up: ${err}`);
+      replay = false;
+      await LANDERS[ref.kind](user, stored, now, false);
+    }
   } catch (err) {
     // A worker that never loaded says nothing about this battle, and a replay
     // that ran out of time in a pile-up little more (see above).
-    const counted = isReplayWorkerLoadError(err)
-      ? false
-      : isReplayDeferred(err)
-        ? await noteRowlessTimeout(ref, stored.checkpoint.attackid, facts)
-        : true;
-    if (counted) await countRowlessCloseFailure(ref);
+    if (!isReplayDeferred(err)) await countRowlessCloseFailure(ref);
+    else if (!isReplayWorkerLoadError(err)) await noteRowlessTimeout(ref, stored.checkpoint.attackid, facts);
     throw err;
   }
   logger.info("Finalised an attack its attacker left, from its checkpoint", {
@@ -232,7 +232,7 @@ const finaliseWhere = async (
   try {
     for (const stored of await listRowlessCheckpoints()) {
       if (!choose(stored)) continue;
-      if (mayWait && (await rowlessLandingBackedOff(stored, now))) continue;
+      if (mayWait && !landingOverdue(stored.checkpoint, now) && (await rowlessLandingBackedOff(stored, now))) continue;
       try {
         if ((await finaliseRowlessAttack(stored, trigger)) === "finalised") finalised++;
       } catch (err) {
@@ -262,4 +262,37 @@ export const finaliseRowlessAttacksOf = (userid: number, trigger: string, starti
 export const finaliseExpiredRowlessAttacks = (): Promise<number> => {
   const now = getCurrentDateTime();
   return finaliseWhere((stored) => checkpointExpired(stored.checkpoint, now), "expired", true);
+};
+
+/**
+ * Ends the player's open attacks on yards with no row that have nothing to
+ * land: left with nothing dropped, or with nothing the server ever heard of.
+ * Their monsters are home, so an old page still open must not be able to save
+ * such an attack after a new one has flung the same monsters. A friend's
+ * Wasteland yard is let go for others at once.
+ *
+ * @param attackid - Only this attack, when given: the page that left names the one it left.
+ * @returns How many were ended.
+ */
+export const releaseUnfoughtRowlessAttacksOf = async (userid: number, attackid?: number): Promise<number> => {
+  let released = 0;
+  for (const { ref, session } of await listRowlessSessions(userid)) {
+    if (attackid !== undefined && session.attackid !== attackid) continue;
+    // The lock a save or the finaliser holds: whichever has the attack first wins.
+    if (!(await acquireRowlessFinalLock(ref))) continue;
+    try {
+      const open = await readRowlessSession(ref);
+      if (open?.session.attackid !== session.attackid) continue;
+      if ((await readRowlessCheckpoint(ref))?.checkpoint.attackid === session.attackid) continue;
+      await endRowlessAttack(ref, session.attackid);
+      if (ref.kind === "wasteland") {
+        const facts = await readWastelandFacts(userid, ref.baseid, session.attackid);
+        if (facts) await releaseWastelandYard(facts.ownerId, ref.baseid, userid);
+      }
+      released++;
+    } finally {
+      await releaseRowlessFinalLock(ref);
+    }
+  }
+  return released;
 };

@@ -6,8 +6,10 @@ import { BaseType } from "../../enums/Base.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
-import { MAX_CHECKPOINT_TICK } from "../base/attackCheckpoint.js";
+import { landingOverdue } from "../base/attackCheckpoint.js";
 import { sessionWindowSeconds } from "../base/attackSession.js";
+import { flungOf, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import { isReplayDeferred, isReplayWorkerLoadError, replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { noteReplayTimeout, replayBackedOff } from "../base/replayTimeoutMark.js";
 import {
@@ -22,7 +24,7 @@ import {
   releaseInfernoPlayerFinalLock,
   type InfernoPlayerSession,
 } from "./infernoPlayerSession.js";
-import { NO_LOOT, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLanding } from "./infernoPlayerLanding.js";
+import { NO_LOOT, committedArmy, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLanding } from "./infernoPlayerLanding.js";
 
 /**
  * Closes an Inferno player attack its attacker left without the final save
@@ -37,12 +39,9 @@ import { NO_LOOT, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLan
  * (`infernoPlayerLanding.ts`), as the surface finaliser does
  * (`finaliseAttack.ts`): the monsters flung are spent, the damage and loot
  * land, the defender is protected by the usual rule and both revenge lists
- * count it. The battle is fought on to its natural end with only what the
- * checkpoint's log flung, never a new drop (owner's fix A, patch 10.2,
- * `AbandonedInput.fightOn`): it used to stop at the moment the attacker was
- * last seen, which for a phone put to sleep mid-fight is the moment it slept,
- * while the woken phone plays the same battle on and the defender then lost
- * less than the attacker's screen showed. An attack with no battle the server can fight (no checkpoint, or none
+ * count it. The battle stops at the checkpoint's tick, the moment
+ * the attacker was last seen: what it would still have won is lost (owner, 28
+ * Dec 2026). An attack with no battle the server can fight (no checkpoint, or none
  * usable) cannot be taken at its word that nothing was flung: a client may
  * simply withhold them. So past a short grace (`INFERNO_NO_BATTLE_GRACE`,
  * 10 s) it lands as having used its whole army: every monster committed at
@@ -66,11 +65,14 @@ import { NO_LOOT, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLan
  * {@link INFERNO_CLOSE_ATTEMPTS} times is given up (the attack lands with no
  * battle, its army spent), and an attack that cannot land even so is released
  * after as many more: never retried for the session's 7 days.
- * A replay worker that failed to load is not counted. Nor, for its first
- * hour, is a replay that ran past its deadline (a replay pile-up, 17 Dec
- * 2026): yard loads and the sweep leave the attack for 2, 4, 8, 16 minutes,
- * then every 30, while attack starts and a late save still try at once
- * (`replayTimeoutMark.ts`, as the rowless finaliser does).
+ * A replay worker that failed to load is not counted, nor is a replay that
+ * ran past its deadline: yard loads and the sweep leave that attack for a few
+ * minutes, while attack starts and a late save still try at once
+ * (`replayTimeoutMark.ts`, as the rowless finaliser does). But never for long
+ * (owner, 28 Dec 2026): once the server has had its time (`landingOverdue`,
+ * two minutes past the window) a replay that fails, for whatever reason,
+ * lands the attack at once with no battle, the monsters its log flung spent
+ * and the defender's yard untouched.
  */
 
 export type InfernoCloseOutcome = "landed" | "released" | "none" | "busy" | "stale";
@@ -93,12 +95,12 @@ const release = async (basesaveid: number, attack: InfernoPlayerSession, trigger
 
 /**
  * Notes a close whose replay ran past its deadline: loads and the sweep wait
- * (`replayTimeoutMark.ts`). Returns whether the miss counts as a failed close
- * (the grace is over). A mark that cannot be written counts nothing.
+ * (`replayTimeoutMark.ts`). A mark that cannot be written only means the next
+ * try comes sooner.
  */
-const noteTimeout = async (basesaveid: number, attack: InfernoPlayerSession, trigger: string): Promise<boolean> => {
+const noteTimeout = async (basesaveid: number, attack: InfernoPlayerSession, trigger: string): Promise<void> => {
   try {
-    const { mark, delay, counted } = await noteReplayTimeout(infernoPlayerRetryKey(basesaveid), attack.session.attackid);
+    const { mark, delay } = await noteReplayTimeout(infernoPlayerRetryKey(basesaveid), attack.session.attackid);
     logger.warn("An Inferno player attack's replay ran past its deadline; loads leave it for {delay} s", {
       event: "attack-landing-backoff",
       kind: "inferno-player",
@@ -107,12 +109,9 @@ const noteTimeout = async (basesaveid: number, attack: InfernoPlayerSession, tri
       trigger,
       timeouts: mark.timeouts,
       delay,
-      counted,
     });
-    return counted;
   } catch (markErr) {
     logger.warn(`The retry mark of the Inferno player attack on ${basesaveid} was not written: ${markErr}`);
-    return false;
   }
 };
 
@@ -134,8 +133,8 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
   const user = await em.findOne(User, { userid: attack.session.attackerid }, { populate: ["save"] });
   const input =
     log && user?.save && attack.session.entryHoused
-      ? // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
-        playerReplayInput(attack, yard, log.flinglog, MAX_CHECKPOINT_TICK, true, true)
+      ? // Up to the moment the attacker was last seen, and no further.
+        playerReplayInput(attack, yard, log.flinglog, log.tick, true)
       : null;
 
   // A close that keeps failing is given up, not retried until the session's
@@ -147,48 +146,56 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
     return "released";
   }
 
+  /** Lands it with no battle: what its log flung is spent, or its whole army when there is no log to say. */
+  const landUnfought = async (attacker: User): Promise<InfernoCloseOutcome> => {
+    const spent = input ? flungOf(input.log.events) : committedArmy(attack);
+    if (log) await noteLandedBattle(log, null);
+    await writePlayerLanding(attacker, attack, yard, null, NO_LOOT, now, spent);
+    logger.info("Closed an Inferno player attack left with no battle; its army is spent", {
+      event: "inferno-attack-spent",
+      basesaveid,
+      attackerid: attack.session.attackerid,
+      failures,
+      trigger,
+    });
+    return "landed";
+  };
+
   try {
     if (input && user && failures < INFERNO_CLOSE_ATTEMPTS) {
       // In a worker, off the event loop; a replay past its deadline throws and
-      // the attack stays for the next pass, counted.
-      const battle = await replayAbandonedInWorker(input);
+      // the attack stays for the next pass, while the server still has time.
+      let battle: AbandonedOutcome;
+      try {
+        battle = await replayAbandonedInWorker(input);
+      } catch (err) {
+        if (!landingOverdue(attack.session, now)) throw err;
+        logger.error(`The Inferno player attack on ${basesaveid} could not be landed in its time; it is given up: ${err}`);
+        return await landUnfought(user);
+      }
       const loot = playerLoot(attack, yard, { sent: battle.attackloot, reported: battle.defenderDelta, flinglog: log!.flinglog }, battle);
+      await noteLandedBattle(log!, battle);
       await writePlayerLanding(user, attack, yard, battle, loot, now);
       logger.info("Closed an Inferno player attack its attacker left", {
         event: "inferno-attack-closed",
         basesaveid,
         attackerid: attack.session.attackerid,
-        tick: log!.tick,
-        endTick: battle.tick,
+        tick: battle.tick,
         trigger,
       });
       return "landed";
     }
 
     // No battle to fight (no checkpoint, none usable, or a replay given up):
-    // past the grace the attack is used all the same, its whole army spent
-    // (`spendsWholeArmy`), so withholding checkpoints is no free retry.
-    if (user?.save && (input || spendsWholeArmy(attack, now))) {
-      await writePlayerLanding(user, attack, yard, null, NO_LOOT, now, true);
-      logger.info("Closed an Inferno player attack left with no battle; its army is spent", {
-        event: "inferno-attack-spent",
-        basesaveid,
-        attackerid: attack.session.attackerid,
-        failures,
-        trigger,
-      });
-      return "landed";
-    }
+    // past the grace the attack is used all the same, so withholding
+    // checkpoints is no free retry (`spendsWholeArmy`).
+    if (user?.save && (input || spendsWholeArmy(attack, now))) return await landUnfought(user);
   } catch (err) {
     // A replay worker that never loaded fought no battle: not counted, the
     // attack waits for the next pass (`ReplayWorkerLoadError`, 22 Nov 2026).
-    // A replay past its deadline waits too, for its first hour (see above).
-    const counted = isReplayWorkerLoadError(err)
-      ? false
-      : isReplayDeferred(err)
-        ? await noteTimeout(basesaveid, attack, trigger)
-        : true;
-    if (counted) await countInfernoPlayerCloseFailure(basesaveid);
+    // A replay past its deadline waits too (see above).
+    if (!isReplayDeferred(err)) await countInfernoPlayerCloseFailure(basesaveid);
+    else if (!isReplayWorkerLoadError(err)) await noteTimeout(basesaveid, attack, trigger);
     throw err;
   }
 
@@ -233,7 +240,7 @@ const closeWhere = async (
   const now = getCurrentDateTime();
   for (const { basesaveid, attack } of await listInfernoPlayerAttacks()) {
     if (!choose(basesaveid, attack)) continue;
-    if (mayWait && (await replayBackedOff(infernoPlayerRetryKey(basesaveid), attack.session.attackid, now))) continue;
+    if (mayWait && !landingOverdue(attack.session, now) && (await replayBackedOff(infernoPlayerRetryKey(basesaveid), attack.session.attackid, now))) continue;
     try {
       const outcome = await closeInfernoPlayerAttack(basesaveid, trigger);
       if (outcome === "landed" || outcome === "released") closed++;

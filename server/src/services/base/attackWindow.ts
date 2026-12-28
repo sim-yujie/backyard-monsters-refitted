@@ -60,14 +60,13 @@ export const attackEndsAt = (attack: RecordedAttackStart): number =>
   Number(attack.starttime) + attackWindowSeconds(attack.declarewar === true);
 
 /**
- * How long past its window an attack that lands by the yard clock may still
- * hold its yard, when its attacker left and the server has yet to land it.
- * The sweep lands it within a minute; a replay that runs past its deadline is
- * tried again 2 and then 4 minutes later (`landingRetryDelaySeconds`), so
- * this is room for those three tries. After it the owner has their yard back
- * whatever became of the server.
+ * How long past its window the server has to land an attack its attacker left
+ * (owner, 28 Dec 2026). The sweep lands it within a minute and has time for a
+ * second try. After it the attack is given up: the defender loses nothing,
+ * the monsters flung stay spent, and an attack that lands by the yard clock
+ * lets go of its yard, so its owner has it back whatever became of the server.
  */
-export const LANDING_HOLD_SECONDS = 10 * 60;
+export const LANDING_HOLD_SECONDS = 2 * 60;
 
 /**
  * The second the attack recorded on a yard's row stops holding it, if nothing

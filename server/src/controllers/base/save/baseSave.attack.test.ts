@@ -120,6 +120,8 @@ mock.module("../../../server.js", () => ({
       return "OK";
     },
     del: async (key: string) => (store.delete(key) ? 1 : 0),
+    // The takeover price's script (`takeoverGrantStore.ts`): no lower price was shown before.
+    send: async () => null,
     srem: async () => 0,
   },
 }));
@@ -1839,6 +1841,17 @@ describe("the Flinger's room (owner, 12 Nov 2026)", () => {
     expect(reports).toEqual([]);
     expect(defender.attackid).toBe(0);
   });
+
+  // Owner, 28 Dec 2026: the yard attacked is free as the result is saved, with nothing asked of the attacker.
+  for (const type of ["tribe", "main", "outpost"]) {
+    test(`the save that ends a ${type} attack frees the yard at once`, async () => {
+      defender.type = type;
+      defender.attacks = [];
+      expect(defender.attackid).toBe(ATTACK_ID);
+      await baseSave(ctxFor(honestBody(flingLog(EXACT, GORGO))), async () => {});
+      expect(defender.attackid).toBe(0);
+    });
+  }
 
   test("reject: a page from before the release, its champion on top of a full Flinger, lands", async () => {
     setMode("reject");

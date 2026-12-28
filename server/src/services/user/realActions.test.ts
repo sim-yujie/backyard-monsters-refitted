@@ -109,6 +109,7 @@ describe("REAL_ACTION_ROUTES", () => {
     ["POST", "/worldmapv2/getarea"],
     ["POST", "/worldmapv2/takeoverquote"],
     ["POST", "/base/checkpoint"],
+    ["POST", "/base/leave"],
     ["POST", "/base/updatesaved"],
     ["GET", "/api/:apiVersion/bm/notifications/unread"],
     ["POST", "/api/:apiVersion/bm/yard/state"],

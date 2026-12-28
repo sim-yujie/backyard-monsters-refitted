@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
-import { attackWindowSeconds } from "../../base/attackWindow.js";
+import { afterPlaying } from "../../../testing/afterPlaying.js";
+import { attackWindowSeconds, LANDING_HOLD_SECONDS } from "../../base/attackWindow.js";
 import type { Context } from "koa";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { withTribeGooBonus } from "../../base/tribeGooBonus.js";
@@ -149,7 +150,6 @@ const { baseSave } = await import("../../../controllers/base/save/baseSave.js");
 const { attackCheckpoint } = await import("../../../controllers/base/attackCheckpoint.js");
 const {
   ROWLESS_CLOSE_ATTEMPTS,
-  ROWLESS_TIMEOUT_GRACE_SECONDS,
   finaliseExpiredRowlessAttacks,
   finaliseRowlessAttack,
   finaliseRowlessAttacksOf,
@@ -1001,7 +1001,7 @@ describe("Map Room 1 tribe attack left without a save", () => {
       ip: "127.0.0.1",
     } as unknown as Context & { body: Record<string, unknown> };
     try {
-      await attackCheckpoint(ctx, async () => {});
+      await afterPlaying(tick, async () => attackCheckpoint(ctx, async () => {}));
       return ctx.body;
     } catch (caught) {
       return caught as { data?: { reason?: string } };
@@ -1050,11 +1050,11 @@ describe("Map Room 1 tribe attack left without a save", () => {
     expect(Number(userSave.points ?? 0)).toBe(points);
   });
 
-  test("never more than the record shows: only the checkpoint's flings fight, to the battle's end", async () => {
+  test("never more than the record shows: only the checkpoint's flings fight, to its tick", async () => {
     startSession(ATTACKER, now(), ARMY);
     userSave.monsters = { housed: { ...ARMY } };
     await checkpoint(SCRATCH, SCRATCH_TICK);
-    const battle = serverBattle(SCRATCH, MAX_CHECKPOINT_TICK);
+    const battle = serverBattle(SCRATCH, SCRATCH_TICK);
     expect(battle.damage).toBeLessThan(90);
 
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
@@ -1063,7 +1063,7 @@ describe("Map Room 1 tribe attack left without a save", () => {
     expect(maproom.tribedata[0]).toMatchObject({ damage: Math.trunc(battle.damage) });
   });
 
-  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+  describe("a page gone mid-fight, back after the window (owner, 28 Dec 2026)", () => {
     /** The phone's last checkpoint: just after its one fling, then it slept. */
     const ASLEEP_TICK = 100;
     /** The woken phone's final save: its battle played on to the end, and a drop it made after waking. */
@@ -1088,13 +1088,12 @@ describe("Map Room 1 tribe attack left without a save", () => {
     const resources = () => ({ ...(userSave.resources as Record<string, number>) });
 
     test(
-      "the sweep lands the whole battle, as the woken phone plays it, and its late save is told it is saved",
+      "the sweep lands the battle to its last checkpoint, never what the page played on, and its late save is told so",
       afterWindow(async () => {
         setSystemTime();
         startSession(ATTACKER, now(), ARMY);
         userSave.monsters = { housed: { ...ARMY } };
         expect(await checkpoint(WRECK, ASLEEP_TICK)).toMatchObject({ stored: true });
-        // The old rule landed the battle as it stood at the last checkpoint.
         const cut = serverBattle(WRECK, ASLEEP_TICK);
         // The battle the phone plays on waking: the same engine over the same
         // log, nothing new flung, run to the countdown's end.
@@ -1106,12 +1105,11 @@ describe("Map Room 1 tribe attack left without a save", () => {
         setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
         expect(await finaliseExpiredRowlessAttacks()).toBe(1);
         expect(maproom.tribedata[0]).toMatchObject({
-          destroyed: 1,
-          damage: Math.trunc(whole.damage),
-          looted: whole.attackloot,
-          tribeHealthData: whole.buildinghealthdata,
+          damage: Math.trunc(cut.damage),
+          looted: cut.attackloot,
+          tribeHealthData: cut.buildinghealthdata,
         });
-        const { r1, r2, r3, r4 } = whole.attackloot;
+        const { r1, r2, r3, r4 } = cut.attackloot;
         const r4WithBonus = withTribeGooBonus({ r4 }, true, now()).r4;
         expect(resources()).toEqual({ r1: 100 + r1, r2: 100 + r2, r3: 100 + r3, r4: 100 + r4WithBonus });
         expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 4 });
@@ -1125,6 +1123,7 @@ describe("Map Room 1 tribe attack left without a save", () => {
           error: 0,
           alreadysaved: 1,
           lootcredited: { r1, r2, r3, r4: r4WithBonus },
+          landedbattle: { damage: cut.damage, sent: 60 },
         });
         expect(structuredClone({ resources: resources(), monsters: userSave.monsters, tribe: maproom.tribedata[0] })).toEqual(
           landed
@@ -1133,19 +1132,19 @@ describe("Map Room 1 tribe attack left without a save", () => {
     );
 
     test(
-      "a late save that beats the sweep lands the whole battle itself, then is told it is saved",
+      "a late save that beats the sweep lands the last checkpoint itself, then is told so",
       afterWindow(async () => {
         setSystemTime();
         startSession(ATTACKER, now(), ARMY);
         userSave.monsters = { housed: { ...ARMY } };
         expect(await checkpoint(WRECK, ASLEEP_TICK)).toMatchObject({ stored: true });
-        const whole = serverBattle(WRECK, MAX_CHECKPOINT_TICK);
+        const cut = serverBattle(WRECK, ASLEEP_TICK);
         setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
 
         const late = wokenSave();
         expect(await run(late)).toBeNull();
         expect(bodyOf(late)).toMatchObject({ alreadysaved: 1 });
-        expect(maproom.tribedata[0]).toMatchObject({ destroyed: 1, damage: Math.trunc(whole.damage) });
+        expect(maproom.tribedata[0]).toMatchObject({ damage: Math.trunc(cut.damage) });
         expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 4 });
         expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
         expect(loggedInfo.mock.calls.some((call) => (call[1] as { event?: string })?.event === "mr1-late-save-already-saved")).toBe(
@@ -1333,49 +1332,32 @@ describe("Map Room 1 tribe attack left without a save", () => {
     const later = (seconds: number) => setSystemTime(new Date(Date.now() + seconds * 1000));
     const yardLoad = () => finaliseRowlessAttacksOf(ATTACKER, "load", false);
 
-    test("is not a failed replay: loads wait, then it lands with its battle", async () => {
+    test("is not a failed replay: loads wait two minutes, then it lands with its battle", async () => {
       startSession(ATTACKER, now(), ARMY);
       userSave.monsters = { housed: { ...ARMY } };
       expect(await checkpoint(WRECK, WRECK_TICK)).toMatchObject({ stored: true });
       replayTimesOut = true;
-      // Its window closed, so the sweep may take it too.
-      later(attackWindowSeconds() + 1);
       try {
-        // Past the three failed replays that would land it with no battle: the
-        // five misses of its first hour (waits of 2, 4, 8, 16 and 30 minutes).
-        const misses = 5;
-        expect(misses).toBeGreaterThan(ROWLESS_CLOSE_ATTEMPTS);
-        for (let attempt = 1; attempt <= misses; attempt++) {
-          const calls = replayCalls;
-          expect(await yardLoad()).toBe(0);
-          expect(replayCalls).toBe(calls + 1);
-          expect(await readRowlessCloseFailures(REF)).toBe(0);
-          const mark = await readRowlessRetryMark(REF);
-          expect(mark).toMatchObject({ timeouts: attempt });
-          expect(mark!.notBefore - now()).toBe(landingRetryDelaySeconds(attempt));
-          // A load before the wait is over leaves it alone, and so does the sweep.
-          expect(await yardLoad()).toBe(0);
-          later(landingRetryDelaySeconds(attempt) - 1);
-          expect(await finaliseExpiredRowlessAttacks()).toBe(0);
-          expect(replayCalls).toBe(calls + 1);
-          later(1);
-        }
-      } finally {
+        expect(await yardLoad()).toBe(0);
+        expect(replayCalls).toBe(1);
+        expect(await readRowlessCloseFailures(REF)).toBe(0);
+        const mark = await readRowlessRetryMark(REF);
+        expect(mark).toMatchObject({ timeouts: 1 });
+        expect(mark!.notBefore - now()).toBe(landingRetryDelaySeconds(1));
+        // A load before the wait is over leaves it alone.
+        later(landingRetryDelaySeconds(1) - 1);
+        expect(await yardLoad()).toBe(0);
+        expect(replayCalls).toBe(1);
         replayTimesOut = false;
-      }
-      expect((userSave.monsters as { housed: unknown }).housed).toEqual(ARMY);
-      expect(store.has(rowlessCheckpointKey(REF))).toBe(true);
-
-      // The pile-up is over: the battle is replayed, not skipped.
-      try {
+        later(1);
         expect(await yardLoad()).toBe(1);
       } finally {
+        replayTimesOut = false;
         setSystemTime();
       }
       expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
       expect(store.has(rowlessLandingRetryKey(REF))).toBe(false);
       expect(maproom.tribedata[0]).toMatchObject({ destroyed: 1 });
-      expect(userSave.resources).not.toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
     });
 
     test("an attack start and a late save try it at once, wait or no wait", async () => {
@@ -1395,32 +1377,38 @@ describe("Map Room 1 tribe attack left without a save", () => {
       expect(maproom.tribedata[0]).toMatchObject({ destroyed: 1 });
     });
 
-    test("not for ever: an hour after the first miss, misses count, and it lands with no battle", async () => {
-      startSession(ATTACKER, now(), ARMY);
-      userSave.monsters = { housed: { ...ARMY } };
-      await checkpoint(SCRATCH, SCRATCH_TICK);
-      replayTimesOut = true;
-      try {
-        expect(await yardLoad()).toBe(0);
-        later(ROWLESS_TIMEOUT_GRACE_SECONDS - 1);
-        expect(await yardLoad()).toBe(0);
-        expect(await readRowlessCloseFailures(REF)).toBe(0);
-        for (let attempt = 1; attempt <= ROWLESS_CLOSE_ATTEMPTS; attempt++) {
-          later(30 * 60);
-          expect(await yardLoad()).toBe(0);
-          expect(await readRowlessCloseFailures(REF)).toBe(attempt);
+    test.each(["timesOut", "fails", "workerFailsToLoad"] as const)(
+      "never past two minutes after the window (owner, 28 Dec 2026): a replay that %s lands with no battle, its flung monsters spent",
+      async (how) => {
+        startSession(ATTACKER, now(), ARMY);
+        userSave.monsters = { housed: { ...ARMY } };
+        await checkpoint(SCRATCH, SCRATCH_TICK);
+        const broken = (on: boolean) => {
+          if (how === "timesOut") replayTimesOut = on;
+          else if (how === "fails") replayFails = on;
+          else workerFailsToLoad = on;
+        };
+        broken(true);
+        try {
+          later(attackWindowSeconds() + LANDING_HOLD_SECONDS - 1);
+          expect(await finaliseExpiredRowlessAttacks()).toBe(0);
+          expect((userSave.monsters as { housed: unknown }).housed).toEqual(ARMY);
+          // The wait after a missed deadline never outlasts the two minutes.
+          later(1);
+          expect(await finaliseExpiredRowlessAttacks()).toBe(1);
+        } finally {
+          broken(false);
+          setSystemTime();
         }
-        expect((userSave.monsters as { housed: unknown }).housed).toEqual(ARMY);
-        later(30 * 60);
-        expect(await yardLoad()).toBe(1);
-      } finally {
-        setSystemTime();
+        expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 60 });
+        expect(userSave.resources).toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
+        expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
+        // Back too late, its page is told the battle was called off.
+        const late = finalSave();
+        expect(await run(late)).toBeNull();
+        expect(bodyOf(late)).toMatchObject({ alreadysaved: 1, landedbattle: { calledoff: 1, sent: 4, lost: 4 } });
       }
-      expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 60 });
-      expect(userSave.resources).toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
-      expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
-      expect(store.has(rowlessLandingRetryKey(REF))).toBe(false);
-    });
+    );
   });
 
   test("the minute sweep lands it only once its window has closed", async () => {

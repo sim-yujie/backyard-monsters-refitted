@@ -56,6 +56,7 @@ const em = {
 mock.module("../../server.js", () => ({
   postgres: { em },
   redis: {
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";

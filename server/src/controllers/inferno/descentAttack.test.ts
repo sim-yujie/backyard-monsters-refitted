@@ -36,6 +36,19 @@ mock.module("../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
+    set: async (key: string, value: string, ...options: string[]) => {
+      if (options.includes("NX") && store.has(key)) return null;
+      store.set(key, value);
+      return "OK";
+    },
+    del: async (key: string) => (store.delete(key) ? 1 : 0),
+    // The checkpoints a test left (`ROWLESS_CHECKPOINT_INDEX`).
+    smembers: async () =>
+      [...store.keys()].filter((key) => key.startsWith("attack-checkpoint:")).map((key) => key.split(":").slice(1).join(":")),
+    srem: async () => 1,
+    incr: async () => 1,
+    expire: async () => 1,
     setex: async (key: string, _ttl: number, value: string) => {
       calls.push("setex");
       store.set(key, value);

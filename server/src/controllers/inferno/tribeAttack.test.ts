@@ -49,6 +49,19 @@ mock.module("../../server.js", () => ({
   postgres: { em },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
+    set: async (key: string, value: string, ...options: string[]) => {
+      if (options.includes("NX") && store.has(key)) return null;
+      store.set(key, value);
+      return "OK";
+    },
+    del: async (key: string) => (store.delete(key) ? 1 : 0),
+    // The checkpoints a test left (`ROWLESS_CHECKPOINT_INDEX`).
+    smembers: async () =>
+      [...store.keys()].filter((key) => key.startsWith("attack-checkpoint:")).map((key) => key.split(":").slice(1).join(":")),
+    srem: async () => 1,
+    incr: async () => 1,
+    expire: async () => 1,
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -216,8 +229,8 @@ describe("starting a tribe attack", () => {
     }));
     expect(await refusalOf({ kind: "tribe", baseid: "217" })).toBe("lastAttackLanding");
     expect(store.has(infernoTribeSessionKey(ATTACKER))).toBe(false);
-    // Another tribe is not held by it.
-    expect(await refusalOf({ kind: "tribe", baseid: "218" })).not.toBe("lastAttackLanding");
+    // Nor may another be attacked meanwhile: the same monsters would fight twice (owner, 28 Dec 2026).
+    expect(await refusalOf({ kind: "tribe", baseid: "218" })).toBe("lastAttackLanding");
   });
 
   test("starts with the Inferno army only, a level 4 bunker's 780 per fling", async () => {
