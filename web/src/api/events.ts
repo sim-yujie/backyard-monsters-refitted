@@ -159,6 +159,8 @@ export interface EventsBody extends ApiEnvelope {
   dominion?: DominionView | null;
   /** "Connect Discord", or null while it is off. Absent from an older server. */
   discordLink?: DiscordLinkView | null;
+  /** The Radio Tower is on (`game/radio/radioTower.ts`). Absent from an older server. */
+  radioTower?: boolean;
 }
 
 /**

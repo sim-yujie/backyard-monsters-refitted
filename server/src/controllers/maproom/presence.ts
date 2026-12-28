@@ -10,6 +10,7 @@ import { hearPlannerWork } from "../../services/user/plannerWork.js";
 import { logger } from "../../utils/logger.js";
 import { noteActivePlayer } from "../../services/stats/activity.js";
 import { noteLiveSeen } from "../../services/maproom/live/liveOnline.js";
+import { noteRadioSeen } from "../../services/radio/state.js";
 
 /**
  * How long one ping keeps the player online, in seconds: the life every other
@@ -67,6 +68,7 @@ export const answerPing = async (user: User, body: unknown): Promise<Record<stri
   const now = getCurrentDateTime();
   await redis.setex(`last-seen:main:${user.userid}`, PRESENCE_TTL_SECONDS, now.toString());
   noteLiveSeen(redis, user.userid);
+  noteRadioSeen(user.userid, now);
   // Played today, for the owner's dashboard: a game left open past midnight counts on both days.
   noteActivePlayer(user.userid);
 

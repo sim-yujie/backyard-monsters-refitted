@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/core";
 
 import { logger } from "../../utils/logger.js";
 import { recordNotifications } from "../notifications/notifications.js";
+import { signalFriend } from "../radio/signal.js";
 
 /**
  * The `friend` notifications (`docs/design/friends.md` §6.1, issue #368): one
@@ -52,4 +53,7 @@ export const notifyFriendOfAll = async (
       error: err instanceof Error ? err.message : String(err),
     });
   }
+  // The Radio Tower's alerts on Discord, for those who switched friends on (`services/radio/signal.ts`).
+  const at = Math.floor(now.getTime() / 1000);
+  for (const { event, username } of notices) signalFriend(userid, { news: event, name: username }, at);
 };

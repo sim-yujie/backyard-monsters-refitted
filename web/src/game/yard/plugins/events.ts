@@ -1,3 +1,4 @@
+import { setRadioTowerOn } from "@/game/radio/radioTower";
 import { discordLink, onDiscordLink, setDiscordLink } from "@/game/discord/discordLink";
 import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
@@ -342,6 +343,7 @@ export class EventsDoor {
       this.rookie = body.rookiePass ?? null;
       this.checklist = body.starterChecklist ?? null;
       setDiscordLink(body.discordLink ?? null);
+      setRadioTowerOn(body.radioTower === true);
       setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's

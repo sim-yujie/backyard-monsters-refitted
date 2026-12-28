@@ -1,3 +1,4 @@
+import { MAP_DATA_VERSION } from "./mapDataVersion.js";
 import type { Save } from "../../../database/models/save.model.js";
 import { BaseType } from "../../../enums/Base.js";
 import { postgres } from "../../../server.js";
@@ -28,8 +29,7 @@ import { outpostWorkerAt } from "./idleWorkers.js";
  * columns.
  */
 
-/** The slice's format; a slice of any other is not trusted. */
-export const MAP_DATA_VERSION = 1;
+export { MAP_DATA_VERSION };
 
 /** `save.mapdata`: `v` the format, `b` the kept buildings (or a `buildingdata` that is not an object, as it is). */
 export interface OutpostMapData {
