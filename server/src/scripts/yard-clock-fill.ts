@@ -34,7 +34,8 @@ try {
   if (process.argv.includes("--check")) {
     const check = await checkClocks(run, { stopped });
     console.log(JSON.stringify(check, null, 2));
-    console.log(check.different === 0 ? "Every stored clock agrees with its row." : "STORED CLOCKS DIFFER: turn YARD_CLOCK_STORE off.");
+    if (check.different > 0) console.log("STORED CLOCKS DIFFER: turn YARD_CLOCK_STORE off.");
+    else console.log(check.same > 0 ? "Every stored clock agrees with its row." : "No clock is stored yet.");
     if (check.different > 0) process.exitCode = 1;
   } else {
     let told = 0;
