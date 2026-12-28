@@ -10,6 +10,7 @@ import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
+import { scrollFade } from "@/ui/scrollFade";
 import "@/ui/styles/notification-settings.css";
 import "./radio.css";
 
@@ -47,6 +48,7 @@ export const RADIO_TEXT = {
   daily: "Most messages a day",
   kept: (kept: number): string => `The last ${kept} are kept for attacks.`,
   quiet: "Quiet hours",
+  quietOff: "Hold every message during hours you pick, attacks too.",
   quietHint: "Everything waits until they end, attacks too.",
   from: "From",
   until: "Until",
@@ -144,6 +146,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     className: "radio-window kit win-settings",
     onClose: () => {
       closed = true;
+      stopFade();
       if (asking) clearTimeout(asking);
       window.removeEventListener("pageshow", returned);
       document.removeEventListener("visibilitychange", returned);
@@ -151,6 +154,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     },
   });
   open = popup;
+  const stopFade = scrollFade(popup.body);
 
   const take = (next: RadioView): void => {
     if (view?.test === "sending" && next.test === "arrived") arrived = true;
@@ -312,20 +316,20 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
       to.title = now.discord ?? "";
       about.append(to);
     }
-    about.append(el("span", "radio-main__count", line));
-    text.append(el("span", "radio-main__label", RADIO_TEXT.alerts), about);
+    about.append(el("span", `radio-main__count${now.on && now.paused ? " radio-main__count--paused" : ""}`, line));
+    text.append(el("span", "radio-main__label", RADIO_TEXT.alerts));
     const status = now.test === "sending" ? RADIO_TEXT.sending : now.on && now.test === "lost" && !now.paused ? RADIO_TEXT.lost : now.on && arrived ? RADIO_TEXT.arrived : "";
     if (status) {
       const said = el("span", "radio-main__status", status);
       said.setAttribute("role", "status");
-      text.append(said);
+      about.append(said);
     }
     if (problem) {
       const said = el("span", "radio-main__problem", problem);
       said.setAttribute("role", "alert");
-      text.append(said);
+      about.append(said);
     }
-    box.append(text, switchButton(RADIO_TEXT.alerts, now.on, () => save({ ...now, on: !now.on, ...(!now.on && now.test !== "arrived" && { test: "sending" as const }) }, { on: !now.on })));
+    box.append(text, switchButton(RADIO_TEXT.alerts, now.on, () => save({ ...now, on: !now.on, ...(!now.on && now.test !== "arrived" && { test: "sending" as const }) }, { on: !now.on })), about);
     return box;
   };
 
@@ -393,7 +397,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     head.append(el("h3", "radio-heading", RADIO_TEXT.quiet), switchButton(RADIO_TEXT.quiet, quiet.on, () => save({ ...now, quiet: { ...quiet, on: !quiet.on } }, { quiet: { ...quiet, on: !quiet.on } })));
     box.append(head);
     if (!quiet.on) {
-      box.append(say("radio-small", RADIO_TEXT.quietHint));
+      box.append(say("radio-small", RADIO_TEXT.quietOff));
       return box;
     }
     const times = el("div", "radio-quiet__times");
@@ -407,7 +411,9 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
         if (minute === null) input.value = clockText(quiet[side]);
         else if (minute !== quiet[side]) save({ ...now, quiet: { ...quiet, [side]: minute } }, { quiet: { ...quiet, [side]: minute } });
       });
-      field.append(input);
+      const well = el("span", "radio-quiet__well");
+      well.append(input);
+      field.append(well);
       times.append(field);
     }
     box.append(times, say("radio-small", `${RADIO_TEXT.zone(tz)} ${RADIO_TEXT.quietHint}`));
