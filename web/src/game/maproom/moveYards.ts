@@ -22,6 +22,7 @@ export const RELOCATE_TEXT = {
     "Wild Monsters will claim your old main yard location.",
   lost: "The monsters living here are lost with the outpost:",
   noneLost: "No monsters live here, so none are lost.",
+  shinyLocked: "Your Shiny is locked.",
   noPool: "Your resources could not be read. Close this and try again.",
   busy: "Relocating Main Yard...",
   problem: "There was a problem relocating your yard: ",

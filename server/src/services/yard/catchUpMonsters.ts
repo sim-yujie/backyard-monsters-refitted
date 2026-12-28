@@ -13,6 +13,7 @@ import {
   type CatchUpBuildingsSave,
   type StoreItemJob,
 } from "./catchUpBuildings.js";
+import { watchArmy } from "./clockWatch.js";
 import { creditResources } from "./credit.js";
 import { cullHousing, housingCapacity, type HousingYard } from "./housing.js";
 import {
@@ -505,6 +506,7 @@ export const catchUpArmy = (
     points: row.points ?? "0",
   };
   const completed = catchUpBuildings(buildings, from, now);
+  watchArmy(row, buildings.buildingdata, now);
 
   const copy: CatchUpMonstersSave = {
     type: row.type,

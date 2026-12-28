@@ -110,19 +110,19 @@ export class Message {
 
   /**
    * An invitation to move: how the one who invited pays their share,
-   * "resources", or "shiny" on one sent before Beta 13 took that choice away
-   * (design v5 §12, `inviteRules.ts`). Null on every other message, and on an
-   * invitation sent before both players paid.
+   * "resources" or "shiny" (design v5 §12, `inviteRules.ts`). Null on every
+   * other message, and on an invitation sent before both players paid.
    */
   @Property({ type: 'string', nullable: true, length: 10 })
   @FrontendKey
   hostpayment: string | null = null;
 
   /**
-   * An invitation to move: the share of each resource its sender was shown
-   * when sending, the most accepting may charge them (Beta 13). Null on every
-   * other message and on an invitation sent before. Not sent as it is: each
-   * side gets its own price (`inviteFields`).
+   * An invitation to move: the share its sender was shown when sending, in
+   * the way they chose to pay: the most accepting may charge them. One sent
+   * from Beta 13 to patch 13.7 holds a higher price than today's, which is
+   * then the one charged. Null on every other message and on an invitation
+   * sent before Beta 13. Kept on the server.
    */
   @Property({ type: new BigIntType("number"), nullable: true })
   hostprice: number | null = null;

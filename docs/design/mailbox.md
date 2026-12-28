@@ -88,8 +88,8 @@ The owner's decisions of 2026-09-30 (issue #205), and the defaults the lead acce
 - **Answered on the invitation.** Its card, "Invitation to move", gives the one invited Accept,
   Decline and View on map, and the one who invited Withdraw (also on the outpost's panel,
   "Withdraw invite", with an "Invite pending" chip). Accept turns the card into the price,
-  15,000,000 of each resource plus 1% for every outpost they own (Beta 13; the inviter pays
-  their own share by the same rule); one press pays and moves, with no further confirm. Withdraw posts Flash's "Never mind." (or what the reply box holds) into
+  15,000,000 of each resource or 750 Shiny, a button each (the inviter pays the same share,
+  the way they chose when sending); one press pays and moves, with no further confirm. Withdraw posts Flash's "Never mind." (or what the reply box holds) into
   the thread. The thread list tags the thread by its invitation.
 - **States.** Waiting (blue), Accepted (green), Declined (red), Withdrawn, Lapsed and Void
   (grey), from `migratestate` and `migrateexpire`.
