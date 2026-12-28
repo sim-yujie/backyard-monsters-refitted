@@ -27,7 +27,7 @@ import {
   relocateTargetRefusal,
 } from "../../../services/maproom/v2/relocateRules.js";
 import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
-import { lockYards } from "../../../services/base/lockYards.js";
+import { lockToSettle } from "../../../services/base/lockYards.js";
 import { tellFinished } from "../../../services/notifications/notifications.js";
 import { outpostJobs } from "../../../services/yard/finishedOnOutposts.js";
 import { catchUpLockedYard, settleLockedOutpost } from "../../yard/yardAction.js";
@@ -133,13 +133,11 @@ export const migrateBase: KoaController = async (ctx) => {
     const outpostSave = outpostCell?.save ?? null;
 
     // Both yards, in the one order (`lockYards.ts`): an outpost can be older than its owner's main yard.
-    const locked = await lockYards(em, [userSave.basesaveid, outpostSave?.basesaveid ?? null]);
+    const { locked, now } = await lockToSettle(em, [userSave.basesaveid, outpostSave?.basesaveid ?? null]);
     const save = locked.get(userSave.basesaveid) ?? null;
 
     if (!save || save.type !== BaseType.MAIN || save.userid !== currentUser.userid || !save.worldid)
       throw relocateRefusedErr("noHomeCell");
-
-    const now = getCurrentDateTime();
 
     const free = freeMoveEnds(save.freemoveuntil, now) !== null;
 
@@ -164,7 +162,8 @@ export const migrateBase: KoaController = async (ctx) => {
       (await yardUnderAttack(save)) || (lockedOutpost !== null && (await yardUnderAttack(lockedOutpost)));
     // The destroyer's 10-minute takeover chance on it still runs (desk card pvp-war1).
     const grant = lockedOutpost ? await readTakeoverGrant(lockedOutpost.basesaveid) : null;
-    const takeoverOpen = grant !== null && grant.expiresAt > now;
+    // Their own, already used, is no one's chance.
+    const takeoverOpen = grant !== null && grant.attackerid !== currentUser.userid && grant.expiresAt > now;
 
     const refusal = relocateTargetRefusal({
       userid: currentUser.userid,

@@ -6,6 +6,7 @@ import { User } from "../../database/models/user.model.js";
 import ormConfig from "../../mikro-orm.config.js";
 import { setClockSwitches } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
+import type { OutpostJob } from "./finishedOnOutposts.js";
 
 /**
  * Who is paid for a finished job when a yard is attacked, taken over or left,
@@ -35,6 +36,7 @@ const { catchUpLockedOutpost, lockOwnYard } = await import("../../controllers/ya
 const { onPlannerYard } = await import("../../controllers/yardplanner/plannerYard.js");
 const { takeoverCell } = await import("../../controllers/maproom/v2/takeoverCell.js");
 const { randomMove } = await import("../../controllers/maproom/v2/randomMove.js");
+const { migrateToFriend } = await import("../../controllers/maproom/v2/migrateToFriend.js");
 const { claimsOnClock, settleAndClaim } = await import("../base/settleAndClaim.js");
 const { holdForLanding } = await import("../base/attackHold.js");
 const { claimAttack } = await import("../base/claimAttack.js");
@@ -44,7 +46,7 @@ const { offerTakeoverPrice, readTakeoverGrant, startTakeoverGrant } = await impo
 const { takeoverOffer } = await import("../maproom/v2/takeoverOffer.js");
 const { yardAfterAttack } = await import("./landOnClock.js");
 const { finishedUnseen } = await import("./dueYards.js");
-const { finishedOnOutposts } = await import("./finishedOnOutposts.js");
+const { tellAway } = await import("./finishedOnOutposts.js");
 const { recordAchievements } = await import("../achievements/record.js");
 const { storedClockOf } = await import("./clock/stored.js");
 
@@ -134,6 +136,25 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       return (await catchUpLockedOutpost(em, await userOf(em, userid), outpost)).completed;
     });
 
+  /** The game's notice of an attack on the outpost, not yet seen by its owner. */
+  const attacked = () =>
+    sql(
+      `INSERT INTO bym.message (id, threadid, updatetime, userid, targetid, messagetype, user_unread, target_unread, message, subject, coords, baseid, created_at)
+       VALUES (?, 1, ?, 0, ?, 'outpostattacked', 0, 1, 'It was left 10% damaged.', 'zz attacked your outpost', '[51,50]', ?, now())`,
+      [crypto.randomUUID(), now(), OWNER, OUTPOST]
+    );
+  /** Runs `work` while such a write fails: a save's as it commits, a notice's at once. */
+  const failing = async (table: string, when: string, which: string, work: () => Promise<unknown>) => {
+    await sql(`CREATE OR REPLACE FUNCTION bym.zz_yo_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'commit failed'; END $$`);
+    await sql(`CREATE CONSTRAINT TRIGGER zz_yo_fail ${when} ON bym.${table} ${table === "save" ? "DEFERRABLE INITIALLY DEFERRED" : ""} FOR EACH ROW WHEN (${which}) EXECUTE FUNCTION bym.zz_yo_fail()`);
+    try {
+      await work();
+    } finally {
+      await sql(`DROP TRIGGER zz_yo_fail ON bym.${table}`);
+      await sql(`DROP FUNCTION bym.zz_yo_fail()`);
+    }
+  };
+
   beforeAll(async () => {
     if (dbName === "bym") throw new Error("SAVE_TEST_DB must be a throwaway database, not bym");
     orm = await MikroORM.init({ ...ormConfig, dbName, debug: false, pool: { min: 0, max: 10 } });
@@ -143,6 +164,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
 
   const clean = async () => {
     await sql(`DELETE FROM bym.notification WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.message WHERE targetid IN (${LIST})`);
     await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (${LIST})`);
     await sql(`UPDATE bym.save SET cell_cellid = NULL WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym.world_map_cell WHERE world_id = ?`, [WORLD]);
@@ -398,24 +420,85 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       expect(await bells(OWNER)).toBe(1);
     });
 
-    test("off, as today: the finished job goes to the new owner", async () => {
+    test("whatever is switched on by then: an attack begun on the clock, everything switched off in it, and the outpost taken (review 2, no. 3)", async () => {
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 30 }) });
+      await attack();
       switches();
-      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
-      await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
-      await grantChance();
+      await wait(90);
+      await land({});
       await takeOver();
-      expect(await points(ownerMain)).toBe(0);
-      await open(TAKER);
-      expect(await points(takerMain)).toBeGreaterThan(0);
+      expect(await points(ownerMain)).toBeGreaterThan(0);
+      expect(await bells(OWNER)).toBe(1);
+      expect((await open(TAKER)).filter((job) => job.kind === "upgrade")).toEqual([]);
+      expect(await points(takerMain)).toBe(0);
+    });
+
+    /** The owner invited the taker onto the outpost; the taker accepts. */
+    const invite = () =>
+      sql(
+        `INSERT INTO bym.message (id, threadid, updatetime, userid, targetid, messagetype, user_unread, target_unread, message, subject, migratestate, coords, worldid, baseid, created_at)
+         VALUES (?, ?, ?, ?, ?, 'migraterequest', 0, 1, 'Come', 'Come', 'requested', '[51,50]', ?, ?, now())`,
+        [crypto.randomUUID(), OWNER, now(), OWNER, TAKER, WORLD, OUTPOST]
+      );
+    const accept = () =>
+      request(async (em) => {
+        const ctx = { authUser: await userOf(em, TAKER), request: { body: { threadid: OWNER, shiny: 1 } } } as any;
+        await migrateToFriend(ctx, (async () => {}) as never);
+        return ctx.body;
+      });
+
+    test("an outpost given to a friend pays its owner first, everything off, for what ends while the answer waits for its locks too (review 2, no. 3 and 4)", async () => {
+      switches();
+      await put(outpostId, now(), { ...CORE, ...tower(7, { cU: 1 }) });
+      await invite();
+      let holding = () => {};
+      const held = new Promise<void>((resolve) => (holding = resolve));
+      const busy = orm.em.fork().transactional(async (tx) => {
+        await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid = ? FOR UPDATE`, [ownerMain]);
+        holding();
+        await Bun.sleep(2_500);
+      });
+      await held;
+      expect(await accept()).toMatchObject({ error: 0, coords: [51, 50] });
+      await busy;
+      expect(await rowOf(outpostId)).toBeUndefined();
+      expect(await points(ownerMain)).toBeGreaterThan(0);
+      expect(await bells(OWNER)).toBe(1);
+    });
+
+    const move = () =>
+      request(async (em) => {
+        const ctx = { authUser: await userOf(em, OWNER), request: { body: {} } } as any;
+        await randomMove(ctx, (async () => {}) as never);
+        return ctx.body;
+      });
+
+    test("a move to a random spot that waits while its player takes an older outpost starts over, and leaves that one too (review 2, no. 11)", async () => {
+      switches();
+      const [theirs] = await sql(
+        `INSERT INTO bym.save (basesaveid, userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks, mapversion, worldid,
+                               resources, buildingdata, buildinghealthdata, savetime, outposts, takeover_date, created_at, lastupdate_at)
+         SELECT -basesaveid, ?, ?, ?, 'outpost', '0', '0', createtime, 'yard', 0, '[]', 2, ?, '{}', ?::jsonb, '{}', ?, '[]', now(), now(), now()
+           FROM bym.save WHERE basesaveid = ? RETURNING basesaveid`,
+        [TAKER, TAKER, `${TAKER}09`, WORLD, JSON.stringify({ ...CORE, ...tower(7, { cU: 60 }) }), now() - HOUR, outpostId]
+      );
+      let holding = () => {};
+      const held = new Promise<void>((resolve) => (holding = resolve));
+      const taking = orm.em.fork().transactional(async (tx) => {
+        await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid IN (?, ?) ORDER BY basesaveid FOR UPDATE`, [theirs!.basesaveid, ownerMain]);
+        holding();
+        await Bun.sleep(1_000);
+        await tx.execute(`UPDATE bym.save SET userid = ?, saveuserid = ? WHERE basesaveid = ?`, [OWNER, OWNER, theirs!.basesaveid]);
+      });
+      await held;
+      const moved = await move();
+      await taking;
+      expect(moved).toMatchObject({ error: 0, outpostsLost: 2 });
+      expect(await rowOf(Number(theirs!.basesaveid))).toBeUndefined();
+      expect(await points(ownerMain)).toBeGreaterThan(0);
     });
 
     test("a move to a random spot pays for what finished on the outposts it leaves behind", async () => {
-      const move = () =>
-        request(async (em) => {
-          const ctx = { authUser: await userOf(em, OWNER), request: { body: {} } } as any;
-          await randomMove(ctx, (async () => {}) as never);
-          return ctx.body;
-        });
       await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
       expect(await move()).toMatchObject({ error: 0, outpostsLost: 1 });
       expect(await rowOf(outpostId)).toBeUndefined();
@@ -448,6 +531,56 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
     const used = newTakeoverGrant(TAKER, { basesaveid: outpostId, baseid: OUTPOST }, now());
     await offerTakeoverPrice(used, { resources: 1, shiny: 1 });
     expect(await readTakeoverGrant(outpostId)).toBeNull();
+  });
+
+  test("a chance made before the server kept its offer costs what the stored outpost did (review 2, no. 5)", async () => {
+    switches("visits");
+    await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { l: 9, cU: 300 }) });
+    await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
+    await grantChance();
+    const quote = async (at: number) => {
+      const { quoteTakeover } = await import("../maproom/v2/takeoverCost.js");
+      const row = await rowOf(outpostId);
+      const { buildingsNow } = await import("./yardNow.js");
+      return quoteTakeover({ cell: { x: 51, y: 50 }, isWildMonster: false, buildingdata: buildingsNow(row, at), takerHomebase: ["50", "50"], alliancePercent: 0 }).shiny;
+    };
+    const [was, is] = [await quote(now() - HOUR), await quote(now())];
+    expect(is).toBeGreaterThan(was);
+    const before = Number((await rowOf(takerMain)).credits);
+    await takeOver();
+    expect(before - Number((await rowOf(takerMain)).credits)).toBe(was);
+  });
+
+  test("a takeover whose commit fails leaves the chance, and tried again it goes through (review 2, no. 8)", async () => {
+    await put(outpostId, now(), CORE);
+    await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
+    await grantChance();
+    await failing("save", "AFTER UPDATE", `NEW.basesaveid = ${outpostId}`, async () => {
+      await expect(takeOver()).rejects.toThrow();
+    });
+    expect((await rowOf(outpostId)).userid).toBe(OWNER);
+    expect(await readTakeoverGrant(outpostId)).not.toBeNull();
+    expect((await takeOver()).error).toBe(0);
+    expect(await readTakeoverGrant(outpostId)).toBeNull();
+    await expect(takeOver()).rejects.toThrow();
+  });
+
+  test("the planner's changes are refused on a yard an attack has claimed since they were asked for, switched on or not (review 2, no. 7)", async () => {
+    for (const on of [["attacks"], ["attacks", "planner"], []] as Parameters<typeof switches>[]) {
+      switches(...on);
+      const kept = (await rowOf(ownerMain)).buildingdata;
+      await sql(`UPDATE bym.save SET attackid = 0, attacks = '[]' WHERE basesaveid = ?`, [ownerMain]);
+      await request(async (em) => {
+        const user = await userOf(em, OWNER);
+        const claimed = { name: "zz", starttime: now(), asof: now() };
+        await sql(`UPDATE bym.save SET attackid = 77, attacks = ?::jsonb WHERE basesaveid = ?`, [JSON.stringify([claimed]), ownerMain]);
+        const change = (save: Save) => {
+          save.buildingdata = { ...save.buildingdata, "9": { id: 9, t: 20, X: 900, Y: 900, l: 1 } } as never;
+        };
+        await expect(onPlannerYard(user, {}, change)).rejects.toMatchObject({ name: "ClientSafeError" });
+      });
+      expect((await rowOf(ownerMain)).buildingdata).toEqual(kept);
+    }
   });
 
   test("two writes that each set a part of a yard's timers never leave a clock of neither (finding 7)", async () => {
@@ -484,7 +617,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
   });
 
   describe("opening the main yard finishes what ended on the outposts (step 6)", () => {
-    const openMain = () => request(async (em) => finishedOnOutposts(await userOf(em, OWNER)));
+    const openMain = () => request(async (em) => (await tellAway(await userOf(em, OWNER), [])).completed as OutpostJob[]);
     const settledClock = () => request(async (em) => {
       // As the game writes it: the row's own write stores its clock.
       const row = await em.findOneOrFail(Save, { basesaveid: outpostId });
@@ -523,6 +656,71 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       expect(told.flat()).toHaveLength(1);
     });
 
+    test("one settled and given a new job while the load waited for it: the row never goes back, and the job loses nothing (review 2, no. 4)", async () => {
+      switches("attacks", "store", "away");
+      await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 40, cL: 400 }) });
+      await settledClock();
+      let holding = () => {};
+      const held = new Promise<void>((resolve) => (holding = resolve));
+      let at = 0;
+      const other = orm.em.fork().transactional(async (tx) => {
+        await tx.execute(`SELECT 1 FROM bym.save WHERE basesaveid = ? FOR UPDATE`, [outpostId]);
+        holding();
+        await Bun.sleep(2_100);
+        at = now();
+        await tx.execute(`UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE basesaveid = ?`, [
+          at,
+          JSON.stringify({ ...CORE, ...tower(2, { l: 2, cU: 1_000, cL: 1_000 }) }),
+          outpostId,
+        ]);
+      });
+      await held;
+      const [told] = await Promise.all([openMain(), other]);
+      expect(told).toEqual([]);
+      const row = await rowOf(outpostId);
+      expect(Number(row.savetime)).toBeGreaterThanOrEqual(at);
+      expect(Number(row.savetime) + row.buildingdata["2"].cU).toBe(at + 1_000);
+    });
+
+    test("a notice that cannot be written leaves the jobs and the attacks for the next load, which tells each once (review 2, no. 9)", async () => {
+      switches("attacks", "store", "away");
+      await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 40, cL: 400 }) });
+      await settledClock();
+      await attacked();
+      const before = await points(ownerMain);
+      await failing("notification", "AFTER INSERT", `NEW.userid = ${OWNER}`, async () => expect(await openMain()).toEqual([]));
+      expect(await points(ownerMain)).toBe(before);
+      expect((await rowOf(outpostId)).buildingdata["2"].cU).toBe(40);
+      expect((await openMain()).map((job) => job.kind as string)).toEqual(["upgrade", "outpostAttacked"]);
+      expect(await points(ownerMain)).toBeGreaterThan(before);
+      expect(await openMain()).toEqual([]);
+      const rows = await sql(`SELECT jobs FROM bym.notification WHERE userid = ?`, [OWNER]);
+      expect(rows).toHaveLength(1);
+    });
+
+    test("so does one an attack or a takeover would write: nothing of it happens, and tried again it is told once (review 2, no. 9)", async () => {
+      await put(outpostId, now() - HOUR, { ...CORE, ...tower(7, { cU: 60 }) });
+      await failing("notification", "AFTER INSERT", `NEW.userid = ${OWNER}`, async () => {
+        await expect(attack()).rejects.toThrow();
+      });
+      expect((await rowOf(outpostId)).attackid).toBe(0);
+      expect(await points(ownerMain)).toBe(0);
+      await attack();
+      expect(await points(ownerMain)).toBeGreaterThan(0);
+      expect(await bells(OWNER)).toBe(1);
+    });
+
+    test("two loads at once tell an attack once, whatever is switched on (review 2, no. 10)", async () => {
+      switches();
+      for (let round = 0; round < 10; round++) {
+        await sql(`DELETE FROM bym.notification WHERE userid = ?`, [OWNER]);
+        await attacked();
+        const told = await Promise.all([openMain(), openMain(), openMain()]);
+        expect(told.flat()).toHaveLength(1);
+        expect(await sql(`SELECT id FROM bym.notification WHERE userid = ?`, [OWNER])).toHaveLength(1);
+      }
+    });
+
     test("an outpost under attack is left for later, and off is off", async () => {
       switches("attacks", "store", "away");
       await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 140, cL: 400 }) });
@@ -548,7 +746,7 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
       );
     const ways: Record<string, () => Promise<unknown>> = {
       opened: () => open(OWNER),
-      "finished from the main yard": () => request(async (em) => finishedOnOutposts(await userOf(em, OWNER))),
+      "finished from the main yard": () => request(async (em) => tellAway(await userOf(em, OWNER), [])),
       attacked: () => attack(),
       "taken over": async () => {
         await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);

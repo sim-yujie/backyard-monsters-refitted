@@ -22,7 +22,6 @@ const WORLD = "world-a";
 let mainSave: Row;
 let outpostSave: Row;
 let locked: number[];
-let persisted: number;
 /** Keys `invalidateSightIfFlingerChanged` dropped (issue #329, #330 WP1). */
 const redisDel = mock(async (_key: string) => 0);
 
@@ -30,6 +29,10 @@ const rows = () => [mainSave, outpostSave];
 const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
 
 const txEm = {
+  // The bell's notices for what finished: not under test here.
+  insertMany: async () => [],
+  nativeDelete: async () => 0,
+  getConnection: () => ({ execute: async () => [] }),
   findOne: async (_entity: unknown, where: Row, options?: { lockMode?: LockMode }) => {
     const row = rows().find((one) => matches(one, where)) ?? null;
     if (row && options?.lockMode === LockMode.PESSIMISTIC_WRITE) locked.push(row.basesaveid as number);
@@ -52,9 +55,7 @@ mock.module("../../server.js", () => ({
       populate: async (user: Row) => {
         user.save = mainSave;
       },
-      persist: () => {
-        persisted += 1;
-      },
+      persist: () => {},
       flush: async () => {},
       transactional: async (run: (em: typeof txEm) => Promise<unknown>) => run(txEm),
     },
@@ -99,7 +100,6 @@ const CORE = { id: 1, t: 112, X: 0, Y: -50, l: 1 };
 
 beforeEach(() => {
   locked = [];
-  persisted = 0;
   redisDel.mockClear();
   mainSave = {
     basesaveid: 7,
@@ -175,13 +175,12 @@ describe("Apply on an outpost", () => {
     expect(answer.body.reason).toBe("notYourYard");
   });
 
-  test("without a baseid the main yard is applied as before, unlocked", async () => {
+  test("without a baseid the main yard is applied as before, under its lock", async () => {
     const data = layout([{ id: 0, t: 14, x: 50, y: 50 }]);
     const answer = await withClock([], () => run(applyLayout, { data }));
 
     expect(answer.status).toBe(200);
-    expect(locked).toEqual([]);
-    expect(persisted).toBe(1);
+    expect(locked).toEqual([7]);
     expect((mainSave.buildingdata as Record<string, Row>)["0"]).toMatchObject({ X: 50, Y: 50 });
   });
 });
@@ -213,7 +212,7 @@ describe("Apply on the main yard and the time since its last write", () => {
     test(`off: ${name} moves \`savetime\` without the repair, the harvest and the finished job of that time (W3)`, async () => {
       awayTwoHours();
       expect((await withClock([], route)).status).toBe(200);
-      expect(locked).toEqual([]);
+      expect(locked).toEqual([7]);
       expect(mainSave.savetime as number).toBeGreaterThanOrEqual(now() - 5);
       expect(buildings()["1"]!.st).toBe(0);
       expect(buildings()["2"]).toMatchObject({ hp: 0, rE: 1 });

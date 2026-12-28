@@ -45,7 +45,7 @@ export const rearmTraps: KoaController = async (ctx) => {
   const traps = parseTrapPlacements(body.traps);
 
   const answer = await onPlannerYard(user, ctx.request.body, (save, now) =>
-    rearmTrapsOn(save, traps, now), { lockMain: true }
+    rearmTrapsOn(save, traps, now), { catchUpMain: true }
   );
 
   ctx.status = Status.OK;

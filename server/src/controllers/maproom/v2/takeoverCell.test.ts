@@ -1,3 +1,4 @@
+import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { withClock } from "../../../testing/clockSwitches.js";
 import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
@@ -125,6 +126,7 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    send: (command: string, args: string[]) => memoryRedis(store).send(command, args),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -464,7 +466,7 @@ describe("takeoverCell achievements (#204)", () => {
 
   // With `YARD_CLOCK_ATTACKS` on it is the old owner's (`services/yard/yardOwners.db.test.ts`).
   for (const on of [[], ["map", "visits", "planner", "store"]] as const) {
-    test(`attacks off, the rest of the clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its new owner, once, and the old one never`, async () => {
+    test(`the clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its old owner, once, and the new one never`, async () => {
       const { catchUpYard } = await import("../../../services/yard/catchUp.js");
       const { poolView } = await import("../../../services/yard/poolView.js");
       takerSave.points = "0";
@@ -478,15 +480,12 @@ describe("takeoverCell achievements (#204)", () => {
       await withClock(on, async () => {
         expect(await run({ baseid: OUTPOST })).toMatchObject({ ok: true });
         expect(outpost().userid).toBe(TAKER);
-        // The takeover itself settles and pays nothing.
-        expect((outpost().buildingdata as Row)["2"]).toMatchObject({ l: 1, cU: 3_600 });
-        expect([takerSave.points, ownerSave.points]).toEqual(["0", "0"]);
-        const load = () => catchUpYard(poolView(outpost() as never, takerSave as never), now());
-        expect(load().filter((job) => job.kind === "upgrade")).toHaveLength(1);
-        const paid = Number(takerSave.points);
+        expect((outpost().buildingdata as Row)["2"]).toMatchObject({ l: 2 });
+        const paid = Number(ownerSave.points);
         expect(paid).toBeGreaterThan(0);
-        load();
-        expect([Number(takerSave.points), ownerSave.points]).toEqual([paid, "0"]);
+        const load = () => catchUpYard(poolView(outpost() as never, takerSave as never), now());
+        expect(load().filter((job) => job.kind === "upgrade")).toEqual([]);
+        expect([takerSave.points, Number(ownerSave.points)]).toEqual(["0", paid]);
       });
     });
   }

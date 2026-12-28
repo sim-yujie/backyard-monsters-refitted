@@ -12,8 +12,7 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { inviteClosedErr, mailboxErr, permissionErr } from "../../../errors/errors.js";
 import { invitedMovePrice, type MovePayment } from "../../../game-rules/maproom/movePrice.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
-import { yardClockConfig } from "../../../config/YardClockConfig.js";
-import { lockYards, yardIdOf } from "../../../services/base/lockYards.js";
+import { lockToSettle, yardIdOf } from "../../../services/base/lockYards.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { RELOCATE_COOLDOWN, chargeMove, costsMoreThanShown } from "../../../services/maproom/v2/relocateRules.js";
 import { settleLockedOutpost } from "../../yard/yardAction.js";
@@ -98,13 +97,11 @@ export const migrateToFriend: KoaController = async (ctx) => {
   if (!invitedId) throw mailboxErr();
 
   const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
-    const now = getCurrentDateTime();
-
     const inviterMainId = (await em.findOne(Save, { saveuserid: invite.userid, type: BaseType.MAIN }))?.basesaveid;
     if (!inviterMainId) return { closed: true as const };
 
     const outpostId = invite.baseid ? await yardIdOf(em, { baseid: invite.baseid, type: BaseType.OUTPOST }) : null;
-    const locked = await lockYards(em, [invitedId, inviterMainId, outpostId]);
+    const { locked, now } = await lockToSettle(em, [invitedId, inviterMainId, outpostId]);
     const invitedMain = locked.get(invitedId);
     const inviterMain = locked.get(inviterMainId);
     if (!invitedMain || !inviterMain) return { closed: true as const };
@@ -166,7 +163,7 @@ export const migrateToFriend: KoaController = async (ctx) => {
     invitedMain.resources = charge.resources;
 
     // The outpost is about to go: what finished there since it was last saved is the inviter's.
-    const finished = yardClockConfig.attacks ? await settleLockedOutpost(em, inviterMain, outpost, now) : [];
+    const finished = await settleLockedOutpost(em, inviterMain, outpost, now);
 
     // The home cell takes the outpost's place; its old spot is left to the wild monsters.
     homeCell!.x = cell.x;

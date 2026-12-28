@@ -131,18 +131,21 @@ describe("landing", () => {
 });
 
 describe("a raid", () => {
-  test("a hit building keeps the time it had as the fight began; the rest runs on; off, nothing is held", () => {
-    const held = (hit: Record<string, number>) => {
+  test("a hit building keeps the time it had as the fight began; the rest runs on; begun the old way, nothing is held, whatever the switch says at the landing", () => {
+    const held = (hit: Record<string, number>, asof: number | undefined = T0) => {
       const row = { ...main({ cU: HOUR }), points: "0", storedata: {}, resources: {} };
-      holdHitJobs(row, hit, T0 + 90);
+      holdHitJobs(row, hit, asof, T0 + 90);
       catchUpYard(row as unknown as CatchUpSave, T0 + 90);
       return row.buildingdata as Record<string, { cU?: number }>;
     };
     expect(held({ "7": 5 })["7"]!.cU).toBe(HOUR);
     expect(held({ "7": 5 })["8"]!.cU).toBe(10);
     expect(held({})["7"]!.cU).toBe(HOUR - 90);
+    const old = { ...main({ cU: HOUR }) };
+    holdHitJobs(old, { "7": 5 }, undefined, T0 + 90);
+    expect((old.buildingdata as Record<string, { cU?: number }>)["7"]!.cU).toBe(HOUR);
     restore();
     restore = setClockSwitches();
-    expect(held({ "7": 5 })["7"]!.cU).toBe(HOUR - 90);
+    expect(held({ "7": 5 })["7"]!.cU).toBe(HOUR);
   });
 });

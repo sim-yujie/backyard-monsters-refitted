@@ -4,7 +4,6 @@ import type { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { baseUnderAttackErr } from "../../errors/errors.js";
 import { postgres } from "../../server.js";
-import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { builtEvents } from "../achievements/record.js";
 import { recordAchievements } from "../achievements/record.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
@@ -13,7 +12,7 @@ import { raidFighting } from "../raids/raidLock.js";
 import { landsOnClock } from "../yard/landOnClock.js";
 import type { CompletedJob } from "../yard/catchUp.js";
 import { isAttackActive } from "./isAttackActive.js";
-import { lockYards, yardIdOf } from "./lockYards.js";
+import { lockToSettle, yardIdOf } from "./lockYards.js";
 
 /**
  * How an attack takes a player's yard with `YARD_CLOCK_ATTACKS` on
@@ -59,10 +58,9 @@ export const settleAndClaim = async (
 ): Promise<Save> =>
   countAfterCommit(() =>
     postgres.em.transactional(async (tx) => {
-      const locked = await lockYards(tx, [yardId, ownerMainId]);
+      const { locked, now } = await lockToSettle(tx, [yardId, ownerMainId]);
       const yard = locked.get(yardId);
       const main = locked.get(ownerMainId);
-      const now = getCurrentDateTime();
       if (
         !yard ||
         !main ||

@@ -57,7 +57,13 @@ const em = {
   },
   flush: async () => {},
   // The thread number's sequence (`nextThreadId.ts`), as Postgres answers it: a string.
-  execute: async (sql: string) => (sql.includes("nextval") ? [{ id: String(threads.length + 1) }] : []),
+  execute: async (sql: string, params: unknown[] = []) => {
+    if (!sql.includes("UPDATE bym.message")) return sql.includes("nextval") ? [{ id: String(threads.length + 1) }] : [];
+    const [targetid, userid, ...types] = params;
+    const taken = messages.filter((row) => row.targetid === targetid && row.targetUnread === 1 && row.userid === userid && types.includes(row.messagetype));
+    for (const row of taken) Object.assign(row, { targetUnread: 0, id: (row.id ??= messages.indexOf(row)) });
+    return taken.map(({ id }) => ({ id }));
+  },
   count: async (_entity: unknown, where: Row) => messages.filter((row) => matches(row, where)).length,
   nativeUpdate: async (_entity: unknown, where: Row, data: Row) => {
     unread.set(where.saveuserid as number, data.unreadmessages as number);

@@ -156,6 +156,11 @@ const em = {
         if (entity) pending = structuredClone(entity);
       },
       transactional: (inner: (fork: unknown) => Promise<unknown>) => inner(fork),
+      // The bell's notices for what a catch-up finished: not under test here.
+      find: async () => [],
+      insertMany: async () => [],
+      nativeDelete: async () => 0,
+      getConnection: () => ({ execute: async () => [] }),
       // Moloch's landing marks its stage played (`clearEmergencePending`), in this transaction.
       async execute(sql: string, params: unknown[]) {
         // Params: the landing time (unix seconds), the user, the stage.

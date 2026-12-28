@@ -16,7 +16,8 @@ import { clearEmergencePending, emergenceHoldsRaids } from "../inferno/emergence
 import { isEmergenceRaid, MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
 import { noteTribeRaid } from "../stats/activity.js";
 import { catchUpLockedRow, catchUpLockedYard } from "../../controllers/yard/yardAction.js";
-import { notifyAndCount } from "../notifications/notifications.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { tellFinished } from "../notifications/notifications.js";
 import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import {
@@ -261,11 +262,6 @@ const cancelWarningUnderProtection = async (em: EntityManager, user: User, raid:
 /** A fresh 31-bit seed for a raid (§3), also used to seed the Trojan Horse's fight (`trojanFight.ts`). */
 export const newSeed = (): number => randomInt(1, 2 ** 31);
 
-/** Tells the bell what a catch-up finished; never fails the raid. Shared with `trojanFight.ts`. */
-export const notifyJobs = async (em: EntityManager, userid: number, completed: readonly CompletedJob[]): Promise<void> => {
-  if (completed.length > 0) await notifyAndCount(em, userid, null, "jobs", completed);
-};
-
 /**
  * The presence ping's part (§4.2, §7.3): the open raid if there is one;
  * otherwise, when the ping says "yard, Planner closed" and a raid is due, a
@@ -338,8 +334,7 @@ export const raidOnPing = async (
   if (!stored) return undefined;
   if (!repairsDoneBy(stored, Number(stored.savetime), now)) return undefined;
 
-  const { save, completed } = await catchUpLockedYard(em, stored);
-  await notifyJobs(em, user.userid, completed);
+  const { save } = await catchUpLockedYard(em, stored, undefined, (tx, completed) => tellFinished(tx, user.userid, null, completed));
   if ((await raidDueNow(user.userid, save, now)) !== null) return undefined;
 
   const seed = newSeed();
@@ -842,9 +837,10 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })
     );
     await tx.flush();
+    // The bell hears of them in the transaction that pays them; the start's own answer does not say.
+    await tellFinished(tx, user.userid, null, completed);
     return { yard, defence };
   }));
-  await notifyJobs(em, user.userid, completed);
   return frozen;
 };
 
@@ -874,7 +870,9 @@ export const lockForFight = (
 
     let outcome: FightLocked = "lapsed";
     if (raidFighting(locked, getCurrentDateTime())) {
-      outcome = (await claim(user.userid, fighting, now)) ? "locked" : "raidGone";
+      // The yard as the fight has it, for its landing (`landOnClock.ts`), whatever the switch says by then.
+      const held = yardClockConfig.attacks ? { ...fighting, asof: Number(locked.savetime) } : fighting;
+      outcome = (await claim(user.userid, held, now)) ? "locked" : "raidGone";
     }
     // The raid's Redis entry lives the fight and its grace from the claim just
     // made (`openRaidTtl`); the yard's lock lasts as long, so a finish can
@@ -1120,7 +1118,7 @@ const settleRaid = async (
 
       const outcome = raid.outcome as RaidFightOutcome;
       // What the fight hit keeps the time its job had left as the fight began (`landOnClock.ts`).
-      holdHitJobs(locked, ((isWaveTribe(raid.tribe) ? outcome.leftWith : undefined) ?? outcome).health, now);
+      holdHitJobs(locked, ((isWaveTribe(raid.tribe) ? outcome.leftWith : undefined) ?? outcome).health, raid.asof, now);
       if (kind === "inferno" && isPitRaidPlan(raid.plan)) {
         catchUpYard(locked, now);
         syncInfernoCap(main, locked);
@@ -1213,6 +1211,7 @@ const settleRaid = async (
         logger.warn(`Wild monster raid ${raid.id}'s result not kept for a late finish: ${(err as Error).message}`)
       );
       await tx.flush();
+      await tellFinished(tx, user.userid, null, completed);
       landedNow = { raid, outcome };
       return { kind: "landed", result: landed };
     })
@@ -1227,7 +1226,6 @@ const settleRaid = async (
   const fresh = landedNow as { raid: OpenRaid; outcome: RaidFightOutcome } | null;
   if (!fresh) return settled;
 
-  await notifyJobs(em, user.userid, completed);
   noteTribeRaid();
   const { raid, outcome } = fresh;
   const result = settled.result;

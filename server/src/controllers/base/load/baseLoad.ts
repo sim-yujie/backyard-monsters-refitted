@@ -23,7 +23,6 @@ import { getDefenderCoords, isDefensiveStructure } from "../../../services/mapro
 import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import {
-  takeOutpostNotices,
   type OutpostNoticeJob,
 } from "../../../services/maproom/v2/outpostNotices.js";
 import { notifyAndCount } from "../../../services/notifications/notifications.js";
@@ -48,7 +47,7 @@ import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js
 import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
-import { finishedOnOutposts, type OutpostJob } from "../../../services/yard/finishedOnOutposts.js";
+import { tellAway, type OutpostJob } from "../../../services/yard/finishedOnOutposts.js";
 import { yardLive } from "../../../services/yard/live/yardTicket.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
@@ -368,8 +367,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, giftPlaced: giftNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
-    completed = [...jobs, ...(await finishedOnOutposts(user)), ...(await takeOutpostNotices(postgres.em, user.userid))];
-    notifications = await notifyAndCount(postgres.em, user.userid, null, "away", completed);
+    ({ completed, notifications } = await tellAway(user, jobs));
     // Wild monster raids (#226, `docs/design/wild-raids.md` §7.1, §8.1): a
     // fight left by this load and not landed above is cancelled, as is a
     // warning when the game had been closed. After the catch-up, whose session count lifts the yard's

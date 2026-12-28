@@ -1,6 +1,7 @@
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 
 import { Save } from "../../database/models/save.model.js";
+import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 
 /**
  * The one order yards are locked in: ascending `basesaveid`, whoever they
@@ -29,6 +30,24 @@ export const lockYards = async (
   return locked;
 };
 
+declare const underLocks: unique symbol;
+/**
+ * A second read with every row it is for already locked. What settles a yard
+ * for its owner (`settleLockedOutpost`, `settleOutposts`) takes no other: one
+ * read before the wait for a lock can be older than what the row by then
+ * holds, or than a job that ended while waiting.
+ */
+export type LockedSecond = number & { readonly [underLocks]: true };
+
+/** {@link lockYards}, and then the second it is. */
+export const lockToSettle = async (
+  em: EntityManager,
+  ids: readonly (number | null | undefined)[]
+): Promise<{ locked: Map<number, Save>; now: LockedSecond }> => {
+  const locked = await lockYards(em, ids);
+  return { locked, now: getCurrentDateTime() as LockedSecond };
+};
+
 /** The `basesaveid` of the yard `where` names, read without a lock and without touching the rows a request holds. */
 export const yardIdOf = async (
   em: EntityManager,
@@ -38,13 +57,14 @@ export const yardIdOf = async (
   return row?.basesaveid ?? null;
 };
 
-/** {@link lockYards} for a long list, in one statement: only the locks, for a caller that then reads what it needs. */
-export const lockManyYards = async (em: EntityManager, ids: readonly number[]): Promise<void> => {
-  if (ids.length === 0) return;
+/** {@link lockToSettle} for a long list, in one statement: only the locks and the second, for a caller that then reads what it needs. */
+export const lockManyYards = async (em: EntityManager, ids: readonly number[]): Promise<LockedSecond> => {
+  if (ids.length === 0) return getCurrentDateTime() as LockedSecond;
   // Postgres locks each row as the sort hands it over.
   await em.find(
     Save,
     { basesaveid: { $in: [...new Set(ids)] } },
     { fields: ["basesaveid"], orderBy: { basesaveid: "asc" }, lockMode: LockMode.PESSIMISTIC_WRITE, disableIdentityMap: true }
   );
+  return getCurrentDateTime() as LockedSecond;
 };

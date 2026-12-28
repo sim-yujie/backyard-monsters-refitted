@@ -12,7 +12,7 @@ import { syncInfernoCap } from "../../services/inferno/infernoLoad.js";
 import { jobQuestEvents } from "../../services/quests/hooks.js";
 import { recordQuests } from "../../services/quests/state.js";
 import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
-import { notifyAndCount } from "../../services/notifications/notifications.js";
+import { tellFinished } from "../../services/notifications/notifications.js";
 import { catchUpYard, type CompletedJob } from "../../services/yard/catchUp.js";
 import { flingerClockOf, type FlingerClock } from "../../services/yard/derivedLevels.js";
 import { notInOutpostErr, notYourYardErr } from "../../services/yard/yardErrors.js";
@@ -68,13 +68,16 @@ const targetOf = (user: User, raw: unknown): string | undefined => {
  * Runs `run` against the yard the request names and writes it (the file
  * comment). `run` mutates the save it is handed; it must not persist it.
  *
+ * Every yard is locked, read afresh and refused while it is attacked or
+ * raided, whatever is switched on: a layout worked out on an older reading
+ * would write over an attack's claim of the yard, or its landing.
+ *
  * On the main yard, once written, the caller's chat display name is pushed
  * if the level `run` leaves it at differs from the one last broadcast
  * (issue #232) — a no-op off an outpost, where #209's `basevalue` never
  * moves.
  *
- * With `YARD_CLOCK_PLANNER` on, the main yard always runs locked and caught up,
- * so the harvest, the repairs and the finished jobs since its last write are
+ * With `YARD_CLOCK_PLANNER` on, the main yard is always caught up first, so the harvest, the repairs and the finished jobs since its last write are
  * kept as `savetime` moves (W3, `docs/design/yard-clock.md`). What the catch-up
  * finished, here and on an outpost, then counts for achievements and is told
  * to the player like any other finish.
@@ -82,8 +85,7 @@ const targetOf = (user: User, raw: unknown): string | undefined => {
  * @param user - The caller (`ctx.authUser`).
  * @param raw - The request body, which may carry `baseid`.
  * @param run - The route's work, given the yard and the request's `now`.
- * @param options.lockMain - Run the main yard under its row lock and caught up,
- *   refused while it is attacked or raided, as an outpost always is: for a
+ * @param options.catchUpMain - Catch the main yard up first, as an outpost always is: for a
  *   route that charges for what a yard action also sells (`rearmTraps.ts`).
  * @returns What `run` returned.
  */
@@ -91,33 +93,20 @@ export const onPlannerYard = async <T>(
   user: User,
   raw: unknown,
   run: (save: Save, now: number) => T,
-  options: { lockMain?: boolean } = {}
+  options: { catchUpMain?: boolean } = {}
 ): Promise<T> => {
   await postgres.em.populate(user, ["save"]);
   const baseid = targetOf(user, raw);
-
-  if (baseid === undefined && !options.lockMain && !yardClockConfig.planner) {
-    const save = user.save!;
-    // Compared once `run` and the flush are done, so a layout or upgrade
-    // batch that moves the Flinger's level invalidates the Map Room 2 fog
-    // of war sight cache (issue #329, #330 WP1).
-    const now = getCurrentDateTime();
-    const flingerBefore = flingerClockOf(save, now);
-    const result = run(save, now);
-    pruneFiredTraps(save);
-    postgres.em.persist(save);
-    await postgres.em.flush();
-    emitLevelChange(user.userid, user.username, playerLevelOf(save));
-    await invalidateSightIfFlingerClockChanged(user, flingerBefore, flingerClockOf(save, now), save.baseid);
-    return result;
-  }
 
   const result = await countAfterCommit(() => postgres.em.transactional(async (tx) => {
     const yard = await lockOwnYard(tx, user, baseid);
     const now = getCurrentDateTime();
     const flingerBefore = flingerClockOf(yard.save, now);
     let completed: CompletedJob[];
-    if (yard.save === yard.main) {
+    if (yard.save === yard.main && !options.catchUpMain && !yardClockConfig.planner) {
+      // The route's own countdown advance still replays the time since the last write.
+      completed = [];
+    } else if (yard.save === yard.main) {
       completed = await catchUpLockedRow(tx, yard.main, now);
     } else {
       completed = catchUpYard(yard.save, now);
@@ -133,13 +122,11 @@ export const onPlannerYard = async <T>(
     // action's does (`runYardAction`).
     if (yard.inferno) syncInfernoCap(yard.main, yard.inferno);
     await tx.flush();
-    return { batchResult, completed, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
+    if (yardClockConfig.planner) await tellFinished(tx, user.userid, baseid ?? null, completed);
+    return { batchResult, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
   }));
 
   if (baseid === undefined) emitLevelChange(user.userid, user.username, playerLevelOf(user.save!));
-  if (yardClockConfig.planner && result.completed.length > 0) {
-    await notifyAndCount(postgres.em, user.userid, baseid ?? null, "jobs", result.completed);
-  }
   await invalidateSightIfFlingerClockChanged(user, result.flingerBefore, result.flingerAfter, result.flingerYard);
   return result.batchResult;
 };

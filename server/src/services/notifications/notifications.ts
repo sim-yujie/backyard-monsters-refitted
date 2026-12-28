@@ -367,8 +367,9 @@ export const notificationView = (row: Notification): NotificationView => ({
  * Writes what finished in the transaction that pays for it, so a server that
  * stops in between leaves neither or both: for jobs finished by something
  * other than their owner's own request (an attack's start, a takeover, a yard
- * given away), which no later load could tell again. In a savepoint: a notice
- * that cannot be written is logged, and the caller's transaction goes on.
+ * given away), which no later load could tell again. A notice that cannot be
+ * written fails the caller's transaction with it: the jobs are then still
+ * unpaid, and whoever settles them next pays and tells them, once.
  *
  * @param tx - The caller's transaction, everything else already flushed.
  */
@@ -379,15 +380,7 @@ export const tellFinished = async (
   completed: readonly JobLike[],
 ): Promise<void> => {
   const batches = liveBatches(completed);
-  if (batches.length === 0) return;
-  try {
-    await tx.transactional((inner) => recordNotifications(inner, userid, baseid, "jobs", batches));
-  } catch (err) {
-    logger.warn("Notifications for user {userid} failed: {error}", {
-      userid,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+  if (batches.length > 0) await recordNotifications(tx, userid, baseid, "jobs", batches);
 };
 
 /**

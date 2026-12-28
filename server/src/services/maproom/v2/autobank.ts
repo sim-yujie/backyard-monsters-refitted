@@ -383,6 +383,16 @@ export const payAutobank = (
   return { paid: credited, overflow, points, seconds: ticks * AUTOBANK_TICK };
 };
 
+/**
+ * Whether a tick of outpost income has run out since the last was paid. Not
+ * moments after a catch-up of the main yard, and working the rates out again
+ * would read every outpost the player has to pay nothing.
+ */
+export const outpostIncomeOwed = (main: Pick<Save, "buildingresources">, now: number): boolean => {
+  const last = lastPaid(main.buildingresources);
+  return last === undefined || last > now || now - last >= AUTOBANK_TICK;
+};
+
 /** The outpost columns the rate reads. */
 const OUTPOST_FIELDS = [
   "basesaveid",

@@ -4,7 +4,7 @@ import { isMR3Structure } from "../maproom/v3/utils/isMR3Structure.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import { afterAttack } from "./clock/changes.js";
 import { fullHealth } from "./clock/health.js";
-import { clockStart, fromLegacy, toLegacy, withMoreTime } from "./clock/legacy.js";
+import { fromLegacy, toLegacy, withMoreTime } from "./clock/legacy.js";
 
 /**
  * An attack's or a raid's mark on a yard's timers (`YARD_CLOCK_ATTACKS`,
@@ -76,10 +76,12 @@ export const yardAfterAttack = (
  * yard was frozen for the fight. The raid's own landing then writes its health.
  *
  * @param health - The health the raid left.
+ * @param asof - The second the yard was frozen at (`OpenRaid.asof`); without
+ *   one the raid began the old way and lands the old way.
  */
-export const holdHitJobs = (row: AttackedRow, health: BuildingHealthData, now: number): void => {
-  if (!yardClockConfig.attacks || !row.buildingdata) return;
-  const passed = now - clockStart(row, now);
+export const holdHitJobs = (row: AttackedRow, health: BuildingHealthData, asof: number | undefined, now: number): void => {
+  if (!asof || !row.buildingdata) return;
+  const passed = now - asof;
   if (passed <= 0) return;
   row.buildingdata = withMoreTime(row, passed, (building, id) => {
     const after = health[id];

@@ -66,6 +66,10 @@ const matches = (row: Row, where: Row) =>
 let lockedRows: number[];
 
 const txEm = {
+  // The bell's notices for what finished: not under test here.
+  insertMany: async () => [],
+  nativeDelete: async () => 0,
+  getConnection: () => ({ execute: async () => [] }),
   ...incomeProjectionStandIn(async (entity, where) => {
     if (entity === Save) return cells.map((cell) => cell.save as Row).filter((row) => matches(row, where));
     if (entity === WorldMapCell) return cells.filter((cell) => matches(cell, where));
