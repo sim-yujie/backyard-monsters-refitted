@@ -234,7 +234,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     try {
       const url = await link.start();
       if (closed) return;
-      keepRadioConnect();
+      keepRadioConnect(url);
       away = true;
       go(url);
     } catch (error) {

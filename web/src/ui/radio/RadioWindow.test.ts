@@ -48,7 +48,7 @@ describe("the Radio Tower's window", () => {
     test: async () => (server = { ...server, on: true, test: "sending" }),
   };
   const link = {
-    start: vi.fn(async () => "https://discord.example.test/ask"),
+    start: vi.fn(async () => "https://discord.example.test/ask?state=mine"),
     finish: vi.fn(async () => ({ error: 0, paid: 0, discordLink: { available: true, linked: true, name: "swamp_tester", shiny: 0 } })),
   } as unknown as DiscordLinkApi;
   const show = async (options: Partial<Parameters<typeof openRadioWindow>[0]> = {}): Promise<HTMLElement> => {
@@ -83,9 +83,16 @@ describe("the Radio Tower's window", () => {
     const root = await show({ go });
     expect(root.textContent).toContain(RADIO_TEXT.offer);
     await press(root, RADIO_TEXT.connect);
-    expect(go).toHaveBeenCalledWith("https://discord.example.test/ask");
-    expect(takeRadioConnect()).toBe(true);
-    expect(takeRadioConnect()).toBe(false);
+    expect(go).toHaveBeenCalledWith("https://discord.example.test/ask?state=mine");
+    expect(takeRadioConnect("mine")).toBe(true);
+    expect(takeRadioConnect("mine")).toBe(false);
+  });
+
+  it("a connection started elsewhere never counts as the tower's, though the tower's own was left half way", async () => {
+    server = { ...base, discord: null, on: false, test: "none" };
+    const root = await show({ go: vi.fn() });
+    await press(root, RADIO_TEXT.connect);
+    expect(takeRadioConnect("another")).toBe(false);
   });
 
   it("coming back connected switches the alerts on, and shows when the test message arrived", async () => {

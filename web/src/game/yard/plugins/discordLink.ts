@@ -14,8 +14,8 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 export const discordLinkPlugin: YardPlugin = (mounts) => {
   const stop = onDiscordPaid(() => void mounts.store.refresh());
   const back = takeDiscordReturn();
-  const fromTower = takeRadioConnect();
-  if (back && fromTower) openRadioWindow({ container: mounts.overlay.modal, back });
+  // Without a return the tower's mark stays: the player may still be on their way.
+  if (back && takeRadioConnect(back.state)) openRadioWindow({ container: mounts.overlay.modal, back });
   else if (back) openDiscordLink({ container: mounts.overlay.modal, back });
   return stop;
 };

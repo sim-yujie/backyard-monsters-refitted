@@ -17,23 +17,23 @@ export const setRadioTowerOn = (value: boolean): void => {
 export const opensRadio = ({ type, level, hp, maxHp, countdown }: Pick<YardBuilding, "type" | "level" | "hp" | "maxHp" | "countdown">): boolean =>
   type === RADIO_TOWER_TYPE && level > 0 && !countdown && (hp === null || maxHp === null || hp >= maxHp);
 
-/** Set when "Connect Discord" was pressed in the tower's window, so coming back opens that window again. */
+/** The `state` of the connection started in the tower's window: only coming back from that one opens the window again and turns alerts on. */
 const KEY = "bymr.radioConnect";
-const KEEP_MS = 10 * 60_000;
 
-export const keepRadioConnect = (now = Date.now()): void => {
+export const keepRadioConnect = (startUrl: string): void => {
   try {
-    sessionStorage.setItem(KEY, String(now));
+    const state = new URL(startUrl).searchParams.get("state");
+    if (state) sessionStorage.setItem(KEY, state);
   } catch {
     // No storage: coming back shows "Connect Discord"'s own window.
   }
 };
-/** Once: a second look finds none. */
-export const takeRadioConnect = (now = Date.now()): boolean => {
+/** Whether the return with this `state` is of the tower's own connection. Once: a second look finds none. */
+export const takeRadioConnect = (state: string | undefined): boolean => {
   try {
-    const at = Number(sessionStorage.getItem(KEY));
+    const kept = sessionStorage.getItem(KEY);
     sessionStorage.removeItem(KEY);
-    return at > 0 && now - at < KEEP_MS;
+    return kept !== null && kept === state;
   } catch {
     return false;
   }
