@@ -9,7 +9,10 @@
   max-width: min(780px, 100%);
 }
 
+/* A soft edge less deep than a row: a whole faded row looks switched off. */
 .radio-window .panel__body {
+  --scroll-fade-above: 32px;
+  --scroll-fade-below: 44px;
   display: flex;
   flex-direction: column;
 }
@@ -89,6 +92,10 @@
   color: var(--colour-text-strong);
 }
 
+.radio-offer__words .radio-small {
+  color: #b9c3cc;
+}
+
 .radio-offer__connect,
 .radio-plain__again {
   min-width: min(100%, 240px);
@@ -154,8 +161,9 @@
   white-space: nowrap;
 }
 
-.radio-main__count {
+:root[data-skin] .radio-window .radio-main__count {
   flex: none;
+  color: #aeb8c2;
 }
 
 :root[data-skin] .radio-window :is(.radio-main__status, .radio-main__count--paused) {
@@ -168,14 +176,14 @@
 
 .radio-test,
 .radio-paused__join {
-  min-height: 44px;
+  min-height: 48px;
 }
 
 .radio-paused {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-image-source: var(--kit-plate);
 }
 
