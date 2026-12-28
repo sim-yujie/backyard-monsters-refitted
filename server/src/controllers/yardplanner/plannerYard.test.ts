@@ -185,6 +185,36 @@ describe("Apply on an outpost", () => {
   });
 });
 
+describe("Apply on the main yard and the time since its last write", () => {
+  // Pinned as it is today, not as it should be: `docs/design/yard-clock.md` §6, W3.
+  test("today: moves `savetime` without the repair and the harvest of that time (W3)", async () => {
+    mainSave.savetime = now() - 2 * 3_600;
+    mainSave.buildingdata = {
+      "0": { id: 0, t: 14, X: 0, Y: 0, l: 10 },
+      "1": { id: 1, t: 1, X: 300, Y: 0, l: 1, st: 0, pr: 1, cP: 10 },
+      "2": { id: 2, t: 20, X: 300, Y: 300, l: 1, hp: 0, rE: 1 },
+    };
+    mainSave.buildinghealthdata = { "2": 0 };
+    const caughtUp = structuredClone(mainSave);
+    const { catchUpYard } = await import("../../services/yard/catchUp.js");
+    catchUpYard(caughtUp as never, now());
+
+    const data = layout([
+      { id: 0, t: 14, x: 0, y: 0 },
+      { id: 1, t: 1, x: 300, y: 0 },
+      { id: 2, t: 20, x: 300, y: 300 },
+    ]);
+    expect((await run(applyLayout, { data })).status).toBe(200);
+
+    expect(mainSave.savetime as number).toBeGreaterThanOrEqual(now() - 5);
+    const [applied, wanted] = [mainSave, caughtUp].map((row) => row.buildingdata as Record<string, Row>);
+    expect(wanted!["1"]!.st as number).toBeGreaterThan(0);
+    expect(applied!["1"]!.st).toBe(0);
+    expect(wanted!["2"]!.rE).toBeUndefined();
+    expect(applied!["2"]).toMatchObject({ hp: 0, rE: 1 });
+  });
+});
+
 describe("the wall batch on an outpost", () => {
   /**
    * Owner, beta 8: many walls at once is a Yard Planner tool, and an outpost

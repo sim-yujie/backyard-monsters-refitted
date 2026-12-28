@@ -14,12 +14,12 @@ import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { movePriceChangedErr, moveStorageErr, relocateRefusedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
 import { storageCap } from "../../../services/base/economy/resourceBudget.js";
-import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageTooSmall } from "../../../game-rules/maproom/movePrice.js";
+import { OWN_MOVE_PRICE, storageTooSmall, type MovePayment } from "../../../game-rules/maproom/movePrice.js";
+import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import {
-  OLD_PAGE_MOVE_PRICE,
   RELOCATE_COOLDOWN,
   chargeMove,
   costsMoreThanShown,
@@ -42,13 +42,13 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * `type=outpost` moves the main yard onto one of the player's own Map Room 2
  * outposts (`PopupRelocateMe.as`), destroying the outpost. The server checks
  * the outpost is the caller's, in the caller's world, and that neither it nor
- * the main yard is under attack (WP7), then charges its own price (Beta 13,
- * `game-rules/maproom/movePrice.ts`): resources only, by the outposts on the
- * locked main yard row, the one moved onto included. The posted `price` is
+ * the main yard is under attack (WP7), then charges its own flat price
+ * (`game-rules/maproom/movePrice.ts`) on the locked main yard row. A positive
+ * `shiny` only says the Shiny button was pressed, and the posted `price` is
  * only what the player was shown: when the move costs more by now it is
  * refused with the new price (`movePriceChangedErr`) and nothing is charged.
- * A page from before Beta 13 names no price, and its Shiny button is refused
- * (`shinyGone`). The outposts' income is paid up to now first, so the player
+ * Pages left open are charged today's price: one from Beta 13 to patch 13.7
+ * names a higher one, and one from before names none. The outposts' income is paid up to now first, so the player
  * can spend what the map shows them.
  *
  * A player with a free move (patch 13.1, `Save.freemoveuntil`) pays nothing
@@ -118,8 +118,7 @@ export const migrateBase: KoaController = async (ctx) => {
     return;
   }
 
-  // A page from before Beta 13, still open: its Shiny button.
-  if ((shiny ?? 0) > 0) throw relocateRefusedErr("shinyGone");
+  const payment: MovePayment = (shiny ?? 0) > 0 ? "shiny" : "resources";
 
   await catchUpLockedYard(postgres.em, userSave);
 
@@ -195,20 +194,22 @@ export const migrateBase: KoaController = async (ctx) => {
     if (free) {
       save.freemoveuntil = null;
     } else {
-      const price = ownMovePrice(save.outposts.length);
+      const price = OWN_MOVE_PRICE[payment];
 
-      if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
-        throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
+      if (costsMoreThanShown(price, shown)) throw movePriceChangedErr(price, payment);
 
-      const charge = chargeMove(save.resources, price);
+      if (payment === "shiny" && isShinyLocked(currentUser)) throw relocateRefusedErr("shinyLocked");
+
+      const charge = chargeMove(save, payment, price);
 
       if (!charge.ok) {
         const storage = storageCap(save);
-        throw storageTooSmall(save.resources, price, storage)
+        throw charge.reason === "notEnoughResources" && storageTooSmall(save.resources, price, storage)
           ? moveStorageErr(price, storage)
           : relocateRefusedErr(charge.reason);
       }
 
+      save.credits = charge.credits;
       save.resources = charge.resources;
     }
 

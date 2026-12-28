@@ -57,9 +57,10 @@ import { landHousingLoss, lostCount, reportWithHousingLoss } from "./combat/hous
 import { getHousingOwner, getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { storedDamage } from "./storedDamage.js";
 import { armyQuestEvents, catchUpArmyRow } from "../yard/armies.js";
+import { watchLanding } from "../yard/clockWatch.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
-import type { FlingLog, ResourceAmounts } from "../../game-rules/combat/index.js";
+import { TICKS_PER_SECOND, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
 import type { AbandonedOutcome } from "./combat/abandonedAttack.js";
 import { recordAttackPlan } from "./autoAttack/attackPlanStore.js";
 import { recordAttackAchievements } from "../achievements/events.js";
@@ -536,6 +537,10 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   postgres.em.persist(userSave);
 
   // The defender.
+  const clockCompared =
+    defender.type === BaseType.MAIN || defender.type === BaseType.OUTPOST
+      ? watchLanding(defender, session.startedat, outcome.tick / TICKS_PER_SECOND)
+      : undefined;
   const damageBefore = defender.damage ?? 0;
   const storedHealthData = defender.buildinghealthdata;
   buildingDataHandler(buildingDataWithout(defender.buildingdata, outcome.firedTraps), defender);
@@ -591,6 +596,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   const flingerBefore = defender.flinger;
   if (defender.buildingdata) {
     defender.buildingdata = advanceBuildingTimers(defender.buildingdata, storedHealthData, now - defender.savetime);
+    clockCompared?.(defender, now);
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(defender);
   }

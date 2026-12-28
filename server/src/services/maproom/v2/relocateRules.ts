@@ -5,6 +5,7 @@ import type { BuildingDataMap, BuildingHealthData } from "../../../types/Buildin
 import { isTrap, isWall } from "../../../game-rules/combat/damagePercent.js";
 import { toCombatYard, type BuildingHealthMap } from "../../../game-rules/combat/types.js";
 import { RESOURCE_KEYS } from "../../base/updateResources.js";
+import type { MovePayment } from "../../../game-rules/maproom/movePrice.js";
 
 /**
  * The rules for moving a main yard onto one of the player's own Map Room 2
@@ -15,18 +16,10 @@ import { RESOURCE_KEYS } from "../../base/updateResources.js";
  * shows `bRelocate` for `_base == 3`, and PopupInfoMine only ever opens on a
  * cell that is `_mine`, `MapRoomCell.as:1006-1012`). The server used to trust
  * the posted `baseid` and price outright, so these rules are the server's copy
- * of those client checks. The price is the game's own since Beta 13: it grows
- * with the player's outposts and is paid in resources only
+ * of those client checks. The price is the popup's own, in resources or Shiny
  * (`game-rules/maproom/movePrice.ts`, shared with the web client). They are pure so they can be tested without a
  * database; `migrateBase.ts` loads the rows and applies the answer.
  */
-
-/**
- * What a page from before Beta 13 showed as the price of a move, whatever the
- * player owned: the most a request that names no price has agreed to
- * (`PopupRelocateMe.as:65`).
- */
-export const OLD_PAGE_MOVE_PRICE = 30_000_000;
 
 /**
  * Seconds before a player may move their main yard again. The server's own
@@ -60,7 +53,8 @@ export type RelocateRefusal =
   | "notYours"
   | "underAttack"
   | "takeoverOpen"
-  | "shinyGone"
+  | "shinyLocked"
+  | "notEnoughShiny"
   | "notEnoughResources";
 
 /** The target cell and its save, as far as the rules need them. */
@@ -144,40 +138,51 @@ export const relocateTargetRefusal = ({
   return null;
 };
 
-/** A move paid for: the resources after the charge, to write back. */
-export type MoveCharge = { ok: true; resources: JsonObject } | { ok: false; reason: "notEnoughResources" };
+/** What the payer's main save holds, as far as paying for a move goes. */
+export interface MovePurse {
+  credits: number;
+  resources?: JsonObject | null | undefined;
+}
+
+/** A move paid for: the purse after the charge, to write back. */
+export type MoveCharge =
+  | { ok: true; credits: number; resources: JsonObject }
+  | { ok: false; reason: "notEnoughShiny" | "notEnoughResources" };
 
 /**
- * Charges a move: `price` of each of the four resources, or nothing at all
- * when any one is short. The price is the server's own
+ * Charges a move: `amount` Shiny, or `amount` of each of the four resources,
+ * or nothing at all when the purse is short. The amount is the server's own
  * (`game-rules/maproom/movePrice.ts`), never the client's.
  *
- * @param held - The payer's main resource pool.
- * @param price - Of each resource.
- * @returns The pool after paying, or that it cannot pay.
+ * @returns The purse after paying, or why it cannot pay.
  */
-export const chargeMove = (held: JsonObject | null | undefined, price: number): MoveCharge => {
-  const resources: JsonObject = { ...(held ?? {}) };
+export const chargeMove = (purse: MovePurse, payment: MovePayment, amount: number): MoveCharge => {
+  const resources: JsonObject = { ...(purse.resources ?? {}) };
 
-  if (RESOURCE_KEYS.some((key) => !(Number(resources[key] ?? 0) >= price)))
+  if (payment === "shiny")
+    return purse.credits >= amount
+      ? { ok: true, credits: purse.credits - amount, resources }
+      : { ok: false, reason: "notEnoughShiny" };
+
+  if (RESOURCE_KEYS.some((key) => !(Number(resources[key] ?? 0) >= amount)))
     return { ok: false, reason: "notEnoughResources" };
 
-  for (const key of RESOURCE_KEYS) resources[key] = Number(resources[key]) - price;
+  for (const key of RESOURCE_KEYS) resources[key] = Number(resources[key]) - amount;
 
-  return { ok: true, resources };
+  return { ok: true, credits: purse.credits, resources };
 };
 
 /**
  * Whether a move costs more now than the player was shown: then it is refused
  * with the new price, and nothing is charged. A price that fell is simply
- * charged.
+ * charged: a page from Beta 13 to patch 13.7, still open, shows a higher one.
  *
- * @param price - The server's price now.
- * @param shown - What the request says the player was shown.
- * @param oldPage - What a page that names no price showed.
+ * @param price - The server's price now, in the way they chose to pay.
+ * @param shown - What the request says the player was shown. A page from
+ *   before Beta 13 says nothing: it showed these same flat prices.
  */
-export const costsMoreThanShown = (price: number, shown: number | undefined, oldPage: number): boolean =>
-  price > (shown ?? oldPage);
+export const costsMoreThanShown = (price: number, shown: number | undefined): boolean =>
+  shown !== undefined && price > shown;
 
 /* ── type=random: the "empire overrun" move ─────────────────────────────── */
 

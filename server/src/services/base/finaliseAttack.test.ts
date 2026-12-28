@@ -257,6 +257,7 @@ const {
   landingRetryKey,
   releaseUnfoughtAttackOf,
 } = await import("./finaliseAttack.js");
+const { watchedHour } = await import("../../testing/clockWatching.js");
 const { storeCheckpoint, acquireFinalLock, releaseFinalLock } = await import("./attackCheckpointStore.js");
 const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("./attackCheckpoint.js");
 const { attackSessionKey, attackerSessionKey } = await import("./attackSession.js");
@@ -1446,6 +1447,43 @@ describe("a countdown the attack's catch-up finishes", () => {
     expect(defender.buildingdata["594"].l).toBe(4);
     expect(defender.flinger).toBe(4);
     expect(store.has(`sight:${DEFENDER_OWNER}`)).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+
+  // Pinned as it is today, not as it should be: `docs/design/yard-clock.md` §6, W1 and W2.
+  // The step that moves the landing onto the clock turns these two round.
+  test("today: a repair that ran while nobody had the outpost open is lost when an attack lands (W1)", async () => {
+    Object.assign(defender, { type: "outpost", mapversion: 2, savetime: now() - 2 * 3_600 });
+    // Any repair takes an hour at most, so this one was over an hour ago.
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 900, hp: 1, rE: 1 };
+    defender.buildinghealthdata = { "594": 1 };
+    await arm();
+
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+
+    // Still at most at the health it had two hours ago, its upgrade not a second further.
+    expect(defender.buildinghealthdata["594"]).toBeLessThanOrEqual(1);
+    expect(defender.buildingdata["594"]).toMatchObject({ l: 3, cU: 900, rE: 1 });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("today: an upgrade the landing finishes pays its owner no points (W2)", async () => {
+    Object.assign(defender, { type: "main", mapversion: 2, points: "0" });
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 30 };
+    await arm();
+
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+
+    expect(defender.buildingdata["594"].l).toBe(4);
+    expect(defender.points).toBe("0");
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the silent comparison sees both, by their causes", async () => {
+    Object.assign(defender, { type: "outpost", mapversion: 2, savetime: now() - 2 * 3_600 });
+    defender.buildingdata["594"] = { ...defender.buildingdata["594"], l: 3, cU: 900, hp: 1, rE: 1 };
+    defender.buildinghealthdata = { "594": 1 };
+    await arm();
+    const { points, failed } = await watchedHour(() => finaliseAbandonedAttack(BASESAVEID, "test"));
+    expect(failed).toBe(0);
+    expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D2: 1 } });
   }, REPLAY_TIMEOUT_MS);
 
   test("a wild camp's flinger column is left alone", async () => {
