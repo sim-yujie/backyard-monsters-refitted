@@ -194,6 +194,7 @@ const {
   INFERNO_CLOSE_ATTEMPTS,
 } = await import("./infernoPlayerFinalise.js");
 const { infernoPlayerRetryKey, readInfernoPlayerCloseFailures } = await import("./infernoPlayerSession.js");
+const { readInfernoPlayerCheckpoint } = await import("./infernoPlayerSession.js");
 const { readReplayTimeoutMark } = await import("../base/replayTimeoutMark.js");
 const { landingRetryDelaySeconds } = await import("../base/attackCheckpoint.js");
 
@@ -865,6 +866,40 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
         expect(transactions).toBe(1);
         expect(inputs).toHaveLength(1);
       } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a final save whose replay is put off: its own battle lands, not the last checkpoint's (28 Dec 2026)", async () => {
+      try {
+        startSession();
+        await checkpoint(ASLEEP_TICK, ARMY_LOG);
+        const finished = () => finalSave({ tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+        replayTimesOut = true;
+        // Ahead of the clock: the checkpoint stays.
+        expect((await run(finished()))?.data?.reason).toBe("replayTimeout");
+        expect((await readInfernoPlayerCheckpoint(TARGET_SAVEID))?.tick).toBe(ASLEEP_TICK);
+        // Naming another attack: refused.
+        expect((await afterPlaying(24_000, () => run(finalSave({ attackid: String(ATTACK_ID + 1), tick: "24000" }))))?.data?.reason).toBe("stale-attack");
+        expect((await readInfernoPlayerCheckpoint(TARGET_SAVEID))?.tick).toBe(ASLEEP_TICK);
+
+        expect((await afterPlaying(24_000, () => run(finished())))?.data?.reason).toBe("replayTimeout");
+        replayTimesOut = false;
+        expect(transactions).toBe(0);
+        inputs.length = 0;
+        pastWindow();
+        expect(await closeExpiredInfernoPlayerAttacks()).toBe(1);
+        expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+        const whole = replayAbandonedAttack(inputs[0]!);
+        expect(whole.buildinghealthdata).not.toEqual(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).buildinghealthdata);
+        expect(target).toMatchObject({ attackid: 0, buildinghealthdata: whole.buildinghealthdata });
+
+        const again = finished();
+        expect(await run(again)).toBeNull();
+        expect(again.body).toMatchObject({ alreadysaved: 1, landedbattle: { damage: whole.damage, saved: 1 } });
+        expect(transactions).toBe(1);
+      } finally {
+        replayTimesOut = false;
         setSystemTime();
       }
     });

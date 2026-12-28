@@ -134,7 +134,7 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
   const input =
     log && user?.save && attack.session.entryHoused
       ? // Up to the moment the attacker was last seen, and no further.
-        playerReplayInput(attack, yard, log.flinglog, log.tick, true)
+        playerReplayInput(attack, yard, log.flinglog, log.tick, log.saved !== "ended")
       : null;
 
   // A close that keeps failing is given up, not retried until the session's

@@ -28,6 +28,7 @@ import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId
 import { checkAttackBinding } from "../base/attackSession.js";
 import { battleReplayInput, battleTick } from "../base/combat/battle.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
@@ -326,7 +327,7 @@ export const landInfernoTribeFromCheckpoint = async (
   let battle: AbandonedOutcome | null = null;
   if (replay && tribe.session.entryHoused) {
     // Up to the moment the attacker was last seen, and no further.
-    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, checkpoint.tick, true);
+    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = await replayAbandonedInWorker(input);
   }
 
@@ -416,7 +417,9 @@ export const tribeBattle = async (
   if (!input) return null;
 
   const base = { baseid: String(saveData.baseid), rowless: "inferno-tribe" as const };
-  const battle = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint");
+  const battle = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "inferno-tribe", baseid: String(saveData.baseid), flingerCapacity: tribe.flingerCapacity }, tribe.session, saveData, arrivedAt)
+    );
 
   // Where the save disagrees with it: logged, or refused under
   // `COMBAT_SAVE_VALIDATION=reject` before anything is written.

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterPlaying } from "../../testing/afterPlaying.js";
 import type { Context } from "koa";
 
 import type { AbandonedOutcome } from "../base/combat/abandonedAttack.js";
@@ -182,12 +183,14 @@ mock.module("../base/combat/flingRoomAtStart.js", () => ({
 // The real replay runner unless a test cans the battle.
 const realRunner = (await import(REAL.runner)) as typeof import("../base/combat/replayRunner.js");
 let canned: Partial<AbandonedOutcome> | null = null;
+let replayTimesOut = false;
 const inputs: import("../base/combat/abandonedAttack.js").AbandonedInput[] = [];
 mock.module("../base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
     if (!standIn) return realRunner.replayAbandonedInWorker(...args);
     inputs.push(args[0]);
+    if (replayTimesOut) throw new realRunner.ReplayTimeoutError(5_000);
     return canned ? outcome(canned) : realRunner.replayAbandonedInWorker(...args);
   },
 }));
@@ -703,6 +706,25 @@ describe("the landing", () => {
     const caught = await run(finalSave(WASTELAND_SLOTS[1]!.baseid, attackid));
     expect(caught).toBeTruthy();
     expect(landCalls).toHaveLength(0);
+  });
+
+  test("a final save whose replay is put off: its own battle is kept to land from (28 Dec 2026)", async () => {
+    const { attackid } = await start(LEAF);
+    const ref = { kind: "wasteland" as const, userid: ATTACKER, baseid: LEAF };
+    const session = (await readWastelandSession(ATTACKER))!.session;
+    const early = newCheckpoint(session, 0, { tick: 600, flinglog: FLINGS as never, sources: [MAIN_BASEID] }, now());
+    await storeRowlessCheckpoint({ ...ref, flingerCapacity: 0, checkpoint: early });
+    replayTimesOut = true;
+    const caught = await afterPlaying(2_400, () => run(finalSave(LEAF, attackid)));
+    replayTimesOut = false;
+    expect(caught?.data?.reason).toBe("replayTimeout");
+    const stored = (await readRowlessCheckpoint(ref))!;
+    expect(stored.checkpoint).toMatchObject({ attackid, tick: 2_400, saved: "ended" });
+    inputs.length = 0;
+    canned = { damage: 30 };
+    await landWastelandFromCheckpoint(user(), stored, now());
+    expect(inputs[0]).toMatchObject({ tick: 2_400, left: false });
+    expect(landCalls).toHaveLength(1);
   });
 
   test("the finaliser lands an attack left with a checkpoint", async () => {

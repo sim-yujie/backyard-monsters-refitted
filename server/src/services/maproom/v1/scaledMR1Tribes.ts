@@ -42,6 +42,7 @@ import type { JsonObject } from "../../../types/JsonObject.js";
 import type { TribeData } from "../../../types/TribeData.js";
 import { battleReplayInput, battleTick } from "../../base/combat/battle.js";
 import { recordBattleMismatches, replayBattleForSave } from "../../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../../base/combat/rulesStamp.js";
 import { creditableMR1Loot, mr1TribePool } from "./mr1TribeRules.js";
 import { withTribeGooBonus } from "../../base/tribeGooBonus.js";
@@ -563,7 +564,9 @@ const tribeBattle = async (
 
   const base = { baseid: saveData.baseid, rowless: "mr1-tribe" as const };
   const battle = tribeBattleOf(
-    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint"),
+    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "mr1", baseid: String(saveData.baseid), flingerCapacity: 0 }, session, saveData, arrivedAt)
+    ),
     input.log
   );
 
@@ -619,7 +622,7 @@ export const landMR1TribeFromCheckpoint = async (
   let battle: TribeBattle | null = null;
   if (replay && session.entryHoused) {
     // Up to the moment the attacker was last seen, and no further.
-    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, true);
+    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = tribeBattleOf(await replayAbandonedInWorker(input), input.log);
   }
 

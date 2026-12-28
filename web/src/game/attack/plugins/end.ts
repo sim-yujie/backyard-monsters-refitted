@@ -701,7 +701,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         // whose landing has its own words below keeps those.
         ...(late && figures
           ? {
-              note: late.calledoff ? CALLED_OFF : LANDED_WITHOUT_YOU,
+              ...(late.calledoff ? { note: CALLED_OFF } : late.saved ? {} : { note: LANDED_WITHOUT_YOU }),
               landed: figures,
               result: {
                 ...(late.calledoff

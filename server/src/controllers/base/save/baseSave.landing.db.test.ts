@@ -31,11 +31,13 @@ mock.module("../../../scripts/anticheat/anticheat.js", () => ({
 
 /** Runs while the server replays the battle, between its read of the rows and its write. */
 let duringReplay: (() => Promise<void>) | null = null;
+let replayTimesOut = false;
 const REAL_RUNNER = "../../../services/base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../../../services/base/combat/replayRunner.js");
 mock.module("../../../services/base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
+    if (replayTimesOut) throw new realRunner.ReplayTimeoutError(5_000);
     const outcome = await realRunner.replayAbandonedInWorker(...args);
     if (duringReplay) await duringReplay();
     return outcome;
@@ -62,6 +64,7 @@ mock.module("../../../services/maproom/v2/outpostNotices.js", () => ({
 }));
 
 const { baseSave } = await import("./baseSave.js");
+const { saveReplays } = await import("../../../services/base/combat/sharedReplay.js");
 const { startAttackSession } = await import("../../../services/base/attackSessionStore.js");
 const { readCheckpoint, storeCheckpoint } = await import("../../../services/base/attackCheckpointStore.js");
 const { landCheckpointedAttack } = await import("../../../services/base/finaliseAttack.js");
@@ -166,6 +169,7 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
 
   const reset = async () => {
     duringReplay = null;
+    replayTimesOut = false;
     noticeFails = false;
     redis.clear();
     await sql(
@@ -309,6 +313,37 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
     expect((await finalise()).status).toBe("none");
     expect((await rowOf(homeSaveId)).resources).toEqual({ ...START, r1: START.r1 + credited.r1 });
     expect((await rowOf(homeSaveId)).points).toBe(String(credited.r1));
+  });
+
+  test("a save whose replay is put off lands its own battle, not the last checkpoint's, once (28 Dec 2026)", async () => {
+    // What the finished battle is worth, saved the ordinary way.
+    const tick = "3200";
+    const whole = (await finalSave({ tick })).lootcredited!;
+    const { damage } = await rowOf(campSaveId);
+    expect(whole.r1).toBeGreaterThan(0);
+
+    await reset();
+    // Forty seconds in: the last checkpoint stands at its fling, the battle was fought to its end.
+    const startedat = Math.floor(Date.now() / 1000) - 40;
+    const facts = { attackerid: ATTACKER, attackid: ATTACK_ID, startedat, entryHoused: ENTRY, defenderResources: CAMP_POOL };
+    await startAttackSession(campSaveId, facts as never);
+    await storeCheckpoint(campSaveId, { ...facts, defenderid: OWNER, at: startedat, tick: 100, flinglog: LOG, sources: [HOME] } as never);
+    // The first save's battle, kept for a copy of it, would answer this one.
+    saveReplays.clear();
+    replayTimesOut = true;
+    await expect(finalSave({ tick })).rejects.toMatchObject({ data: { reason: "replayTimeout" } });
+    expect((await rowOf(homeSaveId)).resources).toEqual(START);
+    expect((await rowOf(campSaveId)).attackid).toBe(ATTACK_ID);
+
+    replayTimesOut = false;
+    const landed = await finalise();
+    expect(landed.status).toBe("finalised");
+    expect(landed.landed!.credited).toEqual(whole as never);
+    expect((await rowOf(campSaveId)).damage).toBe(damage);
+
+    // The page's save sent again: saved, and nothing more is paid.
+    expect(await finalSave({ tick })).toMatchObject({ alreadysaved: 1, lootcredited: whole, landedbattle: { saved: 1 } });
+    expect((await rowOf(homeSaveId)).resources).toEqual({ ...START, r1: START.r1 + whole.r1! });
   });
 
   test("an attack its save landed gives its loot points once, whatever the finaliser finds after (patch 7.7.2)", async () => {

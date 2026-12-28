@@ -29,12 +29,14 @@ export interface LandedBattle {
   readonly loot: ResourceAmounts;
   /** 1 when the server could not work the battle out: nothing was won, the monsters sent are spent. */
   readonly calledoff?: 1;
+  /** 1 when it is the page's own finished battle, sent in time and only landed later (`deferredSave.ts`). */
+  readonly saved?: 1;
 }
 
 export const landedBattleKey = (userid: number, attackid: number) => `attack-landed-battle:${userid}:${attackid}`;
 
 /** The landed battle in short; with none fought, only what was sent, all of it spent. */
-export const landedBattleOf = (battle: AbandonedOutcome | null, checkpoint: Pick<AttackCheckpoint, "flinglog">): LandedBattle => {
+export const landedBattleOf = (battle: AbandonedOutcome | null, checkpoint: Pick<AttackCheckpoint, "flinglog" | "saved">): LandedBattle => {
   const sent = Object.values(flungOf(checkpoint.flinglog.events)).reduce((sum, count) => sum + count, 0);
   if (!battle) {
     return { felled: 0, sent, born: 0, lost: sent, champions: [], loot: { r1: 0, r2: 0, r3: 0, r4: 0 }, calledoff: 1 };
@@ -53,12 +55,13 @@ export const landedBattleOf = (battle: AbandonedOutcome | null, checkpoint: Pick
       hp: battle.attackerchampion?.find((champion) => champion.t === t)?.hp ?? 0,
     })),
     loot: battle.attackloot,
+    ...(checkpoint.saved && { saved: 1 as const }),
   };
 };
 
 /** Keeps it. Before the landing writes, so an answer never goes out without it. Never throws. */
 export const noteLandedBattle = async (
-  checkpoint: Pick<AttackCheckpoint, "attackerid" | "attackid" | "flinglog">,
+  checkpoint: Pick<AttackCheckpoint, "attackerid" | "attackid" | "flinglog" | "saved">,
   battle: AbandonedOutcome | null
 ): Promise<void> => {
   try {

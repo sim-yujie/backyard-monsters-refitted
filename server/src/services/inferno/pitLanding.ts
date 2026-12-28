@@ -316,7 +316,7 @@ export const landPitFromCheckpoint = async (
   const fightable = descentFightableLog(checkpoint.flinglog, session.flingerCapacity, session.session.attackerAcademy);
   let battle: AbandonedOutcome | null = null;
   if (replay && session.session.entryHoused) {
-    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, checkpoint.tick, true);
+    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = await replayAbandonedInWorker(input);
   }
   await noteLandedBattle(checkpoint, battle);

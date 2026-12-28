@@ -578,6 +578,14 @@ same final lock:
 
 The final save and the finalisation discard the checkpoint, so each attack is written once.
 
+**A final save put off** (28 Dec 2026, `services/base/deferredSave.ts`). When a final save's replay
+passes its deadline, or its worker does not load, the save is answered `replayTimeout` and its own
+log and tick become the attack's checkpoint, marked `saved` (`ended` or `left`), under the final lock
+it holds. It must extend the checkpoint held, name the attack still open and not be `ahead` of the
+clock as it arrived; otherwise the old checkpoint stays. A Repeat attack's is never touched. The same
+save sent again lands as ever; one sent after the finaliser landed it is answered `alreadysaved` with
+`landedbattle.saved: 1`, and the page does not say it came too late.
+
 **Given up** (owner, 28 Dec 2026). A replay that fails is tried again at the next sweep. Two minutes
 past the window (`LANDING_HOLD_SECONDS`, `landingOverdue`) the attack is given up in one
 transaction: the monsters, bombs and siege weapons its log flung are spent, `attackid` is cleared

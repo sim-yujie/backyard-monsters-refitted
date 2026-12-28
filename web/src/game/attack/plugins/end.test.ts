@@ -531,6 +531,12 @@ describe("the end plugin", () => {
       expect(loot[0]!.textContent).toContain("+500");
     });
 
+    it("does not call the page late when it was its own finished battle, only landed later", async () => {
+      await answered({ damage: 100, felled: 7, sent: 41, born: 0, lost: 23, champions: [], loot: { r1: 500, r2: 0, r3: 0, r4: 0 }, saved: 1 });
+      expect(modal.textContent).toContain("Victory! Kozu's camp is destroyed.");
+      expect(modal.textContent).not.toContain(LANDED_WITHOUT_YOU);
+    });
+
     it("says so when the battle was called off", async () => {
       await answered({ felled: 0, sent: 1, born: 0, lost: 1, champions: [], loot: { r1: 0, r2: 0, r3: 0, r4: 0 }, calledoff: 1 });
       expect(modal.textContent).toContain("The battle was called off.");

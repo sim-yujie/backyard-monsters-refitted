@@ -789,6 +789,22 @@ describe("a Descent attack left without a save", () => {
       })
     );
 
+    test("a final save whose replay is put off: its own battle lands, not the last checkpoint's (28 Dec 2026)", async () => {
+      startSession();
+      sets.clear();
+      await sendCheckpoint("201", ARMY_LOG, ASLEEP_TICK, [MAIN_BASEID]);
+      replayTimesOut = true;
+      const finished = finalSave("201", { tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+      const caught = await afterPlaying(24_000, () => run(finished));
+      replayTimesOut = false;
+      expect(caught?.data?.reason).toBe("replayTimeout");
+      inputs.length = 0;
+      expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+      expect(replayAbandonedAttack(inputs[0]!).damage).toBeGreaterThan(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).damage);
+    });
+
     test(
       "a late save that beats the sweep lands the last checkpoint itself, then is told so",
       afterWindow(async () => {

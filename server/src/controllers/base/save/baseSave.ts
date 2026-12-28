@@ -93,6 +93,7 @@ import { battleReplayInput, battleTick, foughtLoot } from "../../../services/bas
 import { awardLootPoints } from "../../../services/base/combat/lootPoints.js";
 import { buildingDataWithout, withoutRefusedDrops } from "../../../services/base/combat/abandonedAttack.js";
 import { flingsLeftOut, recordBattleMismatches, replayBattleForSave } from "../../../services/base/combat/saveBattle.js";
+import { keepDeferredSave } from "../../../services/base/deferredSave.js";
 import { startedOnOldPage, startedOnOtherStats, stampOf } from "../../../services/base/combat/rulesStamp.js";
 import { recordMonsterUsage, rowFacts } from "../../../services/stats/monsterUsage.js";
 import { combatCellHeight } from "../../../services/base/combat/cellHeight.js";
@@ -444,7 +445,9 @@ const saveBase = async (
         })
       : null;
   const battle = battleInput
-    ? await replayBattleForSave(ctx, user, baseSave, battleInput, "the finaliser will land it")
+    ? await replayBattleForSave(ctx, user, baseSave, battleInput, "the finaliser will land it", (arrivedAt) =>
+      keepDeferredSave({ kind: "row", row: baseSave }, session!, saveData, arrivedAt)
+    )
     : null;
   // Where the save disagrees with it: logged, or refused under
   // `COMBAT_SAVE_VALIDATION=reject` before anything is written (C7).

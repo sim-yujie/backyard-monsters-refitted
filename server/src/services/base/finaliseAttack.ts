@@ -468,7 +468,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     },
     attacker: userSave,
     tick: checkpoint.tick,
-    left: options.left ?? true,
+    left: options.left ?? checkpoint.saved !== "ended",
     fightOn: checkpoint.fightOn === true,
     // Only a Repeat's checkpoint is the server's own (never a client's): its
     // plan was held to the drop rule before it ran (patch 11.4).

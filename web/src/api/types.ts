@@ -490,6 +490,8 @@ export interface LandedBattle {
   readonly loot: Resources;
   /** 1 when the server could not work the battle out: nothing won, the monsters sent are gone. */
   readonly calledoff?: 1;
+  /** 1 when it is this page's own finished battle: sent in time, landed only later. */
+  readonly saved?: 1;
 }
 
 /**

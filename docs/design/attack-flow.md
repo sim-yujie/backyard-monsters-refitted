@@ -864,6 +864,9 @@ where the server fought the battle on to its natural end):
 2. An attacker who quits, closes or kills the game: the battle counts to that moment, or to the last
    checkpoint's tick when no final save arrives. Only a Repeat attack is still fought to its end,
    by its own plan (`checkpoint.fightOn`).
+   A final save whose replay runs out of time is not a left attack: its own log and tick become
+   the attack's checkpoint (`server/src/services/base/deferredSave.ts`), so the battle lands as it
+   was finished, held to the same limits as any checkpoint.
 3. With nothing dropped the yard is free the moment the page is left (`POST /base/leave`, a
    keepalive request), on every kind of yard that an attack locks.
 4. A page that only lost its connection may come back until the window ends; its checkpoints and

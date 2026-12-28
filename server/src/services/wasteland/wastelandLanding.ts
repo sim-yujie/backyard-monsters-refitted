@@ -28,6 +28,7 @@ import { requireFlingsInRoom } from "../base/combat/recordFlingRoom.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../base/landedResult.js";
 import {
   discardRowlessCheckpoint,
@@ -441,7 +442,9 @@ const wastelandBattle = async (
 
   const base = { baseid: String(saveData.baseid), rowless: "wasteland" as const };
   const battle = battleOf(
-    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint"),
+    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "wasteland", baseid: String(saveData.baseid), flingerCapacity: 0 }, session, saveData, arrivedAt)
+    ),
     input.log
   );
   await recordBattleMismatches(
@@ -495,7 +498,7 @@ export const landWastelandFromCheckpoint = async (user: User, stored: RowlessChe
 
   let battle: WastelandBattle | null = null;
   if (replay && session.entryHoused) {
-    const input = wastelandReplayInput(user, session, facts, checkpoint.flinglog, checkpoint.tick, true);
+    const input = wastelandReplayInput(user, session, facts, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = battleOf(await replayAbandonedInWorker(input), input.log);
   }
 

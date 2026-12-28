@@ -1011,6 +1011,72 @@ describe("Map Room 1 tribe attack left without a save", () => {
   const finalSave = () =>
     ctxFor({ over: "1", attackid: String(ATTACK_ID), tick: String(WRECK_TICK), flinglog: JSON.stringify(WRECK) });
 
+  describe("a final save whose replay is put off: its own battle lands, not the last checkpoint's (28 Dec 2026)", () => {
+    const EARLY_TICK = 800;
+    const held = () => JSON.parse(JSON.parse(store.get(rowlessCheckpointKey(REF))!).checkpoint) as { tick: number; attackid: number; saved?: string };
+    const finished = async (send = () => run(finalSave()), how: "timesOut" | "workerFailsToLoad" = "timesOut") => {
+      startSession(ATTACKER, now(), ARMY);
+      userSave.monsters = { housed: { ...ARMY } };
+      expect(await checkpoint(WRECK, EARLY_TICK)).toMatchObject({ stored: true });
+      if (how === "timesOut") replayTimesOut = true;
+      else workerFailsToLoad = true;
+      try {
+        return (await send())?.data?.reason;
+      } finally {
+        replayTimesOut = false;
+        workerFailsToLoad = false;
+      }
+    };
+
+    test.each(["timesOut", "workerFailsToLoad"] as const)("%s: the last seconds count, once, and its page is not called late", async (how) => {
+      const short = serverBattle(WRECK, EARLY_TICK);
+      const whole = serverBattle(WRECK, WRECK_TICK);
+      expect(whole.damage).toBeGreaterThan(short.damage);
+
+      expect(await finished(() => afterPlaying(WRECK_TICK, () => run(finalSave())), how)).toBe("replayTimeout");
+      expect(held()).toMatchObject({ tick: WRECK_TICK, attackid: ATTACK_ID, saved: "ended" });
+      expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+      expect(maproom.tribedata[0]).toMatchObject({ damage: Math.trunc(whole.damage) });
+      expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 4 });
+      const banked = structuredClone(userSave.resources);
+
+      const again = finalSave();
+      expect(await run(again)).toBeNull();
+      expect(bodyOf(again)).toMatchObject({ alreadysaved: 1, landedbattle: { damage: whole.damage, saved: 1 } });
+      expect(userSave.resources).toEqual(banked);
+    });
+
+    test("the save sent again lands it, and the finaliser finds nothing more", async () => {
+      const whole = serverBattle(WRECK, WRECK_TICK);
+      await finished(() => afterPlaying(WRECK_TICK, () => run(finalSave())));
+      const again = finalSave();
+      expect(await run(again)).toBeNull();
+      expect(bodyOf(again).alreadysaved).toBeUndefined();
+      expect(maproom.tribedata[0]).toMatchObject({ damage: Math.trunc(whole.damage) });
+      const banked = structuredClone(userSave.resources);
+      expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(0);
+      expect(userSave.resources).toEqual(banked);
+    });
+
+    test("a tick ahead of the clock, or a log that drops a fling, gains nothing: the checkpoint stays", async () => {
+      // Sent as the attack begins: 5 minutes of battle nobody has played.
+      expect(await finished()).toBe("replayTimeout");
+      expect(held().tick).toBe(EARLY_TICK);
+      expect(held().saved).toBeUndefined();
+
+      const other = { ...WRECK, events: [{ ...WRECK.events[0], t: 41 }] };
+      const changed = ctxFor({ over: "1", attackid: String(ATTACK_ID), tick: String(WRECK_TICK), flinglog: JSON.stringify(other) });
+      expect(await finished(() => afterPlaying(WRECK_TICK, () => run(changed)))).toBe("replayTimeout");
+      expect(held().tick).toBe(EARLY_TICK);
+    });
+
+    test("a save naming another attack is refused and leaves the checkpoint alone", async () => {
+      const stale = ctxFor({ over: "1", attackid: String(ATTACK_ID + 1), tick: String(WRECK_TICK), flinglog: JSON.stringify(WRECK) });
+      expect(await finished(() => afterPlaying(WRECK_TICK, () => run(stale)))).toBe("stale-attack");
+      expect(held()).toMatchObject({ tick: EARLY_TICK, attackid: ATTACK_ID });
+    });
+  });
+
   test("a catapult hit in the last checkpoint counts for the quest", async () => {
     onQuestSave();
     startSession(ATTACKER, now(), ARMY);

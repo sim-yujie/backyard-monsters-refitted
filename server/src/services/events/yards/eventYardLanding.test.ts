@@ -95,12 +95,14 @@ mock.module("../../base/reportManager.js", () => ({
 const REAL_RUNNER = "../../base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../../base/combat/replayRunner.js");
 let canned: Partial<AbandonedOutcome> | null = null;
+let replayTimesOut = false;
 /** Every battle the landings fought. */
 const inputs: import("../../base/combat/abandonedAttack.js").AbandonedInput[] = [];
 mock.module("../../base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
     inputs.push(args[0]);
+    if (replayTimesOut) throw new realRunner.ReplayTimeoutError(5_000);
     return canned ? outcome(canned) : realRunner.replayAbandonedInWorker(...args);
   },
 }));
@@ -494,6 +496,24 @@ describe("an event yard attack left mid-fight, its page back after it landed (ow
       landed
     );
     expect(inputs).toHaveLength(1);
+  });
+
+  test("a final save whose replay is put off: its own battle is kept to land from (28 Dec 2026)", async () => {
+    startSession("906");
+    await checkpoint("906");
+    const finished = finalSave("906");
+    Object.assign(finished.request.body as object, { tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+    replayTimesOut = true;
+    const caught = await afterPlaying(24_000, () => run(finished));
+    replayTimesOut = false;
+    expect(caught?.data?.reason).toBe("replayTimeout");
+    const stored = await readRowlessCheckpoint({ kind: "event", userid: ATTACKER, baseid: "906" });
+    expect(stored?.checkpoint).toMatchObject({ tick: 24_000, saved: "ended", flinglog: ARMY_LOG });
+    inputs.length = 0;
+    const landing = await landEventYardFromCheckpoint({ userid: ATTACKER, username: "raider", save: userSave } as never, stored!, now());
+    expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+    expect(landing.landed.damage).toBe(Math.floor(replayAbandonedAttack(inputs[0]!).damage));
+    expect(landing.landed.damage).toBeGreaterThan(Math.floor(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).damage));
   });
 
   test("a late save naming another attack keeps its refusal", async () => {

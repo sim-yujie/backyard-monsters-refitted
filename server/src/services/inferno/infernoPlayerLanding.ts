@@ -33,6 +33,7 @@ import { battleReplayInput, battleTick, foughtLoot } from "../base/combat/battle
 import { garrisonsAfterBattle } from "../base/combat/bunkerGarrison.js";
 import { housedDefenders } from "../base/combat/defenderForces.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { recordMonsterUsage } from "../stats/monsterUsage.js";
 import { isAttackActive } from "../base/isAttackActive.js";
@@ -587,7 +588,9 @@ const playerBattle = async (
   if (!input) return null;
 
   const base = { baseid: String(saveData.baseid), basesaveid: yard.basesaveid };
-  const battle = await replayBattleForSave(ctx, user, base, input, "the attack is closed from its last checkpoint");
+  const battle = await replayBattleForSave(ctx, user, base, input, "the attack is closed from its last checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "inferno-player", basesaveid: yard.basesaveid, defenderid: yard.saveuserid }, attack.session, saveData, arrivedAt)
+    );
 
   await recordBattleMismatches(
     ctx,

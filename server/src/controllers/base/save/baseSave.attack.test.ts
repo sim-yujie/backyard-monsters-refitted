@@ -123,6 +123,7 @@ mock.module("../../../server.js", () => ({
     // The takeover price's script (`takeoverGrantStore.ts`): no lower price was shown before.
     send: async () => null,
     srem: async () => 0,
+    sadd: async () => 1,
   },
 }));
 
@@ -1228,6 +1229,22 @@ describe("a replay past its deadline (#23, C5)", () => {
     expect(defender.resources.r1).toBe(5000);
     // The row still carries the attack, for the finaliser to finish.
     expect(defender.attackid).toBe(ATTACK_ID);
+  });
+
+  test("keeps the save's own battle for the finaliser, unless its tick is ahead of the clock (28 Dec 2026)", async () => {
+    replayTimesOut = true;
+    const key = `attack-checkpoint:${defender.basesaveid}`;
+    const send = (tick: number) =>
+      baseSave(ctxFor({ over: "1", tick: String(tick), flinglog: JSON.stringify(LOG) }), async () => {}).catch(() => {});
+    await send(80 * 60);
+    expect(store.has(key)).toBe(false);
+
+    await send(400);
+    expect(JSON.parse(store.get(key)!)).toMatchObject({ attackid: ATTACK_ID, tick: 400, saved: "ended", flinglog: LOG });
+    // One shorter than it never takes its place.
+    await send(300);
+    expect(JSON.parse(store.get(key)!).tick).toBe(400);
+    store.delete(key);
   });
 });
 

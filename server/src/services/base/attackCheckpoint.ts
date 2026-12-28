@@ -96,6 +96,12 @@ export interface AttackCheckpoint extends CheckpointInput, AttackSessionFacts {
    * which lands as it always did.
    */
   fightOn?: true;
+  /**
+   * The battle of a final save whose replay did not come back in time
+   * (`deferredSave.ts`), and whether it `ended` or its attacker `left` it: the
+   * attacker did save it. Never on a checkpoint a client sent as one.
+   */
+  saved?: "ended" | "left";
 }
 
 /** Why a checkpoint was not taken. */
@@ -340,6 +346,7 @@ export const parseStoredCheckpoint = (raw: string | null | undefined): AttackChe
     ...input,
     ...sessionFactsOf(value),
     ...(value.fightOn === true && { fightOn: true as const }),
+    ...((value.saved === "ended" || value.saved === "left") && { saved: value.saved as "ended" | "left" }),
   };
 };
 

@@ -3,6 +3,7 @@ import type { CombatValidationMode } from "../../../config/CombatConfig.js";
 import { User } from "../../../database/models/user.model.js";
 import { attackReplayRejectedErr, attackResultPendingErr } from "../../../errors/errors.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
 import { parseFlingLog } from "../attackCheckpoint.js";
 import type { FlingLog } from "../../../game-rules/combat/index.js";
@@ -63,15 +64,16 @@ export const saveReplayDeadline = (input: Pick<AbandonedInput, "left">): number 
 
 /**
  * The save's battle replay, in a worker (issue #23, C5). A replay past its
- * deadline writes nothing: the session is left as it is, so where there is a
- * checkpoint the finaliser lands the attack from it (`finaliseAttack.ts`),
- * and where there is none (a Map Room 1 tribe) only a resent save can.
+ * deadline writes no game state: the session is left as it is, and the save's
+ * log and tick are kept as the attack's checkpoint (`keep`), so the finaliser
+ * lands the battle as it was finished. A resent save can still land it first.
  *
  * The battle itself fights on past the save's deadline (desk card
  * replay-pileup1, `replayForSave`): a resent copy of the same save joins it,
  * or takes its answer if it has ended, instead of fighting it again.
  *
  * @param handOff - What happens to the attack now, for the log line.
+ * @param keep - Keeps the save's battle for the finaliser when its replay is put off (`deferredSave.ts`).
  * @throws {ClientSafeError} `attackResultPendingErr` when the replay timed out,
  *   or its worker failed to load.
  */
@@ -80,8 +82,10 @@ export const replayBattleForSave = async (
   user: User,
   base: SavedBase,
   input: AbandonedInput,
-  handOff: string
+  handOff: string,
+  keep: (arrivedAt: number) => Promise<unknown>
 ): Promise<AbandonedOutcome> => {
+  const arrivedAt = getCurrentDateTime();
   try {
     const { outcome, claim } = await replayForSave(input, saveReplayDeadline(input), (deadlineMs) =>
       replayAbandonedInWorker(input, deadlineMs)
@@ -110,6 +114,7 @@ export const replayBattleForSave = async (
         error: err.reason,
         ip: ctx.ip,
       });
+      await keep(arrivedAt);
       throw attackResultPendingErr();
     }
     if (!(err instanceof ReplayTimeoutError)) throw err;
@@ -124,6 +129,7 @@ export const replayBattleForSave = async (
       stopped: err.deadlineMs >= REPLAY_HARD_LIMIT_MS,
       ip: ctx.ip,
     });
+    await keep(arrivedAt);
     throw attackResultPendingErr();
   }
 };

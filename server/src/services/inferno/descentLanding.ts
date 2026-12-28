@@ -30,6 +30,7 @@ import { battleReplayInput, battleTick } from "../base/combat/battle.js";
 import { championsAfterAttack, championsAfterBattle } from "../base/combat/attackerRow.js";
 import { championsAfterLessons } from "../base/combat/championBrain.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import {
@@ -422,7 +423,9 @@ const descentBattle = async (
   if (!input) return null;
 
   const base = { baseid: String(saveData.baseid), rowless: "descent" as const };
-  const fought = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint");
+  const fought = await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "descent", baseid: String(saveData.baseid), flingerCapacity: descent.flingerCapacity }, session, saveData, arrivedAt)
+    );
   const battle: DescentBattle = { ...fought, log: input.log };
 
   // Where the save disagrees with it: flagged, and under
@@ -480,7 +483,7 @@ export const landDescentFromCheckpoint = async (
   let battle: DescentBattle | null = null;
   if (replay && descent.session.entryHoused) {
     // Up to the moment the attacker was last seen, and no further.
-    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, checkpoint.tick, true);
+    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = { ...(await replayAbandonedInWorker(input)), log: input.log };
   }
 
