@@ -765,6 +765,15 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__radioPaused", ".radio-window"),
   },
   {
+    id: "radio-off",
+    label: "Radio Tower, switched off: the choices locked",
+    panel: ".radio-window",
+    items: ".radio-kind",
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main .notif-switch",
+    open: (page) => openPopupPreview(page, "__radioOff", ".radio-window"),
+  },
+  {
     id: "radio-offer",
     label: "Radio Tower, before connecting Discord",
     panel: ".radio-window",

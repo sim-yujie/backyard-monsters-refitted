@@ -131,6 +131,19 @@ describe("the Radio Tower's window", () => {
     expect(changes.at(-1)).toEqual({ quiet: { on: true, from: 1350, to: 480 }, tz: "Asia/Singapore" });
   });
 
+  it("off: every choice is shown but locked, and the big switch unlocks them", async () => {
+    server = { ...base, on: false, quiet: { ...base.quiet, on: true } };
+    const root = await show();
+    const locked = [...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>(".radio-set__choices :is(button, input)")];
+    expect(locked.length).toBe(7 + 3 + 1 + 2);
+    expect(locked.every((one) => one.disabled)).toBe(true);
+    expect(root.textContent).toContain(RADIO_TEXT.offNow);
+    await press(root, "Private messages");
+    expect(changes).toEqual([]);
+    await press(root, RADIO_TEXT.alerts);
+    expect([...root.querySelectorAll<HTMLButtonElement>(".radio-set__choices :is(button, input)")].some((one) => one.disabled)).toBe(false);
+  });
+
   it("a save the server refuses is put back, with its words", async () => {
     refuse = new Error("Build a Radio Tower first.");
     const root = await show();

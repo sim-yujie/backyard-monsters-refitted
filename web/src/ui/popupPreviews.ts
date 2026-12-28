@@ -212,7 +212,7 @@ export const previewDiscordLink = (modal: HTMLElement, refused = false): Close =
  * hours on; paused with the longest words and a full day; or before
  * connecting: `__radioTower()`, `__radioPaused()`, `__radioOffer()`.
  */
-export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" = "connected"): Close => {
+export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" | "off" = "connected"): Close => {
   const popup = openRadioWindow({
     container: modal,
     timeZone: "America/Argentina/Buenos_Aires",
@@ -220,7 +220,7 @@ export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paus
     view: {
       available: true,
       discord: state === "offer" ? null : "a_very_long_discord_username_1234",
-      on: true,
+      on: state !== "off",
       test: state === "paused" ? "lost" : "arrived",
       paused: state === "paused" ? "blocked" : null,
       kinds: { attacks: true, mail: true, buildings: true, friends: false, monsters: false, protection: false, events: false },
