@@ -147,6 +147,8 @@ export const openHelpVisit = async (tx: EntityManager, helper: number, owner: nu
   // cached alliance sight was timed to (`invalidateSightIfFlingerClockChanged`).
   const ownerFlingerBefore = flingerClockOf(theirs, now);
   for (const save of [mine, theirs]) {
+    // It leaves the yard's `savetime`, which nothing here sets again: `now` is from before the wait for the lock, and
+    // the write waited for can be of a later second.
     const completed = await catchUpLockedRow(tx, save, now);
     await recordAchievements(tx, save, now, builtEvents(completed));
   }
@@ -221,8 +223,6 @@ export const giveOneHelp = async (
   }
 
   const reward = creditResources(mine, helpRewardOf(helpsBefore, storageCap(mine), storageCap(theirs))).credited;
-  mine.savetime = now;
-  theirs.savetime = now;
   // Quests: a friend's yard helped, on the helper's locked main row.
   recordQuests(mine, now, { friendHelp: 1 });
   return { buildingId, kind, secondsSaved, reward, building: maskBuilding(theirs.buildingdata![key]!, "main") };

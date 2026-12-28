@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "b
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
+import { behindWrite } from "../../testing/behindWrite.js";
 import { AllianceMessageType, AllianceType } from "../../enums/Alliance.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 import { composeShout, shoutTradeRequest } from "./shoutText.js";
@@ -181,6 +182,22 @@ describe.skipIf(!enabled)("alliance trading on a real database", () => {
     });
     const [line] = await sql(`SELECT count(*)::int AS n FROM bym.alliance_message WHERE alliance_id = ? AND user_id = ?`, [ALLIANCE, A]);
     expect(Number(line!.n)).toBeGreaterThan(0);
+  });
+
+  // Its second is read before it waits for the yard's lock; the write it waited for began a job 5 seconds later.
+  test("a request posted, taken or cancelled behind another write never takes a yard back in time (review 3, no. 2)", async () => {
+    const building = JSON.stringify({ "0": HALL, "7": { id: 7, t: 20, x: 9, y: 9, l: 2, cU: 100, cL: 100 } });
+    const behind = async <T>(players: number[], second: number, call: () => Promise<T>): Promise<T> => {
+      const query = `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE userid IN (${players.join(",")}) AND type = 'main'`;
+      const answer = await behindWrite(orm!, query, [NOW + second, building], call);
+      for (const row of await sql(`SELECT savetime, buildingdata FROM bym.save WHERE userid IN (${players.join(",")}) AND type = 'main'`))
+        expect([Number(row.savetime), row.buildingdata["7"].cU]).toEqual([NOW + second, 100]);
+      return answer;
+    };
+    await behind([C], 5, () => trade.postRequest(em(), C, "r4", "r1", 800, NOW));
+    await behind([C], 6, () => trade.cancelRequest(em(), C, NOW));
+    const posted = await behind([B], 7, () => trade.postRequest(em(), B, "r1", "r4", 1000, NOW));
+    await behind([A, B], 8, () => trade.acceptRequest(em(), A, posted.id, NOW));
   });
 
   afterAll(async () => {

@@ -372,6 +372,39 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
     }
   }, 30_000);
 
+  test("an outpost used while the battle is replayed keeps its Hatchery's second: nothing hatches twice (review 3, no. 1)", async () => {
+    const second = () => Math.floor(Date.now() / 1000);
+    for (const land of ["finaliser", "save"] as const) {
+      await reset();
+      const entryHoused = { [OUTPOST]: { C4: 12 } };
+      const buildings = { "1": { id: 1, t: 15, X: 0, Y: 0, l: 5 }, "7": { id: 7, t: 13, X: 200, Y: 0, l: 3 } };
+      const queue = (saved: number, left: number) => ({ housed: { C4: 12 }, h: [["C1", left, [["C1", 20, 1]]]], hid: [7], hstage: [1], hcc: [], saved });
+      const write = (monsters: object) =>
+        sql(`UPDATE bym.save SET monsters = ?::jsonb, buildingdata = ?::jsonb, buildinghealthdata = '{}', savetime = ? WHERE basesaveid = ?`, [
+          JSON.stringify(monsters), JSON.stringify(buildings), second(), outpostSaveId,
+        ]);
+      await write(queue(second(), 5_000));
+      const attack = { attackerid: ATTACKER, attackid: ATTACK_ID, startedat: second(), entryHoused, defenderResources: CAMP_POOL };
+      await startAttackSession(campSaveId, attack as never);
+      if (land === "finaliser")
+        await storeCheckpoint(campSaveId, { ...attack, defenderid: OWNER, at: attack.startedat, tick: 3200, flinglog: LOG, sources: [OUTPOST] } as never);
+      let used = 0;
+      // The owner opens the outpost, seconds into the replay.
+      duringReplay = async () => {
+        duringReplay = null;
+        await Bun.sleep(2_100);
+        used = second();
+        await write(queue(used, 4_998));
+      };
+      await (land === "finaliser" ? finalise() : finalSave({ monsterupdate: JSON.stringify([{ baseid: OUTPOST, m: { housed: {} } }]) }));
+      expect((await rowOf(campSaveId)).attackid).toBe(0);
+      const [source] = await sql(`SELECT monsters FROM bym.save WHERE basesaveid = ?`, [outpostSaveId]);
+      expect(source!.monsters.housed.C4 ?? 0, land).toBe(0);
+      expect(used, land).toBeGreaterThan(0);
+      expect(Number(source!.monsters.saved), land).toBeGreaterThanOrEqual(used);
+    }
+  }, 30_000);
+
   /**
    * The finaliser called inside a transaction that already holds the
    * attacker's row, as a bot's revenge lands inside the bot sweep's job

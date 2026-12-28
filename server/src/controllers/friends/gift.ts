@@ -143,6 +143,8 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     if (!save || save.type !== BaseType.MAIN || save.userid !== from) throw notMainYardErr();
     if (isAttackActive(save)) throw yardUnderAttackErr();
     if (raidFighting(save, now)) throw yardRaidInProgressErr();
+    // It leaves the yard's `savetime`, which nothing here sets again: `now` is from before the wait for the lock, and
+    // the write waited for can be of a later second.
     const completed = await catchUpLockedRow(tx, save, now);
     await recordAchievements(tx, save, now, builtEvents(completed));
 
@@ -154,7 +156,6 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     const gift = await insertGift(tx, { from, to, resource, amount, now, expiresAt: giftExpiresAt(now) });
     if (!gift) throw friendRefusedErr("giftSentToday");
     save.resources = { ...(save.resources ?? {}), [resource]: held - amount };
-    save.savetime = now;
     // Gift Machine (beta 13); a friend takes one gift a UTC day, so no pair can farm it.
     await recordAchievements(tx, save, now, { gifts: 1 });
     await tx.flush();
@@ -254,7 +255,6 @@ export const collectGiftsAnswer = async (em: EntityManager, user: User, body: un
     const total = noAmounts();
     for (const gift of taking) addAmounts(total, { ...noAmounts(), [gift.resource]: gift.amount });
     const credited = creditResources(save, total).credited;
-    save.savetime = now;
     await markCollected(
       tx,
       taking.map((gift) => gift.id),

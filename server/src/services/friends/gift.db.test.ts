@@ -3,6 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { ZodError } from "zod";
 
 import ormConfig from "../../mikro-orm.config.js";
+import { behindWrite } from "../../testing/behindWrite.js";
 import type { User } from "../../database/models/user.model.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
@@ -155,6 +156,16 @@ describe.skipIf(!dbName)("daily gifts on a real database (issue #375)", () => {
     await sql(`DELETE FROM bym.save WHERE userid IN (${LIST})`);
     await sql(`DELETE FROM bym."user" WHERE userid IN (${LIST})`);
     await orm.close(true);
+  });
+
+  // Its second is read before it waits for the yard's lock; the write it waited for began a job 5 seconds later.
+  test("a gift sent or collected behind another write never takes the yard back in time (review 3, no. 2)", async () => {
+    const building = JSON.stringify({ "0": HALL, "7": { id: 7, t: 20, x: 9, y: 9, l: 2, cU: 100, cL: 100 } });
+    for (const [userid, act] of [[A, () => send(A, B)], [B, () => collect(B, { all: true })]] as const) {
+      expect(await behindWrite(orm, `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE userid = ? AND type = 'main'`, [T0 + 5, building, userid], act)).toMatchObject({ error: 0 });
+      const [row] = await sql(`SELECT savetime, buildingdata FROM bym.save WHERE userid = ? AND type = 'main'`, [userid]);
+      expect([Number(row!.savetime), row!.buildingdata["7"].cU]).toEqual([T0 + 5, 100]);
+    }
   });
 
   test("a gift is taken from the sender, worth 3% of the cap, waits 7 days and leaves the receiver a notice", async () => {

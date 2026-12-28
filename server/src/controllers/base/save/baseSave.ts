@@ -337,7 +337,7 @@ const saveBase = async (
   ctx: Context,
   { user, userSave, body, saveData, baseSave, isOutpostOwner, isAttack }: SaveInput
 ): Promise<void> => {
-  const now = getCurrentDateTime();
+  let now = getCurrentDateTime();
 
   // The attack must be this caller's (issue #25). A non-zero `attackid` on the
   // row is not on its own permission to write to it: the save has to come from
@@ -539,6 +539,9 @@ const saveBase = async (
     if (asof !== null && !asTheAttackFoundIt(baseSave, asof)) throw attackNotBoundErr("superseded");
     // An outpost's loot, no more than its owner's bank holds now.
     if (loot) loot = heldToOwnersBank(baseSave, outpostOwnerSave, loot, session?.attackerlevel);
+    // Read again under the locks: the replay takes seconds, and a source yard used meanwhile is already of a later
+    // one than its start. Caught up to that, the seconds between would hatch twice.
+    now = getCurrentDateTime();
   }
 
   const storedHealthData = baseSave.buildinghealthdata;

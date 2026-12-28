@@ -107,14 +107,15 @@ attack's own entry in `attacks` keeps that second as `asof`. The landing starts 
 it during a battle changes nothing for that battle.
 
 **An attack holds the yard until it has landed.** Its timers stand and nobody writes it, for the attack's window and, once
-something was dropped, for up to 10 minutes more (`attackHeldUntil`), so that the server can land an attack whose player
+something was dropped, for up to 10 minutes more (`LANDING_HOLD_SECONDS`, the one place that says so), so that the server can land an attack whose player
 left. Normally that takes under a minute. If it has not landed by then and the owner has used the yard since, the attack is
 given up: no loot, no damage. The hold ends by the clock alone, so no yard can stay locked.
 
 **One way to settle.** `lockToSettle` and `lockManyYards` (`lockYards.ts`) lock every yard involved by ascending
 `basesaveid`, an attacker's source outposts included, read the rows again and only then read the second. The functions that
 settle an outpost take nothing but that second (`LockedSecond`, a type of its own). A row is never written as of an earlier
-second than it already is. None of this, nor the check for a running attack, depends on a switch.
+second than it already is: gifts, helps and trades leave the second to the catch-up, and a landing reads it for the
+attacker's armies after its locks, not before the replay. None of this, nor the check for a running attack, depends on a switch.
 
 **What finished is told in the transaction that settles it,** or neither happens and the next request does both. The one
 exception is the player opening their own yard: the answer itself names the jobs, and the bell's line is written just after.
@@ -280,6 +281,23 @@ settling as an attack starts is `YARD_CLOCK_ATTACKS`).
 Everything else is equal. `againstToday.test.ts` holds the core to `catchUpRepairs` + `catchUpBuildings`,
 `catchUpYard` for all three kinds of yard, `advanceBuildingTimers`, `finishEndedTimers` and today's landing,
 on thousands of generated yards with fixed seeds, and checks D1 and D3 by their exact size.
+
+### Known limits
+
+Small, and left as they are (third review, 28 Dec 2026). "On" means `YARD_CLOCK_ATTACKS`.
+
+| When | What happens |
+| --- | --- |
+| An attack starts while the attacker acts in one of their own yards | Their own yards are written before the claim, outside the one lock order. The two can block each other; Postgres ends one, and the attack or the action is tried again. |
+| A notice cannot be written | The attack start, takeover, move, raid step or invitation it belongs to fails, writes nothing and can be tried again. |
+| A move of the main yard, or an attack's start on the attacker's own yards | Jobs finishing on the main yard there are paid but not told, as before. |
+| The player's outposts change during a random move five times running | The move fails with a plain error and writes nothing. |
+| On: harvesters and champions during a battle | Worked out from the health after it, not second by second. |
+| On: the server's clock steps back | A yard written "in the future" cannot be attacked, or its attack is given up, until the time has caught up. |
+| On: a raid lands after its fight lock ran out and the yard was written since | A job on a building it hit can get a little extra time. |
+| A harvester finishes on an outpost that is settled while its owner's main yard is under attack | It pays its new rate for the whole unpaid time, as before. |
+| On: an attack is slow to land | The owner is refused on that yard for as long as it is held (§4), and on their outposts too if it is the main yard. |
+| `STORE` on, `AWAY` on, an outpost with no stored clock yet | Not finished at the main yard's load, only when it is next opened or written. Run the slow batch before `AWAY`. |
 
 ## 9. What each viewer is sent
 

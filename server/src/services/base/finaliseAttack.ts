@@ -407,7 +407,6 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   const userSave = attacker?.save;
   if (!attacker || !userSave) return giveUp(basesaveid, checkpoint, asof !== null, trigger, "attackerGone");
 
-  const now = getCurrentDateTime();
   const outpostOwnerSave = await getOutpostOwnerSave(defender, attacker);
   const height = await combatCellHeight(defender);
 
@@ -502,6 +501,10 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     await rollbackAttackLanding();
     return giveUp(basesaveid, checkpoint, asof !== null, trigger, "yardUsedSince");
   }
+
+  // Read under the locks: the replay takes seconds, and a source yard used meanwhile is already of a later one than
+  // its start. Caught up to that, the seconds between would hatch twice.
+  const now = getCurrentDateTime();
 
   // An outpost's loot, no more than its owner's bank holds now.
   const loot = heldToOwnersBank(defender, outpostOwnerSave, fought, session.attackerlevel);
