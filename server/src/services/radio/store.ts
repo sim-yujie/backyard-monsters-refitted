@@ -14,7 +14,7 @@ import {
 } from "../../config/RadioTowerConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import { SETTING_KEY } from "../discordLink/store.js";
-import type { Found } from "./look.js";
+import { finishedJob, type Found } from "./look.js";
 import { countOne, newsExpiry, type Budget, type QuietHours } from "./quiet.js";
 import type { AlertRow, AttackDetail } from "./words.js";
 
@@ -172,10 +172,10 @@ export const seenByOnline = (em: EntityManager, userids: readonly number[], now:
 
 /**
  * Notes what a look found and moves `told_to`, together, and only if no other
- * look did since: a finished job is told once. Whoever switched off or
+ * look did since: a finished job is told once, by a look or by its notice ({@link noteNews}). Whoever switched off or
  * disconnected meanwhile is left alone. No look comes before `scan`.
  */
-export const finishLook = (em: EntityManager, job: LookJob, { found, next, scan }: { found: readonly Found[]; next: number | null; scan: number }, now: number): Promise<boolean> =>
+export const finishLook = (em: EntityManager, job: LookJob, { found, next, scan, to }: { found: readonly Found[]; next: number | null; scan: number; to: number }, now: number): Promise<boolean> =>
   em.transactional(async (tx) => {
     const sender = (await lockTower(tx, job.userid)) ? await readSender(tx, job.userid) : null;
     if (!sender?.sends || sender.tower.told_to !== job.told_to) return false;
@@ -183,9 +183,15 @@ export const finishLook = (em: EntityManager, job: LookJob, { found, next, scan 
     const asked = tower.look_at;
     // They came back while this look ran: the one that asked for stays.
     const look = asked === job.lease || asked === null ? next : Math.min(next ?? Infinity, Math.max(asked, scan));
-    await tx.execute(`UPDATE bym.radio_tower SET told_to = ?, look_at = ?, scan_at = ? WHERE userid = ?`, [now, look, scan, job.userid]);
+    await tx.execute(`UPDATE bym.radio_tower SET told_to = ?, look_at = ?, scan_at = ? WHERE userid = ?`, [Math.max(tower.told_to, to), look, scan, job.userid]);
     const expires_at = newsExpiry(now, quietOf(tower), tower.tz);
-    await addNews(tx, job.userid, found.map((one) => ({ ...one, due_at: now + JOIN_SECONDS, expires_at })), now);
+    const fresh = await markNoted(tx, found.map((one) => jobNotice(job.userid, one)), now);
+    await addNews(
+      tx,
+      job.userid,
+      found.filter((one) => fresh.has(jobNotice(job.userid, one))).map(({ kind, at, detail }) => ({ kind, at, detail, due_at: now + JOIN_SECONDS, expires_at })),
+      now
+    );
     return true;
   });
 
@@ -230,7 +236,7 @@ export const ATTACK_NOTICES: Readonly<Record<string, AttackDetail["what"]>> = {
 const NOTICE_TYPES = Object.keys(ATTACK_NOTICES);
 
 export interface Heard {
-  /** The attack notice's id; null for a mail or friend notice. */
+  /** What is told once (`radio_noted.id`): an attack notice's id, a finished job; null for a mail or friend notice. */
   readonly notice: string | null;
   readonly userid: number;
   readonly kind: RadioKind;
@@ -256,6 +262,26 @@ export const readNotices = async (em: EntityManager, ids: readonly string[]): Pr
   return rows.map(heardOf);
 };
 
+const jobNotice = (userid: number, { key }: Found): string => `job:${userid}:${key}`;
+
+/** The jobs of `bym.notification` rows, for players whose tower is on. */
+const FINISHED = `SELECT n.id, n.userid, n.baseid, n.created_at::text AS created, CASE WHEN r.is_on THEN n.jobs END AS jobs,
+         n.baseid IS NOT NULL AND r.is_on AND EXISTS (SELECT 1 FROM bym.save s WHERE s.userid = n.userid AND s.type = '${BaseType.INFERNO}' AND s.baseid::text = n.baseid) AS inferno`;
+const jobsOf = (row: Raw): Heard[] => {
+  const userid = Number(row.userid);
+  return (Array.isArray(row.jobs) ? row.jobs : []).flatMap((job): Heard[] => {
+    const found = finishedJob(job, row.baseid ?? null, row.inferno === true);
+    return found ? [{ notice: jobNotice(userid, found), userid, kind: found.kind, at: found.at, detail: found.detail }] : [];
+  });
+};
+
+/** Of the notices of finished jobs `ids`: those that are committed, and what they tell. */
+export const readFinished = async (em: EntityManager, ids: readonly number[]): Promise<{ id: number; userid: number; heard: Heard[] }[]> => {
+  if (ids.length === 0) return [];
+  const rows = await em.execute<Raw[]>(`${FINISHED} FROM bym.notification n LEFT JOIN bym.radio_tower r ON r.userid = n.userid WHERE n.id IN (${marks(ids)})`, [...ids]);
+  return rows.map((row) => ({ id: Number(row.id), userid: Number(row.userid), heard: jobsOf(row) }));
+};
+
 /** Where a started server is in the half hour before its start. */
 export interface CatchUp {
   readonly until: number;
@@ -276,6 +302,23 @@ export const missedNotices = async (em: EntityManager, { until, after }: CatchUp
   return { heard: rows.map(heardOf), next: last && { until, after: { at: last.created, id: last.id } } };
 };
 
+/** {@link missedNotices} for the notices of finished jobs. Each player's own few are read by their index. */
+export const missedFinished = async (em: EntityManager, { until, after }: CatchUp, since: number, limit: number): Promise<{ rows: { id: number; userid: number; heard: Heard[] }[]; next: CatchUp | null }> => {
+  const rows = await em.execute<Raw[]>(
+    `${FINISHED}
+       FROM bym.radio_tower r JOIN bym.notification n ON n.userid = r.userid
+      WHERE r.is_on AND r.tested AND r.paused IS NULL AND n.kind = 'jobs' AND n.created_at >= to_timestamp(?) AND n.created_at <= to_timestamp(?)
+        ${after ? "AND (n.created_at, n.id) > (?::timestamptz, ?::bigint)" : ""}
+      ORDER BY n.created_at, n.id LIMIT ?`,
+    [Math.max(since, until - CATCH_UP_SECONDS), until, ...(after ? [after.at, after.id] : []), limit]
+  );
+  const last = rows.length < limit ? null : rows[rows.length - 1]!;
+  return {
+    rows: rows.map((row) => ({ id: Number(row.id), userid: Number(row.userid), heard: jobsOf(row) })),
+    next: last && { until, after: { at: last.created, id: String(last.id) } },
+  };
+};
+
 /** Those of `userids` whose tower may send. */
 export const sendersAmong = async (em: EntityManager, userids: readonly number[]): Promise<Set<number>> => {
   if (userids.length === 0) return new Set();
@@ -286,18 +329,24 @@ export const sendersAmong = async (em: EntityManager, userids: readonly number[]
 /** Marks notices as read; returns those nobody had. */
 export const markNoted = async (em: EntityManager, ids: readonly string[], now: number): Promise<Set<string>> => {
   if (ids.length === 0) return new Set();
-  const rows = await em.execute<Raw[]>(`INSERT INTO bym.radio_noted (id, at) VALUES ${ids.map(() => "(?, ?)").join(", ")} ON CONFLICT DO NOTHING RETURNING id`, ids.flatMap((id) => [id, now]));
+  const rows = await em.execute<Raw[]>(`INSERT INTO bym.radio_noted (id, at) SELECT DISTINCT id, ?::bigint FROM jsonb_array_elements_text(?::jsonb) AS id ORDER BY id ON CONFLICT DO NOTHING RETURNING id`, [now, JSON.stringify(ids)]);
   return new Set(rows.map((row) => row.id));
 };
 
-/** One player's news becomes alerts, each attack notice once however often it is read. */
+/** One player's news becomes alerts, each attack notice and each finished job once however often it is read. */
 export const noteNews = (em: EntityManager, userid: number, heard: readonly Heard[], now: number): Promise<void> =>
   em.transactional(async (tx) => {
     const sender = (await lockTower(tx, userid)) ? await readSender(tx, userid) : null;
     const fresh = await markNoted(tx, heard.flatMap(({ notice }) => (notice === null ? [] : [notice])), now);
     if (!sender?.sends) return;
     const { tower } = sender;
-    const news = heard.filter(({ notice }) => notice === null || fresh.has(notice));
+    const news = heard.filter(
+      ({ notice, kind, at }) =>
+        // `delete`: a job can be in two notices read together.
+        (notice === null || fresh.delete(notice)) &&
+        // A job so old that the mark of a look which told it may be gone: only if no look came past it.
+        (kind === "attacks" || notice === null || at > tower.told_to || now - at < NOTED_SECONDS)
+    );
     // The first attack goes at once, one after it 30 minutes after the last message that held one.
     const attackDue = Math.max(now, (tower.attack_sent_at ?? 0) + JOIN_SECONDS);
     await addNews(

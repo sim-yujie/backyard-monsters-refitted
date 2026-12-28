@@ -297,8 +297,9 @@ Small, and left as they are (third review, 28 Dec 2026). "On" means `YARD_CLOCK_
 | On: a raid lands after its fight lock ran out and the yard was written since | A job on a building it hit can get a little extra time. |
 | A harvester finishes on an outpost that is settled while its owner's main yard is under attack | It pays its new rate for the whole unpaid time, as before. |
 | On: an attack is slow to land | The owner is refused on that yard for as long as it is held (§4), and on their outposts too if it is the main yard. |
-| Radio Tower: a job ends, then an attack starts or lands before the tower's next look | The job is paid and in the game's bell, but no Discord alert is sent for it. The stored clock does not mend this: `finishedUnseen()` too lists a job only until the yard is next written. |
-| On, Radio Tower: a job would end during a battle on that yard | The tower does not read `attacks`, so it can say "finished" for a building the attack then pauses. |
+| Radio Tower, `ATTACKS` off: a job ends, then an attack starts or lands before the tower's next look | No Discord alert for that job, because no notice is written for it. On, the attack's start writes one and the tower tells it (`tellFinished`). |
+| Radio Tower: a friend's help, gift or trade finishes a job before the tower's next look | Paid, but neither in the bell nor on Discord: these write no notice. |
+| On, Radio Tower: a job of a building that was not hit ends during a battle | Told when the hold ends (`attackHeldUntil`), not at its own second. |
 | `STORE` on, `AWAY` on, an outpost with no stored clock yet | Not finished at the main yard's load, only when it is next opened or written. Run the slow batch before `AWAY`. |
 
 ## 9. What each viewer is sent
