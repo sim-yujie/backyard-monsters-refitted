@@ -277,6 +277,14 @@ describe("a tap on the cave", () => {
     teardown?.();
   });
 
+  it("opens one menu for many quick taps while the server is asked (patch 13.7)", async () => {
+    const { canvas, modal, teardown } = mount({ ...loadState(5), hasYard: true });
+    for (let i = 0; i < 8; i += 1) tap(canvas);
+    await settle();
+    expect(modal.querySelectorAll(".inferno-popup--menu")).toHaveLength(1);
+    teardown?.();
+  });
+
   it("takes the server's fresher level before answering", async () => {
     hoisted.fresh = { cave: { level: 5 } };
     const { canvas, modal, teardown } = mount(loadState(4));

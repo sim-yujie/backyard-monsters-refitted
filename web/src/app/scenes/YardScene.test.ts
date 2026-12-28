@@ -5,8 +5,10 @@ import type { BaseLoadResponse } from "@/api/types";
 import type { ViewTarget } from "@/game/attack/attackTarget";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { PlannerAccess } from "@/game/yard/planner/access";
+import { Notices } from "@/ui/maproom/Notices";
 import { dockButtonsFor } from "@/ui/yard/YardDock";
 import {
+  YardScene,
   chatOnYard,
   hudPoolFor,
   infernoViewFailureText,
@@ -18,6 +20,12 @@ import {
   yardDockOptions,
   type YardDockActions,
 } from "./YardScene";
+
+const inferno = vi.hoisted(() => ({ loads: [] as ((error: unknown) => void)[] }));
+vi.mock("@/api/inferno", async (original) => ({
+  ...(await original<object>()),
+  loadInfernoYard: () => new Promise((_answer, refuse) => inferno.loads.push(refuse)),
+}));
 
 const response = { error: 0, id: 1, baseid: "1000", basesaveid: 1 } as BaseLoadResponse;
 
@@ -255,5 +263,36 @@ describe("whoseYard", () => {
     expect(whoseYard(visit("main"), MAIN_YARD)).toBe("Abunakki's yard");
     expect(whoseYard(null, INFERNO_YARD)).toBe("your Inferno yard");
     expect(whoseYard(null, MAIN_YARD)).toBe("your yard");
+  });
+});
+
+/**
+ * Retry on "Could not load your Inferno yard." (patch 13.7): eight quick taps
+ * sent eight loads, and every answer mounted the whole yard again.
+ */
+describe("the yard's Retry", () => {
+  it("sends one load however often it is tapped, and works again after that one fails", async () => {
+    const notices = new Notices();
+    // The scene without its renderer: a load needs only these before its answer.
+    const scene = Object.assign(Object.create(YardScene.prototype) as object, {
+      context: {},
+      target: null,
+      own: INFERNO_YARD,
+      notices,
+    }) as unknown as { load(): Promise<void> };
+    const retry = (): HTMLButtonElement | undefined =>
+      [...notices.element.querySelectorAll("button")].find((one) => one.textContent === "Retry");
+
+    const first = scene.load();
+    inferno.loads[0]!(new NetworkError("offline", null));
+    await first;
+    const button = retry()!;
+    for (let tap = 0; tap < 8; tap += 1) button.click();
+    expect(inferno.loads).toHaveLength(2);
+
+    inferno.loads[1]!(new NetworkError("offline", null));
+    await vi.waitFor(() => expect(retry()).toBeDefined());
+    retry()!.click();
+    expect(inferno.loads).toHaveLength(3);
   });
 });
