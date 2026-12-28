@@ -5,7 +5,7 @@ import { bucketFor } from "@/game/attack/bucket";
 import { bucketOptionsOf, testArmyPlugin } from "@/game/attack/plugins/army";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { testDropPlugin } from "@/game/attack/plugins/drop";
-import { maxHp, ticks } from "@/game/combat/rules";
+import { maxHp, ticks, trapStats } from "@/game/combat/rules";
 import { championEntry } from "@/game/yard/championCatalogue";
 import { ArenaEndBar } from "@/ui/attack/ArenaEndBar";
 import { BaiterDock, baiterNote } from "@/ui/attack/BaiterSummary";
@@ -129,6 +129,17 @@ export const createBaiterPlugin = (
     maxHp: maxHp(building.type, building.level, kind),
   }));
 
+  // When each trap was destroyed without going off (Korath's and Krampus's quakes), read off the same way.
+  const trapFell: Record<number, number> = {};
+  const trapIds = buildings.filter((building) => trapStats(building.type)).map((building) => building.id);
+  const watchTraps = (): void => {
+    if (trapIds.length === 0) return;
+    const battle = session.battle()?.state();
+    for (const id of battle?.destroyedIds ?? []) {
+      if (trapIds.includes(id)) trapFell[id] ??= battle!.tick;
+    }
+  };
+
   let report: TestReportPanel | null = null;
   /** The arena's Again / Change picks / Back bar, once its fight is over. */
   let arenaEnd: ArenaEndBar | null = null;
@@ -187,6 +198,7 @@ export const createBaiterPlugin = (
       buildingsDestroyed: facts.buildingsDestroyed,
       buildingsTotal: facts.buildingsTotal,
       championFell,
+      trapFell,
       startTick: session.flingLog().events.find((event) => event.kind === "fling")?.t ?? 0,
       countdownTick: ticks(state.countdownSeconds),
       championsOnField: battle
@@ -276,6 +288,7 @@ export const createBaiterPlugin = (
     watchArena(state);
     startRecord();
     watchChampions(state);
+    watchTraps();
     dock.update(state);
     if (state.phase === "ended") reportWhenFinished();
   });
