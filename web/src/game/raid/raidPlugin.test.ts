@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError } from "@/api/http";
 import type { RaidResult } from "@/api/raid";
 import type { AttackMounts } from "@/game/attack/attackPlugins";
@@ -86,8 +86,8 @@ const mount = (
   withRun = true,
   theRun: RaidRun = run(),
   renderer: {
-    setAnimFrame: ReturnType<typeof vi.fn>;
-    yardToWorld: ReturnType<typeof vi.fn>;
+    setAnimFrame: Mock;
+    yardToWorld: Mock;
   } = {
     setAnimFrame: vi.fn(),
     yardToWorld: vi.fn(),

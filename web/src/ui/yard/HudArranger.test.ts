@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TUT_FOLD_ATTRIBUTE } from "@/game/guide/targets";
 import { BUBBLE_ITEMS } from "./BubbleMenu";
-import { CHIP_MEASURING_CLASS, HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE } from "./HudArranger";
+import { CHIP_MEASURING_CLASS, HUD_NEW_BUBBLES, HUD_SLOTS, HudArranger, PHONE_SIDE, PHONE_UPRIGHT } from "./HudArranger";
 import { YardDock } from "./YardDock";
 import { setHudSize } from "@/ui/hudSize";
 
@@ -160,6 +160,54 @@ describe("HudArranger", () => {
     expect(root.getPropertyValue("--hn-purse-right")).toBe("");
     expect(root.getPropertyValue("--hn-chip-width")).toBe("68px");
     document.documentElement.style.removeProperty("--hn-box-pad");
+  });
+
+  it("gives an upright phone's name plate the room before Workers, and none where there is too little", () => {
+    const phone = media(true);
+    vi.stubGlobal("matchMedia", (query: string) => (query === PHONE_UPRIGHT ? phone.list : media(false).list));
+    let measure = (): void => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          measure = callback;
+        }
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
+    const { layer, hud, dock } = scene();
+    const place = (element: HTMLElement, left: number, width: number): void => {
+      const rect = new DOMRect(left, 0, width, 36);
+      element.getBoundingClientRect = () => rect;
+      element.getClientRects = () => [rect] as unknown as DOMRectList;
+    };
+    const chip = el("button", "account-menu__button");
+    const bar = el("div", "hud__bar");
+    const workers = el("div", "hud__workers");
+    bar.append(workers);
+    hud.append(chip, bar);
+    place(chip, 0, 48);
+    place(workers, 115, 63);
+    arranger = new HudArranger({ layer, hud, dock: dock.element });
+    const width = (): string => document.documentElement.style.getPropertyValue("--hn-plate-width");
+    expect(width()).toBe("109px");
+    // Room to spare: no wider than the plate gets.
+    place(workers, 342, 48);
+    measure();
+    expect(width()).toBe("124px");
+    // Too little: the critter's square.
+    place(workers, 80, 63);
+    measure();
+    expect(width()).toBe("");
+    place(workers, 130, 63);
+    measure();
+    expect(width()).toBe("124px");
+    // Turned on its side.
+    phone.set(false);
+    measure();
+    expect(width()).toBe("");
   });
 
   it("measures the chip at its own width, not stretched to a narrower row (the Inferno, 18 Dec 2026)", () => {

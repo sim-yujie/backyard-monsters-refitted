@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { WastelandState, WastelandYard } from "@/api/wasteland";
 import {
   armYards,
@@ -96,11 +96,11 @@ const friendCall = (baseid = "305"): WastelandState => {
 };
 
 const actions = (): RoomHudActions & {
-  attack: ReturnType<typeof vi.fn>;
-  callForHelp: ReturnType<typeof vi.fn>;
-  select: ReturnType<typeof vi.fn>;
-  view: ReturnType<typeof vi.fn>;
-  viewCall: ReturnType<typeof vi.fn>;
+  attack: Mock;
+  callForHelp: Mock;
+  select: Mock;
+  view: Mock;
+  viewCall: Mock;
 } => ({
   back: vi.fn(),
   select: vi.fn(),
@@ -232,6 +232,26 @@ describe("the map room's HTML", () => {
     hud.select("305");
     document.querySelector<HTMLButtonElement>(".wl-card__help")!.click();
     expect(run.callForHelp).toHaveBeenCalledWith("305");
+    hud.destroy();
+  });
+
+  it("everyday: the player's alone, with no calls, no trophy and its own closed words (owner, 27 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    hud.setState(busy());
+    expect(document.querySelector(".wl-room__friends")).not.toBeNull();
+    expect(document.querySelector(".wl-room")!.textContent).toContain("Called");
+    const everyday = { ...busy(), everyday: true as const, endsAt: null };
+    hud.setState(everyday);
+    hud.select("305");
+    expect(document.querySelector(".wl-room__card [data-attack='305']")).not.toBeNull();
+    expect(document.querySelector(".wl-room__friends")).toBeNull();
+    expect(document.querySelector(".wl-card__help")).toBeNull();
+    hud.select("343");
+    const words = document.querySelector(".wl-room")!.textContent!;
+    expect(words).toContain("Your own Krampus");
+    expect(words).not.toMatch(/Skull Shrine|Called|friend|event/i);
+    hud.setState({ ...everyday, on: false, riftOpen: false, gone: true });
+    expect(document.querySelector(".wl-room__goal")!.textContent).toBe("The Frozen Wasteland is gone, buried in the snow.");
     hud.destroy();
   });
 

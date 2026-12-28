@@ -12,6 +12,7 @@
  */
 import "./plugins/achievements";
 import "./plugins/announcements";
+import "./plugins/discordLink";
 import "./plugins/damageWindow";
 import "./plugins/eventCoins";
 import "./plugins/events";

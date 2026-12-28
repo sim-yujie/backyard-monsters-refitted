@@ -1,3 +1,4 @@
+import type { DiscordLinkView } from "./discordLink";
 import type { PlayerClears } from "./eventClears";
 import { actionKey, type YardActionResult, type YardStore } from "@/game/yard/YardStore";
 import { get, post } from "./http";
@@ -140,6 +141,8 @@ export interface EventsBody extends ApiEnvelope {
   rookiePass?: RookiePassStatus | null;
   /** A new player's starter checklist, or null (none, all done, or 10 days over). Absent from an older server. */
   starterChecklist?: StarterChecklistStatus | null;
+  /** "Connect Discord", or null while it is off. Absent from an older server. */
+  discordLink?: DiscordLinkView | null;
 }
 
 /**

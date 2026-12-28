@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { InfernoMapResponse, TribeAttackStart } from "@/api/inferno";
 import { ApiError, NetworkError } from "@/api/http";
 import type { BaseLoadResponse } from "@/api/types";
@@ -108,9 +108,9 @@ describe("the tribe army", () => {
 
 describe("openInfernoMap", () => {
   let modal: HTMLElement;
-  let deps: TribeEntryDeps & { notice: ReturnType<typeof vi.fn>; openAttack: ReturnType<typeof vi.fn> };
-  let map: ReturnType<typeof vi.fn>;
-  let start: ReturnType<typeof vi.fn>;
+  let deps: TribeEntryDeps & { notice: Mock; openAttack: Mock };
+  let map: Mock;
+  let start: Mock;
   let housed: Record<string, number>;
   let clockMs: number;
 

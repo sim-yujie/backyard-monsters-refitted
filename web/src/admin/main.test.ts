@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import fixture from "../../test/fixtures/admin-dashboard.json";
 import { boot, sectionLevels } from "./main";
@@ -439,7 +439,7 @@ describe("when the health cannot be read (26 Oct)", () => {
    * not the server being down.
    */
   let accepted: string;
-  let fetch: ReturnType<typeof vi.fn>;
+  let fetch: Mock;
 
   const answer = (url: string, init?: RequestInit): Response => {
     const path = new URL(url, "http://localhost").pathname;

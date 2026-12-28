@@ -37,10 +37,12 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
+import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
 import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
 import { mountAdminPepeEmojiRoutes } from "./pepeEmojis.js";
+import { mountAdminEverydayWastelandRoutes } from "./everydayWasteland.js";
 import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminBanWaveRoutes } from "./banWave.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
@@ -254,11 +256,16 @@ export const mountAdminRoutes = (router: Router): void => {
     announce: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now()))),
   });
 
+  // "Connect Discord": its switch and figures (owner, 27 Dec 2026, `discordLink.ts`).
+  mountAdminDiscordLinkRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
   mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
   mountAdminPepeEmojiRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // The everyday Frozen Wasteland's switch, on the Events page (`everydayWasteland.ts`).
+  mountAdminEverydayWastelandRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The picture checks' cursor replays (beta 12, `botCheckReplays.ts`).
   mountAdminBotCheckReplayRoutes(router, admin, adminOnly, () => postgres.em.fork());

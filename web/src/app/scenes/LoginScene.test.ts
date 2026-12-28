@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { ApiError } from "@/api/http";
 import type { SceneContext } from "../SceneManager";
 
@@ -19,7 +19,7 @@ vi.mock("@/api/auth", () => auth);
 const { LoginScene } = await import("./LoginScene");
 
 let root: HTMLElement;
-let goTo: ReturnType<typeof vi.fn>;
+let goTo: Mock;
 
 const open = (turnstileSiteKey = ""): InstanceType<typeof LoginScene> => {
   const scene = new LoginScene(turnstileSiteKey);

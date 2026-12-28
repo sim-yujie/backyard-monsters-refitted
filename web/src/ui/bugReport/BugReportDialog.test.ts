@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BugReportResult } from "@/api/bugReport";
 import type { ReportContext } from "@/game/bugReport/reportContext";
 import { PictureError } from "@/game/bugReport/screenCapture";
@@ -25,7 +25,7 @@ const CONTEXT: ReportContext = {
 };
 
 let container: HTMLElement;
-let send: ReturnType<typeof vi.fn>;
+let send: Mock;
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

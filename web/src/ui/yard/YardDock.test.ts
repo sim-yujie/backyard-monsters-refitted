@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget, type OwnYardTarget } from "@/game/yard/ownYards";
 import type { YardChange, YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
@@ -21,7 +21,7 @@ interface Fake {
 
 const fakeBinding = (
   target: OwnYardTarget,
-  openMonsters?: ReturnType<typeof vi.fn>,
+  openMonsters?: Mock,
 ): { binding: YardUiBinding; fake: Fake } => {
   const listeners = new Set<YardListener>();
   const fake: Fake = {
@@ -130,10 +130,10 @@ describe("dockButtonsFor", () => {
 describe("YardDock", () => {
   let dock: YardDock | null = null;
   let options: {
-    onMap: ReturnType<typeof vi.fn>;
-    onLayout: ReturnType<typeof vi.fn>;
-    onBuild: ReturnType<typeof vi.fn>;
-    onYardSelect: ReturnType<typeof vi.fn>;
+    onMap: Mock;
+    onLayout: Mock;
+    onBuild: Mock;
+    onYardSelect: Mock;
   };
 
   beforeEach(() => {

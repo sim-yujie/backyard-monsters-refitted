@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { BaseLoadResponse, YardResponse } from "./types";
 import type { YardApi } from "./yard";
 import { YardStore } from "@/game/yard/YardStore";
@@ -83,7 +83,7 @@ const setup = (load: Partial<BaseLoadResponse> = {}) => {
   const yardApi = {
     state: vi.fn(() => Promise.resolve(answer(null))),
     shopBuy: vi.fn((item: string) => Promise.resolve(answer({ item, credits: 30, q: 1, endsAt: T0 + 3600 }))),
-  } as unknown as YardApi & Record<"state" | "shopBuy", ReturnType<typeof vi.fn>>;
+  } as unknown as YardApi & Record<"state" | "shopBuy", Mock>;
   const api = {
     add: vi.fn((hatchery: number | "hcc", monster: string, count: number) =>
       Promise.resolve(

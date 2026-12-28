@@ -27,6 +27,7 @@ import "@/ui/styles/planner-blueprints.css";
 import "@/ui/styles/planner-bars.css";
 
 import { App } from "@/app/App";
+import { keepDiscordReturn } from "@/app/discordReturn";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
 import { installErrorLog } from "@/game/bugReport/errorLog";
@@ -48,6 +49,9 @@ import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
 import { installPointerSignal } from "@/api/pointerSignal";
+
+// Back from Discord's approval page: the one-use code comes off the address before anything can note it.
+keepDiscordReturn();
 
 // The bug report's list of recent errors, from the very start, and the
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
@@ -258,6 +262,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __starterKits: (modal) => previews.previewStarterKits(modal),
       __loginTip: (modal) => previews.previewLoginTip(modal),
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
+      __discordLink: (modal) => previews.previewDiscordLink(modal),
+      __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {
