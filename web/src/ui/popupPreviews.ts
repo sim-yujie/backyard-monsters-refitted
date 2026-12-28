@@ -11,6 +11,7 @@ import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
+import { setDiscordLink } from "@/game/discord/discordLink";
 import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
@@ -192,6 +193,17 @@ export const previewStarterKits = (modal: HTMLElement): Close => {
     freeKit: async () => false,
   }).mount(modal);
   return () => picker.close();
+};
+
+/** The account menu open while connecting Discord pays: `__discordMenu()`. */
+export const previewDiscordMenu = (): Close => {
+  setDiscordLink({ available: true, linked: false, name: null, shiny: 100 });
+  const button = [...document.querySelectorAll<HTMLElement>(".account-menu__button")].find((one) => one.offsetParent !== null);
+  button?.click();
+  return () => {
+    if (button?.getAttribute("aria-expanded") === "true") button.click();
+    setDiscordLink(null);
+  };
 };
 
 /** "Connect Discord": the offer, or `refused` with its longest words and both buttons: `__discordLink()`, `__discordRefused()`. */

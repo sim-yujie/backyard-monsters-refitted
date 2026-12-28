@@ -729,6 +729,17 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
   },
   {
+    // The account menu with "Connect Discord" on (owner, 28 Dec 2026).
+    id: "account-menu-discord",
+    label: "Account menu with Connect Discord",
+    panel: ".account-menu__list:not([hidden])",
+    items: null,
+    list: ".account-menu__items",
+    tabs: false,
+    closeButton: null,
+    open: (page) => openPopupPreview(page, "__discordMenu", ".account-menu__list:not([hidden])"),
+  },
+  {
     id: "discord-link",
     label: "Connect Discord, the offer",
     panel: ".discord-popup",
