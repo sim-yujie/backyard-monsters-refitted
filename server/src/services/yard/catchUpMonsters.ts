@@ -13,6 +13,7 @@ import {
   type CatchUpBuildingsSave,
   type StoreItemJob,
 } from "./catchUpBuildings.js";
+import { catchUpRepairs } from "./catchUpRepairs.js";
 import { watchArmy } from "./clockWatch.js";
 import { creditResources } from "./credit.js";
 import { cullHousing, housingCapacity, type HousingYard } from "./housing.js";
@@ -469,6 +470,14 @@ export const houseWaiting = (
   return { monsters: copy.monsters ?? monsters, housed };
 };
 
+/** The row's buildings by today's countdowns alone, for the silent comparison (`clockWatch.ts`). */
+const replayedBuildings = (row: ArmyRow, from: number, now: number) => {
+  const { type, buildingdata, buildinghealthdata } = row;
+  const copy: CatchUpBuildingsSave = { type, buildingdata, buildinghealthdata, points: "0" };
+  catchUpBuildings(copy, from, now);
+  return copy.buildingdata;
+};
+
 /** A yard row as the army catch-up reads it, outside `catchUpYard`. */
 export interface ArmyRow extends CatchUpMonstersSave {
   savetime?: number;
@@ -505,8 +514,11 @@ export const catchUpArmy = (
     storedata: row.storedata ? { ...row.storedata } : row.storedata,
     points: row.points ?? "0",
   };
-  const completed = catchUpBuildings(buildings, from, now);
-  watchArmy(row, buildings.buildingdata, now);
+  // The repairs first, as `catchUpYard` runs them: a Housing or a Hatchery repaired since the last write houses and
+  // hatches here as it will once the owner opens the yard. Without them its monsters were culled (report 139).
+  const repaired = catchUpRepairs(buildings, from, now);
+  const completed = [...repaired, ...catchUpBuildings(buildings, from, now)];
+  watchArmy(row, () => replayedBuildings(row, from, now), now);
 
   const copy: CatchUpMonstersSave = {
     type: row.type,
@@ -516,7 +528,7 @@ export const catchUpArmy = (
     mapversion: row.mapversion,
     outposts: row.outposts,
     buildingdata: buildings.buildingdata,
-    buildinghealthdata: row.buildinghealthdata,
+    buildinghealthdata: buildings.buildinghealthdata,
     storedata: buildings.storedata,
   };
   const jobs = catchUpMonsters(copy, from, now, completed, options);

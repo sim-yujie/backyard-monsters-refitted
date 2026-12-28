@@ -49,16 +49,16 @@ describe("readers that forget the repairs", () => {
     expect(flingerLevelAt(row, NOW)).toBe(1);
   });
 
-  test("W6: Housing counts for nothing", () => {
+  test("W6, right since patch 13.9: Housing counts as it will once the yard is opened", () => {
     const row = mending(15);
     expect(right(row).l).toBe(2);
     const repaired = structuredClone(row) as CatchUpSave;
     catchUpYard(repaired, NOW);
     expect(housingCapacityNow(repaired, false, NOW)).toBeGreaterThan(0);
-    expect(housingCapacityNow(row, false, NOW)).toBe(0);
+    expect(housingCapacityNow(row, false, NOW)).toBe(housingCapacityNow(repaired, false, NOW));
   });
 
-  test("W7: a Hatchery under repair hatches nothing for the map, an attack or a transfer", () => {
+  test("W7, right since patch 13.9: a repaired Hatchery hatches for the map, an attack and a transfer too", () => {
     const queued = () => ({
       ...outpost({ t: 13, hp: 1, rE: 1 }, { "7": 1 }),
       monsters: { housed: {}, h: [["C1", 5]], hid: [7], hstage: [0], hcc: [], saved: T0 } as Record<string, unknown>,
@@ -69,7 +69,7 @@ describe("readers that forget the repairs", () => {
     catchUpYard(opened, NOW);
     const read = catchUpArmyRow(row as never, null, NOW).monsters;
     expect((opened.monsters as { housed: Record<string, number> }).housed.C1).toBeGreaterThan(0);
-    expect((read as { housed: Record<string, number> }).housed.C1 ?? 0).toBe(0);
+    expect((read as { housed: Record<string, number> }).housed).toEqual((opened.monsters as { housed: Record<string, number> }).housed);
   });
 
   test("W8: a visitor sees the tower damaged and unfinished", () => {
