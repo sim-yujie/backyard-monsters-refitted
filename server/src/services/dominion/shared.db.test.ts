@@ -76,13 +76,15 @@ describe.skipIf(!dbName)("Monster Dominion shared worlds on PostgreSQL", () => {
     await orm.close();
   });
 
-  test("registration planning survives a real draw with verified account links, without importing any progress", async () => {
+  test("registration planning survives a real draw with linked accounts, without importing any progress", async () => {
     const season = START + DAY * 40;
     const now = season - 100;
     await expect(prepare(em(), A, season, now, 0, { kind: "open" })).rejects.toThrow(/Register/);
     await em().execute(`UPDATE bym."user" SET discord_id = '123456789098765432', discord_verified = true
-      WHERE userid IN (?, ?)`, [A, B]);
+      WHERE userid = ?`, [A]);
     for (const id of [A, B, C]) await registerDominion(em(), id, season, season, now);
+    // A Discord account is on one game account at a time (Connect Discord), so B is linked to A by a moderator.
+    await em().execute("UPDATE bym.dominion_entry SET group_key = 'linked' WHERE starts_at = ? AND userid IN (?, ?)", [season, A, B]);
     const opening = await prepare(em(), A, season, now, 0, { kind: "open" });
     expect(opening.standings).toEqual([]);
     const bunker = Object.values(opening.yard!.buildingdata).find(b => b.t === 22)!;
