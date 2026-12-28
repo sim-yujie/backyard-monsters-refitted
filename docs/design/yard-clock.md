@@ -1,8 +1,8 @@
 # The yard clock: every building timer as an absolute time
 
-Status, 28 Dec 2026: steps 1 and 2 of 7 are built (§10): the pure core (`server/src/services/yard/clock/`) and
-the silent comparison with today's timers (`clockWatch.ts`), off unless `YARD_CLOCK_COMPARE=on`.
-**Nothing a player sees uses the clock yet.** Step 2 ships in a patch; steps 3 and 4 are for the beta after it.
+Status, 28 Dec 2026: steps 1 to 4 of 7 are built (§10). Step 2, the silent comparison, ships in patch 13.8.
+Steps 3 and 4 are for the beta after it, behind five switches that are all **off** by default; with them off nothing a
+player sees uses the clock.
 
 Owner decisions behind it: one set of rules for every yard and camp; the screen changes by itself at the
 exact second; damage freezes the time left as of the attack; no polling; safe steps that can each be undone.
@@ -31,7 +31,8 @@ On the building's own entry in `buildingdata`, in place of `cB`, `cU`, `cF`, `hp
 A job is running exactly when its building is whole. Everything else on the entry (`l`, `fort`, `prefab`,
 `cL`, `hl`, `wd`, ...) is unchanged.
 
-**Why on the building and not in a column of its own.** Recycling, moving or losing a building takes its
+**Why on the building and not in a column of its own.** (From step 7 on. Until then, while the old fields are still
+written, the same four fields stand in the column `yardclock`, see §7.) Recycling, moving or losing a building takes its
 job along, and the outpost slices (`mapdata`, `incomedata`, `flingerdata`) copy whole entries, so they
 carry it too. A second map would have to be kept in step by hand, as `hp` and `buildinghealthdata` are today.
 
@@ -74,9 +75,14 @@ as finished, and its points paid, before the landing says it was frozen.
 
 The guard, `rawCountdowns.test.ts`, fails when a file outside its list names a raw countdown field or one of
 today's replay functions. The list holds today's 64 files and the comparison of step 2, which goes with the old
-fields, and may only shrink. **Its limit:** it cannot see
-code that loads a stale row and reads only `l` or health. Step 3 closes that by giving the raw column a type
-that only the clock can open.
+fields, and may only shrink. **Its limit:** it cannot
+see code that loads a stale row and reads only `l` or health.
+
+After step 3 the list is the same length: with its switch off, each reader still runs today's code, which names the
+fields. The lines go when the switches do. **A type for the raw column that only the clock can open was tried and
+dropped:** it makes 487 errors in 125 files, nearly all in code that reads a yard already caught up under its lock,
+which would need a cast each. A type that has to be cast away that often guards nothing. New readers use
+`yardNow.ts`.
 
 ## 4. Damage
 
@@ -90,7 +96,15 @@ battle's own last second (start plus ticks fought, `outcome.tick / 80`), `health
 4. Hit while under repair: the repair goes on by itself, as today, from the battle's health and `over`.
 5. Repaired at R, by time, Shiny or a friend: `e = R + left`.
 
-Wild monster raids use the same function, with the raid's `startedAt` as the start.
+**In step 3, on today's fields** (`landOnClock.ts`): the landing finishes nothing, so there is nothing it could fail
+to pay. It writes the yard as of the attack's start with the battle's health, `savetime` included, and the owner's next
+load runs on from there and pays. Only a hit repair has to start again from the battle's end; the row is then written
+as of that end, or of the second before anything on the yard ended if that is earlier (the repair then starts early
+by at most the battle's length). Saves in mid-attack leave timers and `savetime` alone. Wild camps are not touched by this:
+`savetime` stays the landing, and the 12 hours count from it.
+
+A wild monster raid catches the yard up as it lands, as before; the jobs of what it hit are held over that catch-up
+(`holdHitJobs`). An attack on an Inferno yard never moved the target's `savetime` or timers, so it was right already.
 
 ## 5. Worked examples
 
@@ -143,19 +157,19 @@ by reading only.
 
 | # | Where | What goes wrong | Proof |
 | --- | --- | --- | --- |
-| W1 | `finaliseAttack.ts` landing; the same lines in `baseSave.ts`; `armies.ts` `catchUpArmiesForAttack` | A repair running on an **outpost** nobody has open is neither healed for the battle nor credited when `savetime` moves. The outpost is fought damaged, the repair starts again, and the job behind it loses that time. Main and Inferno yards are caught up first and lose only the battle's length. | Proven for the finaliser, `finaliseAttack.test.ts` "(W1)". `baseSave.ts` unproven, same code. |
-| W2 | `armies.ts` with `finishEndedTimers`, and both landings with `advanceBuildingTimers` | A job they finish pays **no points**, is not booked for the empire board and counts for no quest or achievement: the later catch-up finds nothing to finish. | Points proven, `wrongToday.test.ts` and `finaliseAttack.test.ts` "(W2)". Board, quests, achievements unproven. |
-| W3 | `applyLayout.ts`, `upgradeWalls.ts` on the **main yard** (outposts and the Inferno yard are caught up first) | They move `savetime` forward with the timers only, so the harvest, repair healing and other flows since the last write are lost. | Proven for Apply, `plannerYard.test.ts` "(W3)". The wall batch unproven, same code. |
-| W4 | `idleWorkers.ts` `outpostWorkerAt`, used by `ownOutpostsNow.ts` | Repairs not replayed: the map's construction badge stays, with no end, after repair and job are over. | Proven |
-| W5 | `derivedLevels.ts` `flingerLevelAt`, used by `flingerLevelsNow.ts` | The same: sight and attack range keep the old Flinger level. | Proven |
-| W6 | `housing.ts` `housingCapacityNow`, used by `ownArmies.ts`, `repeatMoves.ts`, `transferMonsters.ts`, `transferBatch.ts` | The same: a repaired Housing counts for 0. | Proven |
-| W7 | `catchUpMonsters.ts` `catchUpArmy`, through `armies.ts` | The same: a Hatchery repaired since hatches nothing on the map, at attack entry or in a transfer. Where the result is written, `monsters.saved` moves and those hatches are lost. | Not hatching proven; the lasting loss unproven. |
-| W8 | `mapSaveData.ts` for a visitor | The same: shown damaged and unfinished. | Proven |
-| W9 | `joinGate.ts` `hasObservatory` | A build finished since the last write reads as still building: "no Observatory". | The rule proven; that a player can reach it (a row not written since) unproven. |
-| W10 | `baiterTests.ts` `startAnswer` | A friend's test fights the inviter's main yard as last written: finished towers still under construction, repairs not done. | Unproven |
-| W11 | Columns copied at a write: `thlevel`, `flinger`, `catapult`, `points`, `outpostpoints` (`userCell.ts`, `profiles.ts`, `outpostPointsStore.ts`, `empireBoard.ts`) | They lag until the next write. | Unproven; small |
-| W12 | `takeoverQuote.ts`, `takeoverOffer.ts`, `takeoverCell.ts` | The price and event points count an upgrade that ended since the last write at its old level. All three agree with each other. | Unproven; small |
-| W13 | `achievements/record.ts` (the player's other outposts), `baiterLevels`, `gift.ts` `readCaps` (the friend's cap), `ownYardCopy.ts` and `bonusYardCopy.ts` (event copies), `getMapRoom1.ts`, `setMapVersion.ts`, `pitState.ts`, `surfaceInferno.ts` `underHallLevelOf`, `lootEvents.ts` | Read levels off a row not caught up, so a job just ended counts a visit late. | Unproven; small |
+| W1 | `finaliseAttack.ts` landing; the same lines in `baseSave.ts`; `armies.ts` `catchUpArmiesForAttack` | A repair running on an **outpost** nobody has open is neither healed for the battle nor credited when `savetime` moves. The outpost is fought damaged, the repair starts again, and the job behind it loses that time. Main and Inferno yards are caught up first and lose only the battle's length. | **Fixed** (`ATTACKS`). Proven for both landings, off and on: `finaliseAttack.test.ts`, `baseSave.attack.test.ts`, `armies.test.ts`. |
+| W2 | `armies.ts` with `finishEndedTimers`, and both landings with `advanceBuildingTimers` | A job they finish pays **no points**, is not booked for the empire board and counts for no quest or achievement: the later catch-up finds nothing to finish. | **Fixed** (`ATTACKS`). Points, quests and achievements proven on a real database, `yardClock.db.test.ts`; points at the landings in the tests of W1. The board reads the points. |
+| W3 | `applyLayout.ts`, `upgradeWalls.ts` on the **main yard** (outposts and the Inferno yard are caught up first) | They move `savetime` forward with the timers only, so the harvest, repair healing and other flows since the last write are lost. | **Fixed** (`PLANNER`). Proven for both, `plannerYard.test.ts` "(W3)". |
+| W4 | `idleWorkers.ts` `outpostWorkerAt`, used by `ownOutpostsNow.ts` | Repairs not replayed: the map's construction badge stays, with no end, after repair and job are over. | **Fixed** (`MAP`). Proven, `wrongToday.test.ts` |
+| W5 | `derivedLevels.ts` `flingerLevelAt`, used by `flingerLevelsNow.ts` | The same: sight and attack range keep the old Flinger level. | **Fixed** (`MAP`). Proven, same file |
+| W6 | `housing.ts` `housingCapacityNow`, used by `ownArmies.ts`, `repeatMoves.ts`, `transferMonsters.ts`, `transferBatch.ts` | The same: a repaired Housing counts for 0. | **Fixed** (`MAP`). Proven, same file |
+| W7 | `catchUpMonsters.ts` `catchUpArmy`, through `armies.ts` | The same: a Hatchery repaired since hatches nothing on the map, at attack entry or in a transfer. Where the result is written, `monsters.saved` moves and those hatches are lost. | **Fixed** (`MAP`). Both proven, the lasting loss too, same file. |
+| W8 | `mapSaveData.ts` for a visitor | The same: shown damaged and unfinished. | **Fixed** (`VISITS`). Proven, `mapSaveData.test.ts` |
+| W9 | `joinGate.ts` `hasObservatory` | A build finished since the last write reads as still building: "no Observatory". | **Fixed** (`VISITS`). Proven at the gate itself, `yardNow.test.ts`. A player meets it only when a build ends while their page is open and nothing has written the yard since. |
+| W10 | `baiterTests.ts` `startAnswer` | A friend's test fights the inviter's main yard as last written: finished towers still under construction, repairs not done. | **Fixed** (`VISITS`). Proven, `yardNow.test.ts` |
+| W11 | Columns copied at a write: `thlevel`, `flinger`, `catapult`, `points`, `outpostpoints` (`userCell.ts`, `profiles.ts`, `outpostPointsStore.ts`, `empireBoard.ts`) | They lag until the next write. | **Left.** True by reading, no test of its own. Sight and range do not use the `flinger` column any more (`flingerLevelsNow`); the rest is shown to others only and catches up at the owner's next load. Working them out at each read would cost a yard per row of a list. |
+| W12 | `takeoverQuote.ts`, `takeoverOffer.ts`, `takeoverCell.ts` | The price and event points count an upgrade that ended since the last write at its old level. All three agree with each other. | **Fixed** (`VISITS`). Proven, `yardNow.test.ts` |
+| W13 | `achievements/record.ts` (the player's other outposts), `baiterLevels`, `gift.ts` `readCaps` (the friend's cap), `ownYardCopy.ts` and `bonusYardCopy.ts` (event copies), `getMapRoom1.ts`, `setMapVersion.ts`, `pitState.ts`, `surfaceInferno.ts` `underHallLevelOf`, `lootEvents.ts` | Read levels off a row not caught up, so a job just ended counts a visit late. | **Fixed** (`VISITS`), all by the one reader `buildingsNow`. Proven for the Baiter level and the Yard Planner gate, `yardNow.test.ts`; the others have no test of their own. |
 
 ### Already correct
 
@@ -197,9 +211,23 @@ first read. It is idempotent, so converting on read and converting in a batch ag
 `toLegacy(yard, T)` writes today's columns with `savetime = T`. After the switch the old fields go on being
 written beside the new ones at every write, so turning the switch off at any moment loses nothing.
 
+**Where step 4 stores it: `save.yardclock`,** not on the buildings as §2 planned. `{ v, w, next, b }`: the version, the
+number of the write that made it, the next second anything ends, and per building with something under way its
+`job`, `queued`, `repair` and `hp`. Reasons for the change:
+
+- While the old fields are still written, `buildingdata` goes to old pages, visitors and stored copies as it is. New
+  fields in it would leak every end time and have to be taken out in each place; a column of its own is never sent.
+- The two cannot drift, which was the argument against a second map: `Save`'s own hook works the clock out from the very
+  row being written, in the same statement, and a trigger clears it on any write of `buildingdata`,
+  `buildinghealthdata`, `savetime` or `type` that brings no new one.
+- So **going back needs nothing done**, neither a raised version nor a conversion: a release or a switch that does not
+  know the clock clears it on each row it writes, and that row is read from its old fields until it is written again.
+
+Within one request that changes a yard, the rules of the yard still work on the old fields, brought up to that very
+second by the catch-up, where "seconds left" is exact; what they leave is stored both ways. Moving those rules to the
+new form is step 7, when the old one goes.
+
 - A row carries a clock version. A row with another version (or none) is converted from its old fields.
-  After going back to a release that does not know the clock, raise the version: the old fields are then the
-  true ones and every row is converted afresh.
 - The slice triggers pick buildings by `cB`/`cU`/`cF`, and the sight notice trigger looks for `cU`/`cB`
   (migrations `20261225`, `20261226`). They must learn `job` before the old fields go (step 7).
 - Unreadable or negative countdowns count as ended. Before the switch, step 2 counts these and the rows with
@@ -215,9 +243,14 @@ written beside the new ones at every write, so turning the switch off at any mom
 | D4 | The map, sight, range, housing, armies and visits count finished repairs, and take a stale full health reading (bug #79) for whole. | Fixes W4-W8 |
 | D5 | Jobs finished by an attack's start or landing pay points and count for quests and achievements. | Fixes W2 |
 | D6 | While an attack runs, other screens show the yard as of its start. | So nothing is shown finished and then frozen |
-| D7 | Before an outpost changes hands it is settled, and what had ended is paid to the **old** owner. Today the new owner is paid. | It was their job |
+| D7 | **None** (owner, 28 Dec 2026): an outpost that changes hands with a finished job nobody had seen pays the **new** owner, as today, when they first open it, once. The takeover only reads what stands there, for the price. | Owner's decision |
 | D8 | No 30-day cap. | Never reached (§5) |
 | D9 | A second countdown on one building starts when the first ends, not at the next visit; a health reading that is not a number no longer pauses a job for ever. | Odd old rows only |
+
+**D7 and D5 together.** An outpost is taken after an attack that destroyed it, and with D5 that attack's start pays whoever
+owns the outpost then, which is still the old owner. So a job that ended **before** the attack is paid to the old owner in
+nearly every takeover (today nobody is paid for it, W2). The new owner is paid for what ended after the last attack's
+start on a building the attack did not damage.
 
 Everything else is equal. `againstToday.test.ts` holds the core to `catchUpRepairs` + `catchUpBuildings`,
 `catchUpYard` for all three kinds of yard, `advanceBuildingTimers`, `finishEndedTimers` and today's landing,
@@ -248,8 +281,8 @@ watched yard resets its timer. While an attack runs the timer waits for the land
 | --- | --- | --- |
 | 1 | This page, the core, the tests, the guard. | Nothing to undo |
 | 2 | **Silent comparison on live.** At each `catchUpYard`, attack entry and landing, and on a sample of map, visit and army reads, the clock works out the same yard from the same row. Nothing is stored or shown. | Flag off |
-| 3 | Readers move to `yardAsOf`, fed by `fromLegacy`. Still today's stored fields. Fixes W1-W13 and empties most of the guard's list. | Flag per group of readers |
-| 4 | **Switch.** The new fields are stored and are the truth; the old ones are written beside them. Rows convert when next written; a slow batch does the rest. | Flag off: the old fields are current |
+| 3 | Readers move to the clock, fed by `fromLegacy`. Still today's stored fields. Fixes W1-W10, W12, W13. | Flag per group of readers |
+| 4 | **Switch.** The clock is stored and is what readers and the catch-up go by; the old fields are written beside it. Rows convert when next written; a slow batch does the rest. | Flag off: the old fields are current |
 | 5 | On screen: the picture changes at the second, for owners and watchers. | Flag |
 | 6 | One grouped notice when outposts finish, from the online owner's nearest `next`. | Flag |
 | 7 | Old fields and `advanceBuildingTimers` removed, triggers changed. At least one release after step 4, once no old page is left. | A migration back through `toLegacy` |
@@ -284,6 +317,23 @@ is off. The rules are in `clock/compare.ts` (pure), the counting in `clockWatch.
 
 The switch (step 4) waits for a full week with no unexplained difference, the round trip included.
 
+**Steps 3 and 4, turning them on.** One at a time, a restart each, `YARD_CLOCK_COMPARE=on` throughout; a day between them
+is enough for the first three. Any of them can be turned off at any restart, in any order.
+
+| Order | Switch | What changes | Look at |
+| --- | --- | --- | --- |
+| 1 | `YARD_CLOCK_MAP` | Builder badge, Flinger sight and range, Housing room, hatching (W4-W7) | `map` and `army` lines still explained; map load time |
+| 2 | `YARD_CLOCK_VISITS` | Others' yards, alliance gate, friend tests, takeover price, levels (W8-W10, W12, W13) | `visit` lines; time to load another player's yard |
+| 3 | `YARD_CLOCK_PLANNER` | Apply and the wall batch on the main yard run under its lock (W3) | Refusals `underAttack` and lock waits on the planner routes |
+| 4 | `YARD_CLOCK_ATTACKS` | Outposts settled and paid at an attack's start; damage freezes the time left at the start (W1, W2) | `landing` and `catchUp` lines (an outpost's attack start is counted under `catchUp` from here on); deadlocks and slow attack starts; the points board for jumps. Leave a few days |
+| 5 | `YARD_CLOCK_STORE` | The clock is stored, read and runs the catch-up | After an hour `yard-clock-fill.ts --check`: `different` must be 0. Then `yard-clock-fill.ts` once, and `--check` again. Database writes per second |
+
+The comparison keeps comparing with **today's** way after a switch is on: it works that out on a copy.
+
+**The slow batch** (`src/scripts/yard-clock-fill.ts`) takes 25 yards, writes each only if nobody has written it since it was
+read, and rests nine times as long as that took, at least 0.2 s. Ctrl+C at any moment; started again it goes on with what is left. Nothing
+waits for it: a row without a clock is read from its old fields.
+
 ## 11. Cost
 
 Measured on the development PC, a yard of 100 buildings (about 4 KB), per call:
@@ -311,17 +361,29 @@ Step 2, per comparison, by buildings in the yard (measured beside a full test ru
 These are for code that has run thousands of times. On a real server just started, a load of a large main yard spent
 about 1 ms comparing, 3.6 ms at the worst; the budget above holds it whatever it costs.
 
+Steps 3 and 4, measured on 3,231 yards of a copy of the local test database (most of them small; first calls included):
+
+| Work | Mean |
+| --- | --- |
+| Catch-up's repairs and buildings, today | 0.12 ms |
+| The same on the clock (step 4) | 0.27 ms |
+| Working out the clock to store, per yard write | 0.14 ms |
+| Reading a yard, converted from the old fields (step 3) | 0.14 ms |
+| Reading a yard with a stored clock (step 4) | 0.10 ms |
+
+So a yard write costs about 0.3 ms more in step 4 and a reading a quarter less than in step 3. The stored clock took 90
+bytes on an average main yard and 270 on an outpost with work going on. The slow batch did 3,231 yards in about two
+minutes. Over the same yards at five moments each (16,155 readings) the clock's catch-up left the same yard, told the same jobs
+and paid the same points as today's, without one difference.
+
 An owner's map with 400 outposts costs about 4 ms with stored ends and 18 ms while converting on read, less in
 practice because the map reads the slice, not the whole yard. No sweep, no query is added; the only standing
 work is one timer per yard being watched. The new fields are about as long as the old ones; writing both
-between steps 4 and 7 adds roughly 40 bytes per running job.
+between steps 4 and 7 adds roughly 40 to 60 bytes per running job.
 
-## 12. Questions for the owner
+## 12. Decided by the owner, 28 Dec 2026
 
-1. **Another player's build times.** Send visitors only "busy" and tell them at the second it ends (§9), or
-   send the end time as today? *Recommended: only "busy".* It hides the time for good, at the cost of a small
-   live connection while someone watches a yard.
-2. **Points never paid (W2).** Pay from step 3 on only, or also try to make up for the past? *Recommended: from
-   step 3 on.* What was missed is not recorded, so it could only be guessed.
-3. **An outpost taken with a finished job nobody had seen (D7).** Its points to the old owner?
-   *Recommended: yes.*
+1. **Another player's build times:** visitors are sent only "busy", no time left, and are told at the second it ends (§9, step 5).
+2. **Points never paid (W2):** put right from step 3 on only. Nothing is paid back for the past.
+3. **An outpost taken with a finished job nobody had seen (D7):** its points go to the **new** owner, as today, once. The takeover does
+   not settle the outpost or pay the old owner. What an attack's start pays is another matter, see §8.

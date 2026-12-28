@@ -20,6 +20,8 @@ import {
 } from "./catchUpLocker.js";
 import { catchUpMonsters, type CatchUpMonstersSave, type MonsterJob } from "./catchUpMonsters.js";
 import { catchUpMushrooms } from "./catchUpMushrooms.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { catchUpOnClock } from "./catchUpOnClock.js";
 import { watchCatchUp } from "./clockWatch.js";
 import { catchUpRepairs, type RepairJob } from "./catchUpRepairs.js";
 import {
@@ -240,12 +242,22 @@ export const catchUpOutpostBuildings = (
   now: number
 ): CompletedJob[] => [...catchUpRepairs(save, from, now), ...catchUpBuildings(save, from, now)];
 
-/** {@link catchUpOutpostBuildings} for every kind of yard, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
+/** {@link catchUpOutpostBuildings} for every kind of yard, or {@link catchUpOnClock} with `YARD_CLOCK_STORE` on, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
 const catchUpTimers = (save: CatchUpSave, from: number, now: number): CompletedJob[] => {
   const compared = watchCatchUp(save, from, now);
-  const completed = catchUpOutpostBuildings(save, from, now);
-  compared?.(completed);
-  return completed;
+  if (!yardClockConfig.store) {
+    const completed = catchUpOutpostBuildings(save, from, now);
+    compared?.(completed);
+    return completed;
+  }
+  // The comparison still wants what the old replay makes of the row, on a copy.
+  if (compared) {
+    const { type, buildingdata, buildinghealthdata } = save;
+    const old = { type, buildingdata, buildinghealthdata, points: "0" };
+    const completed = catchUpOutpostBuildings(old, from, now);
+    compared(completed, old);
+  }
+  return catchUpOnClock(save, from, now);
 };
 
 /**
