@@ -31,17 +31,20 @@ const signal = async (em: EntityManager, userid: number, kind: RadioKind, detail
 export const signalAttack = (em: EntityManager, userid: number, detail: AttackDetail, now: number): Promise<void> =>
   signal(em, userid, "attacks", detail, now);
 
-/** After the thing itself is saved: a failure here is logged and changes nothing for the player who caused it. */
-const quietly = async (what: string, userid: number, work: Promise<void>): Promise<void> => {
+/**
+ * After the thing itself is saved, on a connection of its own: a failure here is
+ * logged and changes nothing for the player who caused it.
+ */
+const quietly = async (em: EntityManager, userid: number, kind: RadioKind, detail: object, now: number): Promise<void> => {
   try {
-    await work;
+    if (radioOn()) await signal(em.fork(), userid, kind, detail, now);
   } catch (error) {
-    logger.warn(`Radio Tower: ${what} for user ${userid} not noted: ${String(error)}`);
+    logger.warn(`Radio Tower: ${kind} alert for user ${userid} not noted: ${String(error)}`);
   }
 };
 
 export const signalMail = (em: EntityManager, userid: number, detail: MailDetail, now: number): Promise<void> =>
-  quietly("mail", userid, signal(em, userid, "mail", detail, now));
+  quietly(em, userid, "mail", detail, now);
 
 export const signalFriend = (em: EntityManager, userid: number, detail: NewsDetail, now: number): Promise<void> =>
-  quietly("friend news", userid, signal(em, userid, "friends", detail, now));
+  quietly(em, userid, "friends", detail, now);

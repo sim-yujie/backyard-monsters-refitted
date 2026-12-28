@@ -7,7 +7,8 @@ message, from the bot of "Connect Discord" (`services/discordLink/`). Code: `ser
 ## What the player gets
 
 - One tower per main yard: 2,000 Twigs, Pebbles and Putty, 5 minutes, Town Hall 2. It cannot be recycled.
-  Damaged or destroyed, it goes on sending. Tapping it opens its window.
+  Damaged or destroyed, it goes on sending. A tap opens its window; while it is
+  damaged or being repaired, a tap opens its card, which has Repair and a "Discord alerts" button.
 - Alerts only while the game is closed or hidden.
 - On at first: attacks, private messages, buildings done. Off at first: friends, monsters and champion,
   Protection running out, events.
@@ -34,6 +35,7 @@ something happens -> bym.radio_alert -> (joined, checked) -> bym.radio_message -
    - While the player is in the game the look only moves `told_to` to now and comes back in 5 minutes, so
      the first look after they leave is at most 5 minutes later. Nobody is looked at who has not asked for
      building, monster, Protection or event alerts.
+   - The events calendar is read again every 6 hours for a player who wants event alerts.
    - Looks at one player are at least a minute apart, and 10 minutes for a player with more than 200
      outposts, because the message waits up to 30 minutes anyway.
    - An outpost is read through its `mapdata` slice (it holds every building with a countdown), and only
@@ -54,7 +56,7 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 | 50 calls a second for the whole bot | At most 20 a second, 6 at a time |
 | Limits may change: read the headers | `Retry-After` obeyed; a global one stops every call; a used-up bucket for opening chats rests until its reset |
 | Opening many private chats quickly can get a bot limited or blocked | One new chat every 2 seconds; its channel is kept, so each is opened once; error 40003 rests it 10 minutes |
-| A private message should follow something the user did | Opt-in only. The first message is the test one, sent when the player connects or switches on. No alert goes out before it has arrived |
+| A private message should follow something the user did | Opt-in only. The first message is the test one, sent when the player connects or switches on. No alert goes out before it has arrived. It is tried for up to 10 minutes |
 | 10,000 answers of 401, 403 or 429 in 10 minutes block our address | One 401 stops everything for an hour. 50 such answers in 10 minutes stop it for 30 minutes |
 | `enforce_nonce` | Every message has its own nonce, so a repeat within 2 minutes cannot arrive twice |
 
@@ -70,7 +72,7 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 
 | Case | What happens |
 | --- | --- |
-| The player blocked the bot or shut off private messages (50007, still in the server) | Alerts pause. The window says so, with "Send a test" to start again |
+| The player blocked the bot or shut off private messages (50007, still in the server) | Alerts pause. The window says so, with "Send a test message" to start again |
 | The player left our Discord server (50278, or 50007 and not a member) | Alerts pause. The window says so, with "Connect again" |
 | Another 403, or the bot is not in the server | Our problem, not the player's: nobody is paused, it counts towards the stop, and the log says so |
 | The player disconnects Discord | Alerts go off; the chat's number and waiting alerts are deleted, the choices kept |

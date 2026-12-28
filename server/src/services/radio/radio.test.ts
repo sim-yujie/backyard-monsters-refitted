@@ -8,6 +8,8 @@ import { discordCalls, type CallFetch } from "./discordCalls.js";
 import { eventsOf, lookAt, type LookRow } from "./look.js";
 import { isTimeZone, localTime, quietUntil } from "./quiet.js";
 import { hasRadioTower, RadioChangeSchema } from "./settings.js";
+import { signalFriend, signalMail } from "./signal.js";
+import { setRadioOn } from "./state.js";
 import { messageText, safe, testText, type AlertRow } from "./words.js";
 
 /** The Radio Tower's rules that need no database (docs/design/radio-tower.md). */
@@ -306,5 +308,19 @@ describe("Discord's limits", () => {
     pass(3);
     await calls.open("9");
     expect(calls.takeOpening()).toBeGreaterThan(590);
+  });
+});
+
+describe("an alert that cannot be noted", () => {
+  test("a mail or friend request that is already saved goes through all the same", async () => {
+    setRadioOn(true);
+    let tries = 0;
+    const broken = { fork: () => { tries += 1; throw new Error("no database"); } } as never;
+    await signalMail(broken, 5, { from: "Zed" }, 100);
+    await signalFriend(broken, 5, { news: "request", name: "Yan" }, 100);
+    expect(tries).toBe(2);
+    setRadioOn(false);
+    await signalMail(broken, 5, { from: "Zed" }, 100);
+    expect(tries).toBe(2);
   });
 });

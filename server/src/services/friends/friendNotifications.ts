@@ -55,5 +55,5 @@ export const notifyFriendOfAll = async (
   }
   // The Radio Tower's alerts on Discord, for those who switched friends on (`services/radio/signal.ts`).
   const at = Math.floor(now.getTime() / 1000);
-  for (const { event, username } of notices) await signalFriend(em.fork(), userid, { news: event, name: username }, at);
+  for (const { event, username } of notices) await signalFriend(em, userid, { news: event, name: username }, at);
 };

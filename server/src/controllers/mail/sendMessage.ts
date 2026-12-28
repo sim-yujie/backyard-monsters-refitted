@@ -240,7 +240,7 @@ export const sendMessage: KoaController = async (ctx) => {
     });
     nudgeMail(messageTargetId);
     // The Radio Tower's alert on Discord: only who wrote (`services/radio/signal.ts`).
-    await signalMail(postgres.em.fork(), messageTargetId, { from: ctx.authUser.username ?? `Player ${userid}` }, getCurrentDateTime());
+    await signalMail(postgres.em, messageTargetId, { from: ctx.authUser.username ?? `Player ${userid}` }, getCurrentDateTime());
 
     ctx.status = Status.OK;
     ctx.body = {
