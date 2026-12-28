@@ -20,6 +20,8 @@ export const yardClockConfig = {
   planner: on("YARD_CLOCK_PLANNER"),
   /** Step 3, attacks: an outpost caught up and paid as an attack starts, damage freezing the time left then (W1, W2). */
   attacks: on("YARD_CLOCK_ATTACKS"),
+  /** Step 6: opening the main yard finishes what ended on the player's outposts too, in the one "While you were away". Needs `store`. */
+  away: on("YARD_CLOCK_AWAY"),
   /** Step 4: the clock is stored on each row as it is written (`save.yardclock`), read from there, and runs the catch-up. */
   store: on("YARD_CLOCK_STORE"),
 };

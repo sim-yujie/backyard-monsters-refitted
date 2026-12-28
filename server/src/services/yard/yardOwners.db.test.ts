@@ -42,6 +42,9 @@ const { newTakeoverGrant } = await import("../maproom/v2/takeoverGrant.js");
 const { offerTakeoverPrice, readTakeoverGrant, startTakeoverGrant } = await import("../maproom/v2/takeoverGrantStore.js");
 const { takeoverOffer } = await import("../maproom/v2/takeoverOffer.js");
 const { yardAfterAttack } = await import("./landOnClock.js");
+const { finishedUnseen } = await import("./dueYards.js");
+const { finishedOnOutposts } = await import("./finishedOnOutposts.js");
+const { recordAchievements } = await import("../achievements/record.js");
 const { storedClockOf } = await import("./clock/stored.js");
 
 const OWNER = 994_401;
@@ -428,5 +431,96 @@ describe.skipIf(!dbName)("whose yard it is, on a real database", () => {
     save.buildingdata = { ...CORE, ...tower(7, { cU: HOUR }) } as never;
     await em.flush();
     expect((await rowOf(outpostId)).yardclock).toBeNull();
+  });
+
+  describe("opening the main yard finishes what ended on the outposts (step 6)", () => {
+    const openMain = () => request(async (em) => finishedOnOutposts(await userOf(em, OWNER)));
+    const settledClock = () => request(async (em) => {
+      // As the game writes it: the row's own write stores its clock.
+      const row = await em.findOneOrFail(Save, { basesaveid: outpostId });
+      row.savetime -= 1;
+      await em.flush();
+    });
+
+    test("paid once, told with its place, and not again when the outpost is opened", async () => {
+      switches("attacks", "store", "away");
+      await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 40, cL: 400 }), ...tower(3, { cU: 4_000, cL: 4_000 }) });
+      await settledClock();
+      expect(await finishedUnseen(orm.em.fork() as never, OWNER, now())).toMatchObject([
+        { baseid: OUTPOST, type: "outpost", events: [{ kind: "upgrade", id: 2, level: 2 }] },
+      ]);
+      const before = await points(ownerMain);
+      const told = await openMain();
+      expect(told).toMatchObject([{ kind: "upgrade", id: "2", t: 20, detail: { level: 2 } }]);
+      expect(told[0]!.detail.outpost).toHaveLength(2);
+      const paid = await points(ownerMain);
+      expect(paid).toBeGreaterThan(before);
+      const row = await rowOf(outpostId);
+      expect(row.buildingdata["2"].l).toBe(2);
+      expect(row.buildingdata["3"].cU).toBeGreaterThan(3_000);
+
+      expect(await openMain()).toEqual([]);
+      expect(await open(OWNER)).toEqual([]);
+      expect(await points(ownerMain)).toBe(paid);
+      expect(await finishedUnseen(orm.em.fork() as never, OWNER, now())).toEqual([]);
+    });
+
+    test("two loads at once pay once", async () => {
+      switches("attacks", "store", "away");
+      await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 40, cL: 400 }) });
+      await settledClock();
+      const told = await Promise.all([openMain(), openMain()]);
+      expect(told.flat()).toHaveLength(1);
+    });
+
+    test("an outpost under attack is left for later, and off is off", async () => {
+      switches("attacks", "store", "away");
+      await put(outpostId, now() - 100, { ...CORE, ...tower(2, { cU: 140, cL: 400 }) });
+      await settledClock();
+      await attack();
+      expect(await openMain()).toEqual([]);
+      switches("attacks", "store");
+      expect(await openMain()).toEqual([]);
+    });
+  });
+
+  describe("a first count of the achievements beside an outpost nobody opened (finding 6)", () => {
+    const BUILT = 3;
+    const blocks = Object.fromEntries([11, 12, 13].map((id) => [id, { id, t: 17, X: id * 40, Y: 0, l: 1, cB: 60, cL: 60 }]));
+    const counted = async () => (await rowOf(ownerMain)).achievements?.s?.blocksbuilt;
+    /** The main yard is opened: the count is made, the outpost's Blocks still unpaid. */
+    const countFirst = () =>
+      request(async (em) =>
+        em.transactional(async (tx) => {
+          const { main } = await lockOwnYard(tx, await userOf(tx as EntityManager, OWNER));
+          await recordAchievements(tx, main, now());
+        })
+      );
+    const ways: Record<string, () => Promise<unknown>> = {
+      opened: () => open(OWNER),
+      "finished from the main yard": () => request(async (em) => finishedOnOutposts(await userOf(em, OWNER))),
+      attacked: () => attack(),
+      "taken over": async () => {
+        await sql(`UPDATE bym.save SET damage = 95 WHERE basesaveid = ?`, [outpostId]);
+        await grantChance();
+        await takeOver();
+      },
+      "left behind": () =>
+        request(async (em) => randomMove({ authUser: await userOf(em, OWNER), request: { body: {} } } as any, (async () => {}) as never)),
+    };
+    for (const [way, settle] of Object.entries(ways))
+      for (const first of [true, false])
+        test(`${way}, ${first ? "after" : "as"} the first count: each Block counts once`, async () => {
+          switches("attacks", "store", "visits", "away");
+          await sql(`UPDATE bym.save SET achievements = NULL WHERE basesaveid = ?`, [ownerMain]);
+          await put(outpostId, now() - HOUR, { ...CORE, ...blocks });
+          await request(async (em) => {
+            (await em.findOneOrFail(Save, { basesaveid: outpostId })).savetime -= 1;
+            await em.flush();
+          });
+          if (first) await countFirst();
+          await settle();
+          expect(await counted()).toBe(BUILT);
+        });
   });
 });

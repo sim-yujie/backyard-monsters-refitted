@@ -48,6 +48,7 @@ import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js
 import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
+import { finishedOnOutposts, type OutpostJob } from "../../../services/yard/finishedOnOutposts.js";
 import { yardLive } from "../../../services/yard/live/yardTicket.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
@@ -328,7 +329,7 @@ export const baseLoad: KoaController = async (ctx) => {
   // That notice is no longer a toast but one entry in the player's
   // notification list, written here; the answer carries the list's unread
   // count as `notifications`, for the yard's bell (issue #257).
-  let completed: (CompletedJob | OutpostNoticeJob)[] | undefined;
+  let completed: (CompletedJob | OutpostJob | OutpostNoticeJob)[] | undefined;
   let notifications: number | undefined;
   let trojanNew = false;
   /** A listed player's Christmas present was just placed (beta 13): the camera pans to it once. */
@@ -367,7 +368,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, giftPlaced: giftNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
-    completed = [...jobs, ...(await takeOutpostNotices(postgres.em, user.userid))];
+    completed = [...jobs, ...(await finishedOnOutposts(user)), ...(await takeOutpostNotices(postgres.em, user.userid))];
     notifications = await notifyAndCount(postgres.em, user.userid, null, "away", completed);
     // Wild monster raids (#226, `docs/design/wild-raids.md` §7.1, §8.1): a
     // fight left by this load and not landed above is cancelled, as is a

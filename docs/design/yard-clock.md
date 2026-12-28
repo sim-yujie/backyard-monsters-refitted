@@ -103,6 +103,12 @@ as of that end, or of the second before anything on the yard ended if that is ea
 by at most the battle's length). Saves in mid-attack leave timers and `savetime` alone. Wild camps are not touched by this:
 `savetime` stays the landing, and the 12 hours count from it.
 
+**The attack remembers its second.** `settleAndClaim.ts` settles, pays and marks the yard in one transaction, and the
+attack's own entry in `attacks` keeps that second as `asof`. The landing starts from there, not from the switch, so turning
+it during a battle changes nothing for that battle. A row is never written as of an earlier second than it already is: a
+landing that finds the yard changed under its lock starts again. Two yards are always locked by ascending `basesaveid`
+(`lockYards.ts`) and checked again under the lock.
+
 A wild monster raid catches the yard up as it lands, as before; the jobs of what it hit are held over that catch-up
 (`holdHitJobs`). An attack on an Inferno yard never moved the target's `savetime` or timers, so it was right already.
 
@@ -243,14 +249,21 @@ new form is step 7, when the old one goes.
 | D4 | The map, sight, range, housing, armies and visits count finished repairs, and take a stale full health reading (bug #79) for whole. | Fixes W4-W8 |
 | D5 | Jobs finished by an attack's start or landing pay points and count for quests and achievements. | Fixes W2 |
 | D6 | While an attack runs, other screens show the yard as of its start. | So nothing is shown finished and then frozen |
-| D7 | **None** (owner, 28 Dec 2026): an outpost that changes hands with a finished job nobody had seen pays the **new** owner, as today, when they first open it, once. The takeover only reads what stands there, for the price. | Owner's decision |
+| D7 | The points, quests, achievements and notice of a finished job go to **whoever owns the yard at the second the job ends** (owner, 28 Dec 2026), whoever opens it later. Today they go to whoever opens it first, or to nobody. | Owner's rule |
 | D8 | No 30-day cap. | Never reached (§5) |
 | D9 | A second countdown on one building starts when the first ends, not at the next visit; a health reading that is not a number no longer pauses a job for ever. | Odd old rows only |
 
-**D7 and D5 together.** An outpost is taken after an attack that destroyed it, and with D5 that attack's start pays whoever
-owns the outpost then, which is still the old owner. So a job that ended **before** the attack is paid to the old owner in
-nearly every takeover (today nobody is paid for it, W2). The new owner is paid for what ended after the last attack's
-start on a building the attack did not damage.
+**How D7 is kept** (`YARD_CLOCK_ATTACKS`). Before a yard changes hands or goes, it is settled to that second and its owner
+of then is paid, in the same transaction and on the locked rows; a job still running pays the new owner when it ends.
+
+| The yard | Who is paid for what had ended |
+| --- | --- |
+| Attacked (`settleAndClaim.ts`) | Its owner, as the attack starts |
+| Taken over (`takeoverCell.ts`) | The old owner, before the owner changes. A takeover that is refused pays nobody and changes nothing |
+| Given to a friend who moves there (`migrateToFriend.ts`) | The one who invited them |
+| Left behind by a move to a random spot (`randomMove.ts`) | Its owner, for all outposts at once |
+| Replaced by the own main yard (`migrateBase.ts`) | Nobody yet: the outpost is deleted unsettled, as today |
+| Leaving a world, an expired camp, a banned player's outposts released by a script, a deleted account | Nobody: there is no job, or no player left to pay |
 
 Everything else is equal. `againstToday.test.ts` holds the core to `catchUpRepairs` + `catchUpBuildings`,
 `catchUpYard` for all three kinds of yard, `advanceBuildingTimers`, `finishEndedTimers` and today's landing,
@@ -266,14 +279,25 @@ on thousands of generated yards with fixed seeds, and checks D1 and D3 by their 
 | Attacker | The whole yard as of the attack's start, standing still. Page and server fight the same list. |
 | Others on the map | As today: `pe` for protection, `rg` for camps. No job times. |
 
-Today's visitor answer does carry `cB`/`cU`/`cF` and `prefab` (`maskBuilding` removes only `cL`), so another
-player's build times can be read from the network tab. Old pages need those fields and get them until step 7.
+Today's visitor answer carries `cB`/`cU`/`cF` and `prefab` (`maskBuilding` removes only `cL`), so another player's build
+times can be read from the network tab. With `YARD_CLOCK_VISITS` on they are gone (`viewMask.ts`), and so is everything else
+that gives an end away: `savetime` is the moment of the visit, research, trainings and unlocks end "some time after
+tomorrow", and a friend's help no longer answers how many seconds it saved, which is 5% of the time left.
+
+**An old page** draws a building site for a first build, because its level is sent as 0, and an upgrading building as
+standing still. It shows no wrong time, and a help says it helped without saying how much.
 
 **The exact second without polling.** The owner's page has the end and changes the picture itself. A visitor's
 page does not know the end, so the server tells it: a yard being watched has one timer in memory, set to
 `next`, on the socket port the live map already uses. It sends the change, asks `yardAsOf` for the new `next`
 and sets itself again. No watcher, no timer. A page that reconnects loads the yard again. A write to a
 watched yard resets its timer. While an attack runs the timer waits for the landing.
+
+Built as `chat/yardGateway.ts` (`YARD_CLOCK_PUSH`). The load of a visit hands over a ticket good once and for a minute, so
+who may watch is decided where who may look is. The yard is read once as a visitor joins, then at its `next` and after a
+write, at most once a second; the server compares it with what the visitors have and sends only the buildings that differ.
+Servers tell each other which yards were written, half a second's worth in one message, by their row number only. A page that
+loses its connection waits 3 s or longer, twice as long each time and never the same as the others, and gives up after 6 tries.
 
 ## 10. Rollout
 
@@ -283,8 +307,8 @@ watched yard resets its timer. While an attack runs the timer waits for the land
 | 2 | **Silent comparison on live.** At each `catchUpYard`, attack entry and landing, and on a sample of map, visit and army reads, the clock works out the same yard from the same row. Nothing is stored or shown. | Flag off |
 | 3 | Readers move to the clock, fed by `fromLegacy`. Still today's stored fields. Fixes W1-W10, W12, W13. | Flag per group of readers |
 | 4 | **Switch.** The clock is stored and is what readers and the catch-up go by; the old fields are written beside it. Rows convert when next written; a slow batch does the rest. | Flag off: the old fields are current |
-| 5 | On screen: the picture changes at the second, for owners and watchers. | Flag |
-| 6 | One grouped notice when outposts finish, from the online owner's nearest `next`. | Flag |
+| 5 | On screen: the picture changes at the second, for owners (already so) and visitors. | Flag |
+| 6 | One grouped notice: opening the main yard finishes and pays what ended on the outposts, and "While you were away" tells of it all. | Flag |
 | 7 | Old fields and `advanceBuildingTimers` removed, triggers changed. At least one release after step 4, once no old page is left. | A migration back through `toLegacy` |
 
 **Step 2, the silent comparison.** `YARD_CLOCK_COMPARE=on` and a restart turn it on; anything else, or no value,
@@ -327,6 +351,14 @@ is enough for the first three. Any of them can be turned off at any restart, in 
 | 3 | `YARD_CLOCK_PLANNER` | Apply and the wall batch on the main yard run under its lock (W3) | Refusals `underAttack` and lock waits on the planner routes |
 | 4 | `YARD_CLOCK_ATTACKS` | Outposts settled and paid at an attack's start; damage freezes the time left at the start (W1, W2) | `landing` and `catchUp` lines (an outpost's attack start is counted under `catchUp` from here on); deadlocks and slow attack starts; the points board for jumps. Leave a few days |
 | 5 | `YARD_CLOCK_STORE` | The clock is stored, read and runs the catch-up | After an hour `yard-clock-fill.ts --check`: `different` must be 0. Then `yard-clock-fill.ts` once, and `--check` again. Database writes per second |
+| 6 | `YARD_CLOCK_PUSH` | A visit sees a building finish at the second it does (needs `VISITS`) | Open connections on the chat port; `Live yard` warnings |
+| 7 | `YARD_CLOCK_AWAY` | One notice for the main yard and up to 50 outposts at each load (needs `STORE`) | Time to load the own yard; `not finished on their main yard's load` warnings |
+
+`YARD_CLOCK_VISITS` is what hides the build times (§9): turn it on only with a web page that knows `busy`, so after the
+release that carries it, not before.
+
+**For alerts sent elsewhere** (the Radio Tower), `finishedUnseen(em, userid, now, since)` in `services/yard/dueYards.ts` lists
+what ended in all of a player's yards and nobody has opened yet. It writes and pays nothing.
 
 The comparison keeps comparing with **today's** way after a switch is on: it works that out on a copy.
 
@@ -385,5 +417,5 @@ between steps 4 and 7 adds roughly 40 to 60 bytes per running job.
 
 1. **Another player's build times:** visitors are sent only "busy", no time left, and are told at the second it ends (§9, step 5).
 2. **Points never paid (W2):** put right from step 3 on only. Nothing is paid back for the past.
-3. **An outpost taken with a finished job nobody had seen (D7):** its points go to the **new** owner, as today, once. The takeover does
-   not settle the outpost or pay the old owner. What an attack's start pays is another matter, see §8.
+3. **A finished job's points (D7):** they go to whoever owns the yard at the second the job ends, whoever opens it later. An
+   outpost is settled and its old owner paid before it changes hands (§8). This replaces the first answer of the same day.

@@ -2,6 +2,8 @@ import { LockMode, type EntityManager } from "@mikro-orm/core";
 import type z from "zod";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
+import { dueOutposts } from "../../services/yard/dueYards.js";
 import { lockYards, yardIdOf } from "../../services/base/lockYards.js";
 import { emitLevelChange } from "../../chat/levelChangeBus.js";
 import { BaseType } from "../../enums/Base.js";
@@ -764,6 +766,46 @@ export const settleOutpostsLeft = async (
   recordQuests(main, now, jobQuestEvents(all));
   await tx.flush();
   return finished;
+};
+
+/** An outpost {@link settleDueOutposts} brought up to now. */
+export interface SettledOutpost {
+  baseid: string;
+  completed: CompletedJob[];
+  /** Its Flinger level moved, which the map's sight has to hear of. */
+  flingerMoved: boolean;
+}
+
+/**
+ * Finishes what has ended on the player's outposts, unopened, as they open
+ * their main yard (`YARD_CLOCK_AWAY`): paid as opening each would, for one
+ * notice about them all. An outpost under attack, no longer theirs, or a main
+ * yard under attack is left for later.
+ */
+export const settleDueOutposts = async (em: EntityManager, user: User, now: number): Promise<SettledOutpost[]> => {
+  const due = await dueOutposts(em as SqlEntityManager, user.userid, now);
+  if (due.length === 0) return [];
+  return countAfterCommit(() =>
+    em.transactional(async (tx) => {
+      const mainId = user.save!.basesaveid;
+      const locked = await lockYards(tx, [mainId, ...due]);
+      const main = locked.get(mainId);
+      if (!main || isAttackActive(main)) return [];
+      const outposts = due.flatMap((id) => {
+        const outpost = locked.get(id);
+        return outpost && outpost.saveuserid === main.saveuserid && outpost.type === BaseType.OUTPOST && !isAttackActive(outpost)
+          ? [outpost]
+          : [];
+      });
+      const flingers = new Map(outposts.map((outpost) => [outpost, outpost.flinger]));
+      const finished = await settleOutpostsLeft(tx, main, outposts.map((outpost) => outpost.basesaveid), now);
+      return outposts.map((outpost) => ({
+        baseid: String(outpost.baseid),
+        completed: finished.get(String(outpost.baseid)) ?? [],
+        flingerMoved: flingers.get(outpost) !== outpost.flinger,
+      }));
+    })
+  );
 };
 
 /** How many outposts {@link settleOutpostsLeft} reads at once. */

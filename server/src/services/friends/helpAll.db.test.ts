@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
 import type { User } from "../../database/models/user.model.js";
+import { setClockSwitches } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
 /**
@@ -145,7 +146,13 @@ describe.skipIf(!dbName)("Help all as one request on a real database", () => {
     }
   });
 
-  beforeEach(reset);
+  // The helper is told the seconds saved only with YARD_CLOCK_VISITS off, whatever this run has on.
+  let restore = () => {};
+  beforeEach(async () => {
+    restore = setClockSwitches();
+    await reset();
+  });
+  afterEach(() => restore());
 
   afterAll(async () => {
     if (!orm) return;
