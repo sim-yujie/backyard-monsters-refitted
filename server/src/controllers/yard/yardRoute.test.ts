@@ -40,7 +40,7 @@ mock.module("../../server.js", () => ({
       // this for its unread count; none of this file's actions finish
       // anything, so it is always empty.
       count: async () => 0,
-      insertMany: async () => {},
+      insertMany: async () => [],
       nativeDelete: async () => 0,
     },
   },
