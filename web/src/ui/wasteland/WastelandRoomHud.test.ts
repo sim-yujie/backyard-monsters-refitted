@@ -496,6 +496,6 @@ describe("the event's last days (owner, 28 Dec 2026)", () => {
     const end = new Date(endsAt * 1000);
     expect(said.when).toContain(String(end.getDate()));
     expect(said.when).toMatch(/^Closes \d+ \w+, \d\d:\d\d your time\.$/);
-    expect(said.what).toBe("Progress on this map will be lost. You keep what you have won. The event will return soon.");
+    expect(`${said.lost} ${said.kept} ${said.back}`).toBe("Progress on this map will be lost. You keep what you have won. The event will return soon.");
   });
 });

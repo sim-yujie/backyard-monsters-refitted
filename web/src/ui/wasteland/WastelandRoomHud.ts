@@ -100,14 +100,17 @@ const callDeal = (state: WastelandState, sentence: string, paid: string | null =
 export const CLOSING_NOTICE_SECONDS = 7 * 24 * 60 * 60;
 
 /** When the event closes and what that means, in the player's own time; null while the end is far off. */
-export const closingWords = ({ endsAt, now }: Pick<WastelandState, "endsAt" | "now">): { readonly when: string; readonly what: string } | null => {
+export const closingWords = ({ endsAt, now }: Pick<WastelandState, "endsAt" | "now">): { readonly when: string; readonly lost: string; readonly kept: string; readonly back: string } | null => {
   if (endsAt === null || endsAt - now > CLOSING_NOTICE_SECONDS) return null;
   const end = new Date(endsAt * 1000);
   const day = end.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   const time = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return {
     when: `Closes ${day}, ${time} your time.`,
-    what: "Progress on this map will be lost. You keep what you have won. The event will return soon.",
+    lost: "Progress on this map will be lost.",
+    // Left out where the bar has little room (a phone on its side).
+    kept: "You keep what you have won.",
+    back: "The event will return soon.",
   };
 };
 
@@ -436,7 +439,7 @@ export class WastelandRoomHud {
     const closing = closingWords(state);
     if (closing) {
       const line = el("p", "wl-room__closing");
-      line.append(el("strong", "", closing.when), ` ${closing.what}`);
+      line.append(el("strong", "", closing.when), ` ${closing.lost} `, el("span", "wl-room__closing-kept", `${closing.kept} `), closing.back);
       this.top.append(line);
     }
     this.top.append(this.rings(state), this.key());
