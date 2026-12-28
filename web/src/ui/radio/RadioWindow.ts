@@ -3,7 +3,7 @@ import { getEvents } from "@/api/events";
 import { radioApi, RADIO_KIND_IDS, type RadioApi, type RadioChange, type RadioKind, type RadioView } from "@/api/radio";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordPaid, setDiscordLink } from "@/game/discord/discordLink";
+import { discordGoalDone, setDiscordLink } from "@/game/discord/discordLink";
 import { keepRadioConnect, RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
@@ -33,7 +33,7 @@ export const RADIO_TEXT = {
   switchedOff: "The Radio Tower is switched off right now. Your choices are kept.",
   alerts: "Discord alerts",
   to: (name: string): string => `To ${name}`,
-  offNow: "Off. Nothing is sent.",
+  offNow: "Off. Switch it on to choose your alerts.",
   today: (sent: number, daily: number): string => `${Math.min(sent, daily)} of ${daily} today`,
   sending: "Sending a test message…",
   arrived: "Test message sent. Look in your Discord messages.",
@@ -266,9 +266,9 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     busy = RADIO_TEXT.connecting;
     draw();
     try {
-      const { paid, discordLink } = await link.finish({ code: back.code, state: back.state });
+      const { waiting: shiny, discordLink } = await link.finish({ code: back.code, state: back.state });
       setDiscordLink(discordLink);
-      if (paid > 0) discordPaid();
+      if (shiny > 0) discordGoalDone();
       // They set out from the tower to get alerts: on, with its test message.
       take(await api.change({ on: true, tz }));
     } catch (error) {
@@ -422,13 +422,18 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
 
   const settings = (now: RadioView): HTMLElement => {
     const box = el("div", "radio-set");
-    const choices = el("div", `radio-set__choices${now.on && !now.paused ? "" : " radio-set__choices--off"}`);
+    const choices = el("div", `radio-set__choices${now.on ? "" : " radio-set__choices--locked"}`);
     const which = el("section", "radio-which");
     which.append(el("h3", "radio-heading", RADIO_TEXT.which), kindsList(now));
     const side = el("div", "radio-set__side");
     side.append(dailyBox(now), quietBox(now));
     if (now.on && !now.paused && now.test !== "sending") side.append(testButton(now.test === "lost" ? "btn--primary" : "btn--ghost"));
     choices.append(which, side);
+    // Off: the choices are kept and shown, but nothing can be set (owner, 28 Dec 2026).
+    if (!now.on) {
+      choices.setAttribute("aria-disabled", "true");
+      for (const one of choices.querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input")) one.disabled = true;
+    }
     box.append(mainRow(now));
     if (now.on && now.paused) box.append(pausedPlate(now.paused, now.test === "sending"));
     box.append(choices);

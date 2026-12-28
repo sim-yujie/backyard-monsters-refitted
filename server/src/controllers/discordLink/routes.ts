@@ -14,7 +14,7 @@ import { LINK_REFUSALS, type LinkRefusal } from "../../services/discordLink/refu
  *
  * - `POST /player/discord/start`: Discord's approval page for this player, `{ url }`.
  * - `POST /player/discord/finish { code, state }`: what Discord sent the
- *   player back with; answers `{ paid, discordLink }`.
+ *   player back with; answers `{ waiting, discordLink }`.
  * - `POST /player/discord/disconnect`: forgets the player's Discord account.
  *
  * A refusal is a 409 with `reason` and the player's words. Whether to show the
@@ -49,7 +49,7 @@ export const mountDiscordLinkRoutes = (router: Router): void => {
     await postgres.em.populate(ctx.authUser, ["save"]);
     const result = await finishLink(deps, ctx.authUser, back);
     if (!result.ok) return refuse(ctx, result.reason);
-    ok(ctx, { paid: result.paid, discordLink: result.view });
+    ok(ctx, { waiting: result.waiting, discordLink: result.view });
   });
 
   router.post(`${path}/disconnect`, apiVersion, verifyUserAuth, eventsLimiter, async (ctx) => {

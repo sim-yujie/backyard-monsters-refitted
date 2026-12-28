@@ -42,7 +42,7 @@ export interface GoalView {
   name: string;
   description: string;
   reward: UpgradeCost;
-  /** Shiny on top of the reward (five Inferno quests). */
+  /** Shiny on top of the reward (Fan-Tastic and five Inferno quests). */
   shiny?: number;
   monsters?: GoalMonsters;
   siege?: GoalSiege;
@@ -51,6 +51,8 @@ export interface GoalView {
   baseline?: true;
   /** A counting goal's figures, while open. */
   progress?: { have: number; need: number };
+  /** Open, and done with this button: "Fan-Tastic" connects Discord. */
+  connect?: "discord";
   /**
    * A ready goal with monsters: whether Housing has room for them all now;
    * with a siege weapon: whether the Chaos Factory can take it now.

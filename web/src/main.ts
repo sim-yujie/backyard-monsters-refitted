@@ -262,10 +262,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __starterKits: (modal) => previews.previewStarterKits(modal),
       __loginTip: (modal) => previews.previewLoginTip(modal),
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
+      __goalsDiscord: (modal) => previews.previewGoalsDiscord(modal),
       __discordLink: (modal) => previews.previewDiscordLink(modal),
+      __discordMenu: () => previews.previewDiscordMenu(),
       __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
       __radioTower: (modal) => previews.previewRadioTower(modal),
       __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
+      __radioOff: (modal) => previews.previewRadioTower(modal, "off"),
       __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
     };
     for (const [name, open] of Object.entries(hooks)) {

@@ -474,21 +474,9 @@ export class AccountMenu {
     const discordWords = document.createElement("span");
     discord.append(discordWords);
     const drawDiscord = (): void => {
+      // Its Shiny is told in the window, not here (owner, 28 Dec 2026).
       const link = discordLink();
-      // Two short lines fit the menu's narrow button; the whole sentence is its name.
-      const offer = link !== null && !link.linked && link.shiny > 0 ? link.shiny : 0;
-      discordWords.textContent = offer > 0 ? "Discord" : link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
-      if (offer > 0) {
-        const shiny = document.createElement("span");
-        shiny.className = "account-menu__discord-shiny";
-        shiny.textContent = `+${offer} Shiny`;
-        discordWords.append(shiny);
-        discord.setAttribute("aria-label", `Connect Discord: ${offer} Shiny`);
-        discord.title = `Connect Discord: ${offer} Shiny`;
-      } else {
-        discord.removeAttribute("aria-label");
-        discord.removeAttribute("title");
-      }
+      discordWords.textContent = link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
     };
     drawDiscord();
     this.stopSound.push(onDiscordLink(drawDiscord));

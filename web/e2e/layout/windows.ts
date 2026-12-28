@@ -113,6 +113,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("goals"),
   },
   {
+    id: "goals-discord",
+    label: 'Goals with "Fan-Tastic" and its Connect Discord button',
+    panel: ".goals-panel",
+    items: ".goals-row",
+    tabs: true,
+    open: (page) => openPopupPreview(page, "__goalsDiscord", ".goals-panel"),
+  },
+  {
     // The Notice Board (beta 12): its button took the Events button's spot; on a phone it fills the screen.
     id: "notice-board",
     label: "Notice Board",
@@ -729,6 +737,17 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
   },
   {
+    // The account menu with "Connect Discord" on (owner, 28 Dec 2026).
+    id: "account-menu-discord",
+    label: "Account menu with Connect Discord",
+    panel: ".account-menu__list:not([hidden])",
+    items: null,
+    list: ".account-menu__items",
+    tabs: false,
+    closeButton: null,
+    open: (page) => openPopupPreview(page, "__discordMenu", ".account-menu__list:not([hidden])"),
+  },
+  {
     id: "discord-link",
     label: "Connect Discord, the offer",
     panel: ".discord-popup",
@@ -763,6 +782,15 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".radio-window .panel__title, .radio-main__label",
     open: (page) => openPopupPreview(page, "__radioPaused", ".radio-window"),
+  },
+  {
+    id: "radio-off",
+    label: "Radio Tower, switched off: the choices locked",
+    panel: ".radio-window",
+    items: ".radio-kind",
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main .notif-switch",
+    open: (page) => openPopupPreview(page, "__radioOff", ".radio-window"),
   },
   {
     id: "radio-offer",

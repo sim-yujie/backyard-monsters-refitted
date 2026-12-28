@@ -11,7 +11,10 @@ import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
+import { setDiscordLink } from "@/game/discord/discordLink";
+import type { GoalView } from "@/api/goals";
 import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
+import { GoalsPanel } from "@/ui/goals/GoalsPanel";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
 import { openLoginPrompt } from "@/ui/loginPrompt/LoginPrompt";
@@ -194,6 +197,37 @@ export const previewStarterKits = (modal: HTMLElement): Close => {
   return () => picker.close();
 };
 
+/** The account menu open while connecting Discord pays: `__discordMenu()`. */
+export const previewDiscordMenu = (): Close => {
+  setDiscordLink({ available: true, linked: false, name: null, shiny: 100 });
+  const button = [...document.querySelectorAll<HTMLElement>(".account-menu__button")].find((one) => one.offsetParent !== null);
+  button?.click();
+  return () => {
+    if (button?.getAttribute("aria-expanded") === "true") button.click();
+    setDiscordLink(null);
+  };
+};
+
+/** Goals with "Fan-Tastic" still open, and its Connect button: `__goalsDiscord()`. */
+export const previewGoalsDiscord = (container: HTMLElement): Close => {
+  const goal = (id: string, name: string, description: string, r1: number, extra: Partial<GoalView> = {}): GoalView => ({
+    id, order: 1, name, description, reward: { r1, r2: r1, r3: 0, r4: 0 }, status: "open", ...extra,
+  });
+  const panel = new GoalsPanel({ onClaim: () => undefined, onRetry: () => undefined, onClose: () => undefined }).mount(container);
+  panel.render({
+    kind: "list",
+    goals: [
+      goal("U1", "Next Level", "Upgrade any building to Level 2.", 4_000),
+      goal("T1", "Sniper Tower", "Build a Sniper Tower.", 2_000),
+      goal("FAN", "Fan-Tastic", "Connect your Discord.", 0, { shiny: 100, connect: "discord" }),
+    ],
+    figures: new Map(),
+    claiming: null,
+    refusal: null,
+  });
+  return () => panel.close();
+};
+
 /** "Connect Discord": the offer, or `refused` with its longest words and both buttons: `__discordLink()`, `__discordRefused()`. */
 export const previewDiscordLink = (modal: HTMLElement, refused = false): Close => {
   const popup = openDiscordLink({
@@ -212,7 +246,7 @@ export const previewDiscordLink = (modal: HTMLElement, refused = false): Close =
  * hours on; paused with the longest words and a full day; or before
  * connecting: `__radioTower()`, `__radioPaused()`, `__radioOffer()`.
  */
-export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" = "connected"): Close => {
+export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" | "off" = "connected"): Close => {
   const popup = openRadioWindow({
     container: modal,
     timeZone: "America/Argentina/Buenos_Aires",
@@ -220,7 +254,7 @@ export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paus
     view: {
       available: true,
       discord: state === "offer" ? null : "a_very_long_discord_username_1234",
-      on: true,
+      on: state !== "off",
       test: state === "paused" ? "lost" : "arrived",
       paused: state === "paused" ? "blocked" : null,
       kinds: { attacks: true, mail: true, buildings: true, friends: false, monsters: false, protection: false, events: false },

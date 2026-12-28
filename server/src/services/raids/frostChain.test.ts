@@ -5,6 +5,7 @@ import { maxHp } from "../../game-rules/combat/stats.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import {
   NO_FROST_CHAIN,
+  chainClosing,
   chainDone,
   chainGapSeconds,
   chainInRun,
@@ -67,8 +68,22 @@ describe("the chain's due rule", () => {
     expect(frostChainDueCheck(facts({ window: null }))).toBe("off");
     expect(frostChainDueCheck(facts({ now: START - 1 }))).toBe("off");
     expect(frostChainDueCheck(facts({ now: RUN.endsAt }))).toBe("off");
-    expect(frostChainDueCheck(facts({ now: RUN.endsAt - 1, chain: chainAt(3, START) }))).toBeNull();
     expect(frostChainDueCheck(facts({ now: RUN.endsAt, chain: chainAt(3, START) }))).toBe("off");
+  });
+
+  test("closing: in the run's last four days no step plays, begun or not, and wild raids come again", () => {
+    const last = RUN.endsAt - 4 * 24 * HOUR;
+    const main = { type: "main", mapversion: 2, points: LEVEL_30, tutorialstage: 205 } as never;
+    for (const step of [0, 1, 2, 3, 4]) {
+      const chain = chainAt(step, step ? START : null);
+      expect(frostChainDueCheck(facts({ now: last - 1, chain }))).toBeNull();
+      expect(frostChainDueCheck(facts({ now: last, chain }))).toBe("closing");
+      expect(frostChainPausesWildRaids(RUN, main, chain, last - 1)).toBe(true);
+      expect(frostChainPausesWildRaids(RUN, main, chain, last)).toBe(false);
+    }
+    expect(chainClosing(RUN, last - 1)).toBe(false);
+    // A finished chain is only done: its rift stays open.
+    expect(frostChainDueCheck(facts({ now: last, chain: chainAt(5, START) }))).toBe("done");
   });
 
   test("notMainYard and mapRoom: the main yard on Map Room 1 or 2 only", () => {

@@ -1,3 +1,4 @@
+import { DISCORD_LINK_SHINY } from "../config/DiscordLinkConfig.js";
 import { siegeData, type SiegeId } from "../game-rules/combat/siege.js";
 import type { TribeCounterName } from "../services/onboarding/state.js";
 
@@ -6,8 +7,8 @@ import type { TribeCounterName } from "../services/onboarding/state.js";
  * (`client/scripts/QUESTS.as`, `setupMainQuests`) with Flash's exact rewards,
  * less the quests for features the web does not have, plus three new ones.
  *
- * Flash has 85 quests. Kept: 74. Dropped: C0, C1 and C8 (`block: true`, never
- * paid), EM1 (the Radio Tower), FAN, INVITE1/5/10 and GA1-GA3 (Facebook).
+ * Flash has 85 quests. Kept: 75. Dropped: C0, C1 and C8 (`block: true`, never
+ * paid), EM1 (the Radio Tower), INVITE1/5/10 and GA1-GA3 (Facebook).
  * New: N1-N3, rewards PLACEHOLDER (decision Q7 of 2026-10-01).
  *
  * SW4-SW12, the siege weapon quests (`QUESTS.as:1384-1580`), came back with
@@ -22,6 +23,9 @@ import type { TribeCounterName } from "../services/onboarding/state.js";
  * {@link GoalCondition} as §6.2 says. Names and descriptions are Flash's
  * `q_*` strings (`server/public/gamestage/assets/english.json`), "Blend"
  * said as the web says it, "Juice".
+ *
+ * FAN ("Fan-Tastic", 50 Shiny for becoming a fan on Facebook) is now for
+ * connecting Discord, at 100 Shiny (owner, 28 Dec 2026).
  *
  * Each condition is checked on the server only (`services/goals/goalRules.ts`).
  */
@@ -57,6 +61,11 @@ export type GoalCondition =
   | { kind: "raid" }
   /** A layout saved in the Yard Planner (`save.savetemplate`). */
   | { kind: "layout" }
+  /**
+   * Discord connected (FAN). Never read here: connecting writes the goal's
+   * `done` itself, once per Discord account (`services/discordLink/store.ts`).
+   */
+  | { kind: "discord" }
   /** A siege weapon researched to `level` or more in the Chaos Lab (`siege_<id>_level`, `SiegeLab.as:68`). */
   | { kind: "siegeLevel"; weapon: SiegeId; level: number };
 
@@ -76,8 +85,8 @@ export interface GoalDef {
   readonly description: string;
   readonly reward: GoalReward;
   /**
-   * Shiny the claim adds to the player's Shiny, once. Only five Inferno
-   * quests have any (owner decision R12, `game-data/infernoGoals.ts`).
+   * Shiny the claim adds to the player's Shiny, once: FAN's, and five Inferno
+   * quests' (owner decision R12, `game-data/infernoGoals.ts`).
    */
   readonly shiny?: number;
   /** Monsters the goal houses, which need room in Housing for all of them (Q10). */
@@ -117,6 +126,9 @@ const siegeGoal = (id: string, order: number, weapon: SiegeId, level: number, pr
     inferno: true,
   };
 };
+
+/** The goal for connecting Discord. */
+export const DISCORD_GOAL = "FAN";
 
 const LIST: readonly GoalDef[] = [
   {
@@ -706,6 +718,15 @@ const LIST: readonly GoalDef[] = [
   siegeGoal("SW11", 66, "vacuum", 10, "SW8"),
   siegeGoal("SW12", 67, "jars", 10, "SW9"),
   // New goals (§6.1, decision Q7): rewards PLACEHOLDER.
+  {
+    id: DISCORD_GOAL,
+    order: 70,
+    name: "Fan-Tastic",
+    description: "Connect your Discord.",
+    reward: { r1: 0, r2: 0, r3: 0, r4: 0 },
+    shiny: DISCORD_LINK_SHINY,
+    condition: { kind: "discord" },
+  },
   {
     id: "N1",
     order: 80,
