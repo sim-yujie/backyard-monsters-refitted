@@ -45,8 +45,19 @@ export const KEPT_FOR_ATTACKS: Readonly<Record<number, number>> = { 5: 2, 10: 3,
 
 /** How long news waits to be joined, seconds (owner: 30 minutes). */
 export const JOIN_SECONDS = 30 * 60;
-/** News, or a message, this late is dropped. */
+/** News is dropped this long after it should have gone out at the latest; fixed when it is noted ({@link "../services/radio/quiet.js"} `newsExpiry`). */
 export const STALE_SECONDS = 2 * 60 * 60;
+/** What waits for one player, of one kind, at most: the rest is not kept, and the message says "at least". */
+export const WAITING_MOST = 100;
+/** News waiting in memory for the worker, at most (`signal.ts`). */
+export const SIGNALS_MOST = 10_000;
+/** An attack notice that is not in the database this long after it was written was rolled back. */
+export const NOTICE_WAIT_SECONDS = 5 * 60;
+/** How far back a started server looks for attack notices nobody read, and how long it is kept which were. */
+export const CATCH_UP_SECONDS = 30 * 60;
+export const NOTED_SECONDS = 2 * 60 * 60;
+/** Test messages for one player in an hour, however they are asked for. */
+export const TESTS_AN_HOUR = 10;
 /** A test message is worth sending only while the player may still wait for it. */
 export const TEST_SECONDS = 10 * 60;
 /** No sign of the game for this long is away: it pings every 30 seconds while it is on screen. */
@@ -73,6 +84,8 @@ export const CALL_TIMEOUT_MS = 10_000;
 /** The least time between two new private chats. */
 export const OPEN_GAP_MS = 2_000;
 export const OPEN_TOO_FAST_SECONDS = 10 * 60;
+/** How long a message being tried is one server's. */
+export const LEASE_SECONDS = 60;
 /** Waits before the next try when a message was surely not sent. */
 export const RETRY_SECONDS = [15, 60, 240, 600, 600] as const;
 /** How long a repeat of a message that may have arrived is safe (Discord checks the nonce for "the past few minutes"). */

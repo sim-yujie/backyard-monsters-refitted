@@ -4,7 +4,6 @@ import { Status } from "../enums/StatusCodes.js";
 import type { Context } from "koa";
 import { SPAM_LIMITS, type SpamLimit } from "../config/SpamLimitConfig.js";
 import { LINK_REFUSALS } from "../services/discordLink/refusals.js";
-import { RADIO_REFUSALS } from "../services/radio/refusals.js";
 import { addressBucket } from "../utils/addressBucket.js";
 
 /**
@@ -563,12 +562,6 @@ const discordLinkRefusal = (ctx: Context) => {
 /** "Connect Discord": tries started, and returns from Discord handed in (each a few calls to Discord). */
 export const discordLinkStartLimiter = spamLimiter("discord-link-start", SPAM_LIMITS.discordLink, discordLinkRefusal);
 export const discordLinkFinishLimiter = spamLimiter("discord-link-finish", SPAM_LIMITS.discordLink, discordLinkRefusal);
-
-/** The Radio Tower's test message: each is one private message on Discord. */
-export const radioTestLimiter = spamLimiter("radio-test", SPAM_LIMITS.radioTest, (ctx) => {
-  ctx.status = Status.TOO_MANY_REQUESTS;
-  ctx.body = { error: RADIO_REFUSALS.tooOften, reason: "tooOften" };
-});
 
 /**
  * Rate limit for the Events page's reads and the "What's new" record

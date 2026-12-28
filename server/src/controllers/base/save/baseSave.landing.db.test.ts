@@ -65,6 +65,8 @@ const { baseSave } = await import("./baseSave.js");
 const { startAttackSession } = await import("../../../services/base/attackSessionStore.js");
 const { readCheckpoint, storeCheckpoint } = await import("../../../services/base/attackCheckpointStore.js");
 const { landCheckpointedAttack } = await import("../../../services/base/finaliseAttack.js");
+const { setRadioOn } = await import("../../../services/radio/state.js");
+const { forgetSignals, signalsWaiting } = await import("../../../services/radio/signal.js");
 const { combatConfig } = await import("../../../config/CombatConfig.js");
 /** The save's figures are the client's own guess; the battle is the server's either way (C7). */
 const MODE = combatConfig.mode;
@@ -399,4 +401,48 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
     expect(landed.status).toBe("finalised");
     expect((await rowOf(homeSaveId)).resources).toEqual({ ...START, r1: START.r1 + landed.landed!.credited.r1 });
   }, 30_000);
+
+  // The Radio Tower's alert is made from the notice after the commit (docs/design/radio-tower.md).
+  for (const [how, land] of [
+    ["its save", async () => (await finalSave()).lootcredited!],
+    ["the finaliser", async () => (await finalise()).landed!.credited],
+  ] as const) {
+    test(`an outpost attack landed by ${how} lands once and at once, though the Radio Tower's tables are held or gone`, async () => {
+      const notices = async () => Number((await sql(`SELECT count(*) AS n FROM bym.message WHERE targetid = ? AND messagetype = 'outpostattacked'`, [OWNER]))[0]!.n);
+      setRadioOn(true);
+      try {
+        for (const trouble of ["held", "gone"] as const) {
+          await reset();
+          forgetSignals();
+          await sql(`UPDATE bym.save SET type = 'outpost', wmid = 0 WHERE basesaveid = ?`, [campSaveId]);
+          await leaveAttack();
+          const before = await notices();
+          let credited: Record<string, number> | undefined;
+          if (trouble === "held") {
+            await em().transactional(async (tx) => {
+              await tx.execute(`LOCK TABLE bym.radio_tower, bym.radio_alert, bym.radio_message, bym.radio_noted IN ACCESS EXCLUSIVE MODE`);
+              credited = await Promise.race([land(), Bun.sleep(3000).then(() => undefined)]);
+            });
+          } else {
+            await sql(`ALTER TABLE bym.radio_alert RENAME TO radio_alert_gone`);
+            try {
+              credited = await land();
+            } finally {
+              await sql(`ALTER TABLE bym.radio_alert_gone RENAME TO radio_alert`);
+            }
+          }
+          expect(credited).toBeDefined();
+          const landed = await rowOf(campSaveId);
+          expect(landed.attackid).toBe(0);
+          expect(landed.damage).toBeGreaterThan(0);
+          expect([(await notices()) - before, signalsWaiting()]).toEqual([1, 1]);
+        }
+      } finally {
+        setRadioOn(false);
+        forgetSignals();
+        await sql(`DELETE FROM bym.message WHERE targetid = ?`, [OWNER]);
+        await sql(`DELETE FROM bym.thread WHERE targetid = ?`, [OWNER]);
+      }
+    }, 20_000);
+  }
 });

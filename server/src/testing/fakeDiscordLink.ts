@@ -67,6 +67,11 @@ export class FakeDiscordLink {
     return `http://localhost:${this.server.port}/api/v10`;
   }
 
+  /** As Discord does "after a few minutes": a repeated nonce is a new message again. */
+  forgetNonces(): void {
+    this.nonces.clear();
+  }
+
   stop(): Promise<void> {
     return this.server.stop(true);
   }

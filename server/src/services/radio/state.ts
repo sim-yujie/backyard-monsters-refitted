@@ -1,6 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { radioSetup } from "../../config/RadioTowerConfig.js";
+import { AWAY_SECONDS, radioSetup } from "../../config/RadioTowerConfig.js";
 import { SETTING_KEY } from "../discordLink/store.js";
 
 /**
@@ -34,18 +34,20 @@ export const setRadioHooks = (hooks: { wake: () => void; onReturn: (userid: numb
 /** Something new waits. */
 export const wakeRadio = (): void => wake?.();
 
-/** A player gone for this long who is heard from again has come back. */
-const RETURN_SECONDS = 5 * 60;
+const SWEEP_SECONDS = 5 * 60;
 const KEEP_SECONDS = 2 * 60 * 60;
 let sweptAt = 0;
 
-/** The player's game was heard from. In memory only: it runs on every ping. */
+/**
+ * The player's game was heard from. In memory only: it runs on every ping.
+ * Whoever was away, by the same measure as the looks, has come back.
+ */
 export const noteRadioSeen = (userid: number, now: number): void => {
   if (!on) return;
   const before = seen.get(userid);
   seen.set(userid, now);
-  if (before === undefined || now - before > RETURN_SECONDS) onReturn?.(userid);
-  if (now - sweptAt < RETURN_SECONDS) return;
+  if (before === undefined || now - before >= AWAY_SECONDS) onReturn?.(userid);
+  if (now - sweptAt < SWEEP_SECONDS) return;
   sweptAt = now;
   for (const [id, at] of seen) if (now - at > KEEP_SECONDS) seen.delete(id);
 };

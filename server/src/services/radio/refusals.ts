@@ -5,4 +5,4 @@ export const RADIO_REFUSALS = {
   notConnected: "Connect Discord first.",
   tooOften: "Too many tries. Wait a few minutes.",
 } as const;
-export type RadioRefusal = Exclude<keyof typeof RADIO_REFUSALS, "tooOften">;
+export type RadioRefusal = keyof typeof RADIO_REFUSALS;

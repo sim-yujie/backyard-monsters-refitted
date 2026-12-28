@@ -171,14 +171,6 @@ export const ATTACK_NOTICE_TYPES: ReadonlySet<string> = new Set([
   INFERNO_ATTACKED,
 ]);
 
-/** The attack notices, as the Radio Tower counts them. */
-const RADIO_WHAT: Readonly<Record<string, "yard" | "inferno" | "outpost" | "taken">> = {
-  [OUTPOST_ATTACKED]: "outpost",
-  [OUTPOST_TAKEN]: "taken",
-  [YARD_ATTACKED]: "yard",
-  [INFERNO_ATTACKED]: "inferno",
-};
-
 export interface OutpostNoticeInput {
   /** The outpost's owner, who is told. */
   readonly ownerId: number;
@@ -233,9 +225,8 @@ export const writeOutpostNotice = async (em: EntityManager, input: OutpostNotice
   await em.flush();
 
   await refreshUnread(em, ownerId);
-  // The Radio Tower's alert on Discord, in the same transaction (`services/radio/signal.ts`).
-  const what = RADIO_WHAT[type];
-  if (what) await signalAttack(em, ownerId, { what, subject: text.subject, message: text.message }, now);
+  // The Radio Tower's alert on Discord is made from this notice once it is committed (`services/radio/signal.ts`).
+  if (ATTACK_NOTICE_TYPES.has(type)) signalAttack(message.id, now);
 };
 
 /** One notice as the away notice takes it, in the load's `completed` list. */

@@ -1,15 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
 import { discordLinkSetup } from "../../config/DiscordLinkConfig.js";
-import { JOIN_SECONDS, radioSetup, STALE_SECONDS } from "../../config/RadioTowerConfig.js";
+import { JOIN_SECONDS, radioSetup, SIGNALS_MOST, STALE_SECONDS } from "../../config/RadioTowerConfig.js";
 import { FAKE_KEYS } from "../../testing/fakeDiscordLink.js";
+import { ATTACK_NOTICE_TYPES } from "../maproom/v2/outpostNotices.js";
 import { decide, type DecideInput } from "./decide.js";
 import { discordCalls, type CallFetch } from "./discordCalls.js";
 import { eventsOf, lookAt, type LookRow } from "./look.js";
-import { isTimeZone, localTime, quietUntil } from "./quiet.js";
+import { countOne, isTimeZone, localTime, newsExpiry, quietUntil, sentIn } from "./quiet.js";
 import { hasRadioTower, RadioChangeSchema } from "./settings.js";
-import { signalFriend, signalMail } from "./signal.js";
+import { forgetSignals, signalAttack, signalFriend, signalMail, signalsWaiting, takeSignals } from "./signal.js";
 import { setRadioOn } from "./state.js";
+import { ATTACK_NOTICES } from "./store.js";
 import { messageText, safe, testText, type AlertRow } from "./words.js";
 
 /** The Radio Tower's rules that need no database (docs/design/radio-tower.md). */
@@ -18,9 +20,10 @@ const GAME = "https://play.example.test";
 /** 28 Dec 2026, 12:00 UTC. */
 const NOON = Date.UTC(2026, 11, 28, 12) / 1000;
 const HOUR = 3600;
+const MIDNIGHT = NOON + 12 * HOUR;
 
 let ids = 0;
-const alert = (kind: string, detail: unknown, at = NOON - 60, due_at = at): AlertRow => ({ id: ++ids, kind, at, due_at, detail });
+const alert = (kind: string, detail: unknown, at = NOON - 60, due_at = at): AlertRow => ({ id: ++ids, kind, at, due_at, expires_at: at + JOIN_SECONDS + STALE_SECONDS, detail });
 const attack = (at?: number, due?: number) => alert("attacks", { what: "yard", subject: "Your yard was attacked", message: "Somebody took 5 Twigs." }, at, due);
 const mail = (from: string, at?: number, due?: number) => alert("mail", { from }, at, due);
 const built = (name = "Silo", at?: number, due?: number) => alert("buildings", { job: "upgrade", name, level: 3, place: "main" }, at, due);
@@ -32,8 +35,8 @@ const input = (extra: Partial<DecideInput> = {}): DecideInput => ({
   daily: 10,
   quiet: { on: false, from: 1380, to: 480 },
   tz: "UTC",
-  day: null,
-  dayCount: 0,
+  budget: { count: 0, endsAt: 0 },
+  since: 0,
   attackSentAt: null,
   seenAt: null,
   gameUrl: GAME,
@@ -63,6 +66,33 @@ describe("quiet hours, in the player's time zone", () => {
     expect(quietUntil(at(12), { on: true, from: 720, to: 720 }, "UTC")).toBeNull();
     expect(quietUntil(at(12), { ...night, on: false }, "UTC")).toBeNull();
   });
+  test("the end is the time on the player's clock, also on the nights it jumps", () => {
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    const york = (iso: string, quiet = { on: true, from: 60, to: 480 }) => quietUntil(at(iso), quiet, "America/New_York");
+    // 8 March 2026: 02:00 becomes 03:00. 01:30, until 08:00.
+    expect(york("2026-03-08T06:30Z")).toBe(at("2026-03-08T12:00Z"));
+    // An end of 02:30 is never on the clock: it ends as the clock jumps.
+    expect(york("2026-03-08T06:30Z", { on: true, from: 60, to: 150 })).toBe(at("2026-03-08T07:00Z"));
+    // 1 November 2026: 02:00 becomes 01:00. 00:30, until 08:00.
+    expect(york("2026-11-01T04:30Z", { on: true, from: 0, to: 480 })).toBe(at("2026-11-01T13:00Z"));
+    // 01:30 comes twice: the first still to come.
+    expect(york("2026-11-01T04:30Z", { on: true, from: 0, to: 90 })).toBe(at("2026-11-01T05:30Z"));
+    expect(quietUntil(at("2026-03-29T00:30Z"), { on: true, from: 0, to: 480 }, "Europe/Berlin")).toBe(at("2026-03-29T06:00Z"));
+  });
+  test("news has one end: two hours after its 30 minutes, or after the quiet hours that hold it", () => {
+    expect(newsExpiry(NOON, { ...night, on: false }, "UTC")).toBe(NOON + JOIN_SECONDS + STALE_SECONDS);
+    expect(newsExpiry(NOON, night, "UTC")).toBe(NOON + JOIN_SECONDS + STALE_SECONDS);
+    expect(newsExpiry(NOON + 10 * HOUR, night, "UTC")).toBe(NOON + 20 * HOUR + STALE_SECONDS);
+    expect(newsExpiry(NOON + 12 * HOUR, night, "UTC")).toBe(NOON + 20 * HOUR + STALE_SECONDS);
+  });
+  test("a day's messages end at a fixed second; another time zone counts from the next day", () => {
+    const first = countOne({ count: 0, endsAt: 0 }, NOON, "UTC");
+    expect(first).toEqual({ count: 1, endsAt: MIDNIGHT });
+    expect(countOne(first, NOON + HOUR, "Asia/Singapore")).toEqual({ count: 2, endsAt: MIDNIGHT });
+    expect(sentIn(first, MIDNIGHT)).toBe(0);
+    // Midnight in Singapore is 16:00 UTC: the day after the change is a long one, never a short one.
+    expect(countOne(first, MIDNIGHT, "Asia/Singapore")).toEqual({ count: 1, endsAt: MIDNIGHT + 40 * HOUR });
+  });
   test("the day is the player's own, and a made-up zone is refused", () => {
     expect(localTime(Date.UTC(2026, 11, 28, 17) / 1000, "Asia/Singapore").day).toBe("2026-12-29");
     expect(isTimeZone("Asia/Singapore")).toBe(true);
@@ -73,7 +103,7 @@ describe("quiet hours, in the player's time zone", () => {
 
 describe("what becomes of waiting alerts", () => {
   test("the first attack goes at once; one soon after waits until 30 minutes have passed", () => {
-    expect(decide(input())).toMatchObject({ do: "send", attack: true, dayCount: 1 });
+    expect(decide(input())).toMatchObject({ do: "send", attack: true, budget: { count: 1, endsAt: MIDNIGHT } });
     const sent = NOON - 10 * 60;
     expect(decide(input({ attackSentAt: sent }))).toMatchObject({ do: "wait", until: sent + JOIN_SECONDS });
     expect(decide(input({ attackSentAt: NOON - JOIN_SECONDS }))).toMatchObject({ do: "send" });
@@ -103,31 +133,31 @@ describe("what becomes of waiting alerts", () => {
     expect(decide(input({ kinds: ["mail"] }))).toEqual({ do: "drop" });
   });
   test("too old is dropped, never sent late", () => {
-    expect(decide(input({ alerts: [attack(NOON - STALE_SECONDS)] }))).toEqual({ do: "drop" });
+    expect(decide(input({ alerts: [attack(NOON - JOIN_SECONDS - STALE_SECONDS)] }))).toEqual({ do: "drop" });
   });
   test("an event's or Protection's end that has passed is dropped", () => {
     expect(decide(input({ kinds: ["protection"], alerts: [alert("protection", { news: "protection", until: NOON })] }))).toEqual({ do: "drop" });
   });
 
-  const day = "2026-12-28";
+  const sent = (count: number, endsAt = MIDNIGHT) => ({ budget: { count, endsAt } });
   for (const [daily, kept] of [
     [5, 2],
     [10, 3],
     [20, 5],
   ] as const) {
     test(`${daily} a day: the last ${kept} are for attacks`, () => {
-      const others = (dayCount: number) => decide(input({ daily, day, dayCount, alerts: [mail("a")] }));
-      expect(others(daily - kept - 1)).toMatchObject({ do: "send", dayCount: daily - kept });
+      const others = (count: number) => decide(input({ daily, ...sent(count), alerts: [mail("a")] }));
+      expect(others(daily - kept - 1)).toMatchObject({ do: "send", ...sent(daily - kept) });
       expect((others(daily - kept - 1) as { content: string }).content).toContain("only attacks are sent");
       expect(others(daily - kept)).toEqual({ do: "drop" });
-      const last = decide(input({ daily, day, dayCount: daily - 1 }));
+      const last = decide(input({ daily, ...sent(daily - 1) }));
       expect((last as { content: string }).content).toContain(`last alert today (${daily} of ${daily})`);
-      expect(decide(input({ daily, day, dayCount: daily }))).toEqual({ do: "drop" });
+      expect(decide(input({ daily, ...sent(daily) }))).toEqual({ do: "drop" });
     });
   }
   test("a new day starts at nothing, and with attacks off no place is kept", () => {
-    expect(decide(input({ day: "2026-12-27", dayCount: 10 }))).toMatchObject({ do: "send", day, dayCount: 1 });
-    expect(decide(input({ kinds: ["mail"], day, dayCount: 9, alerts: [mail("a")] }))).toMatchObject({ do: "send", dayCount: 10 });
+    expect(decide(input(sent(10, NOON)))).toMatchObject({ do: "send", ...sent(1, NOON + 36 * HOUR) });
+    expect(decide(input({ kinds: ["mail"], ...sent(9), alerts: [mail("a")] }))).toMatchObject({ do: "send", ...sent(10) });
   });
 });
 
@@ -150,6 +180,11 @@ describe("words", () => {
     expect(text).toContain("**You were attacked 5 times:** your yard twice and your outposts 3 times.");
     const long = Array.from({ length: 3 }, () => alert("attacks", { what: "yard", subject: "S", message: "!".repeat(900) }));
     expect(messageText(long, GAME).length).toBeLessThanOrEqual(2000);
+  });
+  test("so many that older ones were not kept: at least", () => {
+    expect(messageText(Array.from({ length: 100 }, () => attack()), GAME)).toContain("**You were attacked at least 100 times:**");
+    expect(messageText(Array.from({ length: 100 }, () => built()), GAME)).toContain("At least 100 upgrades finished.");
+    expect(messageText(Array.from({ length: 99 }, () => built()), GAME)).toContain("99 upgrades finished.");
   });
   test("one attack with endless text still fits", () => {
     expect(messageText([alert("attacks", { what: "yard", subject: "S", message: "!".repeat(3000) })], GAME).length).toBeLessThanOrEqual(2000);
@@ -187,9 +222,13 @@ describe("looking at a yard", () => {
   test("with nothing to come there is no next look", () => {
     expect(look([row({ buildingdata: {} })], ["buildings"])).toEqual({ found: [], next: null });
   });
+  test("so are they when only one of them has a job", () => {
+    const rows = [row({ buildingdata: {}, owned: 1600 }), row({ type: "outpost", baseid: "10000100010", buildingdata: { "1": { id: 1, t: 6, X: 0, Y: 0, l: 1, cU: 2 * HOUR + 5 } as never } })];
+    expect(look(rows, ["buildings"]).next).toBe(NOON + 600);
+  });
   test("many outposts are looked at every ten minutes at most", () => {
     const many = Array.from({ length: 201 }, (_, i) => row({ type: "outpost", baseid: String(i), buildingdata: { "1": { id: 1, t: 6, X: 0, Y: 0, l: 1, cU: 2 * HOUR + 5 + i } as never } }));
-    expect(look(many, ["buildings"]).next).toBe(NOON + 600);
+    expect(look([row({ buildingdata: {}, owned: 201 }), ...many], ["buildings"]).next).toBe(NOON + 600);
     expect(look(many.slice(0, 2), ["buildings"]).next).toBe(NOON + 60);
   });
   test("Protection is told an hour before it ends", () => {
@@ -311,16 +350,20 @@ describe("Discord's limits", () => {
   });
 });
 
-describe("an alert that cannot be noted", () => {
-  test("a mail or friend request that is already saved goes through all the same", async () => {
-    setRadioOn(true);
-    let tries = 0;
-    const broken = { fork: () => { tries += 1; throw new Error("no database"); } } as never;
-    await signalMail(broken, 5, { from: "Zed" }, 100);
-    await signalFriend(broken, 5, { news: "request", name: "Yan" }, 100);
-    expect(tries).toBe(2);
+describe("news from the game", () => {
+  test("only waits in memory, a bounded number of it, and none while switched off", () => {
     setRadioOn(false);
-    await signalMail(broken, 5, { from: "Zed" }, 100);
-    expect(tries).toBe(2);
+    signalMail(5, { from: "Zed" }, 100);
+    expect(signalsWaiting()).toBe(0);
+    setRadioOn(true);
+    for (let i = 0; i < SIGNALS_MOST + 5; i += 1) signalAttack(`notice-${i}`, 100);
+    signalFriend(5, { news: "request", name: "Yan" }, 100);
+    expect(signalsWaiting()).toBe(SIGNALS_MOST);
+    expect(takeSignals(2)).toEqual([{ notice: "notice-0", at: 100 }, { notice: "notice-1", at: 100 }]);
+    forgetSignals();
+    setRadioOn(false);
+  });
+  test("every attack notice has its words", () => {
+    expect(new Set(Object.keys(ATTACK_NOTICES))).toEqual(new Set(ATTACK_NOTICE_TYPES));
   });
 });

@@ -4,7 +4,7 @@ import type { Context } from "koa";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
 import { verifyUserAuth } from "../../middleware/auth.js";
-import { eventsLimiter, radioTestLimiter } from "../../middleware/rateLimiters.js";
+import { eventsLimiter } from "../../middleware/rateLimiters.js";
 import { postgres } from "../../server.js";
 import { RADIO_REFUSALS } from "../../services/radio/refusals.js";
 import { changeRadio, RadioChangeSchema, radioView, type RadioChange } from "../../services/radio/settings.js";
@@ -18,7 +18,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
  * - `POST /player/radio/test { tz? }`: sends the test message (again).
  *
  * Each answers `{ radio }`. A refusal is a 409 with `reason` and the player's
- * words. None waits for Discord: the window asks again while `test` is "sending".
+ * words, or a 429 after ten test messages in an hour (`settings.ts` counts them). None waits for Discord: the window asks again while `test` is "sending".
  */
 export const mountRadioRoutes = (router: Router): void => {
   const path = "/api/:apiVersion/player/radio";
@@ -32,14 +32,14 @@ export const mountRadioRoutes = (router: Router): void => {
     await postgres.em.populate(ctx.authUser, ["save"]);
     const reason = await changeRadio(postgres.em.fork(), ctx.authUser.userid, ctx.authUser.save, what, getCurrentDateTime());
     if (!reason) return answer(ctx);
-    ctx.status = Status.CONFLICT;
+    ctx.status = reason === "tooOften" ? Status.TOO_MANY_REQUESTS : Status.CONFLICT;
     ctx.set("Cache-Control", "no-store");
     ctx.body = { error: RADIO_REFUSALS[reason], reason };
   };
 
   router.get(path, apiVersion, verifyUserAuth, eventsLimiter, answer);
   router.post(path, apiVersion, verifyUserAuth, eventsLimiter, (ctx) => change(ctx, RadioChangeSchema.parse(ctx.request.body)));
-  router.post(`${path}/test`, apiVersion, verifyUserAuth, radioTestLimiter, (ctx) =>
+  router.post(`${path}/test`, apiVersion, verifyUserAuth, eventsLimiter, (ctx) =>
     change(ctx, { ...RadioChangeSchema.pick({ tz: true }).parse(ctx.request.body ?? {}), test: true })
   );
 };

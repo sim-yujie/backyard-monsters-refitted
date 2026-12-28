@@ -1,3 +1,5 @@
+import { WAITING_MOST } from "../../config/RadioTowerConfig.js";
+
 /** A Discord message's longest text (Create Message: "up to 2000 characters"). */
 const DISCORD_MAX = 2000;
 
@@ -46,6 +48,8 @@ export interface AlertRow {
   readonly kind: string;
   readonly at: number;
   readonly due_at: number;
+  /** From here on it is too old to send. */
+  readonly expires_at: number;
   readonly detail: unknown;
 }
 
@@ -60,6 +64,9 @@ const clip = (text: string, most = 400): string => (text.length > most ? `${text
 /** News of one kind beyond this many lines is counted instead. */
 const LINES = 3;
 
+/** So many of one kind that older ones were not kept. */
+const atLeast = (details: readonly unknown[]): boolean => details.length >= WAITING_MOST;
+
 const attackLines = (details: readonly AttackDetail[]): string[] => {
   const attacks = details.filter((one) => one.what !== "taken");
   const taken = details.filter((one) => one.what === "taken");
@@ -71,7 +78,7 @@ const attackLines = (details: readonly AttackDetail[]): string[] => {
       return n > 0 ? [`${words} ${times(n)}`] : [];
     };
     lines.push(
-      `**You were attacked ${attacks.length} times:** ${list([...at("yard", "your yard"), ...at("inferno", "your Inferno yard"), ...at("outpost", "your outposts")])}.`
+      `**You were attacked ${atLeast(details) ? "at least " : ""}${attacks.length} times:** ${list([...at("yard", "your yard"), ...at("inferno", "your Inferno yard"), ...at("outpost", "your outposts")])}.`
     );
   }
   if (taken.length <= LINES) lines.push(...taken.map((one) => `**${safe(one.subject)}.**`));
@@ -104,7 +111,7 @@ const buildingLines = (details: readonly BuildingDetail[]): string[] => {
   };
   const outposts = details.filter(({ place }) => typeof place === "object").length;
   const where = outposts === details.length ? ", all on outposts" : outposts > 0 ? `, ${outposts} of them on outposts` : "";
-  return [`${list([...of("upgrade", "upgrade"), ...of("build", "building"), ...of("fortify", "fortification")])} finished${where}.`];
+  return [`${atLeast(details) ? "At least " : ""}${list([...of("upgrade", "upgrade"), ...of("build", "building"), ...of("fortify", "fortification")])} finished${where}.`];
 };
 
 /** One piece of the other news. */

@@ -150,7 +150,10 @@ export const finishLink = async (
 
 /** Works with the switch off too: a player can always disconnect. */
 export const disconnectLink = async ({ em, setup = discordLinkSetup }: LinkDeps, user: User): Promise<DiscordLinkView> => {
-  await unlink(em(), user.userid);
-  await forgetRadioAccount(em(), user.userid);
+  // Together: no alert may go to an account that is no longer theirs.
+  await em().transactional(async (tx) => {
+    await unlink(tx, user.userid);
+    await forgetRadioAccount(tx, user.userid);
+  });
   return viewOf(await readLinkState(em(), user.userid), setup());
 };

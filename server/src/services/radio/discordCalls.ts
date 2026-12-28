@@ -31,7 +31,12 @@ export type Answer =
   /** Not taken: ask again after `seconds`, or when the caller likes. */
   | { readonly kind: "later"; readonly seconds: number | null }
   /** No clear answer: it may have been done. */
-  | { readonly kind: "unsure" };
+  | { readonly kind: "unsure" }
+  /** Not asked: what {@link Last} said. */
+  | { readonly kind: "stopped" };
+
+/** Run when the call has its turn, right before it goes out: what to send, or null for not to. */
+export type Last<T> = () => Promise<T | null>;
 
 /** Errors of a call that never reached Discord. */
 const NOT_SENT = new Set(["ConnectionRefused", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "FailedToOpenSocket", "DNSException"]);
@@ -41,8 +46,8 @@ export interface DiscordCalls {
   rest(): number;
   /** Seconds until a new private chat may be opened; 0 now, and then the turn is taken. */
   takeOpening(): number;
-  open(account: string): Promise<Answer>;
-  send(channel: string, content: string, nonce: string): Promise<Answer>;
+  open(account: string, last?: Last<true>): Promise<Answer>;
+  send(channel: string, content: string | Last<string>, nonce: string): Promise<Answer>;
   member(account: string): Promise<Answer>;
 }
 
@@ -79,7 +84,7 @@ export const discordCalls = ({
     if (failures >= 3) restFor(Math.min(600, 60 * 2 ** (failures - 3)), `${what} failed, ${failures} in a row`);
   };
 
-  const call = async (what: string, method: string, path: string, body?: object): Promise<Answer> => {
+  const call = async (what: string, method: string, path: string, bodyOf?: Last<object>): Promise<Answer> => {
     const setup = config();
     if (!setup) return { kind: "later", seconds: 60 };
     // One place in the queue each, so all lanes together keep the pace.
@@ -87,6 +92,8 @@ export const discordCalls = ({
     const wait = slot - 1000 / CALLS_A_SECOND - nowMs();
     if (wait > 0) await sleep(wait);
     if (nowMs() < restUntil) return { kind: "later", seconds: (restUntil - nowMs()) / 1000 };
+    const body = await bodyOf?.();
+    if (body === null) return { kind: "stopped" };
 
     let response: Response;
     let data: any = null;
@@ -148,15 +155,12 @@ export const discordCalls = ({
       openAt = nowMs() + OPEN_GAP_MS;
       return 0;
     },
-    open: (account) => call("opening a chat", "POST", "/users/@me/channels", { recipient_id: account }),
+    open: (account, last) => call("opening a chat", "POST", "/users/@me/channels", async () => (last && !(await last()) ? null : { recipient_id: account })),
     send: (channel, content, nonce) =>
-      call("a message", "POST", `/channels/${channel}/messages`, {
-        content,
-        nonce,
-        enforce_nonce: true,
-        allowed_mentions: { parse: [] },
+      call("a message", "POST", `/channels/${channel}/messages`, async () => {
+        const text = typeof content === "string" ? content : await content();
         // SUPPRESS_EMBEDS: the game's address makes no preview.
-        flags: 1 << 2,
+        return text === null ? null : { content: text, nonce, enforce_nonce: true, allowed_mentions: { parse: [] }, flags: 1 << 2 };
       }),
     member: (account) => call("the membership check", "GET", `/guilds/${config()?.guildId ?? "0"}/members/${account}`),
   };

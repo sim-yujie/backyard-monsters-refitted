@@ -40,6 +40,8 @@ export interface LookRow {
   readonly academy?: JsonObject | null;
   readonly storedata?: JsonObject | null;
   readonly champion?: unknown;
+  /** A main yard: how many outposts its player owns. */
+  readonly owned?: number | string | null;
 }
 
 export interface Found {
@@ -147,7 +149,7 @@ export const lookAt = (
   let next = Infinity;
   let outposts = 0;
   for (const row of rows) {
-    if (row.type === BaseType.OUTPOST) outposts += 1;
+    outposts = Math.max(outposts, Number(row.owned) || 0);
     if (kinds.includes("buildings")) {
       const buildings = buildingsOf(row, now);
       all.push(...buildings.found);
@@ -166,11 +168,11 @@ export const lookAt = (
     if (one.at > now) next = Math.min(next, one.at);
     else if (one.at > since) found.push(one);
   }
-  const gap = outposts > MANY_OUTPOSTS ? LOOK_GAP_MANY_SECONDS : LOOK_GAP_SECONDS;
+  const gap = outposts > MANY_OUTPOSTS && kinds.includes("buildings") ? LOOK_GAP_MANY_SECONDS : LOOK_GAP_SECONDS;
   return { found: found.sort((a, b) => a.at - b.at), next: Number.isFinite(next) ? Math.max(next, now + gap) : null };
 };
 
-const MAIN_COLUMNS = `baseid::text AS baseid, type, savetime, createtime, buildingdata, buildinghealthdata, protected, lockerdata, academy, storedata, champion`;
+const MAIN_COLUMNS = `baseid::text AS baseid, type, savetime, createtime, buildingdata, buildinghealthdata, protected, lockerdata, academy, storedata, champion, CASE WHEN jsonb_typeof(outposts) = 'array' THEN jsonb_array_length(outposts) END AS owned`;
 
 /**
  * The yards a look needs: the main and Inferno yard, and for buildings each
