@@ -47,6 +47,7 @@ export interface TowerRow {
   readonly attack_sent_at: number | null;
   readonly told_to: number;
   readonly seen_at: number;
+  readonly look_at: number | null;
   readonly due_at: number | null;
   readonly rank: number;
   readonly try_id: number | null;
@@ -66,6 +67,7 @@ const towerOf = (raw: Raw): TowerRow =>
     attack_sent_at: num(raw.attack_sent_at),
     told_to: Number(raw.told_to),
     seen_at: Number(raw.seen_at),
+    look_at: num(raw.look_at),
     due_at: num(raw.due_at),
     try_id: num(raw.try_id),
     unsure_at: num(raw.unsure_at),
@@ -99,15 +101,24 @@ const readSender = async (tx: EntityManager, userid: number): Promise<{ tower: T
   return raw ? { tower: towerOf(raw), sends: raw.sends === true, account: raw.account ?? null } : null;
 };
 
-/** Stores the last sign of these players' games, for those with a tower that is on. */
-export const storeSeen = (em: EntityManager, seen: ReadonlyMap<number, number>): Promise<unknown> =>
-  seen.size === 0
-    ? Promise.resolve()
-    : em.execute(
-        `UPDATE bym.radio_tower r SET seen_at = GREATEST(r.seen_at, v.at)
-           FROM unnest(?::int[], ?::bigint[]) AS v (userid, at) WHERE r.userid = v.userid AND r.is_on AND r.seen_at < v.at`,
-        [`{${[...seen.keys()].join(",")}}`, `{${[...seen.values()].join(",")}}`]
-      );
+/**
+ * Stores the last sign of these players' games, for those with a tower that is
+ * on. Their rows are locked first: an UPDATE joined to a list that has to wait
+ * for a row somebody is changing skips that row without a word.
+ */
+export const storeSeen = async (em: EntityManager, seen: ReadonlyMap<number, number>): Promise<void> => {
+  if (seen.size === 0) return;
+  await em.transactional(async (tx) => {
+    const rows = await tx.execute<Raw[]>(`SELECT userid FROM bym.radio_tower WHERE userid = ANY (?::int[]) AND is_on ORDER BY userid FOR UPDATE`, [`{${[...seen.keys()].join(",")}}`]);
+    const userids = rows.map((row) => Number(row.userid));
+    if (userids.length === 0) return;
+    await tx.execute(
+      `UPDATE bym.radio_tower r SET seen_at = GREATEST(r.seen_at, v.at)
+         FROM unnest(?::int[], ?::bigint[]) AS v (userid, at) WHERE r.userid = v.userid`,
+      [`{${userids.join(",")}}`, `{${userids.map((userid) => seen.get(userid)!).join(",")}}`]
+    );
+  });
+};
 
 /**
  * The first few of a line are read from their index in its order. Left to
@@ -155,23 +166,24 @@ export const claimLooks = async (em: EntityManager, now: number, limit: number):
     .map((row) => ({ userid: Number(row.userid), kinds: row.kinds, told_to: Number(row.told_to), seen_at: Number(row.seen_at), lease: Number(row.look_at) }));
 };
 
-/** Players still in the game have seen everything up to now. One statement for all of them. */
+/** Players still in the game have seen everything up to now. One statement for all of them, but whoever switched off or disconnected meanwhile. */
 export const seenByOnline = (em: EntityManager, userids: readonly number[], now: number): Promise<unknown> =>
-  em.execute(`UPDATE bym.radio_tower SET told_to = GREATEST(told_to, ?), look_at = ? WHERE userid IN (${marks(userids)})`, [now, now + ONLINE_LOOK_SECONDS, ...userids]);
+  em.execute(`UPDATE bym.radio_tower SET told_to = GREATEST(told_to, ?), look_at = ? WHERE userid IN (${marks(userids)}) AND is_on AND tested AND paused IS NULL`, [now, now + ONLINE_LOOK_SECONDS, ...userids]);
 
 /**
  * Notes what a look found and moves `told_to`, together, and only if no other
- * look did since: a finished job is told once. No look comes before `scan`.
+ * look did since: a finished job is told once. Whoever switched off or
+ * disconnected meanwhile is left alone. No look comes before `scan`.
  */
 export const finishLook = (em: EntityManager, job: LookJob, { found, next, scan }: { found: readonly Found[]; next: number | null; scan: number }, now: number): Promise<boolean> =>
   em.transactional(async (tx) => {
-    const [raw] = await tx.execute<Raw[]>(`SELECT * FROM bym.radio_tower WHERE userid = ? AND told_to = ? FOR UPDATE`, [job.userid, job.told_to]);
-    if (!raw) return false;
-    const asked = num(raw.look_at);
+    const sender = (await lockTower(tx, job.userid)) ? await readSender(tx, job.userid) : null;
+    if (!sender?.sends || sender.tower.told_to !== job.told_to) return false;
+    const { tower } = sender;
+    const asked = tower.look_at;
     // They came back while this look ran: the one that asked for stays.
     const look = asked === job.lease || asked === null ? next : Math.min(next ?? Infinity, Math.max(asked, scan));
     await tx.execute(`UPDATE bym.radio_tower SET told_to = ?, look_at = ?, scan_at = ? WHERE userid = ?`, [now, look, scan, job.userid]);
-    const tower = towerOf(raw);
     const expires_at = newsExpiry(now, quietOf(tower), tower.tz);
     await addNews(tx, job.userid, found.map((one) => ({ ...one, due_at: now + JOIN_SECONDS, expires_at })), now);
     return true;
@@ -250,15 +262,15 @@ export interface CatchUp {
   readonly after: { readonly at: string; readonly id: string } | null;
 }
 
-/** The next attack notices of that half hour, oldest first, and where to go on; `next` null at the end. */
-export const missedNotices = async (em: EntityManager, { until, after }: CatchUp, limit: number): Promise<{ heard: (Heard & { notice: string })[]; next: CatchUp | null }> => {
+/** The next attack notices of that half hour, none from before `since`, oldest first, and where to go on; `next` null at the end. */
+export const missedNotices = async (em: EntityManager, { until, after }: CatchUp, since: number, limit: number): Promise<{ heard: (Heard & { notice: string })[]; next: CatchUp | null }> => {
   const rows = await em.execute<Raw[]>(
     `SELECT m.id, m.targetid, m.messagetype, m.subject, m.message, m.updatetime, m.created_at::text AS created
        FROM bym.message m
-      WHERE m.created_at > to_timestamp(?) AND m.created_at <= to_timestamp(?) AND m.messagetype IN (${marks(NOTICE_TYPES)})
+      WHERE m.created_at >= to_timestamp(?) AND m.created_at <= to_timestamp(?) AND m.messagetype IN (${marks(NOTICE_TYPES)})
         ${after ? "AND (m.created_at, m.id) > (?::timestamptz, ?)" : ""}
       ORDER BY m.created_at, m.id LIMIT ?`,
-    [until - CATCH_UP_SECONDS, until, ...NOTICE_TYPES, ...(after ? [after.at, after.id] : []), limit]
+    [Math.max(since, until - CATCH_UP_SECONDS), until, ...NOTICE_TYPES, ...(after ? [after.at, after.id] : []), limit]
   );
   const last = rows.length < limit ? null : rows[rows.length - 1]!;
   return { heard: rows.map(heardOf), next: last && { until, after: { at: last.created, id: last.id } } };
@@ -352,14 +364,21 @@ export interface Taken {
   readonly alerts: readonly AlertRow[];
 }
 
-/** The player's row, locked, and all that waits, as they are now; null when the turn is no longer this server's. */
-export const takeTower = async (tx: EntityManager, turn: Turn): Promise<Taken | null> => {
+/**
+ * The player's row, locked, and what waits, as they are now; null when the
+ * turn is no longer this server's. `sent`: only what the try began with.
+ * `holdSwitch`: the dashboard cannot switch it off before this transaction
+ * ends; that lock comes last, so it is held shortest.
+ */
+export const takeTower = async (tx: EntityManager, turn: Turn, { sent, holdSwitch = false }: { sent: boolean; holdSwitch?: boolean }): Promise<Taken | null> => {
   const sender = (await lockTower(tx, turn.userid)) ? await readSender(tx, turn.userid) : null;
   if (!sender || !stillTheirs(sender.tower, turn)) return null;
-  const [[setting], alerts] = [
-    await tx.execute<Raw[]>(`SELECT value->>'on' = 'true' AS "on" FROM bym.game_setting WHERE key = ?`, [SETTING_KEY]),
-    await tx.execute<Raw[]>(`SELECT id, kind, at, due_at, expires_at, detail FROM bym.radio_alert WHERE userid = ? ORDER BY at, id`, [turn.userid]),
-  ];
+  // Alerts are noted with this row locked, so one noted after the try began has a larger number.
+  const alerts = await tx.execute<Raw[]>(`SELECT id, kind, at, due_at, expires_at, detail FROM bym.radio_alert WHERE userid = ? ${sent ? "AND id < ?" : ""} ORDER BY at, id`, [
+    turn.userid,
+    ...(sent ? [turn.tryId] : []),
+  ]);
+  const [setting] = await tx.execute<Raw[]>(`SELECT value->>'on' = 'true' AS "on" FROM bym.game_setting WHERE key = ? ${holdSwitch ? "FOR SHARE" : ""}`, [SETTING_KEY]);
   return {
     ...sender,
     on: setting?.on === true,
@@ -512,11 +531,25 @@ export const dropExpired = async (em: EntityManager, now: number, limit: number)
 };
 
 /**
+ * `bym.game_setting`: since when the Radio Tower is on without a break, as
+ * `{ at }`. It outlives a restart, and goes when a server finds it switched
+ * off, by the dashboard or by RADIO_TOWER, so that what happened meanwhile is
+ * never told.
+ */
+const SINCE_KEY = "radio_tower_since";
+export const onSince = async (em: EntityManager, now: number): Promise<number> => {
+  await em.execute(`INSERT INTO bym.game_setting (key, value, updated_at, updated_by) VALUES (?, ?::jsonb, now(), NULL) ON CONFLICT (key) DO NOTHING`, [SINCE_KEY, JSON.stringify({ at: now })]);
+  const [row] = await em.execute<Raw[]>(`SELECT value->>'at' AS at FROM bym.game_setting WHERE key = ?`, [SINCE_KEY]);
+  return num(row?.at) ?? now;
+};
+
+/**
  * The Radio Tower is off: nothing goes on waiting, and none of it is kept. The
  * ids of notices stay their two hours, so that none is told again. Returns
  * false once nothing at all is left.
  */
 export const clearNews = async (em: EntityManager, now: number, limit: number): Promise<boolean> => {
+  await em.execute(`DELETE FROM bym.game_setting WHERE key = ?`, [SINCE_KEY]);
   for (let left = true; left; ) {
     // One that may have arrived counts for its day.
     const unsure = await em.execute<Raw[]>(`SELECT userid FROM bym.radio_tower WHERE unsure_at IS NOT NULL LIMIT ?`, [limit]);

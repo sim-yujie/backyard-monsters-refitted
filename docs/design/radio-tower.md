@@ -67,16 +67,22 @@ something happens -> memory -> bym.radio_alert -> (joined, checked) -> (checked 
    that moment, so what came while Discord was away goes along in the same one. First a try is written down
    (`try_id`, `unsure_at`), so a server that stops half way knows it may have arrived. Then comes one last gate, one
    player at a time, when the pacing gives the call its turn:
-   - lock the player's `radio_tower` row, and only then read the time, whether they are away, and everything else:
-     the dashboard's and the player's switch, the connected account and its chat, quiet hours, kinds, the daily limit,
-     and the two minutes of an earlier unclear try;
+   - ask Redis when the player was last in the game, before anything is locked and for a second at most. Without an
+     answer nothing is sent, and it is asked again in a minute;
+   - lock the player's `radio_tower` row, and only then read the time, the last sign of their game this server knows
+     or the database keeps, and everything else: the player's switch, the connected account and its chat, quiet hours,
+     kinds, the daily limit, and the two minutes of an earlier unclear try. Only the alerts the try began with are in it;
+   - read the dashboard's switch last and hold it (`FOR SHARE`), so switching off is either before the message or after
+     it left. Saving the switch takes no other lock, so the two cannot wait for each other in a circle;
    - ask whether Discord's rest has begun, and start the request in the same breath, still holding the row;
    - let go of the row, and wait for the answer outside.
 
    Disconnecting, switching off and deleting the account take the same row. So each is either before the gate, and
    nothing is sent, or after a request that had really started.
 5. **What they saw in the game is no news.** The last sign of a player's game is stored once a minute while they play
-   and when they leave or the server stops (`seen_at`), so quiet hours and restarts do not bring back what they saw.
+   and when they leave (`seen_at`), so quiet hours and restarts do not bring back what they saw. A server that stops
+   begins no new message, stores the signs at once without waiting for Discord, and once more when its last requests
+   have ended.
 
 A message counts for the day when it arrives, or at the time of its first try if it may have arrived, whatever
 ends it: a block, a switch, a disconnection. One that surely never arrived never counts. The 30 minutes after an attack
@@ -101,13 +107,17 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 - Perhaps sent (timeout, 500, 502, 504, the server stopped half way): the same alerts with the same nonce are tried again
   only within 2 minutes of the first such try, whatever Discord answers in between. If the next try would be later
   than that it is dropped: better one lost than one sent twice. News that came meanwhile stays for the next message.
-- Three failures in a row rest the sender for 1 minute, then 2, 4, up to 10, with one try each time.
+- Three failures in a row rest the sender for 1 minute, then 2, 4, up to 10. After a rest it is not one single try:
+  up to six calls may start before the first answer shows whether Discord is back. If it is not, the next rest begins.
 - Every alert has one end, fixed when it is noted: two hours after its 30 minutes, or two hours after the quiet
   hours that hold it. No wait moves it. Old ones are deleted at every pass, also while Discord is down.
 - At most 100 alerts of a kind wait for one player: older ones go, and the message then says "at least 100".
 - The worker takes 24 players at a time, 6 of them at once, attacks first, and reads the dashboard's switch before every
   round. Players whose chat must be opened first (a test message) stand in a line of their own, one each 2 seconds,
   and are not touched before their turn. After a break each player gets at most one message, at the usual pace.
+
+Known and left: a test message past its 10 minutes is found first and its row locked after. If the player asks for a new
+test in that instant, the new one is given up too; the window says it was lost, and they press again.
 
 ## When something is wrong
 
@@ -118,7 +128,7 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 | Another 403, or the bot is not in the server | Our problem, not the player's: nobody is paused, it counts towards the stop, and the log says so |
 | The player disconnects Discord | Alerts go off; the chat's number and waiting alerts are deleted, the choices kept |
 | The player connects another Discord account | Off until a test message has reached that account |
-| Connect Discord or `RADIO_TOWER` is switched off | Nothing is noted, looked at or sent, and the tower is in neither the build menu nor the Town Hall's list. The window says it is off, without reading anything. The worker throws away what waited, once, and the notice ids after their two hours; then it touches nothing. Two things stay, on purpose: towers stay in their yards (see "Old towers"), and disconnecting Discord or deleting the account still deletes the player's alerts and chat |
+| Connect Discord or `RADIO_TOWER` is switched off | Nothing is noted, looked at or sent, and the tower is in neither the build menu nor the Town Hall's list. The window says it is off, without reading anything. The worker throws away what waited, once, and the notice ids after their two hours; then it touches nothing. Until those two hours are over it looks every 30 seconds whether something is left, a few small queries. When it is on again, nothing that happened meanwhile is told: `game_setting` keeps since when it is on (`radio_tower_since`), over restarts. Two things stay, on purpose: towers stay in their yards (see "Old towers"), and disconnecting Discord or deleting the account still deletes the player's alerts and chat |
 | The server restarts | It goes on where it was. Attack notices of the last half hour that nobody read are read now; mail and friend news of the last second may be lost |
 | The account is deleted | Settings and waiting alerts go with it |
 

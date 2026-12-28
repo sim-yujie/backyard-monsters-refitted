@@ -62,6 +62,9 @@ export const TESTS_AN_HOUR = 10;
 export const TEST_SECONDS = 10 * 60;
 /** No sign of the game for this long is away: it pings every 30 seconds while it is on screen. */
 export const AWAY_SECONDS = 75;
+/** How long Redis may take to say when somebody was last in the game. Without an answer nothing is sent, and it is asked again in a minute. */
+export const PRESENCE_WAIT_MS = 1_000;
+export const PRESENCE_RETRY_SECONDS = 60;
 /** How often the last sign of a player who stays in the game is stored; the last one is when they leave. */
 export const SEEN_STORE_SECONDS = 60;
 
