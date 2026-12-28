@@ -27,7 +27,7 @@ export const MigrateBaseSchema = z.object({
   resources: optionalJsonField("resources"),
 
   /**
-   * A positive value is a page from before Beta 13 paying in Shiny, which is refused.
+   * A positive value says the player pays in Shiny. The amount is the server's (issue #181).
    * @type {number | undefined}
    */
   shiny: z
@@ -36,8 +36,9 @@ export const MigrateBaseSchema = z.object({
     .optional(),
 
   /**
-   * The price of each resource the player was shown. The server charges its
-   * own, and refuses when that is higher. Left out by a page from before Beta 13.
+   * The price the player was shown, in the way they chose to pay. The server
+   * charges its own, and refuses when that is higher. Left out by a page from
+   * before Beta 13.
    * @type {number | undefined}
    */
   price: z.coerce.number().nonnegative().optional(),

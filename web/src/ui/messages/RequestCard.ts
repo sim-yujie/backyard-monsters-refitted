@@ -16,6 +16,8 @@ export type RequestTone = "info" | "good" | "bad" | "muted";
 export interface RequestAction {
   readonly label: string;
   readonly style: "primary" | "danger" | "outline";
+  /** A row of its own where the card is narrow, so the others share the next one. */
+  readonly wide?: boolean;
   /** Null once done, or why it could not be. */
   readonly run: () => Promise<string | null>;
 }
@@ -60,7 +62,7 @@ export const requestCard = (options: RequestCardOptions): HTMLElement => {
   refusal.hidden = true;
 
   const buttons = actions.map((action) => {
-    const node = make("button", `btn btn--${action.style} mail-request__action`, action.label);
+    const node = make("button", `btn btn--${action.style} mail-request__action${action.wide ? " mail-request__action--wide" : ""}`, action.label);
     node.type = "button";
     node.addEventListener("click", () => void press(action));
     return node;

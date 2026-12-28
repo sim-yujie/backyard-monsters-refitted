@@ -82,6 +82,8 @@ import { startupRefusals } from "./config/StartupSafety.js";
 import { redisActivityRecorder, setActivityRecorder } from "./services/stats/activity.js";
 import { frostmawDevClock } from "./config/FrostmawDevClock.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
+import { yardClockConfig } from "./config/YardClockConfig.js";
+import { startClockWatch } from "./services/yard/clockWatch.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
 import { cspReportBuffer, startCspReportFlush } from "./services/errors/cspReports.js";
 import { cspReportRoute } from "./middleware/cspReport.js";
@@ -259,6 +261,9 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     // Inferno player attacks left without a save (`infernoPlayerFinalise.ts`).
     sweeps.push(["Inferno attack finaliser", startInfernoPlayerFinaliser()]);
   }
+
+  // The yard clock compared with today's building timers, counts only (`services/yard/clockWatch.ts`).
+  const stopClockWatch = yardClockConfig.compare ? startClockWatch({ log: logger }) : undefined;
 
   // Deletes mail, battle records and chat reports past their retention limits,
   // once a UTC day (`config/RetentionConfig.ts`, the Privacy Policy). Two
@@ -480,6 +485,7 @@ Server running on: ${BASE_URL}:${PORT}
     stoppers: [["chat sockets", () => chatServer.stop(true)], ...sweeps],
     closers: [
       ["server error buffer", () => flushServerErrors(postgres.em.fork())],
+      ["yard clock comparison", () => stopClockWatch?.()],
       ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
       ["sight notices", () => sightNotices?.stop()],
       ["database", () => postgres.orm.close()],

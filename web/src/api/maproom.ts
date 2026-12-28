@@ -1,6 +1,7 @@
 import { AREA_ZONE_SIZE, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { unlockInbox } from "@/game/achievements/unlockInbox";
 import { takeoverScores, type TakeoverScore } from "@/game/events/takeoverScores";
+import type { MovePayment } from "@/game/maproom/rules/movePrice";
 import { post, type RequestOptions } from "./http";
 import type {
   AchievementUnlock,
@@ -169,16 +170,17 @@ export interface RelocateResponse extends ApiEnvelope {
 /**
  * Moves the main yard onto one of the player's own outposts, destroying the
  * outpost (`PopupRelocateMe.as`). The server charges its own price; `price`,
- * of each resource, is the one the player was shown, and the move is refused
- * when it costs more by now (`details.data.price` is the new one). 0 is the
- * free move (patch 13.1); whether there is one is the server's to say. A refusal
+ * in the way they chose to pay, is the one the player was shown, and the move
+ * is refused when it costs more by now (`details.data.price` is the new one).
+ * 0 is the free move (patch 13.1); whether there is one is the server's to say. A refusal
  * is an {@link ApiError} whose message is the reason, for Flash's
  * `msg_err_relocate` prefix.
  */
-export const moveMainYard = (baseid: string, price: number): Promise<RelocateResponse> =>
+export const moveMainYard = (baseid: string, payment: MovePayment, price: number): Promise<RelocateResponse> =>
   post<RelocateResponse>("/base/migrate", {
     type: "outpost",
     baseid,
+    shiny: payment === "shiny" ? "1" : undefined,
     price: String(price),
   });
 
