@@ -69,7 +69,7 @@ describe("RelocateDialog", () => {
     expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("30,000,000");
     expect(host.querySelector(".relocate-dialog__price")?.textContent).toBe("Price: 30M of each, or 1,500 Shiny.");
     expect(host.textContent).toContain("Have 500,000,000");
-    expect(host.textContent).toContain("You have 2,000.");
+    expect(host.textContent).toContain("You have 2,000 Shiny.");
     expect(buttonNamed("Pay 1,500 Shiny").disabled).toBe(false);
     expect(buttonNamed("Pay 30M of each").disabled).toBe(false);
   });
@@ -109,7 +109,7 @@ describe("RelocateDialog", () => {
   it("too little Shiny, or Shiny locked: says so, and only resources can pay", () => {
     open({ shiny: () => 1_499 });
     expect(buttonNamed("Pay 1,500 Shiny").disabled).toBe(true);
-    expect(host.textContent).toContain("Not enough Shiny. You have 1,499.");
+    expect(host.textContent).toContain("Not enough. You have 1,499 Shiny.");
     host.remove();
 
     // The balance reads 0 while the lock is on: it is not what is said.
