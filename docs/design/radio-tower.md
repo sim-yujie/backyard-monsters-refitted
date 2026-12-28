@@ -22,7 +22,7 @@ message, from the bot of "Connect Discord" (`services/discordLink/`). Code: `ser
 ## How an alert travels
 
 ```
-something happens -> memory -> bym.radio_alert -> (joined, checked) -> bym.radio_message -> (checked again) -> Discord
+something happens -> memory -> bym.radio_alert -> (joined, checked) -> (checked again, under a lock) -> Discord
 ```
 
 1. **An alert is noted, after the thing itself is saved.** The game only puts a line in the server's memory
@@ -31,9 +31,10 @@ something happens -> memory -> bym.radio_alert -> (joined, checked) -> bym.radio
    - An attack's line is the id of its in-game notice. The background worker reads the notice once it is
      committed and makes the alert from it; an attack that was rolled back has no notice and gives none.
      `radio_noted` keeps the ids already read, for two hours, so each is told once.
-   - A server that starts looks once for attack notices of the last half hour nobody read (by
-     `message.created_at`). Mail and friend news still in memory when a server stops is lost; the bell has it.
-   - At most 10,000 lines wait in memory. An alert is made only while the tower is on, tested and wants that kind.
+   - A server that starts goes once through all attack notices written in the half hour before its start
+     (`message.created_at`), 200 at a time, and notes those nobody read. Mail and friend news still in memory when a server stops is lost; the bell has it.
+   - At most 10,000 lines wait in memory; the worker, not the attack, logs how many found no room. News that waited
+     too long there has no fresh life: its end counts from when it happened. An alert is made only while the tower is on, tested and wants that kind.
 2. **Finished jobs are found without polling.** `radio_tower.look_at` is the one stored time at which a
    player's yards must be looked at next. The server sleeps until the nearest one. A look reads the yards
    (`fromLegacy`, `yardAsOf`), notes what ended since `told_to`, and stores the new `told_to` and the next
@@ -43,31 +44,43 @@ something happens -> memory -> bym.radio_alert -> (joined, checked) -> bym.radio
      the first look after they leave is at most 5 minutes later. Nobody is looked at who has not asked for
      building, monster, Protection or event alerts.
    - A player heard from after 75 seconds or more away has come back, however short the visit: a look is stored for 5
-     minutes later. One asked for while another look runs is not lost (`look_rev`).
-   - After an attack on a main yard its owner is looked at, if they want Protection alerts: the attack may have
-     given Protection. This does not need attack alerts to be on.
+     minutes later. One asked for while another look runs is not lost.
+   - After an attack on a main yard its owner's Protection is read, that one number, if they want Protection alerts,
+     and a look is stored for an hour before it ends. This does not need attack alerts to be on.
    - The events calendar is read again every 6 hours for a player who wants event alerts.
    - Looks at one player are at least a minute apart, and 10 minutes for a player who owns more than 200
-     outposts, working or not, because the message waits up to 30 minutes anyway.
+     outposts, working or not, because the message waits up to 30 minutes anyway. `scan_at` holds the earliest
+     next look, and nothing can ask for one before it: not coming back, not an attack.
    - An outpost is read through its `mapdata` slice (it holds every building with a countdown), and only
      outposts with a countdown leave the database.
+   - **Known limit.** The look finds a finished job by its countdown in the saved yard. When something else saves
+     that yard after the job ended and before the look (an attack landing on it), the countdown is gone and that one
+     job is not told. The attack itself is. The new yard timers keep finished jobs until they are seen
+     (`finishedUnseen()`); once they store them, the look reads that instead. Until then no code that saves yards
+     calls the Radio Tower.
 3. **Alerts are joined.** The first attack is due at once. After it, everything waits until 30 minutes after
    that message. Buildings, mail and the rest wait 30 minutes from the first of them. When something is due
    everything waiting goes into the one message. Then, in this order: seen in the game already → dropped;
    in the game now → waits a minute and is asked again; quiet hours → waits until they end; daily limit
    reached → dropped (the bell in the game still has it).
-4. **The message is sent** from `radio_message` in the background, then deleted. It keeps its alerts, not a
-   finished text. Right before every try, under the player's lock and after the pacing, all of it is checked again:
-   - the message still exists, and is for the Discord account that is connected now and passed the test;
-   - the dashboard's switch, the player's switch, and that alerts are not paused;
-   - whether they are away, what they saw in the game, quiet hours, the kinds they want and the daily limit.
+4. **The message is sent** in the background. There is no stored message: every try is made of the alerts that wait at
+   that moment, so what came while Discord was away goes along in the same one. First a try is written down
+   (`try_id`, `unsure_at`), so a server that stops half way knows it may have arrived. Then comes one last gate, one
+   player at a time, when the pacing gives the call its turn:
+   - lock the player's `radio_tower` row, and only then read the time, whether they are away, and everything else:
+     the dashboard's and the player's switch, the connected account and its chat, quiet hours, kinds, the daily limit,
+     and the two minutes of an earlier unclear try;
+   - ask whether Discord's rest has begun, and start the request in the same breath, still holding the row;
+   - let go of the row, and wait for the answer outside.
 
-   The text is written from what is left. Quiet hours that began meanwhile, or a player who just came back, turn
-   the message into waiting alerts again. Disconnecting Discord and forgetting its chat, alerts and messages are
-   one transaction, so nothing can reach an account that has moved on, except a call already on its way.
+   Disconnecting, switching off and deleting the account take the same row. So each is either before the gate, and
+   nothing is sent, or after a request that had really started.
+5. **What they saw in the game is no news.** The last sign of a player's game is stored once a minute while they play
+   and when they leave or the server stops (`seen_at`), so quiet hours and restarts do not bring back what they saw.
 
-A message takes its place in the day when it goes out, not when it was made, and gives it back if it surely never
-arrived. If it may have arrived it counts. The 30 minutes after an attack run from its arrival.
+A message counts for the day when it arrives, or at the time of its first try if it may have arrived, whatever
+ends it: a block, a switch, a disconnection. One that surely never arrived never counts. The 30 minutes after an attack
+run from the same moment.
 
 ## Sending
 
@@ -83,17 +96,18 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 | `enforce_nonce` | Every message has its own nonce, so a repeat within 2 minutes cannot arrive twice |
 
 - Every call has a 10-second limit.
-- Surely not sent (429, 503, no connection): tried again after 15 s, 1, 4, 10 and 10 minutes, then dropped.
-- Perhaps sent (timeout, 500, 502, 504, the server stopped half way): tried again only within 2 minutes of the
-  first such try, where the nonce protects it, whatever Discord answers in between. If the next try would be later
-  than that it is dropped: better one lost than one sent twice.
+- Surely not sent (429, 503, no connection): tried again after 15 s, 1 and 4 minutes, then every 10 minutes, for as
+  long as its news is fresh.
+- Perhaps sent (timeout, 500, 502, 504, the server stopped half way): the same alerts with the same nonce are tried again
+  only within 2 minutes of the first such try, whatever Discord answers in between. If the next try would be later
+  than that it is dropped: better one lost than one sent twice. News that came meanwhile stays for the next message.
 - Three failures in a row rest the sender for 1 minute, then 2, 4, up to 10, with one try each time.
 - Every alert has one end, fixed when it is noted: two hours after its 30 minutes, or two hours after the quiet
   hours that hold it. No wait moves it. Old ones are deleted at every pass, also while Discord is down.
 - At most 100 alerts of a kind wait for one player: older ones go, and the message then says "at least 100".
-- The worker goes through a backlog in rounds of 50 players and 12 messages, attacks first, and reads the
-  dashboard's switch before every round. While more messages wait than a round sends, no more are made. After a break
-  each player gets at most one message, at the usual pace, so nothing comes in a burst.
+- The worker takes 24 players at a time, 6 of them at once, attacks first, and reads the dashboard's switch before every
+  round. Players whose chat must be opened first (a test message) stand in a line of their own, one each 2 seconds,
+  and are not touched before their turn. After a break each player gets at most one message, at the usual pace.
 
 ## When something is wrong
 
@@ -104,9 +118,9 @@ Rules from Discord's documentation (read 28 Dec 2026: Rate Limits, Create DM, Cr
 | Another 403, or the bot is not in the server | Our problem, not the player's: nobody is paused, it counts towards the stop, and the log says so |
 | The player disconnects Discord | Alerts go off; the chat's number and waiting alerts are deleted, the choices kept |
 | The player connects another Discord account | Off until a test message has reached that account |
-| Connect Discord or `RADIO_TOWER` is switched off | Nothing is noted, looked at or sent. The window says it is off. Two things go on, on purpose: towers stay in their yards (see "Old towers"), and disconnecting Discord or deleting the account still deletes the player's alerts, messages and chat |
+| Connect Discord or `RADIO_TOWER` is switched off | Nothing is noted, looked at or sent, and the tower is in neither the build menu nor the Town Hall's list. The window says it is off, without reading anything. The worker throws away what waited, once, and the notice ids after their two hours; then it touches nothing. Two things stay, on purpose: towers stay in their yards (see "Old towers"), and disconnecting Discord or deleting the account still deletes the player's alerts and chat |
 | The server restarts | It goes on where it was. Attack notices of the last half hour that nobody read are read now; mail and friend news of the last second may be lost |
-| The account is deleted | Settings, waiting alerts and unsent messages go with it |
+| The account is deleted | Settings and waiting alerts go with it |
 
 ## Old towers
 
@@ -118,9 +132,10 @@ Old "The Radio Tower is gone" notices in the bell still show.
 
 - `radio_tower`: one row per player who opened the window and changed something: the choices, time zone, the
   Discord account and chat it was tested with, why it is paused, today's count and
-  when that day ends, the last hour's test messages, `look_at`, `told_to`, and when their alerts are due.
+  when that day ends, the last hour's test messages, `look_at`, `scan_at`, `told_to`,
+  `seen_at`, when something is due for them and how urgent it is, and the message being tried: its number, its tries,
+  and since when it may have arrived.
 - `radio_alert`: what waits to be told. Usually under 30 minutes.
-- `radio_message`: what is being sent, and to which Discord account. Usually under a second.
 - `radio_noted`: ids of attack notices already read, two hours.
 
 Message texts hold names of players and buildings, never the subject or text of a mail. Names are escaped, and
@@ -134,16 +149,21 @@ Count on two to four times as much there.
 | Step | Time | Of it in the game server |
 |---|---|---|
 | Telling the worker of an attack (in the attack's own request, memory only) | under 0.01 ms | under 0.01 ms |
-| Making an alert of it, in the background | 6.5 ms | 1.8 ms |
-| Making and sending a message (without the network) | 5.9 ms | 2.1 ms |
-| Looking at a main yard of 180 buildings | 4.3 ms | 1.2 ms |
-| Looking at a player with 1,600 outposts, a job on each | 16 to 20 ms | 7 to 12 ms |
-| Finding the next thing due, with 400, 4,000 or 40,000 towers | 0.5 ms | 0.2 to 0.4 ms |
-| Finding the next 50 players due, with news waiting for 40,000 | 0.7 ms | 0.2 ms |
-| Deleting 40,000 players' news once it is too old | 0.5 s in all | 0.1 s |
+| Making an alert of it, in the background | 5.1 ms | 1.1 to 1.4 ms |
+| Making and sending a message (without the network) | 5.8 to 6.6 ms | 2.2 to 3.3 ms |
+| Looking at a main yard of 180 buildings | 4.5 to 5.3 ms | 1.3 ms |
+| Looking at a player with 1,600 outposts, a job on each | 16 to 27 ms | 10 to 17 ms |
+| Finding the next thing due, with 400, 4,000 or 40,000 towers | 0.6 to 0.7 ms | 0.2 to 0.4 ms |
+| Taking the next 24 players, with news waiting for 40,000 | 4.5 ms | 0.8 ms |
+| Deleting 40,000 players' news once it is too old | 0.7 s in all | 0.1 s |
 
-The settings table is 0.1 MB for 400 players, 1.1 MB for 4,000 and 11 MB for 40,000.
-Alerts and messages are deleted once sent or dropped, so their tables hold two and a half hours of news at most, or one quiet night,
+**Discord comes back with news waiting for 40,000 players**, one in a hundred with no chat yet: everybody is told
+within 34 minutes, the time 40,400 calls take at 20 a second. It takes 169 s of work in all, so a twelfth of the time,
+and the database reads 18 rows by index for each message. The line of who is next is always read from its index in
+order (`firstOf` in `store.ts`): left to itself the database sorted the whole line each time, 280 rows a message.
+
+The settings table is 0.2 MB for 400 players, 1.2 MB for 4,000 and 12 MB for 40,000.
+Alerts are deleted once sent or dropped, so their table holds two and a half hours of news at most, or one quiet night,
 and never more than 100 of a kind for one player.
 
 If every daily player had a tower, with today's rate of one attack a day each, 20 looks and 10 messages:
@@ -156,3 +176,4 @@ If every daily player had a tower, with today's rate of one attack a day each, 2
 
 A player with nothing under way and away costs nothing: no look is stored for them.
 A ping from the game costs one write to memory. Coming back after 75 seconds or more costs one update of one row.
+While players with a tower play, their last signs are stored together, one statement for all, each at most once a minute.
