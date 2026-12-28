@@ -7,7 +7,16 @@ export interface IdleSceneOptions {
    * left, then lands at once if the player is still idle.
    */
   readonly defer?: boolean;
+  /**
+   * Tells when the battle on a deferring screen is over (`battleOver.ts`). The
+   * ten minutes then count from that moment (owner, 28 Dec 2026), so a result
+   * nobody answers does not keep the player in the game for ever.
+   */
+  readonly over?: (listener: () => void) => () => void;
 }
+
+/** The result stays up at least this long, also for a player whose protection ran out during the battle. */
+export const RESULT_MS = 2 * 60_000;
 
 /**
  * A game screen the idle disconnect watches (#271, `game/presence/idleWatch.ts`).
@@ -26,28 +35,43 @@ export interface IdleSceneOptions {
 export const withIdle =
   (
     factory: SceneFactory,
-    idle: Pick<IdleWatch, "hold" | "defer" | "state">,
+    idle: Pick<IdleWatch, "hold" | "defer" | "activity" | "state">,
     options: IdleSceneOptions = {},
   ): SceneFactory =>
   () => {
     const scene = factory();
     let release: (() => void) | null = null;
     let undefer: (() => void) | null = null;
+    let stopHearing: (() => void) | null = null;
+    let resultTimer: ReturnType<typeof setTimeout> | undefined;
     let entered = false;
+    const giveBack = (): void => {
+      clearTimeout(resultTimer);
+      stopHearing?.();
+      stopHearing = null;
+      undefer?.();
+      undefer = null;
+    };
+    const battleOver = (): void => {
+      stopHearing?.();
+      stopHearing = null;
+      idle.activity();
+      resultTimer = setTimeout(giveBack, RESULT_MS);
+    };
     const wrapped: Scene = {
       enter: (context) => {
         release ??= idle.hold();
         if (options.defer) undefer ??= idle.defer();
         if (idle.state === IdleState.DISCONNECTED) return;
         entered = true;
+        if (undefer && options.over) stopHearing ??= options.over(battleOver);
         return scene.enter?.(context);
       },
       exit: () => {
         try {
           if (entered) scene.exit?.();
         } finally {
-          undefer?.();
-          undefer = null;
+          giveBack();
           release?.();
           release = null;
         }
