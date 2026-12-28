@@ -306,7 +306,7 @@ export const watchVisit = (row: LegacyYard, today: Today<BuildingDataMap>, now: 
   compare(on, "visit", row, now, () => compareReader(row, valueOf(today), now, { running: "asStored", missed: "D4" }));
 };
 
-/** The buildings an army is caught up with (`catchUpArmy`), sampled. */
+/** The buildings an army was caught up with before patch 13.9 (`catchUpArmy`), sampled. */
 export const watchArmy = (row: LegacyYard, today: Today<BuildingDataMap | null | undefined>, now: number): void => {
   const on = watch;
   if (!on || on.random() >= SAMPLE.army) return;

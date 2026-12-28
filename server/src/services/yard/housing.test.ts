@@ -49,8 +49,8 @@ describe("housingCapacityNow", () => {
     const damaged = { ...outpost({ "1": { id: 1, t: 15, l: 1, cB: 600 } }), buildinghealthdata: { "1": 500 } };
     expect(housingCapacityNow(damaged, false, NOW)).toBe(0);
     const repairing = outpost({ "1": { id: 1, t: 15, l: 5, cU: 600, rE: 1 } });
-    expect(await withClock([], () => housingCapacityNow(repairing, false, NOW))).toBe(450);
-    // With the repair replayed too, its upgrade has ended by now (W6 of `docs/design/yard-clock.md`).
+    // The repair is replayed too, so its upgrade has ended by now (W6 of `docs/design/yard-clock.md`).
+    expect(await withClock([], () => housingCapacityNow(repairing, false, NOW))).toBe(540);
     expect(await withClock(["map"], () => housingCapacityNow(repairing, false, NOW))).toBe(540);
   });
 
