@@ -1,5 +1,5 @@
 import { takeDiscordReturn } from "@/app/discordReturn";
-import { onDiscordPaid } from "@/game/discord/discordLink";
+import { onDiscordGoal } from "@/game/discord/discordLink";
 import { takeRadioConnect } from "@/game/radio/radioTower";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
 import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
@@ -12,7 +12,7 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * window is open. Who set out from the Radio Tower comes back to its window. The Shiny it pays moves the HUD's count.
  */
 export const discordLinkPlugin: YardPlugin = (mounts) => {
-  const stop = onDiscordPaid(() => void mounts.store.refresh());
+  const stop = onDiscordGoal(() => void mounts.store.refresh());
   const back = takeDiscordReturn();
   // Without a return the tower's mark stays: the player may still be on their way.
   if (back && takeRadioConnect(back.state)) openRadioWindow({ container: mounts.overlay.modal, back });

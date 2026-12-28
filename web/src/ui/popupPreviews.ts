@@ -12,7 +12,9 @@ import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
 import { setDiscordLink } from "@/game/discord/discordLink";
+import type { GoalView } from "@/api/goals";
 import { openDiscordLink } from "@/ui/discord/DiscordLinkDialog";
+import { GoalsPanel } from "@/ui/goals/GoalsPanel";
 import { openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import { openWeekendPopup } from "@/ui/events/weekendUi";
 import { openLoginPrompt } from "@/ui/loginPrompt/LoginPrompt";
@@ -204,6 +206,26 @@ export const previewDiscordMenu = (): Close => {
     if (button?.getAttribute("aria-expanded") === "true") button.click();
     setDiscordLink(null);
   };
+};
+
+/** Goals with "Fan-Tastic" still open, and its Connect button: `__goalsDiscord()`. */
+export const previewGoalsDiscord = (container: HTMLElement): Close => {
+  const goal = (id: string, name: string, description: string, r1: number, extra: Partial<GoalView> = {}): GoalView => ({
+    id, order: 1, name, description, reward: { r1, r2: r1, r3: 0, r4: 0 }, status: "open", ...extra,
+  });
+  const panel = new GoalsPanel({ onClaim: () => undefined, onRetry: () => undefined, onClose: () => undefined }).mount(container);
+  panel.render({
+    kind: "list",
+    goals: [
+      goal("U1", "Next Level", "Upgrade any building to Level 2.", 4_000),
+      goal("T1", "Sniper Tower", "Build a Sniper Tower.", 2_000),
+      goal("FAN", "Fan-Tastic", "Connect your Discord.", 0, { shiny: 100, connect: "discord" }),
+    ],
+    figures: new Map(),
+    claiming: null,
+    refusal: null,
+  });
+  return () => panel.close();
 };
 
 /** "Connect Discord": the offer, or `refused` with its longest words and both buttons: `__discordLink()`, `__discordRefused()`. */

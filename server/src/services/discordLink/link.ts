@@ -10,7 +10,7 @@ import { checklistStore } from "../events/starterChecklist.js";
 import { authorizeAddress, joinWithCode, newSecret, type LinkFetch } from "./oauth.js";
 import { forgetRadioAccount } from "../radio/settings.js";
 import type { LinkRefusal } from "./refusals.js";
-import { linkAndPay, linkedElsewhere, readLinkState, unlink } from "./store.js";
+import { linkAndMark, linkedElsewhere, readLinkState, unlink } from "./store.js";
 
 /**
  * "Connect Discord" (owner, 27 Dec 2026), always optional:
@@ -23,8 +23,9 @@ import { linkAndPay, linkedElsewhere, readLinkState, unlink } from "./store.js";
  *    only for the player who started, so a link sent to somebody else cannot
  *    put their Discord account on the sender's game account.
  * 3. The server asks Discord who they are, checks the rules, adds them to the
- *    Discord server, checks they are in it, and then connects and pays in one
- *    transaction (`store.ts`).
+ *    Discord server, checks they are in it, and then connects them and marks the goal
+ *    "Fan-Tastic" done in one transaction (`store.ts`). They collect its Shiny
+ *    in Goals.
  *
  * How spare accounts could farm the Shiny, and what stops it: each payment
  * needs a game account past the tutorial and a Discord account at least 7
@@ -50,7 +51,7 @@ export interface DiscordLinkView {
   readonly linked: boolean;
   /** The connected Discord username. */
   readonly name: string | null;
-  /** The Shiny connecting pays this player now; 0 once this game account was paid. */
+  /** The Shiny connecting earns this player now; 0 once this game account earned it. */
   readonly shiny: number;
 }
 
@@ -110,7 +111,7 @@ export const finishLink = async (
   { em, redis, setup = discordLinkSetup, fetch: doFetch }: LinkDeps,
   user: User,
   back: LinkReturn
-): Promise<{ ok: true; paid: number; view: DiscordLinkView } | Refused> => {
+): Promise<{ ok: true; waiting: number; view: DiscordLinkView } | Refused> => {
   const { config } = setup();
   const before = await readLinkState(em(), user.userid);
   if (!config || !before.on) return refused("off");
@@ -119,7 +120,7 @@ export const finishLink = async (
   const kept = await redis.send("GETDEL", [stateKey(back.state)]);
   if (typeof kept !== "string") {
     // The other tab was first and it worked.
-    if (before.linked) return { ok: true, paid: 0, view: viewOf(before, setup()) };
+    if (before.linked) return { ok: true, waiting: 0, view: viewOf(before, setup()) };
     return refused("expired");
   }
   const { userid, verifier } = JSON.parse(kept) as { userid: number; verifier: string };
@@ -138,14 +139,14 @@ export const finishLink = async (
   );
   if (!joined.ok) return joined;
 
-  const linked = await linkAndPay(em(), user.userid, joined.account, config.hashKey);
+  const linked = await linkAndMark(em(), user.userid, joined.account, config.hashKey);
   if (!linked.ok) return linked;
-  logger.info(`Discord connected: player ${user.userid}, ${linked.paid} Shiny paid`);
+  logger.info(`Discord connected: player ${user.userid}, ${linked.waiting} Shiny waiting in Goals`);
   // The starter checklist's "Join the Discord" stays ticked from now on, also after disconnecting.
   await checklistStore()
     .discord(em(), user.userid, getCurrentDateTime())
     .catch((error) => logger.warn(`Checklist not ticked for ${user.userid}: ${error}`));
-  return { ok: true, paid: linked.paid, view: viewOf(await readLinkState(em(), user.userid), setup()) };
+  return { ok: true, waiting: linked.waiting, view: viewOf(await readLinkState(em(), user.userid), setup()) };
 };
 
 /** Works with the switch off too: a player can always disconnect. */

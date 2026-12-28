@@ -5,6 +5,10 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { DISCORD_LINK_SHINY } from "../../config/DiscordLinkConfig.js";
 import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
+import { DISCORD_GOAL } from "../../game-data/goals.js";
+import { applyBaseline } from "../goals/goalRules.js";
+import { updateOnboarding } from "../onboarding/state.js";
+import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { DiscordAccount } from "./oauth.js";
 import type { LinkRefusal } from "./refusals.js";
 
@@ -15,7 +19,7 @@ import type { LinkRefusal } from "./refusals.js";
  *   `discord_tag` (the Discord username) and `discord_verified`. One Discord
  *   account on one game account at a time (a unique index). Disconnecting
  *   empties them; deleting the account takes the row.
- * - `bym.discord_link_reward`: one row per Shiny paid, so it is paid once per
+ * - `bym.discord_link_reward`: one row per Shiny earned, so it is earned once per
  *   game account and once per Discord account, ever. It holds the Discord id
  *   only as a keyed scramble ({@link discordHash}), and outlives
  *   disconnecting and account deletion (then without the player's number).
@@ -32,7 +36,7 @@ export interface LinkState {
   readonly on: boolean;
   readonly linked: boolean;
   readonly name: string | null;
-  /** This game account's Shiny was paid. */
+  /** This game account earned its Shiny: it waits in Goals, or was collected. */
   readonly paid: boolean;
 }
 
@@ -54,16 +58,18 @@ export const linkedElsewhere = async (em: EntityManager, userid: number, discord
   return rows.length > 0;
 };
 
-export type LinkOutcome = { readonly ok: true; readonly paid: number } | { readonly ok: false; readonly reason: LinkRefusal };
+export type LinkOutcome = { readonly ok: true; readonly waiting: number } | { readonly ok: false; readonly reason: LinkRefusal };
 
 /**
- * Connects the account and pays the Shiny if neither side was paid before,
- * all in one transaction. The main yard's row lock comes first, as for every
+ * Connects the account and, if neither side earned the Shiny before, marks
+ * the goal {@link DISCORD_GOAL} done, all in one transaction. The Shiny itself
+ * is paid when the player collects the goal (`services/goals/claim.ts`; owner,
+ * 28 Dec 2026), also after disconnecting. `waiting` is that Shiny, or 0. The main yard's row lock comes first, as for every
  * Shiny change (`services/admin/shinyAwards.ts`): two tabs of one player wait
  * for each other there. Two players with one Discord account meet at the
  * unique index, and the later one is refused.
  */
-export const linkAndPay = async (em: EntityManager, userid: number, account: DiscordAccount, hashKey: string): Promise<LinkOutcome> => {
+export const linkAndMark = async (em: EntityManager, userid: number, account: DiscordAccount, hashKey: string): Promise<LinkOutcome> => {
   try {
     return await em.transactional(async (tx): Promise<LinkOutcome> => {
       const [yard] = await tx.execute<{ save_basesaveid: number | string | null }[]>(`SELECT save_basesaveid FROM bym."user" WHERE userid = ?`, [userid]);
@@ -79,14 +85,19 @@ export const linkAndPay = async (em: EntityManager, userid: number, account: Dis
       if (await linkedElsewhere(tx, userid, account.id)) return { ok: false, reason: "linkedElsewhere" };
 
       await tx.execute(`UPDATE bym."user" SET discord_id = ?, discord_tag = ?, discord_verified = true WHERE userid = ?`, [account.id, account.name, userid]);
-      const paid = await tx.execute<{ amount: number }[]>(
+      const earned = await tx.execute<{ amount: number }[]>(
         `INSERT INTO bym.discord_link_reward (discord_hash, userid, amount) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING amount`,
         [discordHash(account.id, hashKey), userid, DISCORD_LINK_SHINY]
       );
-      if (paid.length === 0) return { ok: true, paid: 0 };
-      save.credits += DISCORD_LINK_SHINY;
+      if (earned.length === 0) return { ok: true, waiting: 0 };
+      const now = getCurrentDateTime();
+      save.onboarding = updateOnboarding(save, (record) => {
+        // A save from before Goals: its baseline first, or it would take this goal without its Shiny.
+        applyBaseline(save, record, now);
+        record.goals[DISCORD_GOAL] = { ...record.goals[DISCORD_GOAL], done: now };
+      });
       await tx.flush();
-      return { ok: true, paid: DISCORD_LINK_SHINY };
+      return { ok: true, waiting: DISCORD_LINK_SHINY };
     });
   } catch (error) {
     if (error instanceof UniqueConstraintViolationException) return { ok: false, reason: "linkedElsewhere" };
@@ -94,7 +105,7 @@ export const linkAndPay = async (em: EntityManager, userid: number, account: Dis
   }
 };
 
-/** Forgets the player's Discord account. The paid row stays, so connecting again pays nothing. */
+/** Forgets the player's Discord account. The earned row stays, so connecting again earns nothing. */
 export const unlink = (em: EntityManager, userid: number): Promise<unknown> =>
   em.execute(
     `UPDATE bym."user" SET discord_id = NULL, discord_tag = NULL, discord_verified = false, discord_avatar_checked_at = NULL WHERE userid = ?`,

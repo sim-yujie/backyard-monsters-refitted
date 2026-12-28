@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { BaseType } from "../../enums/Base.js";
 import { YardStateSchema } from "../../schemas/YardSchemas.js";
+import { discordGoalOffered } from "../../services/goals/discordGoal.js";
 import { planGoalsState, type GoalsStateReport } from "../../services/goals/claim.js";
 import { questsActions, type QuestsReport } from "./questsActions.js";
 import { defineYardAction, type YardSlices } from "./yardAction.js";
@@ -111,7 +112,7 @@ export const yardStateAction = defineYardAction({
     const report: StatePartsReport = {};
     let slices: YardSlices = {};
     if (parts.includes("goals")) {
-      const goals = planGoalsState(input.save, input.now);
+      const goals = planGoalsState(input.save, input.now, await discordGoalOffered(input.em, input.user, input.save));
       report.goals = stamped("goals", goals.report, have);
       if (goals.slices) slices = { ...slices, ...goals.slices };
     }

@@ -49,7 +49,7 @@ describe("the Radio Tower's window", () => {
   };
   const link = {
     start: vi.fn(async () => "https://discord.example.test/ask?state=mine"),
-    finish: vi.fn(async () => ({ error: 0, paid: 0, discordLink: { available: true, linked: true, name: "swamp_tester", shiny: 0 } })),
+    finish: vi.fn(async () => ({ error: 0, waiting: 0, discordLink: { available: true, linked: true, name: "swamp_tester", shiny: 0 } })),
   } as unknown as DiscordLinkApi;
   const show = async (options: Partial<Parameters<typeof openRadioWindow>[0]> = {}): Promise<HTMLElement> => {
     popup = openRadioWindow({ container: document.body, api, link, timeZone: "Asia/Singapore", ...options });
