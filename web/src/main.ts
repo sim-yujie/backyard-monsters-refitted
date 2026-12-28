@@ -263,6 +263,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __loginTip: (modal) => previews.previewLoginTip(modal),
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
       __discordLink: (modal) => previews.previewDiscordLink(modal),
+      __discordMenu: () => previews.previewDiscordMenu(),
       __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
       __radioTower: (modal) => previews.previewRadioTower(modal),
       __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),

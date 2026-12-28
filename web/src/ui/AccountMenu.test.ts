@@ -550,7 +550,7 @@ describe("AccountMenu", () => {
       document.body.append(menu.element);
       const item = menu.element.querySelector<HTMLAnchorElement>(".account-menu__discord")!;
       setDiscordLink({ available: true, linked: false, name: null, shiny: 100 });
-      expect(item.textContent).toBe("Discord+100 Shiny");
+      expect(item.textContent).toBe("Connect Discord +100 Shiny");
       expect(item.getAttribute("aria-label")).toBe("Connect Discord: 100 Shiny");
       const click = new MouseEvent("click", { bubbles: true, cancelable: true });
       item.dispatchEvent(click);
