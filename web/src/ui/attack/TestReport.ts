@@ -358,7 +358,10 @@ export class TestReportPanel {
           "Traps",
           ["Trap", "Went off", "Damage", "Kills"],
           report.traps.map((trap) =>
-            row([trap.name, trap.at, amount(trap.damage), amount(trap.kills)], tap(trap.id, trap.name)),
+            row(
+              [trap.name, trap.at, trap.destroyed ? "–" : amount(trap.damage), trap.destroyed ? "–" : amount(trap.kills)],
+              tap(trap.id, trap.name),
+            ),
           ),
         ),
       );

@@ -6,6 +6,7 @@ import {
   isFlyingMovement,
   monsterMovement,
   monsterName,
+  trapStats,
   type AttackerReport,
   type BattleState,
 } from "@/game/combat/rules";
@@ -36,6 +37,8 @@ export interface TestReportInput {
   readonly buildingsTotal: number;
   /** The tick each attacking champion fell at, by champion id, as the scene saw it. */
   readonly championFell?: Readonly<Record<string, number>>;
+  /** The tick each trap was destroyed at without going off, by building id, as the scene saw it (report 137). */
+  readonly trapFell?: Readonly<Record<number, number>>;
   /**
    * The tick of the first drop: the battle's clock runs from the moment the
    * screen opens, and the report's times count from the first drop. 0 when absent.
@@ -76,10 +79,12 @@ export interface TowerRow {
 export interface TrapRow {
   readonly id: number;
   readonly name: string;
-  /** m:ss it went off. */
+  /** m:ss it went off, or "Destroyed 0:52". */
   readonly at: string;
   readonly damage: number;
   readonly kills: number;
+  /** A champion's quake destroyed it before it went off: it did nothing (report 137). */
+  readonly destroyed?: true;
 }
 
 export interface BunkerRow {
@@ -144,7 +149,7 @@ export interface TestReport {
   readonly hint: string | null;
   /** Most damage first; towers that never fired at the bottom. */
   readonly towers: readonly TowerRow[];
-  /** In the order they went off. */
+  /** The ones that went off or were destroyed, in the order it happened. */
   readonly traps: readonly TrapRow[];
   readonly bunkers: readonly BunkerRow[];
   /** One row per caged champion that defended, in cage order: up to two (issue #310). */
@@ -243,13 +248,21 @@ export const buildTestReport = (input: TestReportInput): TestReport => {
       fate: fateOf(at, tower.destroyedTick, state.health[String(tower.id)], buildings.get(tower.id)?.maxHp ?? 0),
     }));
 
-  const traps: TrapRow[] = state.traps.map((trap) => ({
-    id: trap.id,
-    name: typeName(trap.type),
-    at: at(trap.tick),
-    damage: trap.damageDealt,
-    kills: trap.kills,
+  const wentOff = state.traps.map((trap) => ({
+    tick: trap.tick,
+    row: { id: trap.id, name: typeName(trap.type), at: at(trap.tick), damage: trap.damageDealt, kills: trap.kills },
   }));
+  // Korath's and Krampus's quakes break a trap without setting it off, and the battle's trap rows leave it out.
+  const broken = state.destroyedIds.flatMap((id) => {
+    const type = buildings.get(id)?.type;
+    if (type === undefined || !trapStats(type)) return [];
+    const tick = input.trapFell?.[id];
+    const when = tick === undefined ? "Destroyed" : `Destroyed ${at(tick)}`;
+    return [{ tick: tick ?? Infinity, row: { id, name: typeName(type), at: when, damage: 0, kills: 0, destroyed: true as const } }];
+  });
+  const traps: TrapRow[] = [...wentOff, ...broken]
+    .sort((one, other) => (one.tick === other.tick ? 0 : one.tick - other.tick))
+    .map(({ row }) => row);
 
   const bunkers: BunkerRow[] = state.bunkers.map((bunker) => {
     const building = buildings.get(bunker.id);

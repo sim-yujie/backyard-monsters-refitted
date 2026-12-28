@@ -72,7 +72,6 @@ const TODAY = new Set<string>([
   "services/yard/derivedLevels.ts",
   "services/yard/fortify.ts",
   "services/yard/hatchery.ts",
-  "services/yard/housing.ts",
   "services/yard/instantUpgrade.ts",
   "services/yard/juice.ts",
   "services/yard/lab.ts",

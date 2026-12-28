@@ -575,11 +575,11 @@ export const catchUpArmy = (
     points: row.points ?? "0",
   };
   // The repairs first, as `catchUpYard` runs them (W7, `docs/design/yard-clock.md`): a Hatchery or a Housing
-  // whole again hatches and houses here as it will in the owner's next catch-up.
+  // whole again hatches and houses here as it will in the owner's next catch-up (since patch 13.9, whatever the switches).
   const builtAt = yardClockConfig.map ? Math.max(from, readingSecond(row as TimedRow, now)) : now;
-  const repaired = yardClockConfig.map ? catchUpRepairs(buildings, from, builtAt) : [];
+  const repaired = catchUpRepairs(buildings, from, builtAt);
   const completed = [...repaired, ...catchUpBuildings(buildings, from, builtAt)];
-  watchArmy(row, () => (yardClockConfig.map ? replayedBuildings(row, from, now) : buildings.buildingdata), now);
+  watchArmy(row, () => replayedBuildings(row, from, now), now);
 
   const copy: CatchUpMonstersSave = {
     type: row.type,

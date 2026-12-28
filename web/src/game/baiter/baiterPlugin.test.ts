@@ -11,6 +11,7 @@ import { armyPlugin, testArmyPlugin } from "@/game/attack/plugins/army";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { dropPlugin, testDropPlugin } from "@/game/attack/plugins/drop";
 import "@/game/attack/plugins";
+import { clockOf } from "@/game/combat/rules";
 import { readYard } from "@/game/yard/yardModel";
 import { DockTabs } from "@/ui/attack/DockTabs";
 import { formatAmount } from "@/ui/format";
@@ -465,6 +466,25 @@ describe("a Baiter test", () => {
     vi.spyOn(session, "state").mockImplementation(() => ({ ...real(), countdownSeconds: 1 }));
     session.retreat();
     expect(recentTests()[0]!.report.time).toBe("0:01");
+  });
+
+  it("lists a trap a champion's quake destroyed, with when it fell (report 137)", () => {
+    const save = {
+      ...ownYard(),
+      buildingdata: { "1": { id: 1, t: 14, l: 8, X: 0, Y: 0 }, "2": { id: 2, t: 24, l: 1, X: 130, Y: 130 } },
+    } as unknown as BaseLoadResponse;
+    const army = withChampion(emptyArmy(save), { t: 4, l: 6, pl: 3, s: "offensive" });
+    const run: BaiterRun = { save, army, baiterLevel: 3 };
+    const session = new AttackSession({ target: baiterTarget(run), seed: 3 });
+    mount(run, session, undefined, { yard: readYard(save) });
+    session.appendFling({ x: -200, y: -200, monsters: {}, champion: { t: 4, l: 6 } });
+    for (let frame = 0; frame < 80 && !session.battle()!.state().destroyedIds.includes(2); frame += 1) session.advance(0.25);
+    const fell = session.battle()!.tick;
+    session.advance(3);
+    session.retreat();
+    expect(session.battle()!.state().firedTraps).toEqual([]);
+    const row = modal.querySelector("#test-report-towers table:last-of-type tbody tr")!;
+    expect(row.textContent).toBe(`Booby TrapDestroyed ${clockOf(fell)}––`);
   });
 
   it("reports a champion called back off the field as retreated, with its health (#308)", () => {
