@@ -165,6 +165,7 @@ import { getDefenceReplay, getDefences } from "./controllers/defences/routes.js"
 import { mountFriendsRoutes } from "./controllers/friends/routes.js";
 import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
 import { mountDiscordLinkRoutes } from "./controllers/discordLink/routes.js";
+import { mountRadioRoutes } from "./controllers/radio/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
@@ -544,6 +545,8 @@ router.get("/alliance/news", verifyUserAuth, logRequest, allianceNewsController)
 mountEventsRoutes(router);
 // "Connect Discord" (`controllers/discordLink/routes.ts`), off until its keys and its switch are on.
 mountDiscordLinkRoutes(router);
+// The Radio Tower's window (`controllers/radio/routes.ts`), off until `RADIO_TOWER=on` and Connect Discord are.
+mountRadioRoutes(router);
 // The rare "Support the game" reminder's record (`controllers/support/routes.ts`).
 mountSupportRoutes(router);
 

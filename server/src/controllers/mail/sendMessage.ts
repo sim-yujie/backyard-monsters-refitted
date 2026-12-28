@@ -23,6 +23,7 @@ import { reopenAnsweredReport } from "../../services/admin/bugReportsAdmin.js";
 import { mayAnswerTeam } from "../../services/mail/teamThreads.js";
 import { isMailModerator, isMailStaff, logModConversation, modNewThreadRefusal } from "../../services/mail/modMail.js";
 import { nudgeMail } from "../../services/mail/mailNudge.js";
+import { signalMail } from "../../services/radio/signal.js";
 
 /**
  * Controller to send message
@@ -238,6 +239,8 @@ export const sendMessage: KoaController = async (ctx) => {
         : null,
     });
     nudgeMail(messageTargetId);
+    // The Radio Tower's alert on Discord: only who wrote (`services/radio/signal.ts`).
+    signalMail(messageTargetId, { from: ctx.authUser.username ?? `Player ${userid}` }, getCurrentDateTime());
 
     ctx.status = Status.OK;
     ctx.body = {

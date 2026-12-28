@@ -84,6 +84,7 @@ import { combatCellHeight, combatLandFeature, outpostNeighbourCount } from "../.
 import type { DefenderForces } from "../../../game-rules/combat/index.js";
 import type { AcademyLevels, AcademyRanks, ChampionBrains, ChampionHealth } from "../../../services/base/attackSession.js";
 import { touchLastSeen } from "../../../services/user/lastSeen.js";
+import { noteRadioSeen } from "../../../services/radio/state.js";
 import { noteActivePlayer } from "../../../services/stats/activity.js";
 import { logger } from "../../../utils/logger.js";
 import { cancelRaidOnYardLoad, presenceLapsed } from "../../../services/raids/raidStore.js";
@@ -223,6 +224,7 @@ export const baseLoad: KoaController = async (ctx) => {
       baseSave = await baseModeBuild(user, baseid);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       noteLiveSeen(redis, user.userid);
+      noteRadioSeen(user.userid, getCurrentDateTime());
       // Played today, for the owner's dashboard (`services/stats/activity.ts`).
       noteActivePlayer(user.userid);
       // Seen in the last 30 days is what earns a Map Room 1 neighbour place (issue #235).

@@ -34,7 +34,6 @@ import {
 import {
   migrateYard,
   type MapRoomAddedJob,
-  type RadioRemovedJob,
 } from "./mapRoom.js";
 import type { MushroomYardSave } from "./mushrooms.js";
 import { clearOutpostMushrooms, placeOutpostCore } from "./outpostYard.js";
@@ -63,7 +62,7 @@ import { infernoConfig } from "../../config/InfernoConfig.js";
  * | Step | Module | Phase |
  * | --- | --- | --- |
  * | 0 | `starterBase.ts` `addStarterBase` — an empty main yard gets the starter set once (#154) | 1 |
- * | 0 | `mapRoom.ts` `migrateYard` — Map Room cap, `mr2upgraded`, Radio removal, a missing Map Room added (§2.5) | 3 |
+ * | 0 | `mapRoom.ts` `migrateYard` — Map Room cap, `mr2upgraded`, a missing Map Room added (§2.5) | 3 |
  * | 1 | `catchUpBuildings.ts` — countdowns, points, `flinger`/`catapult`, store buffs | 1 |
  * | 2 | `catchUpLocker.ts` — `unlockStarterMonster`, the Pokey always unlocked (#218); unlocks and the Locker Overdrive (runs first, see there) | 2 |
  * | 2 | `catchUpMonsters.ts` — HCC queue refund, hatchery production, housing cull (after the buildings) | 2 |
@@ -123,7 +122,6 @@ export type CompletedJob =
   | StoreItemJob
   | UnlockJob
   | MonsterJob
-  | RadioRemovedJob
   | MapRoomAddedJob
   | TrainJob
   | ResearchJob

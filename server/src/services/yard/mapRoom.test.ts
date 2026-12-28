@@ -2,25 +2,22 @@ import { describe, expect, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 import type { Save } from "../../database/models/save.model.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
-import { storageCap } from "../base/economy/resourceBudget.js";
 import { catchUpYard, type CatchUpSave } from "./catchUp.js";
 import { overlaps, rectOf, withinBounds } from "../yardplanner/layoutGeometry.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { placementProblem, planBuild } from "./build.js";
 import {
-  RADIO_BUILD_COST,
   freeSpotFor,
   joinMapRoom2,
   mapRoomLevel,
   migrateYard,
   needsMapRoom2Join,
   type MigrationSave,
-  type RadioRemovedJob,
   type WorldJoin,
 } from "./mapRoom.js";
 
 /**
- * The Map Room cap, the Map Room 2 world join and the Radio removal
+ * The Map Room cap, the Map Room 2 world join and the Radio Tower that stays
  * (`docs/design/yard-buildings.md` §2.5, §5.7).
  */
 
@@ -42,41 +39,13 @@ const saveOf = (buildings: BuildingData[], extra: Partial<MigrationSave> = {}): 
   ...extra,
 });
 
-describe("migrateYard — Radio Tower", () => {
-  test("every Radio goes, its health entry with it, and its build cost comes back", () => {
-    const save = saveOf([building(0, HALL, { l: 6 }), building(5, RADIO, { l: 1 })], {
-      buildinghealthdata: { "5": 300 },
-    });
-
-    const jobs = migrateYard(save, NOW);
-
-    expect(save.buildingdata!["5"]).toBeUndefined();
-    expect(save.buildinghealthdata).toEqual({});
-    expect(save.resources).toEqual({ r1: 3000, r2: 3000, r3: 3000, r4: 0 });
-    expect(jobs).toEqual([
-      { kind: "radioRemoved", id: 5, t: RADIO, at: NOW, detail: { refund: RADIO_BUILD_COST } },
-    ]);
-  });
-
-  test("the refund is clamped to the storage cap; a pool over the cap keeps what it has", () => {
-    const cap = storageCap(saveOf([]));
-    const save = saveOf([building(5, RADIO)], {
-      resources: { r1: cap - 500, r2: cap + 10, r3: 0, r4: 0 },
-    });
-
-    const [job] = migrateYard(save, NOW) as RadioRemovedJob[];
-
-    expect(job!.detail.refund).toEqual({ r1: 500, r2: 0, r3: 2000, r4: 0 });
-    expect(save.resources).toEqual({ r1: cap, r2: cap + 10, r3: 2000, r4: 0 });
-  });
-
-  test("a second run finds nothing to do", () => {
-    const save = saveOf([building(5, RADIO)]);
-    migrateYard(save, NOW);
-    const after = structuredClone(save);
+describe("migrateYard: Radio Tower", () => {
+  test("a tower stays, damage and all: until beta 14 it was taken down and refunded", () => {
+    const save = saveOf([building(0, HALL, { l: 6 }), building(5, RADIO, { l: 1 })], { buildinghealthdata: { "5": 300 } });
+    const before = structuredClone(save);
 
     expect(migrateYard(save, NOW)).toEqual([]);
-    expect(save).toEqual(after);
+    expect(save).toEqual(before);
   });
 });
 
@@ -302,7 +271,7 @@ describe("joinMapRoom2", () => {
 });
 
 describe("catchUpYard runs the migration first", () => {
-  test("a Radio is removed and reported; a finished L1 to L2 upgrade leaves a yard that needs the join", () => {
+  test("a Radio Tower stays; a finished L1 to L2 upgrade leaves a yard that needs the join", () => {
     const save = {
       ...saveOf([
         building(0, HALL, { l: 6 }),
@@ -318,9 +287,9 @@ describe("catchUpYard runs the migration first", () => {
 
     expect(completed.map((job) => [job.kind, job.id])).toEqual([
       ["upgrade", 1],
-      ["radioRemoved", 5],
     ]);
     expect(save.buildingdata!["1"]).toMatchObject({ l: 2 });
+    expect(save.buildingdata!["5"]).toMatchObject({ t: RADIO });
     expect(needsMapRoom2Join(save)).toBe(true);
   });
 

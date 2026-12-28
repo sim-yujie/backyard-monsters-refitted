@@ -297,6 +297,8 @@ Small, and left as they are (third review, 28 Dec 2026). "On" means `YARD_CLOCK_
 | On: a raid lands after its fight lock ran out and the yard was written since | A job on a building it hit can get a little extra time. |
 | A harvester finishes on an outpost that is settled while its owner's main yard is under attack | It pays its new rate for the whole unpaid time, as before. |
 | On: an attack is slow to land | The owner is refused on that yard for as long as it is held (§4), and on their outposts too if it is the main yard. |
+| Radio Tower: a job ends, then an attack starts or lands before the tower's next look | The job is paid and in the game's bell, but no Discord alert is sent for it. The stored clock does not mend this: `finishedUnseen()` too lists a job only until the yard is next written. |
+| On, Radio Tower: a job would end during a battle on that yard | The tower does not read `attacks`, so it can say "finished" for a building the attack then pauses. |
 | `STORE` on, `AWAY` on, an outpost with no stored clock yet | Not finished at the main yard's load, only when it is next opened or written. Run the slow batch before `AWAY`. |
 
 ## 9. What each viewer is sent
@@ -395,7 +397,7 @@ is enough for the first three. Any of them can be turned off at any restart, in 
 `YARD_CLOCK_VISITS` is what hides the build times (§9): turn it on only with a web page that knows `busy`, so after the
 release that carries it, not before.
 
-**For alerts sent elsewhere** (the Radio Tower), `finishedUnseen(em, userid, now, since)` in `services/yard/dueYards.ts` lists
+**For alerts sent elsewhere** (the Radio Tower has a look of its own today, `services/radio/look.ts`), `finishedUnseen(em, userid, now, since)` in `services/yard/dueYards.ts` lists
 what ended in all of a player's yards and nobody has opened yet. It writes and pays nothing.
 
 The comparison keeps comparing with **today's** way after a switch is on: it works that out on a copy.

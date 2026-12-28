@@ -27,6 +27,7 @@ export const BUILD_BLURBS: Readonly<Record<number, string>> = {
   9: "Turns monsters you no longer want back into Goo, freeing room in Housing.",
   10: "Gives you a bird's-eye view of the yard, so moving buildings or remodelling it is a snap.",
   11: "Look around the world, help friends and pick yards to attack.",
+  113: "Sends you alerts on Discord while you are away: attacks, messages, finished buildings and more.",
   12: "Spend Shiny on upgrades that save you time.",
   13: "Turns Goo into the monsters your Monster Locker has unlocked.",
   15: "Houses the monsters you hatch. Upgrade it or build more for room.",

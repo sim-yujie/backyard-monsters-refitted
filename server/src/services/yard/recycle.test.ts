@@ -109,6 +109,10 @@ describe("planRecycle: housing", () => {
 });
 
 describe("planRecycle: refusals", () => {
+  test("the Radio Tower, whole or damaged: its own switch turns the alerts off", () => {
+    expect(reasonOf(() => planRecycle(yardOf([building(1, 113, { l: 1 })]), 1, NOW))).toBe("radioTower");
+  });
+
   test("an id not in the yard is a 400", () => {
     expect(reasonOf(() => planRecycle(yardOf([]), 42, NOW))).toBe("badRequest");
   });

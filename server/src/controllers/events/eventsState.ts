@@ -11,6 +11,7 @@ import { onMapRoom2, readWelcome, welcomeStatus, type WelcomeStatus } from "../.
 import { readRookie, rookieStatus, type RookiePassStatus } from "../../services/events/rookiePass.js";
 import { checklistStatus, readChecklist, type StarterChecklistStatus } from "../../services/events/starterChecklist.js";
 import { linkView, type DiscordLinkView } from "../../services/discordLink/link.js";
+import { radioOn } from "../../services/radio/state.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -31,7 +32,8 @@ import { logger } from "../../utils/logger.js";
  *   `starterChecklist` their four first steps
  *   (`services/events/starterChecklist.ts`), each null when not shown.
  *   `discordLink` is "Connect Discord" (`services/discordLink/link.ts`), here
- *   so the page asks once; null while it is off.
+ *   so the page asks once; null while it is off. `radioTower`: the build
+ *   list offers the Radio Tower.
  * - `POST /bm/whatsnew/seen { version }`: records that the player has seen
  *   the "What's new" cards up to `version` (a release name such as
  *   `2.0.0-beta.4`), so they pop up once per release on any device.
@@ -52,6 +54,8 @@ export interface EventsBody {
   rookiePass: RookiePassStatus | null;
   starterChecklist: StarterChecklistStatus | null;
   discordLink: DiscordLinkView | null;
+  /** Whether the Radio Tower may be built and sends alerts (`services/radio/state.ts`). */
+  radioTower: boolean;
 }
 
 export const WhatsNewSeenSchema = z.object({
@@ -120,6 +124,7 @@ export const eventsAnswer = async (
     rookiePass: rookieStatus(rookie, now),
     starterChecklist: checklistStatus(discordLink?.linked && checklist ? { discordAt: now, ...checklist } : checklist, user.save, now),
     discordLink,
+    radioTower: radioOn(),
   };
 };
 

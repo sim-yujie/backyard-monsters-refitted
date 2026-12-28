@@ -47,17 +47,19 @@ describe("the cost table", () => {
     expect(fixtureTypes().length).toBeGreaterThan(20);
   });
 
-  it("holds one sorted row for each of the 134 priced types, then this project's own Observatory, Gold Spurtz Cannon and decorations", () => {
+  it("holds one sorted row for each of the 135 priced types, then this project's own Observatory, Gold Spurtz Cannon and decorations", () => {
     const types = BUILDING_COST_ROWS.map(([type]) => type);
-    expect(types.length).toBe(134 + 2 + 45);
+    expect(types.length).toBe(135 + 2 + 45);
     expect(types.slice(-47)).toEqual([150, 151, ...Array.from({ length: 45 }, (_, i) => 201 + i)]);
     expect(new Set(types).size).toBe(types.length);
     expect(types).toEqual([...types].sort((a, b) => a - b));
   });
 
-  it("stops the Map Room at level 2 and has no Radio Tower (D15, D16)", () => {
+  it("stops the Map Room at level 2 (D16) and prices one Radio Tower a yard from Town Hall 2", () => {
     expect(maxLevel(11)).toBe(2);
-    expect(BUILDING_COST_ROWS.some(([type]) => type === 113)).toBe(false);
+    const radio = BUILDING_COST_ROWS.find(([type]) => type === 113)!;
+    expect(radio[4]).toEqual([[2000, 2000, 2000, 0, 300, [[14, 1, 2]]]]);
+    expect(radio[5].slice(0, 4)).toEqual([0, 0, 1, 1]);
   });
 
   it("has non-negative integers throughout", () => {

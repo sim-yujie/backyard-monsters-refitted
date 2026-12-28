@@ -276,6 +276,8 @@ export interface YardSceneHooks {
    * Absent where there is no window (another player's yard).
    */
   openAlliance?(): void;
+  /** Opens the Radio Tower's window (`ui/radio/RadioWindow.ts`). Absent on another player's yard. */
+  openRadio?(): void;
   /**
    * Opens the Build window on its Decorations tab, on sub-tab `kind` when
    * given: the HUD's event coin counter and an announcement's "Shop" use it.
