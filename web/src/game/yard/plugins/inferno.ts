@@ -169,7 +169,13 @@ export const infernoYardPlugin: YardPlugin = (mounts) => {
 
   // A tap is answered after the state is read afresh (`openTap`, below).
   let openTap: () => Promise<void> = async () => {};
-  const { cave, dispose: disposeCave } = mountCave(mounts, level, () => void openTap());
+  // One at a time: quick taps while the server is asked would each open a menu.
+  let answering = false;
+  const { cave, dispose: disposeCave } = mountCave(mounts, level, () => {
+    if (answering) return;
+    answering = true;
+    void openTap().finally(() => (answering = false));
+  });
 
   /* ── The earthquake's shake ── */
   let shakeFrame = 0;

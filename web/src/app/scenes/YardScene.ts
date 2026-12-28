@@ -747,6 +747,8 @@ export class YardScene implements Scene {
   private readonly unregisterTargets: (() => void)[] = [];
   /** Clears the way in to the Baiter's friend tabs from a notice (beta 9 #4). */
   private clearBaiterOpener: (() => void) | null = null;
+  /** The load on its way, if any ({@link load}). */
+  private loading: Promise<void> | null = null;
   private canvasWidth = 0;
   private canvasHeight = 0;
 
@@ -1389,7 +1391,17 @@ export class YardScene implements Scene {
     this.minimap?.markDirty();
   }
 
-  private async load(): Promise<void> {
+  /**
+   * Loads the yard, one load at a time: Retry tapped again while one is on its
+   * way waits for that one. Each answer mounts the yard, and eight of them once
+   * left seven yards' taps and drags listening on the canvas (patch 13.7).
+   */
+  private load(): Promise<void> {
+    this.loading ??= this.loadOnce().finally(() => (this.loading = null));
+    return this.loading;
+  }
+
+  private async loadOnce(): Promise<void> {
     const context = this.context;
     if (!context) return;
     // A yard loading is not one the guard judges.
@@ -1656,7 +1668,15 @@ export class YardScene implements Scene {
           : caught instanceof ApiError && target
             ? `Could not load ${whose}: ${caught.message}`
             : `Could not load ${whose}.`,
-        { level: "error", actionLabel: "Retry", onAction: () => void this.load() },
+        {
+          level: "error",
+          actionLabel: "Retry",
+          onAction: () => {
+            // The tap was heard; the notice comes back if this load fails too.
+            this.notices.clear("yard-load");
+            void this.load();
+          },
+        },
       );
       if (this.status) {
         this.status.hidden = false;
