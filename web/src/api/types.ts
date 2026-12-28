@@ -477,6 +477,21 @@ export interface AttackSavePayload {
   flinglog?: unknown;
 }
 
+/** An attack as the server landed it (`server/src/services/base/landedBattle.ts`). */
+export interface LandedBattle {
+  /** The yard's damage; absent when the battle was called off. */
+  readonly damage?: number;
+  readonly felled: number;
+  readonly sent: number;
+  readonly born: number;
+  readonly lost: number;
+  readonly champions: readonly { readonly t: number; readonly hp: number }[];
+  /** What the battle took, before the storage cap. */
+  readonly loot: Resources;
+  /** 1 when the server could not work the battle out: nothing won, the monsters sent are gone. */
+  readonly calledoff?: 1;
+}
+
 /**
  * The /base/save envelope: `{ error: 0, basesaveid, ...filteredSave }` plus
  * `takeover` when the save completed a Map Room 3 takeover.
@@ -498,6 +513,11 @@ export interface BaseSaveResponse extends ApiEnvelope {
    * panel shows it as any saved result (patch 10.2).
    */
   alreadysaved?: 1;
+  /**
+   * With `alreadysaved`, when the server landed the attack itself because this
+   * page was gone too long: what its battle did, which is what counted.
+   */
+  landedbattle?: LandedBattle;
   /**
    * The attacker's one chance to take over the player outpost this attack
    * destroyed (issue #182), on the save that ends the attack.

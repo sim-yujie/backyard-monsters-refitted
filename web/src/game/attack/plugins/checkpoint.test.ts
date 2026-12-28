@@ -236,6 +236,25 @@ describe("the checkpoint plugin", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["expired", "no-session", "stale-attack", "wrong-attacker"])(
+    "ends the battle on screen once the server says the attack is over (%s): its save is answered with what landed (owner, 28 Dec 2026)",
+    async (reason) => {
+      send.mockRejectedValue(new ApiError("no", { status: 200, details: { data: { reason } } }));
+      mount();
+      session.appendFling({ x: -200, y: -200, monsters: { C1: 1 } });
+      await flush();
+      expect(session.state()).toMatchObject({ phase: "ended", endReason: "left" });
+    },
+  );
+
+  it("fights on when only this checkpoint was refused", async () => {
+    send.mockRejectedValue(new ApiError("no", { status: 200, details: { data: { reason: "rewound" } } }));
+    mount();
+    session.appendFling({ x: -200, y: -200, monsters: { C1: 1 } });
+    await flush();
+    expect(session.state().phase).toBe("running");
+  });
+
   it("sends one more the moment the tab is hidden, after the first drop only", async () => {
     const setVisibility = (state: DocumentVisibilityState): void => {
       Object.defineProperty(document, "visibilityState", { value: state, configurable: true });

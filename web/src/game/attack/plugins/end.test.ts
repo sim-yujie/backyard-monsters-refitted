@@ -9,13 +9,16 @@ import type { AttackTarget } from "@/game/attack/attackTarget";
 import { DECLARE_WAR_COUNTDOWN_SECONDS } from "@/game/combat/rules";
 import { Notices } from "@/ui/maproom/Notices";
 import {
+  CALLED_OFF,
   END_PANEL_MAX_WAIT_MS,
+  LANDED_WITHOUT_YOU,
   PENDING_GAVE_UP,
   PENDING_MESSAGE,
   PENDING_RESEND_MESSAGE,
   REPLAY_MISMATCH_MESSAGE,
   REPLAY_MISMATCH_SETTLES,
   REPLAY_RESEND_DELAY_MS,
+  RESEND_WAITS_MS,
   saveWindowSeconds,
   WINDOW_MARGIN_SECONDS,
   createEndPlugin,
@@ -62,7 +65,8 @@ const mountsFor = (
   presentation = new AttackPresentation(),
   creditLoot: (credited: unknown) => void = () => {},
 ) =>
-  ({ session, target: session.target, modal, notices, goToMap, presentation, creditLoot }) as unknown as AttackMounts;
+  // As the scene mounts it from the map: the attack load is on the session's target alone.
+  ({ session, target: { ...session.target, load: undefined }, modal, notices, goToMap, presentation, creditLoot }) as unknown as AttackMounts;
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void;
@@ -85,6 +89,7 @@ describe("the end plugin", () => {
   let notices: Notices;
   let goToMap: Mock;
   let creditLoot: Mock;
+  let tellLeft: Mock;
   let session: AttackSession;
   let teardown: (() => void) | void;
 
@@ -96,6 +101,7 @@ describe("the end plugin", () => {
     notices = new Notices().mount(document.body);
     goToMap = vi.fn();
     creditLoot = vi.fn();
+    tellLeft = vi.fn(async () => {});
     session = new AttackSession({ target: targetOf(), seed: 1 });
     session.start();
   });
@@ -114,7 +120,7 @@ describe("the end plugin", () => {
     saveOnLeave: (payload: AttackSavePayload, token: string | null) => Promise<BaseSaveResponse> = vi.fn(savedOk),
     presentation = new AttackPresentation(),
   ) => {
-    teardown = createEndPlugin({ save, saveOnLeave, now: () => clock })(
+    teardown = createEndPlugin({ save, saveOnLeave, tellLeft, now: () => clock })(
       mountsFor(session, modal, notices, goToMap, presentation, creditLoot),
     );
   };
@@ -132,6 +138,9 @@ describe("the end plugin", () => {
     mount(save);
     session.retreat();
     expect(save).not.toHaveBeenCalled();
+    // The server is told at once, so the yard is free (owner, 28 Dec 2026).
+    expect(tellLeft).toHaveBeenCalledTimes(1);
+    expect(tellLeft.mock.calls[0]![0]).toBe(session.target);
     const status = modal.querySelector(".attack-end__status")!;
     expect(status.textContent).toBe("Nothing was sent, so there was nothing to save.");
     expect(status.classList.contains("attack-end__status--unsent")).toBe(true);
@@ -444,6 +453,92 @@ describe("the end plugin", () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  describe("a lost connection (owner, 28 Dec 2026)", () => {
+    const offline = () => new NetworkError("offline", null);
+
+    it("sends the save again by itself, each wait longer, until it lands", async () => {
+      const save = vi.fn().mockRejectedValueOnce(offline()).mockRejectedValueOnce(offline()).mockImplementation(savedOk);
+      mount(save);
+      act();
+      session.retreat();
+      await flush();
+      expect(save).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(RESEND_WAITS_MS[0]!);
+      expect(save).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(RESEND_WAITS_MS[0]!);
+      expect(save).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(RESEND_WAITS_MS[1]! - RESEND_WAITS_MS[0]!);
+      expect(save).toHaveBeenCalledTimes(3);
+      expect(modal.querySelector(".attack-end__status")!.textContent).toBe("Result saved.");
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(save).toHaveBeenCalledTimes(3);
+    });
+
+    it("sends it at once as the connection comes back", async () => {
+      const save = vi.fn().mockRejectedValueOnce(offline()).mockImplementation(savedOk);
+      mount(save);
+      act();
+      session.retreat();
+      await flush();
+      window.dispatchEvent(new Event("online"));
+      await flush();
+      expect(save).toHaveBeenCalledTimes(2);
+      window.dispatchEvent(new Event("online"));
+      expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops a few minutes past the attack's window, and on teardown", async () => {
+      const save = vi.fn().mockRejectedValue(offline());
+      mount(save);
+      act();
+      clock += (saveWindowSeconds(false) + 181) * 1_000;
+      session.retreat();
+      await flush();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+
+    it("a refusal is not sent again by itself", async () => {
+      const save = vi.fn().mockRejectedValue(new ApiError("no", { status: 200, details: { data: { reason: "expired" } } }));
+      mount(save);
+      act();
+      session.retreat();
+      await flush();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(save).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("a save that comes after the server landed the attack (owner, 28 Dec 2026)", () => {
+    const answered = async (landedbattle: Record<string, unknown>, extra: Partial<BaseSaveResponse> = {}) => {
+      mount(vi.fn(async () => ({ error: 0, basesaveid: 1, alreadysaved: 1, landedbattle, ...extra }) as unknown as BaseSaveResponse));
+      act();
+      session.retreat();
+      await flush();
+    };
+    const stats = () => modal.querySelector(".attack-end__stats")!.textContent!;
+
+    it("shows the battle that landed, not the screen's own", async () => {
+      await answered(
+        { damage: 100, felled: 7, sent: 41, born: 0, lost: 23, champions: [], loot: { r1: 500, r2: 0, r3: 0, r4: 0 } },
+        { lootcredited: { r1: 500, r2: 0, r3: 0, r4: 0 } },
+      );
+      expect(modal.textContent).toContain("Victory! Kozu's camp is destroyed.");
+      expect(modal.textContent).toContain(LANDED_WITHOUT_YOU);
+      expect(stats()).toContain("7");
+      expect(stats()).toContain("23");
+      const loot = [...modal.querySelectorAll<HTMLElement>(".attack-end__loot-item")];
+      expect(loot[0]!.textContent).toContain("+500");
+    });
+
+    it("says so when the battle was called off", async () => {
+      await answered({ felled: 0, sent: 1, born: 0, lost: 1, champions: [], loot: { r1: 0, r2: 0, r3: 0, r4: 0 }, calledoff: 1 });
+      expect(modal.textContent).toContain("The battle was called off.");
+      expect(modal.textContent).toContain(CALLED_OFF);
+      expect(modal.textContent).not.toContain("Victory");
+    });
+  });
+
   /** `attackResultPendingErr`: the server's replay ran past its deadline (#23). */
   const replayTimeout = (): ApiError =>
     new ApiError("The attack's result is still being worked out. It will be in your yard shortly.", {
@@ -671,17 +766,30 @@ describe("the end plugin", () => {
       expect(modal.querySelector(".attack-end__status")!.textContent).toBe("Result saved.");
     });
 
-    it("an attack with nothing dropped sends nothing and keeps running (#79)", () => {
+    it("an attack with nothing dropped saves nothing, and tells the server once that it is over (owner, 28 Dec 2026)", () => {
+      setAuthToken("before-sign-out");
       const save = vi.fn(savedOk);
       const onLeave = vi.fn(savedOk);
       mount(save, onLeave);
-      window.dispatchEvent(new Event("pagehide"));
       hide();
+      expect(tellLeft).not.toHaveBeenCalled();
+      expect(session.state().phase).toBe("running");
+      window.dispatchEvent(new Event("pagehide"));
       teardown?.();
       teardown = undefined;
       expect(onLeave).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
-      expect(session.state().phase).toBe("running");
+      expect(tellLeft).toHaveBeenCalledTimes(1);
+      expect(tellLeft.mock.calls[0]![1]).toBe("before-sign-out");
+      // A page the browser kept and shows again finds its attack over.
+      expect(session.state().phase).toBe("ended");
+    });
+
+    it("in-app navigation away with nothing dropped tells it too", () => {
+      mount(vi.fn(savedOk));
+      teardown?.();
+      teardown = undefined;
+      expect(tellLeft).toHaveBeenCalledTimes(1);
     });
 
     it("in-app navigation away ends it too, with the token from before a sign-out", () => {

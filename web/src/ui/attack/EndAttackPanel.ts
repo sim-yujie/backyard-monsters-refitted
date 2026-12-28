@@ -78,6 +78,11 @@ export interface SavedInfo {
   } | null;
   /** The saved line's words, when not just "Result saved." */
   readonly note?: string;
+  /**
+   * The figures as the server landed them, when it landed the attack without
+   * this page: they replace the screen's own.
+   */
+  readonly landed?: Partial<AttackSummary> | null;
   /** A warning line under it, with the warning sign and tint: why no Repeat plan was saved (patch 8.3). */
   readonly warn?: string;
   /** Unix seconds when the target is back, for a Moloch tribe left wrecked (WP 2.10). */
@@ -163,6 +168,8 @@ export class EndAttackPanel {
 
   private readonly outcome: HTMLElement;
   private readonly damage: HTMLElement;
+  private readonly reason: HTMLElement;
+  private readonly stats: HTMLElement;
   private readonly loot: HTMLElement;
   private readonly storageNote: HTMLElement;
   private readonly status: HTMLElement;
@@ -179,11 +186,14 @@ export class EndAttackPanel {
   /** A section hosted above the actions: the takeover offer (issue #82). */
   private extra: HTMLElement | null = null;
   private readonly options: EndAttackPanelOptions;
+  /** What the panel shows: the screen's own battle, or the server's once it says ({@link SavedInfo.landed}). */
+  private summary: AttackSummary;
   private status_: EndAttackSaveStatus = "saving";
 
   constructor(options: EndAttackPanelOptions) {
     this.options = options;
     const { summary } = options;
+    this.summary = summary;
 
     this.element = document.createElement("div");
     this.element.className = "popup-backdrop attack-end__backdrop";
@@ -205,6 +215,7 @@ export class EndAttackPanel {
     reason.className = "u-muted attack-end__reason";
     reason.textContent = endReasonText(summary);
     reason.hidden = reason.textContent === "";
+    this.reason = reason;
 
     // The damage as a bar with the win mark on it, not a sentence (owner,
     // desk 18 Dec 2026: "Change to progress bar ... Replace text with graphic").
@@ -212,37 +223,9 @@ export class EndAttackPanel {
     this.damage.className = "attack-end__damage";
     this.drawDamage(summary.damagePercent, summary.winAt ?? null);
 
-    // The counts as icons and numbers ("[house] 0 / 99"), the words on hover
-    // and for a screen reader; a champion's line stays words.
-    const stats = document.createElement("dl");
-    stats.className = "attack-end__stats";
-    const stat = (label: string, value: string, iconName: GameIconName | null, words = value): void => {
-      const group = document.createElement("div");
-      group.className = `attack-end__stat${iconName ? "" : " attack-end__stat--words"}`;
-      const dt = document.createElement("dt");
-      const term = document.createElement("span");
-      term.textContent = label;
-      if (iconName) {
-        term.className = "u-visually-hidden";
-        dt.append(gameIcon(iconName, { size: 24, decorative: true }), term);
-      } else dt.append(term);
-      const dd = document.createElement("dd");
-      dd.textContent = value;
-      group.title = `${label}: ${words}`;
-      group.append(dt, dd);
-      stats.append(group);
-    };
-    const total = summary.monstersSent + summary.monstersBorn;
-    stat(
-      "Buildings destroyed",
-      `${summary.buildingsDestroyed} / ${summary.buildingsTotal}`,
-      "townhall",
-      `${summary.buildingsDestroyed} of ${summary.buildingsTotal}`,
-    );
-    stat("Monsters lost", total === 0 ? "None sent" : `${summary.monstersLost} / ${total}`, "lost", monstersLostText(summary));
-    if (summary.champions.length > 0) {
-      stat(summary.champions.length === 1 ? "Champion" : "Champions", championsText(summary), null);
-    }
+    this.stats = document.createElement("dl");
+    this.stats.className = "attack-end__stats";
+    this.drawStats();
 
     this.loot = document.createElement("ul");
     this.loot.className = "attack-end__loot";
@@ -331,7 +314,7 @@ export class EndAttackPanel {
       outcome,
       this.damage,
       reason,
-      stats,
+      this.stats,
       this.loot,
       this.storageNote,
       this.status,
@@ -382,6 +365,41 @@ export class EndAttackPanel {
     this.actions.classList.toggle("attack-end__actions--guided", node !== null);
     this.panel.element.classList.toggle("attack-end--guided", node !== null);
     if (node) this.actions.prepend(node);
+  }
+
+  /** What was brought down and what was lost, off {@link summary}. */
+  private drawStats(): void {
+    // The counts as icons and numbers ("[house] 0 / 99"), the words on hover
+    // and for a screen reader; a champion's line stays words.
+    const { stats, summary } = this;
+    stats.replaceChildren();
+    const stat = (label: string, value: string, iconName: GameIconName | null, words = value): void => {
+      const group = document.createElement("div");
+      group.className = `attack-end__stat${iconName ? "" : " attack-end__stat--words"}`;
+      const dt = document.createElement("dt");
+      const term = document.createElement("span");
+      term.textContent = label;
+      if (iconName) {
+        term.className = "u-visually-hidden";
+        dt.append(gameIcon(iconName, { size: 24, decorative: true }), term);
+      } else dt.append(term);
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      group.title = `${label}: ${words}`;
+      group.append(dt, dd);
+      stats.append(group);
+    };
+    const total = summary.monstersSent + summary.monstersBorn;
+    stat(
+      "Buildings destroyed",
+      `${summary.buildingsDestroyed} / ${summary.buildingsTotal}`,
+      "townhall",
+      `${summary.buildingsDestroyed} of ${summary.buildingsTotal}`,
+    );
+    stat("Monsters lost", total === 0 ? "None sent" : `${summary.monstersLost} / ${total}`, "lost", monstersLostText(summary));
+    if (summary.champions.length > 0) {
+      stat(summary.champions.length === 1 ? "Champion" : "Champions", championsText(summary), null);
+    }
   }
 
   /**
@@ -436,6 +454,11 @@ export class EndAttackPanel {
 
   /** The server has the result; Return to map opens. */
   setSaved(info: SavedInfo = {}): void {
+    if (info.landed) {
+      this.summary = { ...this.summary, ...info.landed };
+      this.reason.hidden = true;
+      this.drawStats();
+    }
     if (info.credited) this.showLoot(info.credited, info.taken ?? null);
     if (info.result) {
       if (info.result.title) this.panel.setTitle(info.result.title);
@@ -540,7 +563,7 @@ export class EndAttackPanel {
    */
   private showLoot(kept: ResourceAmounts, takenByServer: ResourceAmounts | null = null): void {
     const whole = (value: number): string => Math.floor(value).toLocaleString("en-US");
-    const { loot: estimate, lootTaken, inferno, plundered } = this.options.summary;
+    const { loot: estimate, lootTaken, inferno, plundered } = this.summary;
     const realm: ResourceRealm = inferno ? "inferno" : "surface";
     // The Inferno path keeps its own rule: the purse's caps, by the server's `taken`.
     const storageCapped = (key: (typeof RESOURCE_KEYS)[number]): boolean =>
