@@ -15,6 +15,7 @@ import {
   RESOURCE_KEYS,
   updateResources,
 } from "../../../services/base/updateResources.js";
+import { buildingsNow } from "../../../services/yard/yardNow.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { validateRange } from "../../../services/maproom/v2/validateRange.js";
 import {
@@ -173,10 +174,13 @@ export const takeoverCell: KoaController = async (ctx) => {
     // below rolls it back and two takeovers cannot both have it.
     const welcome = welcomeOpen && !useShiny && (await claimWelcome(em, currentUser.userid, "takeover", now));
 
+    // Priced with what has finished by now, which is only read: the row stays unsettled, so its
+    // new owner's first catch-up finishes it and is paid (owner, 28 Dec 2026).
+    const standing = buildingsNow(cellSave, now);
     const { resources: cost, shiny: shinyCost } = quoteTakeover({
       cell,
       isWildMonster: wildCamp,
-      buildingdata: cellSave.buildingdata,
+      buildingdata: standing,
       takerHomebase: taker.homebase,
       welcome,
       alliancePercent: await takeoverPercent(em, currentUser.userid, wildCamp ? null : cellSave.saveuserid),
@@ -205,7 +209,7 @@ export const takeoverCell: KoaController = async (ctx) => {
     const points = takeoverPoints({
       tribe: wildCamp,
       level: wildCamp ? calculateTribeLevel(cell.x, cell.y, Tribes[(cell.x + cell.y) % Tribes.length]!) : 0,
-      empireValue: wildCamp ? 0 : outpostValue(cellSave.buildingdata),
+      empireValue: wildCamp ? 0 : outpostValue(standing),
     });
 
     // Clean up previous owner's save if the cell was player-owned

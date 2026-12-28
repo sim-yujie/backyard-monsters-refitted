@@ -29,6 +29,7 @@ import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { getHousingOwner, getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
 import { watchLanding } from "../../../services/yard/clockWatch.js";
+import { landsOnClock, yardAfterAttack } from "../../../services/yard/landOnClock.js";
 import { invalidateSightAfterLanding } from "../../../services/maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../../../services/yard/derivedLevels.js";
 import { championHandler } from "./handlers/championHandler.js";
@@ -539,11 +540,38 @@ const saveBase = async (
   // The yard's damage before this attack, for its defence replay (#359).
   const damageBefore = baseSave.damage ?? 0;
 
-  // `savetime` moves to now below, so the caged champions heal up to now
+  // With `YARD_CLOCK_ATTACKS` on (`landOnClock.ts`), a player's yard keeps the
+  // time each hit job had left at the attack's start: a save in mid-attack
+  // leaves its timers and `savetime` alone, and the last one leaves the row as
+  // of the attack's start or the battle's end, not now. A Map Room 3 attack, which the server
+  // does not fight, lands as before.
+  const onClock = isAttack && session !== null && !mapRoom3 && landsOnClock(baseSave);
+  const landTimers =
+    onClock && lands
+      ? () =>
+          yardAfterAttack(
+            {
+              type: baseSave.type,
+              buildingdata: baseSave.buildingdata,
+              buildinghealthdata: storedHealthData,
+              savetime: baseSave.savetime,
+            },
+            {
+              startedAt: session.startedat,
+              fought: battle ? battle.tick / TICKS_PER_SECOND : now - session.startedat,
+              health: (battle ?? baseSave).buildinghealthdata ?? {},
+              now,
+            }
+          )
+      : null;
+  // The moment `savetime` moves to below: where it stands already, for a save in mid-attack.
+  const stamp = landTimers ? landTimers().savetime : onClock ? Number(baseSave.savetime) : now;
+
+  // `savetime` moves on below, so the caged champions heal up to then
   // first, before the battle's health lands on them: the defence fought at
   // that healed health (`servedDefenderForces`), and healing skipped here
   // would be lost for good.
-  healChampions(baseSave, Number(baseSave.savetime), now);
+  healChampions(baseSave, Number(baseSave.savetime), stamp);
 
   // Standard save logic
   for (const key of isAttack ? Save.attackSaveKeys : Save.saveKeys) {
@@ -888,15 +916,25 @@ const saveBase = async (
   // Attack saves store health from the attacker's replay but keep buildingdata from the DB,
   // so the owner's countdowns are brought up to the attack before savetime moves to it.
   const flingerBefore = baseSave.flinger;
-  if (isAttack && baseSave.buildingdata) {
-    baseSave.buildingdata = advanceBuildingTimers(baseSave.buildingdata, storedHealthData, now - baseSave.savetime);
-    clockCompared?.(baseSave, now);
+  if (isAttack && baseSave.buildingdata && (!onClock || landTimers)) {
+    // What today's code makes of it, which the silent comparison still wants when the clock lands the attack.
+    const { buildingdata, buildinghealthdata, savetime } = baseSave;
+    const advanced = () => advanceBuildingTimers(buildingdata, storedHealthData, now - savetime);
+    if (landTimers) {
+      clockCompared?.(() => ({ buildingdata: advanced(), buildinghealthdata }), now);
+      const landed = landTimers();
+      baseSave.buildingdata = landed.buildingdata;
+      baseSave.buildinghealthdata = landed.buildinghealthdata;
+    } else {
+      baseSave.buildingdata = advanced();
+      clockCompared?.(baseSave, now);
+    }
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(baseSave);
   }
 
   baseSave.id = baseSave.savetime;
-  baseSave.savetime = now;
+  baseSave.savetime = stamp;
 
   if (!isAttack) {
     await redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());

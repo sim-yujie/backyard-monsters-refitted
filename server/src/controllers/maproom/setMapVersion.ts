@@ -25,6 +25,7 @@ import { RESOURCE_KEYS } from "../../services/base/updateResources.js";
 import { onMapRoom2, recordMr2Join } from "../../services/events/mr2Welcome.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import { buildingsNow } from "../../services/yard/yardNow.js";
 
 /**
  * Schema for validating the request body when setting the map version.
@@ -108,7 +109,7 @@ export const setMapVersion: KoaController = async (ctx) => {
 
       await clearPendingInvites(user.userid);
 
-      const townHall = extractTownHall(save.buildingdata ?? {});
+      const townHall = extractTownHall(buildingsNow(save) ?? {});
 
       if (!save.mr2upgraded && (!townHall || townHall.l < 6)) throw townHallLevelErr();
 

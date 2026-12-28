@@ -3,6 +3,7 @@ import type { User } from "../../database/models/user.model.js";
 import { emitLevelChange } from "../../chat/levelChangeBus.js";
 import { BaseType } from "../../enums/Base.js";
 import { layoutInvalidErr } from "../../errors/errors.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
 import { YardTargetSchema } from "../../schemas/YardSchemas.js";
 import { postgres } from "../../server.js";
 import { playerLevelOf } from "../../services/base/calculateBaseLevel.js";
@@ -10,7 +11,9 @@ import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
 import { syncInfernoCap } from "../../services/inferno/infernoLoad.js";
 import { jobQuestEvents } from "../../services/quests/hooks.js";
 import { recordQuests } from "../../services/quests/state.js";
-import { catchUpYard } from "../../services/yard/catchUp.js";
+import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
+import { notifyAndCount } from "../../services/notifications/notifications.js";
+import { catchUpYard, type CompletedJob } from "../../services/yard/catchUp.js";
 import { flingerClockOf, type FlingerClock } from "../../services/yard/derivedLevels.js";
 import { notInOutpostErr, notYourYardErr } from "../../services/yard/yardErrors.js";
 import { yardKindOf, type YardKind } from "../../services/yardplanner/costs.js";
@@ -70,6 +73,12 @@ const targetOf = (user: User, raw: unknown): string | undefined => {
  * (issue #232) — a no-op off an outpost, where #209's `basevalue` never
  * moves.
  *
+ * With `YARD_CLOCK_PLANNER` on, the main yard always runs locked and caught up,
+ * so the harvest, the repairs and the finished jobs since its last write are
+ * kept as `savetime` moves (W3, `docs/design/yard-clock.md`). What the catch-up
+ * finished, here and on an outpost, then counts for achievements and is told
+ * to the player like any other finish.
+ *
  * @param user - The caller (`ctx.authUser`).
  * @param raw - The request body, which may carry `baseid`.
  * @param run - The route's work, given the yard and the request's `now`.
@@ -87,7 +96,7 @@ export const onPlannerYard = async <T>(
   await postgres.em.populate(user, ["save"]);
   const baseid = targetOf(user, raw);
 
-  if (baseid === undefined && !options.lockMain) {
+  if (baseid === undefined && !options.lockMain && !yardClockConfig.planner) {
     const save = user.save!;
     // Compared once `run` and the flush are done, so a layout or upgrade
     // batch that moves the Flinger's level invalidates the Map Room 2 fog
@@ -107,12 +116,16 @@ export const onPlannerYard = async <T>(
     const yard = await lockOwnYard(tx, user, baseid);
     const now = getCurrentDateTime();
     const flingerBefore = flingerClockOf(yard.save, now);
+    let completed: CompletedJob[];
     if (yard.save === yard.main) {
-      await catchUpLockedRow(tx, yard.main, now);
+      completed = await catchUpLockedRow(tx, yard.main, now);
     } else {
-      const completed = catchUpYard(yard.save, now);
+      completed = catchUpYard(yard.save, now);
       // Hatches the catch-up finished count for quests, as a yard action's do.
       if (!yard.inferno) recordQuests(yard.main, now, jobQuestEvents(completed));
+    }
+    if (yardClockConfig.planner && !yard.inferno) {
+      await recordAchievements(tx, yard.main, now, builtEvents(completed), yard.outpost);
     }
     const batchResult = run(yard.save, now);
     pruneFiredTraps(yard.save);
@@ -120,10 +133,13 @@ export const onPlannerYard = async <T>(
     // action's does (`runYardAction`).
     if (yard.inferno) syncInfernoCap(yard.main, yard.inferno);
     await tx.flush();
-    return { batchResult, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
+    return { batchResult, completed, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
   }));
 
   if (baseid === undefined) emitLevelChange(user.userid, user.username, playerLevelOf(user.save!));
+  if (yardClockConfig.planner && result.completed.length > 0) {
+    await notifyAndCount(postgres.em, user.userid, baseid ?? null, "jobs", result.completed);
+  }
   await invalidateSightIfFlingerClockChanged(user, result.flingerBefore, result.flingerAfter, result.flingerYard);
   return result.batchResult;
 };

@@ -110,6 +110,7 @@ const PLAN_FIELDS = [
   "outposts",
   "attackid",
   "attacks",
+  "yardclock",
 ] as const;
 
 /**

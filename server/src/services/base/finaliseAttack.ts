@@ -57,6 +57,7 @@ import { landHousingLoss, lostCount, reportWithHousingLoss } from "./combat/hous
 import { getHousingOwner, getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { storedDamage } from "./storedDamage.js";
 import { armyQuestEvents, catchUpArmyRow } from "../yard/armies.js";
+import { landsOnClock, yardAfterAttack } from "../yard/landOnClock.js";
 import { watchLanding } from "../yard/clockWatch.js";
 import { addQuestEvents, type QuestEvents } from "../quests/state.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
@@ -548,8 +549,27 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // fought with holds what it left it, as the save's own would (issues #130,
   // #195, `bunkerGarrison.ts`); the caged champion keeps what health it has.
   defender.buildingdata = garrisonsAfterBattle(defender.buildingdata, outcome);
-  // Healed up to now before `savetime` moves there, as `baseSave.ts` does.
-  healChampions(defender, Number(defender.savetime), now);
+  // With `YARD_CLOCK_ATTACKS` on, a player's yard keeps the time each hit job had left at the attack's
+  // start, and the row is left as of that start or the battle's end (`landOnClock.ts`): settled late or not, the same yard.
+  const landTimers = landsOnClock(defender)
+    ? () =>
+        yardAfterAttack(
+          {
+            type: defender.type,
+            buildingdata: defender.buildingdata,
+            buildinghealthdata: storedHealthData,
+            savetime: defender.savetime,
+          },
+          {
+            startedAt: session.startedat,
+            fought: outcome.tick / TICKS_PER_SECOND,
+            health: outcome.buildinghealthdata,
+            now,
+          }
+        )
+    : null;
+  // Healed up to the moment `savetime` moves to, as `baseSave.ts` does.
+  healChampions(defender, Number(defender.savetime), landTimers?.().savetime ?? now);
   defender.champion = championsAfterDefence(defender.champion, outcome.defenderChampions) ?? defender.champion;
   defender.buildinghealthdata = outcome.buildinghealthdata;
   // Whole and cut down, as the attack's own save stores it (#72).
@@ -594,14 +614,26 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
 
   defender.attackid = 0;
   const flingerBefore = defender.flinger;
+  let savetime = now;
   if (defender.buildingdata) {
-    defender.buildingdata = advanceBuildingTimers(defender.buildingdata, storedHealthData, now - defender.savetime);
-    clockCompared?.(defender, now);
+    // What today's code makes of it, which the silent comparison still wants when the clock lands the attack.
+    const { buildingdata, buildinghealthdata } = defender;
+    const advanced = () => advanceBuildingTimers(buildingdata, storedHealthData, now - defender.savetime);
+    if (landTimers) {
+      clockCompared?.(() => ({ buildingdata: advanced(), buildinghealthdata }), now);
+      const landed = landTimers();
+      defender.buildingdata = landed.buildingdata;
+      defender.buildinghealthdata = landed.buildinghealthdata;
+      savetime = landed.savetime;
+    } else {
+      defender.buildingdata = advanced();
+      clockCompared?.(defender, now);
+    }
     // An upgrade the catch-up just finished counts for the cached levels too.
     syncAttackedYardLevels(defender);
   }
   defender.id = defender.savetime;
-  defender.savetime = now;
+  defender.savetime = savetime;
   postgres.em.persist(defender);
   await postgres.em.flush();
   // The loot on both sides and `attackid = 0` together.

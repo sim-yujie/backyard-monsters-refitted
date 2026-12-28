@@ -27,6 +27,7 @@ import {
   reserveReplaySlot,
 } from "../base/combat/replayRunner.js";
 import type { CompletedJob } from "../yard/catchUp.js";
+import { holdHitJobs } from "../yard/landOnClock.js";
 import { recordQuests } from "../quests/state.js";
 import { repairsDoneBy } from "../yard/catchUpRepairs.js";
 import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks } from "../user/online.js";
@@ -1118,6 +1119,8 @@ const settleRaid = async (
       }
 
       const outcome = raid.outcome as RaidFightOutcome;
+      // What the fight hit keeps the time its job had left as the fight began (`landOnClock.ts`).
+      holdHitJobs(locked, ((isWaveTribe(raid.tribe) ? outcome.leftWith : undefined) ?? outcome).health, now);
       if (kind === "inferno" && isPitRaidPlan(raid.plan)) {
         catchUpYard(locked, now);
         syncInfernoCap(main, locked);

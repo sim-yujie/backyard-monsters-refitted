@@ -706,6 +706,44 @@ export const catchUpLockedOutpost = async (
   }));
 
 /**
+ * An outpost brought up to now as an attack on it starts
+ * (`YARD_CLOCK_ATTACKS`, W1 and W2 of `docs/design/yard-clock.md`), as its
+ * owner's own load would: repairs done, and what finished paid to the owner it
+ * has at this moment, on their locked main row (points, the board, quests,
+ * achievements). Unlike {@link catchUpLockedOutpost} it does not ask whether
+ * the owner may act: their main yard may be under attack itself. Their outpost
+ * income is then left for later, as `autobankOwner` leaves it.
+ *
+ * @returns What finished and whose it was, or null when the row could not be
+ *   caught up (no owner's main yard, or already attacked): it is as it was.
+ */
+export const catchUpAttackedOutpost = async (
+  em: EntityManager,
+  outpost: Save
+): Promise<{ completed: CompletedJob[]; ownerId: number } | null> =>
+  countAfterCommit(() => em.transactional(async (tx) => {
+    const main = await tx.findOne(
+      Save,
+      { saveuserid: outpost.saveuserid, type: BaseType.MAIN },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    const locked = await lockRow(tx, outpost.basesaveid);
+    if (!main || !locked || locked.type !== BaseType.OUTPOST || locked.mapversion === MapRoomVersion.V3) return null;
+    // Taken over, or attacked, since the caller read it.
+    if (locked.saveuserid !== main.saveuserid || isAttackActive(locked)) return null;
+
+    const now = getCurrentDateTime();
+    // The income first, from the outpost as last saved, as in `catchUpLockedOutpost`.
+    if (!isAttackActive(main)) await autobankYard(tx, main, now, [], locked);
+    const completed = catchUpYard(poolView(locked, main), now);
+    await recordAchievements(tx, main, now, builtEvents(completed), locked);
+    await refreshQuestFacts(tx, main, now);
+    recordQuests(main, now, jobQuestEvents(completed));
+    await tx.flush();
+    return { completed, ownerId: main.userid };
+  }));
+
+/**
  * Marks the Inferno quests met now done on the Inferno yard's view, writing
  * the account's `onboarding` (on the main row) only when one changed.
  */

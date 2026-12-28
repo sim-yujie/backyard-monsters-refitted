@@ -3,6 +3,7 @@ import { takeoverPercent } from "../../alliance/allianceBonuses.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { postgres } from "../../../server.js";
+import { buildingsNow } from "../../yard/yardNow.js";
 import { cellCoordsFromBaseId } from "./rangeCheck.js";
 import { quoteTakeover, type TakeoverQuote } from "./takeoverCost.js";
 import type { TakeoverGrant } from "./takeoverGrant.js";
@@ -47,7 +48,7 @@ export const takeoverOffer = async (
     ...quoteTakeover({
       cell,
       isWildMonster: false,
-      buildingdata: outpost.buildingdata,
+      buildingdata: buildingsNow(outpost),
       takerHomebase: takerSave.homebase,
       alliancePercent: await takeoverPercent(postgres.em, takerSave.saveuserid, outpost.saveuserid),
     }),

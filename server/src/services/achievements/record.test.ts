@@ -302,8 +302,8 @@ describe("recordAchievements", () => {
     await recordAchievements(em, main, NOW, { blocksbuilt: 1 }, current);
 
     expect(calls.find).toEqual([{ baseid: { $in: ["901"] }, userid: 2503, type: "outpost" }]);
-    // Only the column the backfill counts, not the whole outpost row.
-    expect(calls.findOptions).toEqual([{ fields: ["buildingdata"] }]);
+    // Only the columns that say what stands there now, not the whole outpost row.
+    expect(calls.findOptions).toEqual([{ fields: ["type", "buildingdata", "buildinghealthdata", "savetime", "yardclock"] }]);
     // 2 + 3 + 4 standing; the event's Block is already one of them.
     expect(stored(main).s.blocksbuilt).toBe(9);
     // An outpost owned: most first outposts are camps (§8).

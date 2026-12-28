@@ -235,7 +235,7 @@ describe.skipIf(!dbName)("friend tests of a yard on a real database (beta 9 #4)"
     const before = await saveRows();
     const started = await start(FRIEND);
     expect(started).toMatchObject({ error: 0, seed: 777, cap: 1200, baiterLevel: 3, inviter: { userid: INVITER, name: "zz_bt_inviter" } });
-    expect(started.load.buildingdata).toEqual(YARD);
+    expect(started.load.buildingdata).toMatchObject(YARD);
     expect(started.load.resources).toEqual({});
     expect(started.load.baseid).toBe(`${INVITER}00`);
 
@@ -281,7 +281,7 @@ describe.skipIf(!dbName)("friend tests of a yard on a real database (beta 9 #4)"
     const replay = await flow.testAnswer(em(), as(INVITER), { id: done.id }, T0 + 120, deps());
     expect(replay.status).toBe(200);
     expect((replay.body as any).replay).toMatchObject({ v: 1, seed: 777, levels: { C1: 2 }, report: { result: "held" } });
-    expect((replay.body as any).replay.load.buildingdata).toEqual(YARD);
+    expect((replay.body as any).replay.load.buildingdata).toMatchObject(YARD);
     expect((await flow.testAnswer(em(), as(FRIEND), { id: done.id }, T0 + 120, deps())).status).toBe(404);
   });
 

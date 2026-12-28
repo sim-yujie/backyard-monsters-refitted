@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { withClock } from "../../testing/clockSwitches.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
@@ -749,6 +750,34 @@ describe("the finish", () => {
     },
     FIGHT_TIMEOUT_MS
   );
+
+  for (const on of [false, true]) {
+    test(
+      `with YARD_CLOCK_ATTACKS ${on ? "on, a building it hit keeps the time its upgrade had as the fight began" : "off, the upgrade of a building it hit runs on through the fight"}`,
+      async () => {
+        await withClock(on ? ["attacks"] : [], async () => {
+          const buildingdata = Object.fromEntries(
+            Object.entries(structuredClone(OPEN_YARD) as Record<string, Record<string, unknown>>).map(([id, one]) => [id, { ...one, cU: 9_000 }])
+          );
+          db.row = rowOf({ buildingdata: buildingdata as never });
+          const { id, finishFrom } = await toFight(OPEN_YARD_FALLS);
+          const began = structuredClone(db.row!.buildingdata) as Record<string, { cU: number }>;
+          const from = Number(db.row!.savetime);
+          await finishOnTime(id, finishFrom);
+
+          const passed = Number(db.row!.savetime) - from;
+          expect(passed).toBeGreaterThan(10);
+          const hit = damagedBuildings(db.row as never).map((damage) => String(damage.id));
+          const after = db.row!.buildingdata as Record<string, { cU?: number }>;
+          expect(hit.length).toBeGreaterThan(0);
+          for (const key of Object.keys(began)) {
+            if (began[key]!.cU) expect(after[key]!.cU, key).toBe(began[key]!.cU - (on && hit.includes(key) ? 0 : passed));
+          }
+        });
+      },
+      FIGHT_TIMEOUT_MS
+    );
+  }
 });
 
 describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {

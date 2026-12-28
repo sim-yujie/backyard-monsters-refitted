@@ -14,9 +14,17 @@ import type { BuildingDataMap, BuildingHealthData, FiredTrap, OutpostIncomeData 
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { townHallColumnValue } from "../../services/yard/townHallColumn.js";
 import { empirePointsColumnValue } from "../../services/base/calculateEmpirePoints.js";
+import { storedClockOf, type StoredClock } from "../../services/yard/clock/stored.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
 import { OUTPOST_POINTS_RULES, storedOutpostPoints } from "../../services/maproom/v2/outpostPoints.js";
 
 const NEXT_USER_BASEID = `SELECT nextval('bym.user_baseid_seq') AS baseid`;
+
+/** The columns a yard's clock is worked out from; the trigger of `20270210_AddYardClock` watches the same ones. */
+const TIMER_COLUMNS = ["buildingdata", "buildinghealthdata", "savetime", "type"] as const;
+
+/** The yards whose buildings have jobs and repairs. */
+const CLOCK_YARDS: ReadonlySet<string> = new Set([BaseType.MAIN, BaseType.OUTPOST, BaseType.INFERNO]);
 
 @Index({ properties: ["type", "worldid", "userid"] })
 @Index({ properties: ["userid", "type"] })
@@ -657,6 +665,35 @@ export class Save {
       payload.outpostpoints = this.outpostpoints;
       payload.outpostpointsrules = this.outpostpointsrules;
     }
+  }
+
+  /**
+   * The yard's clock (`services/yard/clock/stored.ts`,
+   * `docs/design/yard-clock.md` §7): what is under way or damaged, by the
+   * second it ends, beside the old fields it is worked out from. Written by
+   * {@link Save.syncYardClock} with every write of those while
+   * `YARD_CLOCK_STORE` is on, cleared by a trigger on any other
+   * (`20270210_AddYardClock`), and NULL then: the row is read from its old
+   * fields. Server-only, not a `@FrontendKey`: it says when a job ends.
+   */
+  @Property({ type: "json", columnType: "jsonb", nullable: true })
+  yardclock?: StoredClock | null;
+
+  /**
+   * Stores the clock of the row being written, in the same statement as the
+   * fields it comes from. A row read without some of them, or one that has no
+   * jobs (a wild camp), stores none.
+   */
+  @BeforeCreate()
+  @BeforeUpdate()
+  syncYardClock(args?: { changeSet?: { payload?: Record<string, unknown> } }): void {
+    if (!yardClockConfig.store) return;
+    const payload = args?.changeSet?.payload;
+    if (payload && !TIMER_COLUMNS.some((column) => column in payload)) return;
+    const whole = CLOCK_YARDS.has(this.type) && TIMER_COLUMNS.every((column) => this[column] !== undefined);
+    const now = Date.now();
+    this.yardclock = whole ? storedClockOf(this, Math.floor(now / 1000), now) : null;
+    if (payload) payload.yardclock = this.yardclock;
   }
 
   @FrontendKey

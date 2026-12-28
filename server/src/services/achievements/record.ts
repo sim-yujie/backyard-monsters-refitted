@@ -9,6 +9,7 @@ import { tribeOfBase } from "../goals/counters.js";
 import { recordNotifications } from "../notifications/notifications.js";
 import { evaluateAchievements, type AchievementEvents, type AchievementView } from "./evaluate.js";
 import { readPast } from "./past.js";
+import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 import { needsBackfill, needsPast, readAchievements, type Achievements, type AchievementsSave } from "./state.js";
 
 /**
@@ -188,10 +189,10 @@ const outpostBuildings = async (
       ? await em.find(
           Save,
           { baseid: { $in: others }, userid: main.userid, type: BaseType.OUTPOST },
-          { fields: ["buildingdata"] }
+          { fields: ["type", "buildingdata", "buildinghealthdata", "savetime", "yardclock"] }
         )
       : [];
-  return [...(current ? [current] : []), ...rows].map((row) => row.buildingdata);
+  return [...(current ? [current] : []), ...rows].map((row) => buildingsNow(row as TimedRow));
 };
 
 /**

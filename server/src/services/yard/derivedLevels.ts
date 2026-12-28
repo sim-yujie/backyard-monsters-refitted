@@ -1,8 +1,12 @@
 import { BaseType } from "../../enums/Base.js";
-import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import { advanceBuildingTimers } from "../base/advanceBuildingTimers.js";
 import { baseValueOf } from "../base/economy/resourceBudget.js";
 import { levelOf } from "../yardplanner/costs.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { yardAsOf } from "./clock/asOf.js";
+import type { ClockYard } from "./clock/types.js";
+import { clockYardOf, type TimedRow } from "./yardNow.js";
 
 /**
  * `save.flinger` and `save.catapult`: two numbers the save caches from its own
@@ -78,12 +82,22 @@ export const syncAttackedYardLevels = (save: DerivedLevelsSave & { type?: string
   save.type === BaseType.MAIN || save.type === BaseType.OUTPOST ? syncDerivedLevels(save) : false;
 
 /** The slice of a save {@link flingerLevelAt} reads. */
-export interface FlingerClockSave {
+export interface FlingerClockSave extends TimedRow {
   flinger?: number;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
   savetime?: number | null;
 }
+
+/** The highest finished Flinger of a clock yard at `at`: its repair, then its job (W5, `docs/design/yard-clock.md`). */
+const flingerOf = (clock: ClockYard, at: number): number => {
+  let best = 0;
+  for (const building of Object.values(yardAsOf(clock, at).yard.buildings)) {
+    if (Number(building?.t) !== FLINGER_TYPE || building.job?.k === "build") continue;
+    best = Math.max(best, levelOf(building as unknown as BuildingData));
+  }
+  return best;
+};
 
 /**
  * The yard's Flinger level as of `now`, rather than as of its last write.
@@ -113,6 +127,7 @@ export const flingerLevelAt = (save: FlingerClockSave, now: number): number | un
   }
   // No Flinger on record (a row written without its buildings): keep the stored level.
   if (!Object.keys(flingers).length) return save.flinger;
+  if (yardClockConfig.map) return flingerOf(clockYardOf({ ...save, buildingdata: flingers }, now), now);
 
   const savedAt = Number(save.savetime);
   const elapsed = Number.isFinite(savedAt) && savedAt > 0 ? now - savedAt : 0;
@@ -137,6 +152,13 @@ export const secondsUntilFlingerLevelChanges = (
   level: number | undefined,
   horizon: number,
 ): number | undefined => {
+  if (yardClockConfig.map) {
+    const clock = clockYardOf(save, now);
+    for (let { next } = yardAsOf(clock, now); next !== null && next <= now + horizon; { next } = yardAsOf(clock, next)) {
+      if (flingerLevelAt(save, next) !== level) return next - now;
+    }
+    return undefined;
+  }
   if (flingerLevelAt(save, now + horizon) === level) return undefined;
   let same = 0;
   let changed = horizon;

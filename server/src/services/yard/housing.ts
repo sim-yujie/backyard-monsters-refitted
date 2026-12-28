@@ -7,6 +7,8 @@ import {
   housingUsed,
 } from "../monsters/transferRules.js";
 import { yardKindOf } from "../yardplanner/costs.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { settledRow, type TimedRow } from "./yardNow.js";
 
 /**
  * Monster Housing on the server (`docs/design/yard-buildings.md` §4.5,
@@ -58,7 +60,7 @@ export const housingCapacity = (
   });
 
 /** A stored yard: its buildings and health as of its last write, and when that was. */
-export interface StoredHousingYard extends HousingYard {
+export interface StoredHousingYard extends HousingYard, Pick<TimedRow, "yardclock" | "attackid" | "attacks"> {
   savetime?: number | null;
 }
 
@@ -73,11 +75,16 @@ export interface StoredHousingYard extends HousingYard {
  * damaged or repairing, an upgrade counting at its new level once done and at
  * its old one until then), and measures that. The row is not changed.
  *
+ * With `YARD_CLOCK_MAP` on, a repair that has ended since counts too, and one
+ * still running counts with the health it has reached (W6,
+ * `docs/design/yard-clock.md`).
+ *
  * @param yard - Buildings, health and `savetime`.
  * @param expansion - Whether EXH counts.
  * @param now - Unix seconds.
  */
 export const housingCapacityNow = (yard: StoredHousingYard, expansion: boolean, now: number): number => {
+  if (yardClockConfig.map) return housingCapacity({ ...yard, ...settledRow(yard, now) }, expansion);
   const savedAt = Number(yard.savetime);
   const elapsed = Number.isFinite(savedAt) && savedAt > 0 ? now - savedAt : 0;
   const buildingdata = yard.buildingdata

@@ -32,6 +32,23 @@ export const clockStart = (row: LegacyYard, now: number): number => {
   return Number.isFinite(made) && made > 0 ? Math.min(made, now) : now;
 };
 
+/** A building's entry without its timers and health, which the clock keeps in fields of its own. */
+export const withoutTimers = (stored: BuildingData): ClockBuilding => {
+  const { hp: _hp, rE: _repairing, ...rest } = stored;
+  const building: Record<string, unknown> & { t: number } = rest;
+  for (const [field] of COUNTDOWNS) if (stored[field]) delete building[field];
+  return building;
+};
+
+/** Whether no building of the row is damaged, repairing or counting down: then it is the same at any second. */
+export const isStill = (row: LegacyYard): boolean => {
+  if (Object.keys(row.buildinghealthdata ?? {}).length > 0) return false;
+  for (const building of Object.values(row.buildingdata ?? {})) {
+    if (building && (building.cU || building.cB || building.cF || building.rE || building.hp != null)) return false;
+  }
+  return true;
+};
+
 /** A stored health reading; anything that is not a number is none. */
 const readingOf = (raw: unknown): number | undefined => {
   if (raw === undefined || raw === null || raw === "") return undefined;
@@ -40,8 +57,8 @@ const readingOf = (raw: unknown): number | undefined => {
 };
 
 const convertBuilding = (row: LegacyYard, key: string, stored: BuildingData, from: number): ClockBuilding => {
-  const { hp, rE, ...fields } = stored;
-  const building: Record<string, unknown> & { t: number } = fields;
+  const { hp, rE } = stored;
+  const building = withoutTimers(stored) as Record<string, unknown> & { t: number };
 
   const jobs: PausedJob[] = [];
   for (const [field, k] of COUNTDOWNS) {
@@ -49,7 +66,6 @@ const convertBuilding = (row: LegacyYard, key: string, stored: BuildingData, fro
     const seconds = Math.ceil(Number(stored[field]));
     // A negative or unreadable countdown has run out.
     jobs.push({ k, left: seconds > 0 ? seconds : 0 });
-    delete building[field];
   }
 
   const reading = readingOf(row.buildinghealthdata?.[String(stored.id ?? key)]) ?? readingOf(hp);
@@ -122,4 +138,62 @@ export const toLegacy = (
     buildingdata[key] = legacy;
   }
   return { buildingdata, buildinghealthdata, savetime: at };
+};
+
+/**
+ * A row for someone who only looks, still counted from its own `savetime`
+ * (which is not moved): a building whose job or repair has ended by `at`
+ * stands as it is then, any other exactly as stored, for the page to run on
+ * from `savetime`.
+ *
+ * @param clock - The row's yard ({@link fromLegacy} or its stored clock).
+ * @param at - The second to show.
+ */
+export const endedInPlace = (
+  row: LegacyYard,
+  clock: ClockYard,
+  at: number
+): { buildingdata: BuildingDataMap; buildinghealthdata: BuildingHealthData } => {
+  const { yard } = yardAsOf(clock, at);
+  const from = clockStart(row, at);
+  const buildingdata: BuildingDataMap = {};
+  const buildinghealthdata: BuildingHealthData = { ...(row.buildinghealthdata ?? {}) };
+  for (const [key, stored] of Object.entries(row.buildingdata ?? {})) {
+    const building = yard.buildings[key];
+    if (!building || typeof building !== "object") {
+      buildingdata[key] = stored;
+      continue;
+    }
+    const id = String(stored.id ?? key);
+    const damaged = building.hp !== undefined || building.repair !== undefined;
+    // A repair flag or a full reading left on a whole building would hold its job up on the page (bug #79).
+    const stale = !damaged && (stored.hp != null || Boolean(stored.rE) || id in buildinghealthdata);
+    if (building === clock.buildings[key] && !stale) {
+      buildingdata[key] = stored;
+      continue;
+    }
+    const { job, queued, repair: _repair, hp: _hp, ...rest } = building;
+    const shown = rest as unknown as BuildingData;
+    if (job) shown[FIELD_OF[job.k]] = isRunning(job) ? job.e - from : job.left;
+    for (const waiting of queued ?? []) shown[FIELD_OF[waiting.k]] = waiting.left;
+    delete buildinghealthdata[id];
+    buildingdata[key] = shown;
+  }
+  return { buildingdata, buildinghealthdata };
+};
+
+/** The row's buildings with `seconds` more on the running job of each building `chosen`; a paused one has no need of it. */
+export const withMoreTime = (
+  row: LegacyYard,
+  seconds: number,
+  chosen: (building: BuildingData, id: string) => boolean
+): BuildingDataMap => {
+  const out: BuildingDataMap = { ...(row.buildingdata ?? {}) };
+  for (const [key, building] of Object.entries(out)) {
+    const id = String(building?.id ?? key);
+    const field = building && COUNTDOWNS.map(([one]) => one).find((one) => building[one]);
+    if (!field || building.rE || building.hp != null || id in (row.buildinghealthdata ?? {}) || !chosen(building, id)) continue;
+    out[key] = { ...building, [field]: Number(building[field]) + seconds };
+  }
+  return out;
 };

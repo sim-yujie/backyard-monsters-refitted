@@ -29,12 +29,12 @@ import { gateRefusal, refusalDetails } from "../../services/friends/helpRules.js
 import { raidFighting } from "../../services/raids/raidLock.js";
 import { creditResources } from "../../services/yard/credit.js";
 import { notMainYardErr, yardRaidInProgressErr, yardUnderAttackErr } from "../../services/yard/yardErrors.js";
-import type { BuildingDataMap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { catchUpLockedRow } from "../yard/yardAction.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import type { FriendsBody } from "./friends.js";
 import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
+import { buildingsNow, type TimedRow } from "../../services/yard/yardNow.js";
 
 /**
  * The gift routes (`docs/design/friends.md` §3.4, §5 and §6.2, issue #375):
@@ -97,12 +97,18 @@ export const DeleteGiftsSchema = CollectSchema;
 /** The storage-cap slice of each main save, by save id. */
 export const readCaps = async (em: EntityManager, basesaveids: readonly number[]): Promise<Map<number, number>> => {
   const rows = await em.execute<
-    { basesaveid: number | string; buildingdata: BuildingDataMap | null; storedata: JsonObject | null; outposts: unknown[] | null }[]
+    (TimedRow & { basesaveid: number | string; storedata: JsonObject | null; outposts: unknown[] | null })[]
   >(
-    `SELECT basesaveid, buildingdata, storedata, outposts FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
+    `SELECT basesaveid, buildingdata, storedata, outposts, type, buildinghealthdata, savetime, yardclock
+       FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
     [...basesaveids]
   );
-  return new Map(rows.map((row) => [Number(row.basesaveid), storageCap(row as StorageCapSave)]));
+  return new Map(
+    rows.map((row) => {
+      const { storedata, outposts } = row;
+      return [Number(row.basesaveid), storageCap({ storedata, outposts, buildingdata: buildingsNow(row) } as StorageCapSave)];
+    })
+  );
 };
 
 /**

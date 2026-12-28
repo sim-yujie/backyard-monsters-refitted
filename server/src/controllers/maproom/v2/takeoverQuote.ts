@@ -6,6 +6,7 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { MapRoomCell, MapRoomVersion, Terrain } from "../../../enums/MapRoom.js";
+import { buildingsNow } from "../../../services/yard/yardNow.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
@@ -121,7 +122,7 @@ export const takeoverQuote: KoaController = async (ctx) => {
   const price = quoteTakeover({
     cell: quoted,
     isWildMonster: quoted.isWildMonster,
-    buildingdata: save?.buildingdata,
+    buildingdata: save && buildingsNow(save, now),
     takerHomebase: userSave.homebase,
     welcome,
     alliancePercent: await takeoverPercent(

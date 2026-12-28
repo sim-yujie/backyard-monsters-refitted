@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { buildEngineYard } from "../../game-rules/combat/yard.js";
+import { setClockSwitches, withClock } from "../../testing/clockSwitches.js";
 
 /**
  * The row-touching half of the army catch-up: attack entry and the map read,
@@ -137,6 +138,7 @@ describe("catchUpArmiesForAttack", () => {
   });
 
   test("a defending outpost's hatches are its owner's", async () => {
+    using _off = { [Symbol.dispose]: setClockSwitches() };
     const defenderOutpost = { ...yard(6, "2000241209", DEFENDER, 30), type: "outpost", academy: {} };
     rows.push(defenderOutpost);
 
@@ -152,6 +154,7 @@ describe("catchUpArmiesForAttack", () => {
   });
 
   test("a defending outpost's buildings that finished while nobody opened it stand finished in the battle (report 135)", async () => {
+    using _off = { [Symbol.dispose]: setClockSwitches() };
     const SNIPER = 21;
     const kitTower = (id: number, cB: number, extra: Record<string, unknown> = {}) =>
       ({ id, t: SNIPER, X: 0, Y: id * 80, l: 3, prefab: 3, cB, cL: 64_830, ...extra });
@@ -191,6 +194,76 @@ describe("catchUpArmiesForAttack", () => {
     expect(after["21"]).toMatchObject({ cB: 90_000, prefab: 3 });
     expect(after["22"]).toMatchObject({ cB: 64_830, rE: 1 });
     expect(defenderOutpost.savetime).toBe(savedAt);
+  });
+
+  describe("a defending outpost with YARD_CLOCK_ATTACKS on (W1, W2 of docs/design/yard-clock.md)", () => {
+    const HOUR = 3_600;
+    let owned: Record<string, any>;
+    const attack = (on: Parameters<typeof withClock>[0]) =>
+      withClock(on, () =>
+        catchUpArmiesForAttack({ user: user(), defender: owned as never, cell: { x: 241, y: 209 }, mapversion: MapRoomVersion.V2 })
+      );
+
+    beforeEach(() => {
+      owned = {
+        ...yard(6, "2000241209", DEFENDER, 3 * HOUR),
+        type: "outpost",
+        academy: {},
+        monsters: {},
+        buildingdata: {
+          "1": { id: 1, t: 112, X: 0, Y: 0, l: 1 },
+          // Finished while nobody looked; under repair, then an hour of its upgrade; still going.
+          "20": { id: 20, t: 20, X: 0, Y: 100, l: 1, cU: HOUR },
+          "21": { id: 21, t: 20, X: 0, Y: 200, l: 1, cU: HOUR, hp: 1, rE: 1 },
+          "22": { id: 22, t: 20, X: 0, Y: 300, l: 1, cU: 9 * HOUR },
+        },
+        buildinghealthdata: { "21": 1 },
+      };
+      rows.push(owned);
+      defenderMain.outposts = [[241, 209, "2000241209"]];
+      defenderMain.buildingdata["8"] = { id: 8, t: 14, l: 3 };
+    });
+
+    const attacksHave = () => Number(defenderMain.points);
+
+    test("off: the repair is left out of the battle, and the finished upgrade is never paid", async () => {
+      await attack([]);
+      expect(owned.buildingdata["20"].l).toBe(2);
+      expect(owned.buildingdata["21"]).toMatchObject({ l: 1, hp: 1, rE: 1 });
+      catchUpYard(owned as never, now());
+      expect(attacksHave() + Number(owned.points)).toBe(Number(owned.points));
+    });
+
+    test("on: healed, caught up and paid to its owner's main yard, once", async () => {
+      await attack(["attacks"]);
+      expect(owned.buildingdata["20"]).toMatchObject({ l: 2 });
+      expect(owned.buildingdata["21"]).toMatchObject({ l: 2 });
+      expect(owned.buildingdata["21"].hp).toBeUndefined();
+      expect(owned.buildinghealthdata).toEqual({});
+      expect(owned.buildingdata["22"].cU).toBeGreaterThan(5 * HOUR);
+      expect(owned.savetime).toBeGreaterThanOrEqual(now() - 2);
+      const paid = attacksHave();
+      expect(paid).toBeGreaterThan(0);
+      expect(Number(owned.points)).toBe(0);
+      await attack(["attacks"]);
+      expect(attacksHave()).toBe(paid);
+    });
+
+    test("on, its owner's main yard under attack itself: still paid, its income left for later", async () => {
+      Object.assign(defenderMain, { attackid: 3, attacks: [{ starttime: now() - 10 }] });
+      const bank = structuredClone(defenderMain.resources);
+      await attack(["attacks"]);
+      expect(owned.buildingdata["20"].l).toBe(2);
+      expect(attacksHave()).toBeGreaterThan(0);
+      expect(defenderMain.resources).toEqual(bank);
+    });
+
+    test("on, no owner's main yard to pay: as before", async () => {
+      rows = rows.filter((row) => row !== defenderMain);
+      await attack(["attacks"]);
+      expect(owned.buildingdata["20"].l).toBe(2);
+      expect(owned.buildingdata["21"]).toMatchObject({ l: 1, rE: 1 });
+    });
   });
 
   test("an attacker whose own yard is under attack is measured, not written", async () => {

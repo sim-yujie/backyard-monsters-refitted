@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { withClock } from "../../../testing/clockSwitches.js";
 import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
 import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import {
@@ -451,6 +452,35 @@ describe("takeoverCell achievements (#204)", () => {
     expect(record().s.wmoutpost).toBe(0);
     expect(record().c["8"]).toBeUndefined();
   });
+
+  // Owner, 28 Dec 2026 (`docs/design/yard-clock.md` §12): a finished job nobody had seen pays the new owner.
+  for (const on of [[], ["map", "visits", "planner", "attacks", "store"]] as const) {
+    test(`clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its new owner, once, and the old one never`, async () => {
+      const { catchUpYard } = await import("../../../services/yard/catchUp.js");
+      const { poolView } = await import("../../../services/yard/poolView.js");
+      takerSave.points = "0";
+      ownerSave.points = "0";
+      Object.assign(outpost(), {
+        savetime: now() - 7_200,
+        points: "0",
+        buildingdata: { "1": { id: 1, t: 112, X: 0, Y: 0, l: 1 }, "2": { id: 2, t: 20, X: 200, Y: 0, l: 1, cU: 3_600 } },
+        buildinghealthdata: {},
+      });
+      await withClock(on, async () => {
+        expect(await run({ baseid: OUTPOST })).toMatchObject({ ok: true });
+        expect(outpost().userid).toBe(TAKER);
+        // The takeover itself settles and pays nothing.
+        expect((outpost().buildingdata as Row)["2"]).toMatchObject({ l: 1, cU: 3_600 });
+        expect([takerSave.points, ownerSave.points]).toEqual(["0", "0"]);
+        const load = () => catchUpYard(poolView(outpost() as never, takerSave as never), now());
+        expect(load().filter((job) => job.kind === "upgrade")).toHaveLength(1);
+        const paid = Number(takerSave.points);
+        expect(paid).toBeGreaterThan(0);
+        load();
+        expect([Number(takerSave.points), ownerSave.points]).toEqual([paid, "0"]);
+      });
+    });
+  }
 
   test("the fifth player outpost unlocks Empire Builder", async () => {
     achievementConfig.rewards = true;
