@@ -5,11 +5,11 @@ import { User } from "../../database/models/user.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { postgres } from "../../server.js";
 import { inviteExistsErr } from "../../errors/errors.js";
-import { INVITE_BASE, inviteMovePrice } from "../../game-rules/maproom/movePrice.js";
+import { INVITE_PRICE, type MovePayment } from "../../game-rules/maproom/movePrice.js";
 import { chargeMove, costsMoreThanShown, relocateTargetRefusal } from "../maproom/v2/relocateRules.js";
+import { isShinyLocked } from "../user/shinyLock.js";
 import {
   InviteState,
-  OLD_HOST_SHARE,
   invitePriceChanged,
   inviteRefusal,
   inviteSendRefusal,
@@ -24,7 +24,7 @@ export interface InviteMessageFields {
   worldid: string;
   coords: number[];
   migratestate: InviteState.REQUESTED;
-  hostpayment: "resources";
+  hostpayment: MovePayment;
   hostprice: number;
 }
 
@@ -36,8 +36,8 @@ export interface InviteMessageFields {
  *   would need to move onto it themselves (`relocateTargetRefusal`).
  * - The invited player is someone else, on Map Room 2, in the outpost's
  *   world. Being in an alliance no longer matters (design v5 §12).
- * - The inviter's share (`inviteMovePrice`, by their own outposts) is not more
- *   than they were shown, and they can pay it right now. It is charged only
+ * - The inviter's share (`INVITE_PRICE`) is not more than they were shown, and
+ *   they can pay it the way they chose right now. It is charged only
  *   when the invitation is accepted, checked again then, and never more than
  *   the price kept here as `hostprice`.
  * - The outpost has no invitation still waiting: `inviteExistsErr`.
@@ -46,8 +46,9 @@ export interface InviteMessageFields {
  * @param invitedId - The message's recipient
  * @param baseid - The outpost, as the client names it
  * @param now - Unix seconds
- * @param offer - What the page posted: the share it showed (`hostprice`), or,
- *   from before Beta 13, how it would pay (`hostpayment`)
+ * @param offer - What the page posted: how they pay (`hostpayment`, resources
+ *   when it does not say) and the share it showed (`hostprice`). A page from
+ *   Beta 13 to patch 13.7 posts only the second, one from before only the first
  * @returns The soft refusal to send, or the fields the message carries
  */
 export const handleInviteRequest = async (
@@ -55,7 +56,7 @@ export const handleInviteRequest = async (
   invitedId: number,
   baseid: string | undefined,
   now: number,
-  offer: { hostpayment?: "shiny" | "resources"; hostprice?: number } = {}
+  offer: { hostpayment?: MovePayment; hostprice?: number } = {}
 ): Promise<{ refusal: InviteSoftRefusal } | { fields: InviteMessageFields }> => {
   const em = postgres.em;
 
@@ -96,12 +97,17 @@ export const handleInviteRequest = async (
 
   if (refusal) return { refusal: inviteRefusal(refusal, "inviter") };
 
-  if (offer.hostpayment === "shiny") return { refusal: inviteRefusal("shinyGone", "inviter") };
+  const payment = offer.hostpayment ?? "resources";
+  const price = INVITE_PRICE[payment];
+  if (costsMoreThanShown(price, offer.hostprice)) return { refusal: invitePriceChanged(price, payment, "inviter") };
 
-  const price = inviteMovePrice(inviterMain!.outposts.length);
-  if (costsMoreThanShown(price, offer.hostprice, OLD_HOST_SHARE.resources))
-    return { refusal: invitePriceChanged(price, INVITE_BASE, "inviter", offer.hostprice === undefined) };
-  if (!chargeMove(inviterMain!.resources, price).ok) return { refusal: inviteTooDear(price, inviterMain!) };
+  if (payment === "shiny") {
+    const inviter = await em.findOne(User, { userid: inviterId }, { fields: ["shiny_locked"] });
+    if (!inviter || isShinyLocked(inviter as User)) return { refusal: inviteRefusal("shinyLocked", "inviter") };
+  }
+
+  if (!chargeMove(inviterMain!, payment, price).ok)
+    return { refusal: inviteTooDear(price, payment, inviterMain!, "inviter") };
 
   if (await em.findOne(Message, { ...openInviteFilter(now), baseid: outpost!.baseid })) throw inviteExistsErr();
 
@@ -111,7 +117,7 @@ export const handleInviteRequest = async (
       worldid: cell!.world.uuid,
       coords: [cell!.x, cell!.y],
       migratestate: InviteState.REQUESTED,
-      hostpayment: "resources",
+      hostpayment: payment,
       hostprice: price,
     },
   };

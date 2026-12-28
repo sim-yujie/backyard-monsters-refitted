@@ -1,7 +1,5 @@
-import { LockMode } from "@mikro-orm/core";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
-import { Save } from "../../../database/models/save.model.js";
 import { postgres } from "../../../server.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { Status } from "../../../enums/StatusCodes.js";
@@ -14,12 +12,12 @@ import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { movePriceChangedErr, moveStorageErr, relocateRefusedErr } from "../../../errors/errors.js";
 import { MigrateBaseSchema } from "../../../schemas/MigrateBaseSchema.js";
 import { storageCap } from "../../../services/base/economy/resourceBudget.js";
-import { movePriceReason, OWN_MOVE_BASE, ownMovePrice, storageTooSmall } from "../../../game-rules/maproom/movePrice.js";
+import { OWN_MOVE_PRICE, storageTooSmall, type MovePayment } from "../../../game-rules/maproom/movePrice.js";
+import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import {
-  OLD_PAGE_MOVE_PRICE,
   RELOCATE_COOLDOWN,
   chargeMove,
   costsMoreThanShown,
@@ -28,7 +26,11 @@ import {
   randomRelocateRefusal,
   relocateTargetRefusal,
 } from "../../../services/maproom/v2/relocateRules.js";
-import { catchUpLockedYard } from "../../yard/yardAction.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { lockYards } from "../../../services/base/lockYards.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
+import { outpostJobs } from "../../../services/yard/finishedOnOutposts.js";
+import { catchUpLockedYard, settleLockedOutpost } from "../../yard/yardAction.js";
 
 /**
  * Handles user base migration.
@@ -42,13 +44,13 @@ import { catchUpLockedYard } from "../../yard/yardAction.js";
  * `type=outpost` moves the main yard onto one of the player's own Map Room 2
  * outposts (`PopupRelocateMe.as`), destroying the outpost. The server checks
  * the outpost is the caller's, in the caller's world, and that neither it nor
- * the main yard is under attack (WP7), then charges its own price (Beta 13,
- * `game-rules/maproom/movePrice.ts`): resources only, by the outposts on the
- * locked main yard row, the one moved onto included. The posted `price` is
+ * the main yard is under attack (WP7), then charges its own flat price
+ * (`game-rules/maproom/movePrice.ts`) on the locked main yard row. A positive
+ * `shiny` only says the Shiny button was pressed, and the posted `price` is
  * only what the player was shown: when the move costs more by now it is
  * refused with the new price (`movePriceChangedErr`) and nothing is charged.
- * A page from before Beta 13 names no price, and its Shiny button is refused
- * (`shinyGone`). The outposts' income is paid up to now first, so the player
+ * Pages left open are charged today's price: one from Beta 13 to patch 13.7
+ * names a higher one, and one from before names none. The outposts' income is paid up to now first, so the player
  * can spend what the map shows them.
  *
  * A player with a free move (patch 13.1, `Save.freemoveuntil`) pays nothing
@@ -118,17 +120,21 @@ export const migrateBase: KoaController = async (ctx) => {
     return;
   }
 
-  // A page from before Beta 13, still open: its Shiny button.
-  if ((shiny ?? 0) > 0) throw relocateRefusedErr("shinyGone");
+  const payment: MovePayment = (shiny ?? 0) > 0 ? "shiny" : "resources";
 
   await catchUpLockedYard(postgres.em, userSave);
 
-  const outcome = await postgres.em.transactional(async (em) => {
-    const save = await em.findOne(
-      Save,
-      { basesaveid: userSave.basesaveid },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-    );
+  const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
+    // Every cell with this base id, preferring the caller's world, so a base id
+    // from another world is refused as such rather than as missing.
+    const candidates = await em.find(WorldMapCell, { baseid }, { populate: ["save"] });
+    const outpostCell =
+      candidates.find((cell) => cell.world.uuid === userSave.worldid) ?? candidates[0] ?? null;
+    const outpostSave = outpostCell?.save ?? null;
+
+    // Both yards, in the one order (`lockYards.ts`): an outpost can be older than its owner's main yard.
+    const locked = await lockYards(em, [userSave.basesaveid, outpostSave?.basesaveid ?? null]);
+    const save = locked.get(userSave.basesaveid) ?? null;
 
     if (!save || save.type !== BaseType.MAIN || save.userid !== currentUser.userid || !save.worldid)
       throw relocateRefusedErr("noHomeCell");
@@ -150,22 +156,7 @@ export const migrateBase: KoaController = async (ctx) => {
 
     if (!homeCell) throw relocateRefusedErr("noHomeCell");
 
-    // Every cell with this base id, preferring the caller's world, so a base id
-    // from another world is refused as such rather than as missing.
-    const candidates = await em.find(WorldMapCell, { baseid }, { populate: ["save"] });
-    const outpostCell =
-      candidates.find((cell) => cell.world.uuid === save.worldid) ?? candidates[0] ?? null;
-    const outpostSave = outpostCell?.save ?? null;
-
-    // The outpost's row is locked after the main yard's, the order every route
-    // that touches two of a player's yards takes (outposts plan, WP7).
-    const lockedOutpost = outpostSave
-      ? await em.findOne(
-          Save,
-          { basesaveid: outpostSave.basesaveid },
-          { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-        )
-      : null;
+    const lockedOutpost = outpostSave ? (locked.get(outpostSave.basesaveid) ?? null) : null;
 
     // Either yard under attack: the attack's save would land on a yard that has
     // moved or no longer exists.
@@ -195,22 +186,27 @@ export const migrateBase: KoaController = async (ctx) => {
     if (free) {
       save.freemoveuntil = null;
     } else {
-      const price = ownMovePrice(save.outposts.length);
+      const price = OWN_MOVE_PRICE[payment];
 
-      if (costsMoreThanShown(price, shown, OLD_PAGE_MOVE_PRICE))
-        throw movePriceChangedErr(price, movePriceReason(OWN_MOVE_BASE, price), shown === undefined);
+      if (costsMoreThanShown(price, shown)) throw movePriceChangedErr(price, payment);
 
-      const charge = chargeMove(save.resources, price);
+      if (payment === "shiny" && isShinyLocked(currentUser)) throw relocateRefusedErr("shinyLocked");
+
+      const charge = chargeMove(save, payment, price);
 
       if (!charge.ok) {
         const storage = storageCap(save);
-        throw storageTooSmall(save.resources, price, storage)
+        throw charge.reason === "notEnoughResources" && storageTooSmall(save.resources, price, storage)
           ? moveStorageErr(price, storage)
           : relocateRefusedErr(charge.reason);
       }
 
+      save.credits = charge.credits;
       save.resources = charge.resources;
     }
+
+    // What finished on the outpost is paid before it goes (owner, 28 Dec 2026): it is the mover's.
+    const finished = lockedOutpost ? await settleLockedOutpost(em, save, lockedOutpost, now) : [];
 
     const [outpostX, outpostY] = [outpostCell.x, outpostCell.y];
 
@@ -233,9 +229,10 @@ export const migrateBase: KoaController = async (ctx) => {
     em.persist([homeCell, save]);
     em.remove([outpostSave, outpostCell]);
     await em.flush();
+    await tellFinished(em, currentUser.userid, null, outpostJobs(String(outpostSave.baseid), finished));
 
     return { coords: [outpostX, outpostY] };
-  });
+  }));
 
   // The main yard just moved onto the outpost's cell, and the outpost it
   // used is gone: both change the caller's own sight (issue #329, #330 WP1).

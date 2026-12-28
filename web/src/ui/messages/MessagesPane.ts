@@ -13,15 +13,21 @@ import {
   INVITE_WARNING,
   INVITE_WITHDRAW_TEXT,
   INVITE_ABOUT,
-  INVITE_PAY_LABEL,
+  INVITE_PAY_STATE,
   inviteCard,
-  invitedPays,
   invitePayDetail,
-  inviteSharePays,
+  invitePayLabel,
   inviteState,
-  type InviteDeal,
 } from "@/game/mail/invite";
-import { storageBelowText, storageTooSmall } from "@/game/maproom/rules/movePrice";
+import {
+  INVITE_PRICE,
+  invitedMovePrice,
+  movePriceText,
+  storageBelowText,
+  storageTooSmall,
+  type MovePayment,
+  type MovePrice,
+} from "@/game/maproom/rules/movePrice";
 import { NO_SUBJECT, SUPPORT_SENDER, type MailAllianceInvite, type MailContact } from "@/game/mail/mailbox";
 import {
   canPropose,
@@ -38,6 +44,7 @@ import { scrollFade } from "@/ui/scrollFade";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { clockText, dayLabel, isPlayer, lastLine, linesOf, shortTime, type Line } from "@/game/messages/messageText";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
+import { shinyLocked } from "@/game/shinyLock";
 import type { OwnOutpost } from "@/game/yard/ownYards";
 import { gameIcon } from "@/ui/gameIcon";
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
@@ -77,8 +84,6 @@ export interface TruceTarget extends MessageTarget {
 export interface InviteTarget {
   readonly to: MessageTarget | null;
   readonly outposts: readonly OwnOutpost[];
-  /** The player's share, of each resource, by all the outposts they own (`inviteMovePrice`). */
-  readonly share: number;
   /** What the player holds; null when it is not known. */
   readonly held: Readonly<Record<string, number | undefined>> | null;
   /** The most of each resource they can store; 0 when it is not known. */
@@ -747,43 +752,50 @@ export class MessagesPane {
   }
 
   /**
-   * Accept's second step: the price, and one press that pays it and moves (the
-   * owner's rule); Back shows the invitation again. When the price went up
+   * Accept's second step: the price, and one press that pays it, in resources
+   * or in Shiny, and moves (the owner's rule); Back shows the invitation again.
+   * While the player's Shiny is locked only resources are offered. When the price went up
    * meanwhile nothing was charged, and the plate asks again with the new one:
    * `changed` is the server's words for that.
    */
-  private priceChoice(line: Line, conversation: Conversation, deal: InviteDeal = line.invite!, changed = ""): HTMLElement {
+  private priceChoice(line: Line, conversation: Conversation, price?: MovePrice, changed = ""): HTMLElement {
+    const { shared, cell } = line.invite!;
+    const prices = price ?? invitedMovePrice(shared);
+    const locked = shinyLocked();
+    const pay = (payment: MovePayment): RequestAction => ({
+      label: invitePayLabel(prices, payment),
+      style: "primary",
+      run: async () => {
+        const result = await this.mail.acceptInvite(line.threadid, payment, prices[payment]);
+        if (!result.ok) {
+          if (result.price === undefined || result.price === prices[payment]) return result.reason;
+          node.replaceWith(this.priceChoice(line, conversation, { ...prices, [payment]: result.price }, result.reason));
+          return null;
+        }
+        this.options.onInviteAccepted?.(result.coords);
+        this.reload();
+        return null;
+      },
+    });
     const node = requestCard({
       title: "Invitation to move",
-      state: changed ? "New price" : "Confirm",
+      state: changed ? "New price" : INVITE_PAY_STATE,
       tone: "info",
-      detail: (changed ? `${changed} ` : "") + invitePayDetail(deal, conversation.with.name, line.invite!.cell),
+      detail: (changed ? `${changed} ` : "") + invitePayDetail(prices, shared, conversation.with.name, cell, locked),
       actions: [
         // First, where Accept was: a double tap on Accept must not pay and move.
         {
           label: "Back",
           style: "outline",
+          wide: !locked,
           run: async () => {
             this.drawnKey = "";
             this.drawLines();
             return null;
           },
         },
-        {
-          label: INVITE_PAY_LABEL,
-          style: "primary",
-          run: async () => {
-            const result = await this.mail.acceptInvite(line.threadid, invitedPays(deal));
-            if (!result.ok) {
-              if (result.price === undefined || result.price === invitedPays(deal)) return result.reason;
-              node.replaceWith(this.priceChoice(line, conversation, { ...deal, price: result.price }, result.reason));
-              return null;
-            }
-            this.options.onInviteAccepted?.(result.coords);
-            this.reload();
-            return null;
-          },
-        },
+        pay("resources"),
+        ...(locked ? [] : [pay("shiny")]),
       ],
     });
     return node;
@@ -940,46 +952,51 @@ export class MessagesPane {
       this.draw(this.head(`Invite ${to.name}`), this.plate(this.emptyNote("You have no outpost to invite anyone to.")));
       return;
     }
-    const pick = (caption: string, choices: readonly (readonly [string, string])[]): { label: HTMLElement; value: () => string } => {
+    const pick = (caption: string, choices: readonly (readonly [string, string])[]) => {
       const label = make("label", "messages__field");
       const select = make("select", "messages__select");
       for (const [value, text] of choices) select.append(new Option(text, value));
       label.append(make("span", "messages__caption", caption), select);
-      return { label, value: () => select.value };
+      return { label, select };
     };
     const onto = pick("Onto", outposts.map((one) => [one.baseid, `Outpost at (${one.cell.col}, ${one.cell.row})`]));
-    let { share } = target;
-    const pay = make("p", "messages__field messages__share");
-    const amount = make("span", "messages__amount");
-    pay.append(make("span", "messages__caption", "You pay"), amount);
+    // Their own choice, paid only when it is accepted; no Shiny while theirs is locked.
+    let prices = INVITE_PRICE;
+    const ways: readonly MovePayment[] = shinyLocked() ? ["resources"] : ["resources", "shiny"];
+    const pay = pick("You pay", ways.map((way) => [way, movePriceText(prices[way], way)]));
+    const payment = (): MovePayment => (pay.select.value === "shiny" ? "shiny" : "resources");
     // Said before they send it: accepting would fail while their storage cannot hold their share.
     const storage = make("p", "messages__about messages__storage");
-    const showShare = (): void => {
-      amount.textContent = inviteSharePays(share);
-      storage.hidden = !storageTooSmall(target.held, share, target.storage);
+    const showStorage = (): void => {
+      const share = prices.resources;
+      storage.hidden = payment() === "shiny" || !storageTooSmall(target.held, share, target.storage);
       storage.textContent = storage.hidden ? "" : storageBelowText("Your share", share, target.storage);
     };
-    showShare();
+    pay.select.addEventListener("change", showStorage);
+    showStorage();
     const about = make("p", "messages__about", INVITE_ABOUT);
     const tick = make("input", "messages__tick");
     tick.type = "checkbox";
     const warning = make("label", "messages__warning");
     warning.append(tick, make("span", "", INVITE_WARNING));
-    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay, storage, warning, about], INVITE_TEXT, "Send", async (text) => {
+    this.drawForm(`Invite ${to.name} to move`, [onto.label, pay.label, storage, warning, about], INVITE_TEXT, "Send", async (text) => {
       if (!tick.checked) return "Tick the box first: the outpost is replaced if they accept.";
+      const way = payment();
       const result = await this.mail.send({
         threadid: 0,
         targetid: to.userid,
         subject: INVITE_SUBJECT,
         message: text,
         type: "migraterequest",
-        baseid: onto.value(),
-        hostprice: share,
+        baseid: onto.select.value,
+        hostpayment: way,
+        hostprice: prices[way],
       });
       if (!result.ok) {
-        // More outposts since the map was loaded: the form shows the new share, to send again.
-        share = result.price ?? share;
-        showShare();
+        // The price went up since this page was opened: the form shows the new one, to send again.
+        prices = { ...prices, [way]: result.price ?? prices[way] };
+        pay.select.selectedOptions[0]!.textContent = movePriceText(prices[way], way);
+        showStorage();
         return result.reason;
       }
       this.options.onInviteChanged?.();

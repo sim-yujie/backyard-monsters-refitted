@@ -1,4 +1,5 @@
 import { Save } from "../../../database/models/save.model.js";
+import { withClock } from "../../../testing/clockSwitches.js";
 import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
 import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -22,8 +23,9 @@ const THEIR_OUTPOST = "2000240208";
 const THEIR_HOME = "2000239208";
 const FAR_OUTPOST = "3000100100";
 const CAMP = "2000242208";
-/** 30M plus 1% for the one outpost owned, the one moved onto. */
-const COST = 30_300_000;
+/** Of each resource, or this much Shiny. */
+const COST = 30_000_000;
+const SHINY = 1_500;
 
 type Row = Record<string, unknown>;
 
@@ -216,10 +218,10 @@ const own = (count: number) => {
 };
 
 describe("migrateBase, type=outpost", () => {
-  test("happy path: 30.3M of each taken with one outpost, the outpost row and cell removed, home moved", async () => {
+  test("happy path: 30M of each taken, the outpost row and cell removed, home moved", async () => {
     const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
     expect(result.body).toEqual({ error: 0, coords: [241, 208] });
-    expect(resources()).toMatchObject({ r1: 9_700_000, r2: 9_700_000, r3: 9_700_000, r4: 9_700_000 });
+    expect(resources()).toMatchObject({ r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000 });
     expect(mainSave.credits).toBe(2000);
     expect(homeCell).toMatchObject({ x: 241, y: 208, terrainHeight: 120 });
     expect(mainSave.homebase).toEqual(["241", "208"]);
@@ -231,48 +233,94 @@ describe("migrateBase, type=outpost", () => {
     expect(voided).toEqual([MY_OUTPOST]);
   });
 
-  test("300 outposts, the one moved onto counted: 120M of each", async () => {
+  test("paid in Shiny: 1,500 taken once, the resources left alone", async () => {
+    const result = await run({ baseid: MY_OUTPOST, shiny: "1", price: String(SHINY) });
+    expect(result.body).toEqual({ error: 0, coords: [241, 208] });
+    expect(mainSave.credits).toBe(500);
+    expect(resources()).toEqual({ r1: 40_000_000, r2: 40_000_000, r3: 40_000_000, r4: 40_000_000 });
+    // The same request again meets the 24-hour wait.
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1", price: String(SHINY) })).body).toHaveProperty("cantMoveTill");
+    expect(mainSave.credits).toBe(500);
+  });
+
+  test("300 outposts: the same price, either way", async () => {
     own(300);
-    const result = await run({ baseid: MY_OUTPOST, price: "120000000" });
-    expect(result.ok).toBe(true);
-    expect(resources().r1).toBe(280_000_000);
+    expect((await run({ baseid: MY_OUTPOST, price: String(COST) })).ok).toBe(true);
+    expect(resources().r1).toBe(370_000_000);
     expect(mainSave.outposts).toHaveLength(299);
   });
 
-  test("more outposts than the page knew: refused with the new price, nothing charged", async () => {
-    own(3);
-    const result = await run({ baseid: MY_OUTPOST, price: String(COST) });
-    expect(result).toMatchObject({ ok: false, reason: "priceChanged", price: 30_900_000 });
-    expect(result.message).toBe(
-      "the price is now 30,900,000 of each resource (30M + 1% for each of your 3 outposts). Nothing was charged."
-    );
-    untouched(400_000_000);
-    // Asked again at the new price, it goes through.
-    expect((await run({ baseid: MY_OUTPOST, price: "30900000" })).ok).toBe(true);
-    expect(resources().r1).toBe(400_000_000 - 30_900_000);
+  test("300 outposts, in Shiny: 1,500", async () => {
+    own(300);
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1", price: String(SHINY) })).ok).toBe(true);
+    expect(mainSave.credits).toBe(500);
+    expect(resources().r1).toBe(400_000_000);
   });
 
-  test("fewer outposts than the page knew: the lower price is charged", async () => {
-    expect((await run({ baseid: MY_OUTPOST, price: "31000000" })).ok).toBe(true);
-    expect(resources().r1).toBe(40_000_000 - COST);
+  test("a page that shows a lower price: refused with the real one, nothing charged", async () => {
+    expect(await run({ baseid: MY_OUTPOST, price: String(COST - 1) })).toMatchObject({
+      reason: "priceChanged",
+      price: COST,
+      message: "the price is now 30,000,000 of each resource. Nothing was charged.",
+    });
+    expect(await run({ baseid: MY_OUTPOST, shiny: "1", price: "1200" })).toMatchObject({
+      reason: "priceChanged",
+      price: SHINY,
+      message: "the price is now 1,500 Shiny. Nothing was charged.",
+    });
+    untouched();
   });
 
-  test("a page from before Beta 13 paying in Shiny: refused in plain words, nothing charged", async () => {
-    for (const shiny of ["1", "1500"]) {
-      const result = await run({ baseid: MY_OUTPOST, shiny });
-      expect(result.reason).toBe("shinyGone");
-      expect(result.message).toContain("Nothing was charged. Reload the game");
-      untouched();
-    }
+  describe("a page left open across the release is charged the new price", () => {
+    test("Beta 13 to patch 13.7, 1 to 300 outposts: it names a higher price, 30M is taken", async () => {
+      for (const [count, shown] of [[1, "30300000"], [3, "30900000"], [300, "120000000"]] as const) {
+        own(count);
+        mainSave.cantmovetill = 0;
+        cells[0] = outpostCell(MY_OUTPOST, ME);
+        expect((await run({ baseid: MY_OUTPOST, price: shown })).ok).toBe(true);
+        expect(resources()).toEqual({ r1: 370_000_000, r2: 370_000_000, r3: 370_000_000, r4: 370_000_000 });
+        expect(mainSave.credits).toBe(2000);
+      }
+    });
+
+    test("from before Beta 13, its Shiny button: 1,500, whatever amount it posts", async () => {
+      for (const shiny of ["1", "1500", "99999"]) {
+        Object.assign(mainSave, { credits: 2000, cantmovetill: 0, outposts: [[241, 208, MY_OUTPOST]] });
+        expect((await run({ baseid: MY_OUTPOST, shiny })).ok).toBe(true);
+        expect(mainSave.credits).toBe(500);
+        expect(resources().r1).toBe(40_000_000);
+      }
+    });
+
+    test("from before Beta 13, its resources button: 30M, whatever amount it posts", async () => {
+      for (const posted of [{ shiny: "0" }, { resources: "{}" }, { shiny: "-5000", resources: JSON.stringify({ r1: -1e9 }) }]) {
+        own(1);
+        mainSave.cantmovetill = 0;
+        expect((await run({ baseid: MY_OUTPOST, ...posted })).ok).toBe(true);
+        expect(resources().r1).toBe(370_000_000);
+        expect(mainSave.credits).toBe(2000);
+      }
+    });
   });
 
-  test("a page from before Beta 13 paying in resources saw 30M: refused with the new price, nothing charged", async () => {
-    for (const posted of [{ shiny: "0" }, { resources: "{}" }, { shiny: "-5000", resources: JSON.stringify({ r1: -1e9 }) }]) {
-      const result = await run({ baseid: MY_OUTPOST, ...posted });
-      expect(result).toMatchObject({ reason: "priceChanged", price: COST });
-      expect(result.message).toContain("Reload the game");
-      untouched();
-    }
+  test("Shiny locked: refused in plain words, nothing charged; resources still pay", async () => {
+    const locked = { userid: ME, shiny_locked: true };
+    const result = await run({ baseid: MY_OUTPOST, shiny: "1", price: String(SHINY) }, locked);
+    expect(result).toMatchObject({
+      reason: "shinyLocked",
+      message: "your Shiny is locked, so it cannot be spent. Nothing was charged.",
+    });
+    untouched();
+    expect((await run({ baseid: MY_OUTPOST, price: String(COST) }, locked)).ok).toBe(true);
+  });
+
+  test("one Shiny short: refused, nothing charged, though the resources would cover it", async () => {
+    mainSave.credits = SHINY - 1;
+    const result = await run({ baseid: MY_OUTPOST, shiny: "1", price: String(SHINY) });
+    expect(result).toMatchObject({ reason: "notEnoughShiny", message: "you do not have enough Shiny. Nothing was charged." });
+    expect(mainSave.credits).toBe(SHINY - 1);
+    expect(resources().r1).toBe(40_000_000);
+    expect(removed).toEqual([]);
   });
 
   test("another player's outpost is refused and nothing is written", async () => {
@@ -361,10 +409,39 @@ describe("migrateBase, type=outpost", () => {
     expect((await run({ baseid: MY_OUTPOST, price: String(COST) })).ok).toBe(true);
   });
 
+  describe("an upgrade that finished on the outpost unseen", () => {
+    /** A Sniper Tower's upgrade to level 2, over an hour ago. */
+    const finishUnseen = () => {
+      const outpost = cells.find((cell) => cell.baseid === MY_OUTPOST)!.save as Row;
+      Object.assign(outpost, {
+        savetime: Math.floor(Date.now() / 1000) - 7200,
+        buildingdata: { "5": { id: 5, t: 21, X: 0, Y: 0, l: 1, cU: 3600, cL: 3600 } },
+      });
+      Object.assign(mainSave, { points: "1000", basevalue: "1000" });
+      return outpost;
+    };
+
+    test("pays its points before the outpost goes", () =>
+      withClock(["attacks"], async () => {
+        finishUnseen();
+        expect(await run({ baseid: MY_OUTPOST, price: String(COST) })).toMatchObject({ ok: true, body: { error: 0 } });
+        expect(Number(mainSave.points)).toBeGreaterThan(1000);
+      }));
+
+    test("a refused move pays nothing and leaves the job waiting", () =>
+      withClock(["attacks"], async () => {
+        const outpost = finishUnseen();
+        mainSave.resources = { r1: 0, r2: 0, r3: 0, r4: 0 };
+        await run({ baseid: MY_OUTPOST, price: String(COST) });
+        expect(mainSave.points).toBe("1000");
+        expect((outpost.buildingdata as Record<string, Row>)["5"]).toMatchObject({ l: 1, cU: 3600 });
+      }));
+  });
+
   test("the main yard's row is locked first, then the outpost's", async () => {
     await run({ baseid: MY_OUTPOST, price: String(COST) });
     // The first is the catch-up's own transaction, committed before the move's.
-    expect(lockedRows).toEqual([2526, 2526, 900]);
+    expect(lockedRows).toEqual([2526, 900, 2526]);
   });
 
   test("inside the cooldown the client is told when it may move, and nothing is charged", async () => {
@@ -401,10 +478,11 @@ describe("migrateBase, type=outpost", () => {
     });
 
     test("a Beta 13 page naming the price, and an older one naming none, are not charged", async () => {
-      for (const posted of [{ price: String(COST) }, { shiny: "0" }]) {
+      for (const posted of [{ price: "30300000" }, { shiny: "0" }, { shiny: "1" }]) {
         Object.assign(mainSave, { freemoveuntil: soon(), cantmovetill: 0, outposts: [[241, 208, MY_OUTPOST]] });
         expect((await run({ baseid: MY_OUTPOST, ...posted })).ok).toBe(true);
         expect(resources().r1).toBe(40_000_000);
+        expect(mainSave.credits).toBe(2000);
       }
     });
 
@@ -471,7 +549,6 @@ describe("migrateBase, type=outpost", () => {
         JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: until })
       );
       expect(await reasonFor(MY_OUTPOST)).toBe("takeoverOpen");
-      expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).reason).toBe("shinyGone");
       untouched();
       expect(mainSave.freemoveuntil).toBe(until);
     });

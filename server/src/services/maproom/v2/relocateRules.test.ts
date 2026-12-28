@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  OLD_PAGE_MOVE_PRICE,
   chargeMove,
   costsMoreThanShown,
   mainYardHealth,
@@ -156,31 +155,35 @@ describe("relocateTargetRefusal", () => {
 });
 
 describe("chargeMove", () => {
-  const rich = { r1: 130_000_000, r2: 130_000_000, r3: 130_000_000, r4: 130_000_000, r1max: 99 };
+  const resources = { r1: 40, r2: 41, r3: 42, r4: 43, r1max: 99 };
+  const purse = { credits: 1_600, resources };
 
-  test("the price of each of r1..r4, the caps left alone", () => {
-    expect(chargeMove(rich, 120_000_000)).toEqual({
+  test("resources: the price of each of r1..r4, the caps and the Shiny left alone", () => {
+    expect(chargeMove(purse, "resources", 30)).toEqual({
       ok: true,
-      resources: { r1: 10_000_000, r2: 10_000_000, r3: 10_000_000, r4: 10_000_000, r1max: 99 },
+      credits: 1_600,
+      resources: { r1: 10, r2: 11, r3: 12, r4: 13, r1max: 99 },
     });
-    expect(rich.r1).toBe(130_000_000);
+    expect(resources.r1).toBe(40);
   });
 
-  test("one short resource refuses the lot", () => {
-    expect(chargeMove({ ...rich, r3: 119_999_999 }, 120_000_000)).toEqual({ ok: false, reason: "notEnoughResources" });
-    expect(chargeMove(null, 1)).toEqual({ ok: false, reason: "notEnoughResources" });
+  test("Shiny: the price once, the resources left alone", () => {
+    expect(chargeMove(purse, "shiny", 1_500)).toEqual({ ok: true, credits: 100, resources });
+    expect(chargeMove(purse, "shiny", 1_600)).toMatchObject({ ok: true, credits: 0 });
+  });
+
+  test("short of any of it: nothing is charged", () => {
+    expect(chargeMove(purse, "resources", 41)).toEqual({ ok: false, reason: "notEnoughResources" });
+    expect(chargeMove({ credits: 9_999, resources: null }, "resources", 1)).toEqual({ ok: false, reason: "notEnoughResources" });
+    expect(chargeMove(purse, "shiny", 1_601)).toEqual({ ok: false, reason: "notEnoughShiny" });
   });
 });
 
 describe("costsMoreThanShown", () => {
-  test("only a price above the one shown is refused; a lower one is charged", () => {
-    expect(costsMoreThanShown(30_600_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(true);
-    expect(costsMoreThanShown(30_300_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(false);
-    expect(costsMoreThanShown(30_000_000, 30_300_000, OLD_PAGE_MOVE_PRICE)).toBe(false);
-  });
-
-  test("a page that names no price showed 30M", () => {
-    expect(costsMoreThanShown(30_300_000, undefined, OLD_PAGE_MOVE_PRICE)).toBe(true);
-    expect(costsMoreThanShown(30_000_000, undefined, OLD_PAGE_MOVE_PRICE)).toBe(false);
+  test("only a price above the one shown is refused; a lower one, or a page that names none, is charged", () => {
+    expect(costsMoreThanShown(30_000_000, 29_999_999)).toBe(true);
+    expect(costsMoreThanShown(30_000_000, 30_000_000)).toBe(false);
+    expect(costsMoreThanShown(30_000_000, 120_000_000)).toBe(false);
+    expect(costsMoreThanShown(30_000_000, undefined)).toBe(false);
   });
 });
