@@ -107,9 +107,8 @@ attack's own entry in `attacks` keeps that second as `asof`. The landing starts 
 it during a battle changes nothing for that battle.
 
 **An attack holds the yard until it has landed.** Its timers stand and nobody writes it, for the attack's window and, once
-something was dropped, for up to 10 minutes more (`LANDING_HOLD_SECONDS`, the one place that says so), so that the server can land an attack whose player
-left. Normally that takes under a minute. If it has not landed by then and the owner has used the yard since, the attack is
-given up: no loot, no damage. The hold ends by the clock alone, so no yard can stay locked.
+something was dropped, for up to 2 minutes more (`LANDING_HOLD_SECONDS`, the one place that says so), so that the server can land an attack whose player
+left. Normally that takes under a minute. If it has not landed by then, the attack is given up: no loot, no damage, and the monsters flung stay spent. The hold ends by the clock alone, so no yard can stay locked.
 
 **One way to settle.** `lockToSettle` and `lockManyYards` (`lockYards.ts`) lock every yard involved by ascending
 `basesaveid`, an attacker's source outposts included, read the rows again and only then read the second. The functions that
