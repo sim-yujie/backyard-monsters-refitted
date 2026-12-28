@@ -13,6 +13,7 @@ import {
   INVITE_WARNING,
   INVITE_WITHDRAW_TEXT,
   INVITE_ABOUT,
+  INVITE_PAY_STATE,
   inviteCard,
   invitePayDetail,
   invitePayLabel,
@@ -778,7 +779,7 @@ export class MessagesPane {
     });
     const node = requestCard({
       title: "Invitation to move",
-      state: changed ? "New price" : "Confirm",
+      state: changed ? "New price" : INVITE_PAY_STATE,
       tone: "info",
       detail: (changed ? `${changed} ` : "") + invitePayDetail(prices, shared, conversation.with.name, cell, locked),
       actions: [
@@ -786,6 +787,7 @@ export class MessagesPane {
         {
           label: "Back",
           style: "outline",
+          wide: !locked,
           run: async () => {
             this.drawnKey = "";
             this.drawLines();

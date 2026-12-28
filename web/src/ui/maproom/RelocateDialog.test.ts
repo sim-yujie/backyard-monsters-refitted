@@ -67,7 +67,7 @@ describe("RelocateDialog", () => {
     expect(lost[1]).toContain("× 2");
     expect(host.querySelectorAll(".takeover-dialog__cost li")).toHaveLength(4);
     expect(host.querySelector(".takeover-dialog__cost")?.textContent).toContain("30,000,000");
-    expect(host.querySelector(".relocate-dialog__price")?.textContent).toBe("Price: 30M of each resource, or 1,500 Shiny.");
+    expect(host.querySelector(".relocate-dialog__price")?.textContent).toBe("Price: 30M of each, or 1,500 Shiny.");
     expect(host.textContent).toContain("Have 500,000,000");
     expect(host.textContent).toContain("You have 2,000.");
     expect(buttonNamed("Pay 1,500 Shiny").disabled).toBe(false);

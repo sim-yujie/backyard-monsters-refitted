@@ -181,7 +181,7 @@ export class RelocateDialog {
     const held = this.options.held();
     const { resources: price, shiny: shinyPrice } = this.price;
     const short = held ? shortOf(held, price) : [];
-    this.priceLine.textContent = `Price: ${formatShort(price)} of each resource, or ${movePriceText(shinyPrice, "shiny")}.`;
+    this.priceLine.textContent = `Price: ${formatShort(price)} of each, or ${movePriceText(shinyPrice, "shiny")}.`;
     this.cost.replaceChildren(
       ...RESOURCE_KEYS.map((key) => {
         const item = document.createElement("li");
