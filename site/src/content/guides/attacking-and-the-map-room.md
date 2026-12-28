@@ -65,7 +65,7 @@ Tap one of your outposts on the map and choose **Move main yard here**. Your mai
 - **Invitation to move:** if you accept another player's invitation, you both pay 15M of each resource, or 750 Shiny. Each of you picks how to pay.
 - You can move once in 24 hours.
 
-<img class="narrow" src="/images/guides/move-main-yard.webp" alt="The Move Main Yard Here window: 30,000,000 of each resource, or 1,500 Shiny" width="720" height="541" loading="lazy">
+<img class="narrow" src="/images/guides/move-main-yard.webp" alt="The Move Main Yard Here window: 30,000,000 of each resource, or 1,500 Shiny" width="720" height="665" loading="lazy">
 
 ## Repeat attack
 

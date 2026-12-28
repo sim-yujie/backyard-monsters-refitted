@@ -710,8 +710,16 @@ button.messages__who {
   white-space: nowrap;
 }
 
+/* Back takes a row of its own, and the two ways to pay share the next: half each, on a phone too. */
 .messages .mail-request__action--wide {
   flex-basis: 100%;
+}
+
+.messages .mail-request__action--wide ~ .mail-request__action {
+  flex-basis: calc(50% - 3px);
+  min-width: 0;
+  padding-inline: 0;
+  font-size: 15px;
 }
 
 .messages :is(.mail-request__refusal, .messages__refusal) {
@@ -942,7 +950,8 @@ button.messages__who {
     display: none;
   }
 
-  .messages .mail-request__action {
+  .messages .mail-request__action,
+  .messages .mail-request__action--wide ~ .mail-request__action {
     flex: 0 1 200px;
   }
 }
