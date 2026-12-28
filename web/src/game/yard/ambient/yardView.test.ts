@@ -105,6 +105,24 @@ describe("Daydream: wake lock", () => {
     expect(sentinels[1]!.released).toBe(true);
   });
 
+  it("a refusal is asked again at the next touch, one question at a time", async () => {
+    const sentinel = { released: false, release: async () => {} };
+    const request = vi.fn(async () => sentinel);
+    request.mockRejectedValueOnce(new Error("NotAllowedError"));
+    const doc = fakeDoc();
+    const release = keepScreenAwake({ request }, doc as unknown as Document);
+    doc.fire();
+    expect(request).toHaveBeenCalledTimes(1);
+    await new Promise((done) => setTimeout(done));
+    doc.fire();
+    await new Promise((done) => setTimeout(done));
+    expect(request).toHaveBeenCalledTimes(2);
+    // Held: a touch asks nothing.
+    doc.fire();
+    expect(request).toHaveBeenCalledTimes(2);
+    release();
+  });
+
   it("does nothing, quietly, where there is no wake lock or it is refused", async () => {
     expect(() => keepScreenAwake(undefined)()).not.toThrow();
     const refused = { request: () => Promise.reject(new Error("NotAllowedError")) };
