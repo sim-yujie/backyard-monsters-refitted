@@ -146,7 +146,7 @@ describe("a bot's seat reads like any other player's", () => {
     expect(bot.view.log.map(({ kind, by }) => ({ kind, by }))).toEqual(person.view.log.map(({ kind, by }) => ({ kind, by })));
     // The battle itself is random, so the bell is compared at one result.
     const bell = ({ alerts }: typeof bot) => alerts.map(alert =>
-      alertJob(alert.kind === "attacked" ? { ...alert, damage: 40, loot: { r1: 1, r2: 2, r3: 3, r4: 4 } } : alert));
+      alertJob(alert.kind === "attacked" ? { ...alert, damage: 40, housedLost: 3, loot: { r1: 1, r2: 2, r3: 3, r4: 4 } } : alert));
     expect(bell(bot)).toHaveLength(1);
     expect(bell(bot)).toEqual(bell(person));
     expect(shape(bot.view)).toEqual(shape(person.view));
