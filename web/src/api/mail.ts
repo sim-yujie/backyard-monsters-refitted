@@ -1,3 +1,4 @@
+import type { MovePayment } from "@/game/maproom/rules/movePrice";
 import { ApiError, get, getAuthToken, NetworkError, post } from "./http";
 import type { ApiEnvelope } from "./types";
 
@@ -20,9 +21,9 @@ import type { ApiEnvelope } from "./types";
  *   truce to a base's owner, from the map, in a new thread (#203).
  * - `POST /api/:apiVersion/player/reportmessagethread { threadid, reason }`: blocks
  *   the thread's other player; their threads disappear from the list.
- * - `POST /base/migratetofriend { threadid, price }`: accepts the thread's
- *   invitation to move (#205), at the server's price; `price` is the one the
- *   player was shown, and a higher one is refused.
+ * - `POST /base/migratetofriend { threadid, shiny?, price }`: accepts the
+ *   thread's invitation to move (#205), at the server's price; `shiny` "1" pays
+ *   in Shiny, `price` is the one the player was shown, and a higher one is refused.
  * - `POST /base/rejectmigratetofriend { threadid }`: declines it (#205).
  * - `GET  /api/:apiVersion/player/mailstatus`: the unread count and the newest
  *   unread message, for the live mail pop-up (owner, beta 7), and whether the
@@ -76,15 +77,9 @@ export interface MailMessage {
   readonly migratestate?: string | null;
   /**
    * An invitation to move: how the one who invited pays their share,
-   * "resources", or "shiny" on one sent before Beta 13. Null on one sent
-   * before both players paid.
+   * "resources" or "shiny". Null on one sent before both players paid.
    */
   readonly hostpayment?: string | null;
-  /**
-   * What the reader pays if it is accepted now (Beta 13): of each resource, or
-   * in Shiny for the sender of a "shiny" one. Null when they pay nothing.
-   */
-  readonly moveprice?: number | null;
   /** When that invitation lapses unanswered, unix seconds (#205). */
   readonly migrateexpire?: number | null;
   /**
@@ -274,7 +269,9 @@ export interface Outgoing {
   readonly type?: MailSendType;
   /** An invitation's outpost (#205). */
   readonly baseid?: string;
-  /** An invitation: the share of each resource the one inviting was shown (Beta 13). */
+  /** An invitation: how the one inviting pays their share. */
+  readonly hostpayment?: MovePayment;
+  /** An invitation: the share the one inviting was shown, paid that way. */
   readonly hostprice?: number;
 }
 
@@ -297,7 +294,7 @@ export interface MailApi {
   requestTruce(baseid: string, message: string): Promise<SendResult>;
   block(threadid: number): Promise<void>;
   /** Accepts the thread's invitation to move, at the price shown: the main yard moves onto the outpost (#205). */
-  acceptInvite(threadid: number, price: number): Promise<InviteAnswer>;
+  acceptInvite(threadid: number, payment: MovePayment, price: number): Promise<InviteAnswer>;
   /** Declines the thread's invitation to move (#205). */
   declineInvite(threadid: number): Promise<InviteAnswer>;
   /** The unread count, the newest unread message and whether the player is a moderator. Absent in older test fakes. */
@@ -399,6 +396,7 @@ export const mailApi: MailApi = {
         message: outgoing.message,
         type: outgoing.type ?? "message",
         ...(outgoing.baseid !== undefined && { baseid: outgoing.baseid }),
+        ...(outgoing.hostpayment !== undefined && { hostpayment: outgoing.hostpayment }),
         ...(outgoing.hostprice !== undefined && { hostprice: String(outgoing.hostprice) }),
         // Required by the route's schema and never read (`docs/server-api.md`).
         targetbaseid: "0",
@@ -420,10 +418,11 @@ export const mailApi: MailApi = {
     // The route requires a reason and stores none; Flash sent "block".
     await post(BLOCK_PATH, { threadid: String(threadid), reason: "block" });
   },
-  acceptInvite: async (threadid, price) => {
+  acceptInvite: async (threadid, payment, price) => {
     try {
       const response = await post<AcceptInviteResponse>(ACCEPT_INVITE_PATH, {
         threadid: String(threadid),
+        shiny: payment === "shiny" ? "1" : undefined,
         // What the player was shown: the server charges its own price, and refuses if that is higher.
         price: String(price),
       });

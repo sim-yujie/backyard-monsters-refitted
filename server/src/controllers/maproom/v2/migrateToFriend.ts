@@ -11,6 +11,7 @@ import { BaseType } from "../../../enums/Base.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { inviteClosedErr, mailboxErr, permissionErr } from "../../../errors/errors.js";
+import { invitedMovePrice, type MovePayment } from "../../../game-rules/maproom/movePrice.js";
 import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { yardUnderAttack } from "../../../services/base/yardUnderAttack.js";
 import { RELOCATE_COOLDOWN, chargeMove, costsMoreThanShown } from "../../../services/maproom/v2/relocateRules.js";
@@ -30,15 +31,14 @@ import {
   inviteRefusal,
   inviteState,
   inviteTooDear,
-  invitedBase,
-  invitedPrice,
 } from "../../../services/mail/inviteRules.js";
 
 /**
  * What Flash posts to answer an invitation (`MapRoom.as:263-273`, `:337-338`).
- * Only the thread and, on accept, the price shown are read: the outpost is the
- * invitation's own, and the amounts are the server's. `shiny` is a page from
- * before Beta 13 paying in Shiny, which is refused.
+ * Only the thread and, on accept, how they pay (a positive `shiny` for Shiny)
+ * and the price shown are read: the outpost is the invitation's own, and the
+ * amounts are the server's. A page from Beta 13 to patch 13.7 never posts
+ * `shiny`, and one from before posts no `price`.
  */
 const AnswerInviteSchema = z.object({
   threadid: z.coerce.number().int().positive(),
@@ -72,10 +72,10 @@ const invitationTo = async (userid: number, threadid: number) => {
  *   `inviteClosedErr`.
  * - The caller is on Map Room 2 in the outpost's world, not in their
  *   relocation cooldown, has a home cell, neither yard is under attack, and
- *   they can pay their share (`invitedPrice`, by their own outposts), which is
- *   not more than they were shown (`price`). The inviter can pay theirs
- *   (`hostShare`, by their own outposts, at most what they agreed to when
- *   sending). Otherwise a soft refusal,
+ *   they can pay their share (`invitedMovePrice`) the way they choose now,
+ *   which is not more than they were shown (`price`). The inviter can pay
+ *   theirs (`hostShare`, the way they chose when sending and at most what they
+ *   agreed to then). Otherwise a soft refusal,
  *   `{ error: 1, message, reason, retryat?, price? }`, with nothing written or
  *   charged: the invitation stays open. Alliances no longer matter.
  *
@@ -88,12 +88,7 @@ export const migrateToFriend: KoaController = async (ctx) => {
 
   const invite = await invitationTo(user.userid, threadid);
 
-  // A page from before Beta 13, still open: its Shiny button.
-  if ((shiny ?? 0) > 0) {
-    ctx.status = Status.OK;
-    ctx.body = inviteRefusal("shinyGone", "invitee");
-    return;
-  }
+  const payment: MovePayment = (shiny ?? 0) > 0 ? "shiny" : "resources";
 
   await postgres.em.populate(user, ["save"]);
   const invitedId = user.save?.basesaveid;
@@ -146,27 +141,26 @@ export const migrateToFriend: KoaController = async (ctx) => {
 
     if (refusal) return { refusal: inviteRefusal(refusal, "invitee", now, invitedMain.cantmovetill ?? undefined) };
 
-    const price = invitedPrice(current, invitedMain.outposts.length);
-    const base = invitedBase(current);
-    // A page from before Beta 13 showed the flat share.
-    if (costsMoreThanShown(price, shown, base))
-      return { refusal: invitePriceChanged(price, base, "invitee", shown === undefined) };
+    const price = invitedMovePrice(!!current.hostpayment)[payment];
+    if (costsMoreThanShown(price, shown)) return { refusal: invitePriceChanged(price, payment, "invitee") };
+    if (payment === "shiny" && isShinyLocked(user)) return { refusal: inviteRefusal("shinyLocked", "invitee") };
 
-    const charge = chargeMove(invitedMain.resources, price);
-    if (!charge.ok) return { refusal: inviteTooDear(price, invitedMain) };
+    const charge = chargeMove(invitedMain, payment, price);
+    if (!charge.ok) return { refusal: inviteTooDear(price, payment, invitedMain, "invitee") };
 
     // The inviter's share: at most what they agreed to when sending.
-    const share = hostShare(current, inviterMain.outposts.length);
+    const share = hostShare(current);
     if (share) {
-      const host =
-        "shiny" in share ? await em.findOne(User, { userid: current.userid }, { fields: ["shiny_locked"] }) : null;
-      const locked = "shiny" in share && (!host || isShinyLocked(host as User));
-      const paid = chargeHost({ credits: inviterMain.credits, resources: inviterMain.resources }, share, locked);
+      const inShiny = share.payment === "shiny";
+      const host = inShiny ? await em.findOne(User, { userid: current.userid }, { fields: ["shiny_locked"] }) : null;
+      const locked = inShiny && (!host || isShinyLocked(host as User));
+      const paid = chargeHost(inviterMain, share, locked);
       if (!paid) return { refusal: inviteRefusal("hostCantPay", "invitee") };
       inviterMain.credits = paid.credits;
       inviterMain.resources = paid.resources;
     }
 
+    invitedMain.credits = charge.credits;
     invitedMain.resources = charge.resources;
 
     // The home cell takes the outpost's place; its old spot is left to the wild monsters.

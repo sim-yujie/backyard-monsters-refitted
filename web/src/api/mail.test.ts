@@ -88,18 +88,20 @@ describe("mailApi", () => {
 
   it("sends an invitation to move with its outpost (#205)", async () => {
     stubFetch({ error: 0, messageid: 0, threadid: 8 });
-    await mailApi.send({ threadid: 0, targetid: 77, subject: "s", message: "m", type: "migraterequest", baseid: "2000241208", hostprice: 15_300_000 });
-    expect(Object.fromEntries(calls[0]!.body)).toMatchObject({ type: "migraterequest", baseid: "2000241208", hostprice: "15300000" });
+    await mailApi.send({ threadid: 0, targetid: 77, subject: "s", message: "m", type: "migraterequest", baseid: "2000241208", hostpayment: "shiny", hostprice: 750 });
+    expect(Object.fromEntries(calls[0]!.body)).toMatchObject({ type: "migraterequest", baseid: "2000241208", hostpayment: "shiny", hostprice: "750" });
   });
 
   it("accepts an invitation at the price shown, and answers the new cell (#205)", async () => {
     stubFetch({ error: 0, coords: [241, 208] });
-    expect(await mailApi.acceptInvite(8, 15_150_000)).toEqual({ ok: true, coords: [241, 208] });
+    expect(await mailApi.acceptInvite(8, "resources", 15_000_000)).toEqual({ ok: true, coords: [241, 208] });
     expect(calls[0]?.url).toMatch(/\/base\/migratetofriend$/);
-    expect(Object.fromEntries(calls[0]!.body)).toEqual({ threadid: "8", price: "15150000" });
+    expect(Object.fromEntries(calls[0]!.body)).toEqual({ threadid: "8", price: "15000000" });
+    await mailApi.acceptInvite(8, "shiny", 750);
+    expect(Object.fromEntries(calls[1]!.body)).toEqual({ threadid: "8", shiny: "1", price: "750" });
 
     stubFetch({ error: 1, message: "Your share is now 15,300,000 of each resource.", reason: "priceChanged", price: 15_300_000 });
-    expect(await mailApi.acceptInvite(8, 15_150_000)).toEqual({
+    expect(await mailApi.acceptInvite(8, "resources", 15_000_000)).toEqual({
       ok: false,
       reason: "Your share is now 15,300,000 of each resource.",
       price: 15_300_000,

@@ -204,6 +204,7 @@ mock.module("../../../services/stats/monsterUsageStore.js", () => ({
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const { baseSave } = await import("./baseSave.js");
+const { watchedHour } = await import("../../../testing/clockWatching.js");
 const { combatConfig, dropCheckConfig } = await import("../../../config/CombatConfig.js");
 /** The mode the suite runs in, put back after a test changes it (C7). */
 const MODE = combatConfig.mode;
@@ -1699,6 +1700,14 @@ describe("a countdown the attack save's catch-up finishes", () => {
     expect(defender.buildingdata["2"].l).toBe(4);
     expect(defender.flinger).toBe(4);
     expect(store.has(`sight:${DEFENDER_OWNER}`)).toBe(false);
+  });
+
+  test("the silent timer comparison sees the landing, its unpaid finish by its cause (D5)", async () => {
+    withFinishingFlinger();
+    const { points, failed } = await watchedHour(() => baseSave(ctxFor({ over: "1", tick: "3200", flinglog: JSON.stringify(LOG) }), async () => {}));
+    expect(defender.buildingdata["2"].l).toBe(4);
+    expect(failed).toBe(0);
+    expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D5: 1 } });
   });
 
   test("a wild camp's flinger column is left alone", async () => {

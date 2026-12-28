@@ -707,6 +707,19 @@ button.messages__who {
 .messages .mail-request__action {
   flex: 1 1 96px;
   min-height: 44px;
+  white-space: nowrap;
+}
+
+/* Back takes a row of its own, and the two ways to pay share the next: half each, on a phone too. */
+.messages .mail-request__action--wide {
+  flex-basis: 100%;
+}
+
+.messages .mail-request__action--wide ~ .mail-request__action {
+  flex-basis: calc(50% - 3px);
+  min-width: 0;
+  padding-inline: 0;
+  font-size: 15px;
 }
 
 .messages :is(.mail-request__refusal, .messages__refusal) {
@@ -834,15 +847,6 @@ button.messages__who {
   gap: 4px;
 }
 
-.messages__share {
-  margin-block: 0;
-}
-
-.messages__amount {
-  font-size: 15px;
-  line-height: 1.4;
-}
-
 /* The player's storage cannot hold their share of the move. */
 .messages__storage {
   color: #ff9385;
@@ -946,7 +950,24 @@ button.messages__who {
     display: none;
   }
 
-  .messages .mail-request__action {
+  /* The move form's two choices share a row, so its warning shows without scrolling. */
+  .messages__form:has(> .messages__field + .messages__field) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 8px 0;
+  }
+
+  .messages__form > :not(.messages__field) {
+    grid-column: 1 / -1;
+  }
+
+  .messages__form > .messages__field {
+    margin-top: 6px;
+  }
+
+  .messages .mail-request__action,
+  .messages .mail-request__action--wide ~ .mail-request__action {
     flex: 0 1 200px;
   }
 }

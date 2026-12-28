@@ -92,6 +92,37 @@
     0 2px 0 2px rgb(0 0 0 / 45%);
 }
 
+/* In the top-left box (hud-new.css) the painting is the box's whole upper
+   part (owner, 28 Dec 2026): from the screen's corner to the box's right edge
+   and down to the seam over the row, square, with no pill inside the box.
+   Where Workers, Shiny and the Glimmers stand in the box (an iPad, a phone on
+   its side) it fades out before them. An upright phone has no box and keeps
+   its plate. */
+@media (min-width: 621px) {
+  html[data-hud="new"]:not(#_) .hud--corner .account-menu--carded .account-menu__button--pill {
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  html[data-hud="new"]:not(#_) .hud--corner .account-menu--carded .account-menu__button--pill .account-menu__banner {
+    /* From the pill's outer corner, which is the box's: `inset` counts from inside its border. */
+    inset: calc(-1 * var(--skin-bar-edge)) auto auto calc(-1 * var(--skin-bar-edge));
+    /* The box's width less its frame's line; the height is the seam's (--hs-split, hud-new-surface.css). */
+    width: calc(var(--hn-row-width, 0px) + 2 * var(--hn-box-pad) - 4px);
+    height: calc(var(--corner-row-top) - env(safe-area-inset-top, 0px) - 6px);
+    border-radius: 0;
+  }
+}
+
+@media (min-width: 621px) and (max-width: 1119.98px), (min-width: 621px) and (max-height: 500px) {
+  html[data-hud="new"]:not(#_) .hud--corner .account-menu--carded .account-menu__button--pill .account-menu__banner {
+    width: calc(100% + 2 * var(--skin-bar-edge));
+    -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent);
+    mask-image: linear-gradient(90deg, #000 78%, transparent);
+  }
+}
+
 .account-menu--carded .account-menu__pill-name {
   color: #fff;
   text-shadow: var(--kit-stroke-text, 0 1px 2px #000);
