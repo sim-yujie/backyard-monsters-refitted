@@ -7,6 +7,7 @@ import "./plugins/army";
 import "./plugins/drop";
 import "./plugins/battle";
 import "./plugins/checkpoint";
+import "./plugins/awake";
 import "./plugins/end";
 import "./plugins/practice";
 import "./plugins/descent";
