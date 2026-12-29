@@ -33,6 +33,8 @@ export interface Screen {
   /** The player whose own actions this screen shows. */
   look?(): number;
   leave?(): void;
+  /** The owner is back at this tab. */
+  seen?(): void;
 }
 
 export const touches = (topics: Topics, ...mine: Topic[]): boolean => topics === "all" || mine.some((topic) => topics.has(topic));

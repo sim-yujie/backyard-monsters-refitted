@@ -11,7 +11,27 @@ import { reasonOf } from "./parts";
  * while it was down is missed.
  */
 
-export const TOPICS = ["reports", "tickets", "suggestions", "chat", "photos", "moderation", "shiny", "repairs", "player"] as const;
+export const TOPICS = [
+  "reports",
+  "tickets",
+  "suggestions",
+  "chat",
+  "photos",
+  "moderation",
+  "shiny",
+  "repairs",
+  "announcements",
+  "events",
+  "settings",
+  "service",
+  "words",
+  "moderators",
+  "watches",
+  "scans",
+  "bans",
+  "alliances",
+  "player",
+] as const;
 export type Topic = (typeof TOPICS)[number];
 
 /**

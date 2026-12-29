@@ -696,6 +696,7 @@ export const mountAdminRoutes = (router: Router): void => {
       reports: await listAllianceReports(postgres.em.fork(), {
         offset: intOf(ctx.query.offset),
         limit: intOf(ctx.query.limit),
+        alliance: intOf(ctx.query.alliance),
       }),
     });
   });

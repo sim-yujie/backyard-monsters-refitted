@@ -1,0 +1,90 @@
+import { fetchChatLog, type ChatLogEntry } from "../../admin/api";
+import { h, type Child } from "../../admin/dom";
+import { roomLabel } from "../../admin/moderation";
+import type { Desk } from "../frame";
+import { btn, link, quiet, Region, time } from "../parts";
+import { moreHash, playerHash } from "../route";
+import { field, Page } from "./page";
+import { localTime } from "./times";
+
+/** What was said in the game's chat, by words, player, room and time. */
+
+interface Reading {
+  readonly lines: readonly ChatLogEntry[];
+  readonly next: number | null;
+}
+
+const ROOMS = ["chat:mr1-global", "chat:mr2-global", "chat:mr3-global", "chat:inferno-global"] as const;
+
+export class LinesPage extends Page<Reading> {
+  private readonly region = new Region(h("div", {}));
+  private readonly words = h("input", { attrs: { type: "search", autocomplete: "off" } });
+  private readonly player = h("input", { attrs: { type: "search", autocomplete: "off", autocapitalize: "off", spellcheck: "false" } });
+  private readonly room = h("select", {}, h("option", { attrs: { value: "" } }, "Every room"), ...ROOMS.map((channel) => h("option", { attrs: { value: channel } }, roomLabel(channel))));
+  private readonly until = h("input", { attrs: { type: "datetime-local" } });
+  private readonly caught = h("input", { attrs: { type: "checkbox" } });
+  private older: ChatLogEntry[] = [];
+  private olderNext: number | null | undefined;
+
+  constructor(desk: Desk, query: URLSearchParams) {
+    super(desk, { id: "lines", topics: [], lede: "Every line, as it was typed. A player's name must be whole; words can be a part." });
+    this.words.value = query.get("q") ?? "";
+    this.player.value = query.get("player") ?? "";
+  }
+
+  private query(): Parameters<typeof fetchChatLog>[0] {
+    const player = this.player.value.trim();
+    return {
+      ...(player ? (/^\d+$/.test(player) ? { userid: Number(player) } : { player }) : {}),
+      ...(this.words.value.trim() ? { q: this.words.value.trim() } : {}),
+      ...(this.room.value ? { channel: this.room.value } : {}),
+      ...(localTime(this.until.value) === null ? {} : { until: localTime(this.until.value)! }),
+      ...(this.caught.checked ? { flagged: true } : {}),
+    };
+  }
+
+  protected fetch(): Promise<Reading> {
+    return fetchChatLog(this.query()).then(({ lines, nextBefore }) => ({ lines, next: nextBefore }));
+  }
+
+  protected parts(): Child[] {
+    const form = h(
+      "form",
+      { class: "step card form", attrs: { role: "search", novalidate: "" } },
+      h("div", { class: "amounts" }, field("Words", this.words), field("Player, whole name or number", this.player), field("Room", this.room), field("Said before", this.until, "Empty: the newest.")),
+      h("label", { class: "tick" }, this.caught, h("span", {}, "Only lines the word filter caught")),
+      h("div", { class: "row" }, btn("Search", null, { submit: true, look: "primary" })),
+    );
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.older = [];
+      this.olderNext = undefined;
+      history.replaceState(null, "", moreHash("lines", "", { q: this.words.value.trim(), player: this.player.value.trim() }));
+      void this.again();
+    });
+    return [form, this.region.element];
+  }
+
+  protected draw({ lines, next }: Reading): void {
+    const all = [...lines, ...this.older];
+    const more = this.olderNext === undefined ? next : this.olderNext;
+    this.region.show([all, more, new Date().toDateString()], () => [
+      all.length ? h("ul", { class: "log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null))) : quiet("No line fits."),
+      more !== null
+        ? h("p", { class: "pad" }, btn("Show older", () => void this.showOlder(more), { key: "older" }))
+        : null,
+    ]);
+  }
+
+  private async showOlder(before: number): Promise<void> {
+    try {
+      const answer = await fetchChatLog({ ...this.query(), before });
+      const known = new Set([...this.value!.lines, ...this.older].map((line) => line.id));
+      this.older.push(...answer.lines.filter((line) => !known.has(line.id)));
+      this.olderNext = answer.nextBefore;
+      this.draw(this.value!);
+    } catch (err) {
+      this.desk.say(`Not read: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}

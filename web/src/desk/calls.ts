@@ -284,3 +284,93 @@ export const replyToAll = (key: string, message: string, to: readonly number[]):
   adminPost(`${ADMIN}/cases/${key}/reply-all`, { message, to });
 export const setCritical = (key: string, state: "open" | "solved" | "not_critical", note: string, reason?: CriticalReason): Promise<ApiEnvelope> =>
   adminPost(`${ADMIN}/cases/${key}/critical`, { state, note, ...(reason ? { reason } : {}) });
+
+/* ── More (server `controllers/admin/more.ts`) ──────────────────────── */
+
+export type HelperKey = "discordBot" | "serviceAccount" | "telegramBridge" | "scriptFlagBlock" | "longDayChecks" | "turnstile" | "mouseCheck";
+
+/** What is on now, a part of it null when it could not be read. */
+export interface MoreSummary {
+  maintenance: { on: boolean; cutoffAt: number } | null;
+  events: { now: string[]; next: { name: string; startsAt: number } | null } | null;
+  announcements: { live: number; coming: number; drafts: number } | null;
+  /** `donated` null: counted by itself. */
+  fund: { goal: number; donated: number | null } | null;
+  scan: { ranAt: string; robots: number } | null;
+  watching: number | null;
+  moderators: number | null;
+  words: number | null;
+  alliances: number | null;
+  helpersOff: HelperKey[] | null;
+}
+export const fetchMore = (): Promise<Envelope<{ more: MoreSummary }>> => adminGet(`${ADMIN}/more`);
+
+export type DoneKind = "repairs" | "players" | "shiny" | "reports" | "alliances" | "events" | "automatic";
+export interface DoneRow {
+  kind: DoneKind;
+  id: number;
+  at: string;
+  byId: number | null;
+  byName: string | null;
+  userid: number | null;
+  username: string | null;
+  action: string;
+  text: string;
+  amount: number | null;
+  until: string | null;
+  reportId: number | null;
+}
+export const fetchDone = (query: { kind?: DoneKind | undefined; before?: string | undefined }): Promise<Envelope<{ rows: DoneRow[]; next: string | null }>> => adminGet(`${ADMIN}/done`, query);
+
+/* ── Alliances players reported (server `services/alliance/allianceModeration.ts`) ── */
+
+export interface AllianceReport {
+  alliance_id: number;
+  /** Null when the alliance is gone. */
+  name: string | null;
+  description: string | null;
+  member_count: number;
+  /** As the first open report saw them. */
+  reported_name: string;
+  reported_desc: string;
+  reports: number;
+  reasons: string[];
+  first_at: string;
+  last_at: string;
+}
+export interface AllianceStep {
+  id: number;
+  alliance_name: string;
+  admin_id: number;
+  action: "rename" | "clear_ad" | "disband";
+  detail: string;
+  created_at: string;
+}
+export const fetchAllianceReports = (query: { offset?: number | undefined; limit?: number; alliance?: number }): Promise<Envelope<{ reports: AllianceReport[] }>> => adminGet(`${ADMIN}/alliancereports`, query);
+export const fetchAllianceLog = (id: number): Promise<Envelope<{ log: AllianceStep[] }>> => adminGet(`${ADMIN}/alliances/${id}/log`);
+export const actOnAlliance = (id: number, step: "rename" | "clearad" | "disband" | "dismiss"): Promise<Envelope<{ closed: number }>> => adminPost(`${ADMIN}/alliances/${id}/${step}`, {});
+
+/* ── What became of the ideas from Discord (server `services/discordBot/records.ts`) ── */
+
+export type IdeaOutcome = "open" | "built" | "already_there" | "not_doing" | "unclear";
+export interface IdeaRecord {
+  id: number;
+  /** Its case; null once every post is gone. */
+  key: string | null;
+  idea: string;
+  firstPostedAt: string;
+  players: number;
+  reactions: number;
+  outcome: IdeaOutcome;
+  why: "" | "closed" | "quiet" | "no_version";
+  version: string | null;
+  builtAt: string | null;
+  note: string;
+}
+export interface IdeaSummary {
+  since: string | null;
+  counts: Record<IdeaOutcome, number>;
+  waitDays: { typical: number; shortest: number; longest: number } | null;
+  unreadPosts: number;
+}
+export const fetchIdeaRecords = (query: { outcome: IdeaOutcome; offset?: number }): Promise<Envelope<{ summary: IdeaSummary; records: IdeaRecord[]; more: boolean }>> => adminGet(`${ADMIN}/discordbot/records`, query);

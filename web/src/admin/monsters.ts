@@ -37,7 +37,7 @@ const PERIODS: readonly [MonsterPeriod, string][] = [
   ["all", "All time"],
 ];
 
-const CHAMPION_NAMES: Readonly<Record<string, string>> = {
+export const CHAMPION_NAMES: Readonly<Record<string, string>> = {
   G1: "Gorgo",
   G2: "Drull",
   G3: "Fomor",
