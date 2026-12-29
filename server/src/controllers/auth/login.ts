@@ -215,6 +215,8 @@ export const login: KoaController = async (ctx) => {
     currency_url: "",
     language: "en",
     settings: {},
+    // The player's Style, which follows the account to every device (report 141, web `game/accountStyle.ts`).
+    lookStyle: user.look_style ?? null,
     // TODO: add remaining keys that the client expects
   };
 };

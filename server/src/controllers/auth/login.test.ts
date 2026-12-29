@@ -136,6 +136,12 @@ afterEach(() => {
 });
 
 describe("login and REQUIRE_DISCORD_VERIFICATION", () => {
+  test("sends the account's Style back, null before there is one (report 141)", async () => {
+    expect((await run()).body).toMatchObject({ lookStyle: null });
+    user.look_style = "classic";
+    expect((await run()).body).toMatchObject({ lookStyle: "classic" });
+  });
+
   test("unset: an account without Discord signs in on production", async () => {
     expect(await run()).toMatchObject({ status: 200, discordId: null });
   });

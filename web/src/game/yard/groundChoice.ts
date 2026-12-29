@@ -221,9 +221,18 @@ export const saveGround = (classic: boolean, id: GroundId, store: Storage | null
 type Listener = (id: GroundId) => void;
 const listeners = new Set<Listener>();
 let current: GroundId | null = null;
+/** The look `current` was read for: another account's sign-in may change it (`game/accountStyle.ts`). */
+let currentClassic: boolean | null = null;
 
 /** The ground this page shows: the pick of the look in use. */
-export const currentGround = (): GroundId => (current ??= savedGround(classicLook()));
+export const currentGround = (): GroundId => {
+  const classic = classicLook();
+  if (current === null || currentClassic !== classic) {
+    current = savedGround(classic);
+    currentClassic = classic;
+  }
+  return current;
+};
 
 /**
  * Picks a ground for the look in use: saves it and re-dresses any yard on

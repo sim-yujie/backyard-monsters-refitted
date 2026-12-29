@@ -59,6 +59,8 @@ export interface LoginResponse extends ApiEnvelope {
    * new account. See api/bookmarks.ts for the shape and why it is not an array.
    */
   bookmarks?: unknown;
+  /** The account's Style, null before the first one is sent (`game/accountStyle.ts`). */
+  lookStyle?: "modern" | "classic" | null;
 }
 
 /** `POST /api/:apiVersion/player/register` (issue #213). */

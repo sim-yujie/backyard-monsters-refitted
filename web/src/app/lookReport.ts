@@ -1,6 +1,7 @@
 import { getSession } from "@/api/auth";
 import { postJson } from "@/api/http";
 import type { ApiEnvelope } from "@/api/types";
+import { noteStyleSent, styleUnsent } from "@/game/accountStyle";
 import { savedClassicLook, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
 import { mapHoldHere, type MapHold } from "@/game/maproom/prepareRescue";
 import { quality, type Quality } from "@/game/quality";
@@ -10,9 +11,13 @@ import { savedFontChoice, type FontChoice } from "@/ui/fontChoice";
 /**
  * Tells the server which look the player uses (owner, 4 Nov 2026: "can we log
  * down which players are using modern vs classic for beta6? would be nice to
- * know"). The choices stay in the browser as before; this only copies them to
- * the player's account for the owner's dashboard (server
- * `services/user/lookReport.ts`). The player sees nothing.
+ * know"), for the owner's dashboard (server `services/user/lookReport.ts`).
+ * The player sees nothing.
+ *
+ * The Style is also the account's own setting (`game/accountStyle.ts`), so it
+ * goes along only when it was picked here and the server does not have it yet:
+ * a tab left open elsewhere never puts an old Style back. The other choices
+ * stay in the browser and are only copied.
  *
  * Sent after the own main yard loads, and again whenever Account settings
  * changes one of them. The same choices are sent at most once an hour.
@@ -20,7 +25,8 @@ import { savedFontChoice, type FontChoice } from "@/ui/fontChoice";
 const LOOK_PATH = "/api/:apiVersion/player/look";
 
 export interface LookChoices {
-  readonly style: "modern" | "classic";
+  /** Only a pick the server does not have yet; left out, the account keeps its own. */
+  readonly style?: "modern" | "classic";
   readonly music: MusicChoice;
   readonly quality: Quality;
   readonly font: FontChoice;
@@ -37,8 +43,8 @@ export interface LookChoices {
 const mapHoldWithGuard = (hold: MapHold, guardLow: boolean): MapHold => (hold === "ok" && guardLow ? "low" : hold);
 
 /** The choices as saved in this browser: what the game uses from the next load on. */
-export const currentLook = (): LookChoices => ({
-  style: savedClassicLook() ? "classic" : "modern",
+export const currentLook = (account: number = getSession()?.userId ?? 0): LookChoices => ({
+  ...(styleUnsent(account) && { style: savedClassicLook() ? ("classic" as const) : ("modern" as const) }),
   music: savedMusicChoice(),
   quality: quality(),
   font: savedFontChoice(),
@@ -71,9 +77,14 @@ export const reportLook = (
   if (key === lastSent && now - lastSentAt < LOOK_RESEND_MS) return;
   lastSent = key;
   lastSentAt = now;
-  void send(look).catch(() => {
-    if (lastSent === key) lastSent = null;
-  });
+  void send(look).then(
+    () => {
+      if (look.style) noteStyleSent(account, look.style);
+    },
+    () => {
+      if (lastSent === key) lastSent = null;
+    },
+  );
 };
 
 /** Tests only: forget what was sent. */

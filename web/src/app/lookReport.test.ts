@@ -24,11 +24,12 @@ beforeEach(() => {
 
 describe("currentLook", () => {
   it("reads the defaults when nothing was picked", () => {
-    expect(currentLook()).toEqual(MODERN);
+    expect(currentLook()).toEqual({ music: "style", quality: "high", font: "game", map: "ok" });
   });
 
   it("reads the choices saved in this browser", () => {
     localStorage.setItem("bymr.look", "classic");
+    localStorage.setItem("bymr.look.unsent", "42");
     localStorage.setItem("bymr.music", "flash");
     localStorage.setItem("bymr.quality", "low");
     localStorage.setItem("bymr.font", "readable");
@@ -95,6 +96,7 @@ describe("reportLook", () => {
   it("uses the signed-in account and this browser's choices by default", () => {
     const send = vi.fn().mockResolvedValue({});
     localStorage.setItem("bymr.look", "classic");
+    localStorage.setItem("bymr.look.unsent", "42");
     reportLook(send);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ style: "classic" }));
   });
