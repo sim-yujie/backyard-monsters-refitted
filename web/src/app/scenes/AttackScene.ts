@@ -48,7 +48,7 @@ import {
 import { DEFENCE_REFUSAL_TEXT, defenceReadout, type DefenceRefusal } from "@/game/defences/defenceWatch";
 import { concealTraps, countedBuildings } from "@/game/attack/trapReveal";
 import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/game/raid/raidSession";
-import { MOLOCH_RAID_TITLE, MOLOCH_RAIDERS } from "@/game/inferno/emergenceText";
+import { MOLOCH_RAID_TITLE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { backToInferno, backToPit } from "@/game/inferno/tribeReturn";
 import { raidTribeTitle } from "@/game/raid/frostRaid";
@@ -1310,7 +1310,7 @@ export class AttackScene implements Scene {
     const yard = this.yard;
     const target = this.target;
     if (!status || !yard || !target) return;
-    // A live attack's screen has no status line: the strip says it all.
+    // A live attack's and a raid's screen have no status line: the strip says it all.
     if (!this.parts.statusLine) {
       status.hidden = true;
       return;
@@ -1329,20 +1329,6 @@ export class AttackScene implements Scene {
       status.textContent =
         `Your yard · ${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
         (state.phase === "ended" ? "over" : `${state.creepsAlive} attacking`);
-      return;
-    }
-    // A wave event's wave: its status pill says it all (neon's direction A).
-    if (this.raiding && this.raidRun?.wave) {
-      status.hidden = true;
-      return;
-    }
-    if (this.raiding) {
-      const raiders = isMolochRaid(this.raidRun?.raid) || this.raidRun?.raid.inferno ? MOLOCH_RAIDERS : "Wild monsters";
-      status.textContent =
-        state.phase === "ended"
-          ? "The raid is over."
-          : `${raiders} on your yard · ${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
-            `${state.creepsAlive} attacking`;
       return;
     }
     status.textContent =

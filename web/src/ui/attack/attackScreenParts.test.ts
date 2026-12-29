@@ -27,12 +27,12 @@ describe("attackScreenParts (beta 7, grill item 35)", () => {
     expect(attackScreenParts({ practice: true, watching: false, raiding: false }).minimap).toBe(true);
   });
 
-  it("leaves a raid as it was: no HUD or menu, but its status line and minimap", () => {
+  it("shows a raid with no HUD, menu or status line, but its minimap", () => {
     expect(attackScreenParts({ practice: false, watching: false, raiding: true })).toEqual({
       live: false,
       hud: false,
       menu: false,
-      statusLine: true,
+      statusLine: false,
       minimap: true,
     });
   });
