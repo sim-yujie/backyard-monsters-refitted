@@ -475,6 +475,7 @@ div.gate { display: flex; gap: 10px; align-items: flex-start; }
   .bar .next::first-letter { text-transform: uppercase; }
   .pcard small { order: 0; }
   .who { column-gap: 8px; }
+  .who .how { flex-basis: 100%; }
   .who .how, .who .status, .who .to-side { order: 1; }
   .bar .pos, .bar .btn { white-space: nowrap; }
   .bar .in { justify-content: space-between; flex-wrap: wrap; }
