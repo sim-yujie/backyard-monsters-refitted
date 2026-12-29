@@ -1,6 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import type { BuildingData, BuildingHealthData } from "../../types/BuildingData.js";
+import { countdownsOf, isDamaged } from "../yard/buildingJobs.js";
 import { ACTIVITY_TTL_SECONDS, activeKey, utcDay } from "../stats/activity.js";
 import { browserSummary } from "./bugReportsAdmin.js";
 import { listShinyAwards, type ShinyAwardView } from "./shinyAwards.js";
@@ -88,12 +90,6 @@ const iso = (raw: Date | string | null | undefined): string | null => (raw === n
 const seconds = (raw: unknown): string | null => (Number(raw) > 0 ? new Date(Number(raw) * 1000).toISOString() : null);
 const whole = (raw: unknown): number => Math.floor(Number(raw)) || 0;
 
-const JOBS = [
-  ["cU", "upgrade"],
-  ["cB", "build"],
-  ["cF", "fortify"],
-] as const;
-
 type Building = Record<string, unknown>;
 
 /** The jobs running in a yard, first to finish first. */
@@ -101,10 +97,9 @@ export const yardJobs = (buildingdata: Record<string, Building> | null, health: 
   const jobs: (YardJob & { left: number })[] = [];
   for (const [id, building] of Object.entries(buildingdata ?? {})) {
     if (!building || typeof building !== "object") continue;
-    const waits = building.hp != null || Boolean(building.rE) || (health !== null && id in health);
-    for (const [field, kind] of JOBS) {
-      const left = Number(building[field]);
-      if (left > 0) jobs.push({ type: whole(building.t), level: whole(building.l), kind, endsAt: waits ? null : seconds(savetime + left), left });
+    const waits = isDamaged({ ...building, id: building.id ?? id } as unknown as BuildingData, health as BuildingHealthData | null);
+    for (const { kind, left } of countdownsOf(building)) {
+      jobs.push({ type: whole(building.t), level: whole(building.l), kind, endsAt: waits ? null : seconds(savetime + left), left });
     }
   }
   return jobs.sort((a, b) => a.left - b.left).map(({ left: _left, ...job }) => job);

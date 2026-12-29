@@ -223,6 +223,7 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "Brukkarg War bonus yards", table: "event_yard_bonus", where: `userid = ?`, params: [u] },
   { label: "Inferno progress", table: "inferno_progress", where: `userid = ?`, params: [u] },
   { label: "Shiny the game team gave them", table: "shiny_award", where: `userid = ?`, params: [u] },
+  { label: "repairs the game team made for them", table: "player_repair", where: `userid = ?`, params: [u] },
   { label: "bug reports they sent", table: "bug_report", where: `userid = ?`, params: [u] },
   { label: "the dashboard's error senders (name and address)", table: "app_error_reporter", where: `userid = ?`, params: [u] },
   { label: "announcements they pressed \"Got it\" on", table: "announcement_dismissal", where: `userid = ?`, params: [u] },
@@ -388,6 +389,14 @@ const updateSteps = (u: number, username: string): UpdateStep[] => [
     set: `awarded_by = NULL`,
     setParams: [],
     where: `awarded_by = ?`,
+    params: [u],
+  },
+  {
+    label: "repairs the dashboard made from their account (account number removed)",
+    table: "player_repair",
+    set: `repaired_by = NULL`,
+    setParams: [],
+    where: `repaired_by = ?`,
     params: [u],
   },
   {

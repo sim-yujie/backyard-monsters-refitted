@@ -6,9 +6,10 @@ import { actionWord, BAN_LENGTHS, banStatus, DEFAULT_WARNING, MUTE_LENGTHS, unti
 import { errorWords } from "../admin/shiny";
 import { revealEmail, type PlayerPageView } from "./calls";
 import { caseLinks, jobWords, PlayerReading, recordWords } from "./facts";
-import { DecisionForm, ShinyForm, type Choice, type Decision } from "./forms";
+import { DecisionForm, type Choice, type Decision } from "./forms";
 import { type Desk, type Screen, type Topics } from "./frame";
 import { errorBox, ic, link, linkBtn, quiet, reasonOf, Region, skeleton, time, when } from "./parts";
+import { RepairPanel, repairList } from "./repair";
 import { playerHash } from "./route";
 
 /** One player: who they are, when they play, their yard, attacks, reports, and what was done for or about them. */
@@ -70,12 +71,12 @@ export class PlayerScreen implements Screen {
   private readonly reading: PlayerReading;
   private readonly head = new Region(h("header", { class: "phead" }));
   private readonly sum = new Region(h("div", { class: "sum" }));
-  private readonly parts: Record<"repair" | "reports" | "visits" | "yard" | "attacks" | "record" | "given" | "errors", Fold>;
-  private readonly regions: Record<"reports" | "visits" | "yard" | "attacks" | "log" | "given" | "errors", Region>;
+  private readonly parts: Record<"repair" | "reports" | "visits" | "yard" | "attacks" | "record" | "done" | "given" | "errors", Fold>;
+  private readonly regions: Record<"reports" | "visits" | "yard" | "attacks" | "log" | "done" | "given" | "errors", Region>;
   private readonly older = h("div", {});
   private readonly formBox = h("div", {});
   private formFor = "";
-  private shiny: ShinyForm | null = null;
+  private panel: RepairPanel | null = null;
   private email: string | null = null;
   private olderRows: AttackRow[] = [];
   private olderNext: { time: string; id: number } | null | undefined;
@@ -87,20 +88,21 @@ export class PlayerScreen implements Screen {
     private readonly userid: number,
   ) {
     this.parts = {
-      repair: new Fold("Give Shiny", false),
+      repair: new Fold("Repairs"),
       reports: new Fold("Reports"),
       visits: new Fold("Days played"),
       yard: new Fold("Yard"),
       attacks: new Fold("Attacks, last 7 days"),
       record: new Fold("Moderation"),
+      done: new Fold("Repairs done", false),
       given: new Fold("Shiny given", false),
       errors: new Fold("Errors in their game", false),
     };
     const region = (): Region => new Region(h("div", {}));
-    this.regions = { reports: region(), visits: region(), yard: region(), attacks: region(), log: region(), given: region(), errors: region() };
+    this.regions = { reports: region(), visits: region(), yard: region(), attacks: region(), log: region(), done: region(), given: region(), errors: region() };
     this.element = h("main", { class: "col pl" }, this.head.element, this.sum.element, h("div", { class: "folds" }, ...Object.values(this.parts).map((part) => part.element)));
     this.head.show(null, () => [skeleton()]);
-    for (const name of ["reports", "visits", "yard", "given", "errors"] as const) {
+    for (const name of ["reports", "visits", "yard", "done", "given", "errors"] as const) {
       this.parts[name].body.replaceChildren(this.regions[name].element);
       this.regions[name].show(null, () => [skeleton()]);
     }
@@ -115,7 +117,7 @@ export class PlayerScreen implements Screen {
   }
 
   async refresh(topics: Topics): Promise<void> {
-    await this.reading.refresh(topics);
+    await Promise.all([this.panel?.refresh(topics), this.reading.refresh(topics)]);
   }
 
   private draw(): void {
@@ -143,13 +145,17 @@ export class PlayerScreen implements Screen {
         record.value ? ` ${recordWords(record.value)}.` : null,
       ),
     ]);
-    if (player.yard && !player.bot) {
-      if (!this.shiny) {
-        this.shiny = new ShinyForm(this.desk, player, { onGiven: () => void this.reading.refresh(new Set(["shiny"])) });
-        this.parts.repair.body.replaceChildren(this.shiny.element);
-      }
-      this.shiny.setBalance(player.yard.shiny);
-    } else this.parts.repair.body.replaceChildren(quiet(player.bot ? "This is a computer-run neighbour." : "This player has no yard, so there is nothing to give Shiny to."));
+    if (player.bot) {
+      this.parts.repair.body.replaceChildren(quiet("This is a computer-run neighbour."));
+      this.regions.done.show(null, () => [quiet("Nothing was repaired yet.")]);
+    } else if (!this.panel) {
+      this.panel = new RepairPanel(this.desk, player, {
+        key: `player-${player.userid}`,
+        facts: () => this.reading.page.value,
+        changed: (view) => this.regions.done.show(view.repairs, () => [repairList(view.repairs)]),
+      });
+      this.parts.repair.body.replaceChildren(this.panel.element);
+    }
     this.drawYard(player);
     this.regions.visits.show([player.visits, player.lastSeenAt], () => visitsView(player));
     this.regions.given.show([player.shinyGiven], () => [

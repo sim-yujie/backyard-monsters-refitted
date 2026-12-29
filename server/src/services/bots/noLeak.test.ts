@@ -31,6 +31,7 @@ const SRC = fileURLToPath(new URL("../../", import.meta.url));
 /** Server files outside the bot code that may read bot data, and why it never shows. */
 const READERS: Record<string, string> = {
   "controllers/auth/login.ts": "refuses a bot's login as a wrong password",
+  "controllers/admin/repairs.ts": "refuses to repair a computer-run player; only the owner reads the answer",
   "controllers/auth/forgotPassword.ts": "refuses a bot's reset mail as an unknown email",
   "controllers/auth/resetPassword.ts": "refuses a bot's reset as a bad token",
   "mikro-orm.config.ts": "registers the entities",

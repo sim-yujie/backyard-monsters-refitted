@@ -1003,3 +1003,17 @@ export const serviceKeyLimiter = RateLimit.middleware({
     ctx.body = "Not Found";
   },
 });
+
+/**
+ * Counts one password reset email to `email` against the same limit as the
+ * game's own "Forgot password?" ({@link forgotPasswordEmailLimiter}), for the
+ * owner's press on the dashboard.
+ *
+ * @returns {Promise<boolean>} False when this address had its 3 in the last hour.
+ */
+export const mayEmailReset = async (email: string): Promise<boolean> => {
+  let allowed = false;
+  const ctx = { request: { body: { email } }, state: {}, set: () => undefined } as unknown as Context;
+  await forgotPasswordEmailLimiter(ctx, async () => void (allowed = true));
+  return allowed;
+};

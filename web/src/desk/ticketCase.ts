@@ -5,6 +5,10 @@ import { DiscordReply } from "./discordReply";
 import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { CaseFrame, touches, type Desk, type Screen, type Topics } from "./frame";
 import { quiet, Reader, Region, time, when } from "./parts";
+import { CriticalForm, RepairPanel, type Group } from "./repair";
+
+/** The repairs a kind of ticket is usually about. */
+const FITS: Partial<Record<NonNullable<Ticket["kind"]>, readonly Group[]>> = { account: ["account"], payment: ["give"] };
 
 /** A Discord ticket that is no bug: a ban appeal, a payment, a question... It is answered and closed on Discord. */
 export class TicketCase implements Screen {
@@ -18,6 +22,9 @@ export class TicketCase implements Screen {
   private readonly facts = new FactList();
   private readonly card = new Region(h("div", {}));
   private readonly reply: DiscordReply;
+  private readonly critical: CriticalForm;
+  private panel: RepairPanel | null = null;
+  private repaired = false;
   private readonly reader = new Reader(() => this.read());
 
   constructor(
@@ -28,15 +35,17 @@ export class TicketCase implements Screen {
     this.frame = new CaseFrame(desk, this.key, [
       ["said", "Message"],
       ["know", "Facts"],
+      ["fix", "Repair"],
       ["reply", "Reply"],
     ]);
     this.element = this.frame.element;
     this.reply = new DiscordReply(desk, this.key, () => this.progress());
+    this.critical = new CriticalForm(desk, this.key, () => this.id, () => void this.reader.ask());
     void this.reader.ask();
   }
 
   async refresh(topics: Topics): Promise<void> {
-    await Promise.all([touches(topics, "tickets") ? this.reader.ask() : undefined, this.player?.refresh(topics)]);
+    await Promise.all([touches(topics, "tickets") ? this.reader.ask() : undefined, this.panel?.refresh(topics), this.player?.refresh(topics)]);
   }
 
   casesChanged(): void {
@@ -67,7 +76,8 @@ export class TicketCase implements Screen {
         this.frame.body("said").replaceChildren(this.message.element);
         this.frame.body("know").replaceChildren(this.facts.element);
         this.frame.body("reply").replaceChildren(this.reply.element);
-        this.frame.side.replaceChildren(this.card.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
+        this.frame.body("fix").replaceChildren(quiet("It is not known which player in the game this is, so there is nothing to repair from here."));
+        this.frame.side.replaceChildren(this.card.element, this.critical.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
       }
       this.ticket = ticket;
       const who = ticket.player ?? null;
@@ -77,6 +87,17 @@ export class TicketCase implements Screen {
           if (this.player === reading) this.draw();
         });
         this.player = reading;
+        this.panel = new RepairPanel(this.desk, who, {
+          key: this.key,
+          from: { ticketId: this.id },
+          fits: ticket.kind ? (FITS[ticket.kind] ?? []) : [],
+          facts: () => reading.page.value,
+          changed: (view) => {
+            this.repaired = view.repairs.some((repair) => repair.ticketId === this.id);
+            this.progress();
+          },
+        });
+        this.frame.body("fix").replaceChildren(this.panel.element);
         void reading.refresh("all");
       }
       this.draw();
@@ -110,6 +131,7 @@ export class TicketCase implements Screen {
     this.facts.show([...facts, ...(this.player?.facts(this.key) ?? [])], this.player?.loading ?? false);
     const who = ticket.player ?? null;
     this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet("It is not known which player this is.")]));
+    this.critical.show(ticket.critical === "open", false);
     this.reply.draw(ticket.url, ticket.closedAt);
     this.progress();
   }
@@ -118,8 +140,10 @@ export class TicketCase implements Screen {
     if (!this.ticket) return;
     const closed = this.ticket.closedAt !== null;
     this.frame.set(
-      new Set(this.reply.copied || closed ? ["reply"] : []),
-      closed
+      new Set([...(this.repaired ? ["fix"] : []), ...(this.reply.copied || closed ? ["reply"] : [])]),
+      closed && this.ticket.critical === "open"
+        ? { step: null, small: "One thing left", words: "It still blocks the release", act: { label: "Is it solved?", run: () => this.critical.focus() } }
+        : closed
         ? { step: null, small: "All steps done", words: "Closed on Discord" }
         : this.reply.copied
           ? { step: null, small: "Last step, on Discord", words: "Close the ticket there and it leaves this list" }

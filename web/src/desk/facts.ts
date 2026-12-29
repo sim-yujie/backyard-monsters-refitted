@@ -70,7 +70,7 @@ export class PlayerReading {
         this.changed();
       });
     this.readers = [
-      { topics: ["player", "shiny", "moderation"], reader: reader(this.page, async () => (await Promise.all([fetchPlayerPage(userid), loadNames()]))[0].player) },
+      { topics: ["player", "shiny", "repairs", "moderation"], reader: reader(this.page, async () => (await Promise.all([fetchPlayerPage(userid), loadNames()]))[0].player) },
       { topics: ["player"], reader: reader(this.attacks, async () => (await fetchAttackLog(userid, { side: "both", range: "7d" })).log) },
       { topics: ["moderation", "chat"], reader: reader(this.record, async () => (await fetchPlayerModeration(userid)).player) },
       {

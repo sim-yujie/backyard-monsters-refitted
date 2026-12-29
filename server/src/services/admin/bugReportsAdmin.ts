@@ -64,6 +64,9 @@ export interface DiscordTicketDetail {
   readonly finding: string;
   /** Whose ticket it is in the game, when that is certain. */
   readonly player: { readonly userid: number; readonly username: string } | null;
+  /** The ticket whose open critical mark this report shows; it stays when the ticket itself is deleted. */
+  readonly criticalId: string | null;
+  readonly criticalReason: string | null;
 }
 
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
@@ -280,6 +283,7 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
   const [player] = row?.player_userid
     ? await em.execute<{ userid: number; username: string }[]>(`SELECT userid, username FROM bym."user" WHERE userid = ?`, [row.player_userid])
     : [];
+  const [mark] = await em.execute<{ channel_id: string; reason: string | null }[]>(`SELECT channel_id, reason FROM bym.discord_ticket_critical WHERE bug_report_id = ? AND state = 'open' LIMIT 1`, [id]);
   const guildId = process.env.DISCORD_BOT_GUILD_ID?.trim();
   return {
     url: row && guildId ? channelLink(guildId, row.channel_id) : null,
@@ -290,6 +294,8 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
     closedAt: iso(row?.closed_at ?? null),
     finding: row?.finding ?? "",
     player: player ? { userid: Number(player.userid), username: player.username } : null,
+    criticalId: mark?.channel_id ?? null,
+    criticalReason: mark?.reason ?? null,
   };
 };
 

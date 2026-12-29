@@ -23,6 +23,8 @@ export enum ChatControlType {
   CountryEvict = "country_evict",
   /** The game team banned the player: tell them and close the connection. */
   Kick = "kick",
+  /** The account was signed out everywhere: close the connection. The game needs a new sign-in to come back. */
+  SignedOut = "signed_out",
   /** The game team warned or muted the player: tell their game to show it. */
   Notice = "notice",
   /** The game team muted (or unmuted) the player: `until` in ms, 0 for none. */

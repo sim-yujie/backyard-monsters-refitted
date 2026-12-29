@@ -52,7 +52,7 @@ export const gate = (check: ReleaseCheck | null, error: string | null): HTMLElem
   let element: HTMLElement;
   if (check.verdict === "blocked") {
     const n = check.critical.length;
-    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical ticket is", "critical tickets are")} open. Tell Claude when they are solved, and Claude lifts the block. You can still decide to release anyway.`);
+    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical ticket is", "critical tickets are")} open. Open each one and set it to solved, or to not critical, to lift the block. You can still decide to release anyway.`);
   } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical ticket is open.");
   else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical ticket is known, but some may have been missed:");
   if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { attrs: { href: "/admin#discordbot", "data-key": "bot" } }, "Look at the Discord bot")));

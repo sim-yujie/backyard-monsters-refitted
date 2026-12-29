@@ -96,7 +96,7 @@ export interface PlayerPageView {
   shinyGiven: ShinyAwardView[];
 }
 
-export type ReportDetail = BugReportDetail & { discord?: (NonNullable<BugReportDetail["discord"]> & { player?: KnownPlayer | null }) | null };
+export type ReportDetail = BugReportDetail & { discord?: (NonNullable<BugReportDetail["discord"]> & { player?: KnownPlayer | null; criticalId?: string | null; criticalReason?: CriticalReason | null }) | null };
 export type Ticket = OtherTicket & { player?: KnownPlayer | null };
 
 export const mintTicket = (): Promise<WatchTicket & ApiEnvelope> => adminPost(`${ADMIN}/live/ticket`, {});
@@ -140,3 +140,89 @@ export const setApart = (threadId: string): Promise<ApiEnvelope> => adminPost(`$
 
 export const fetchPhotos = (query: { status: "open" | "closed"; offset?: number | undefined; userid?: number | undefined }): Promise<Envelope<PhotoCaseList>> =>
   adminGet(`${ADMIN}/photoreports`, { ...query, limit: query.userid ? 1 : 30 });
+
+/* ── Repairs (server `controllers/admin/repairs.ts`) ────────────────── */
+
+export type StuckFix = "restart" | "free" | "finish";
+export interface StuckProblem {
+  id: string;
+  what: string;
+  why: string;
+  job: string | null;
+  fixes: StuckFix[];
+}
+export interface YardLook {
+  baseid: string | null;
+  name: string;
+  problems: StuckProblem[];
+  jobs: { running: number; waiting: number; busy: number };
+  workers: number;
+}
+
+export type ResourceKey = "r1" | "r2" | "r3" | "r4";
+export type Repair =
+  | { kind: "stuck"; baseid?: string; problem: string; fix: StuckFix }
+  | ({ kind: "resources" } & Partial<Record<ResourceKey, number>>)
+  | { kind: "monsters"; monsters: Record<string, number> }
+  | { kind: "shiny"; amount: number }
+  | { kind: "resetEmail" }
+  | { kind: "changeEmail"; email: string }
+  | { kind: "signOut" };
+
+export interface RepairChange {
+  label: string;
+  before: string;
+  after: string;
+}
+export interface RepairPreview {
+  kind: Repair["kind"];
+  title: string;
+  yard: string | null;
+  changes: RepairChange[];
+  same: string;
+  warnings: string[];
+  message: string | null;
+  seen: string;
+}
+export interface RepairRecord {
+  id: number;
+  userid: number;
+  kind: Repair["kind"];
+  yard: string | null;
+  title: string;
+  reason: string;
+  message: string | null;
+  changes: RepairChange[];
+  bugReportId: number | null;
+  ticketId: string | null;
+  delivery: "waiting" | "sent" | "failed" | null;
+  at: string;
+}
+interface Limit {
+  once: number;
+  day: number;
+}
+export interface RepairsView {
+  yards: YardLook[];
+  holds: {
+    resources: { cap: number; held: Record<ResourceKey, number> };
+    monsters: { id: string; name: string; housed: number; space: number }[];
+    shiny: number;
+  } | null;
+  limits: { resource: Limit; shiny: Limit; monsterSpace: Limit };
+  /** Given in the last 24 hours. */
+  today: Record<ResourceKey | "space" | "shiny", number>;
+  /** Whether account help is open for this player. */
+  account: boolean;
+  repairs: RepairRecord[];
+}
+
+export const fetchRepairs = (userid: number): Promise<Envelope<RepairsView>> => adminGet(`${ADMIN}/players/${userid}/repairs`);
+export const previewRepair = (userid: number, repair: Repair): Promise<Envelope<{ preview: RepairPreview }>> => adminPost(`${ADMIN}/players/${userid}/repairs/preview`, { repair });
+export const confirmRepair = (
+  userid: number,
+  body: { repair: Repair; seen: string; requestId: string; reason: string; message: string | null; reportId?: number; ticketId?: string; checked?: boolean },
+): Promise<Envelope<{ repair: RepairRecord; already: boolean }>> => adminPost(`${ADMIN}/players/${userid}/repairs`, body);
+export const fetchCaseRepairs = (query: { report: number } | { ticket: string }): Promise<Envelope<{ repairs: RepairRecord[] }>> => adminGet(`${ADMIN}/repairs`, query);
+export const setCritical = (ticketId: string, state: "solved" | "not_critical", note: string): Promise<ApiEnvelope> =>
+  adminPost(`${ADMIN}/discordbot/tickets/${ticketId}/critical`, { state, note });

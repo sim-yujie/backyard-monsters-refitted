@@ -122,3 +122,34 @@ export const finishBuildingJob = (
  */
 export const someJobSql = (layout: string): string =>
   `jsonb_path_exists(${layout}, '$.* \\? (exists(@.cB) || exists(@.cU) || exists(@.cF))')`;
+
+/** One countdown on a building, for code outside the timers that only asks what is running. */
+export interface BuildingCountdown {
+  readonly field: "cU" | "cB" | "cF";
+  readonly kind: "upgrade" | "build" | "fortify";
+  /** Seconds left as the building holds it. */
+  readonly left: number;
+}
+
+const COUNTDOWNS = [
+  { field: "cU", kind: "upgrade" },
+  { field: "cB", kind: "build" },
+  { field: "cF", kind: "fortify" },
+] as const;
+
+/** Every countdown on a building, in the order the timers advance them. */
+export const countdownsOf = (building: Readonly<Record<string, unknown>>): BuildingCountdown[] =>
+  COUNTDOWNS.map((one) => ({ ...one, left: Number(building[one.field]) })).filter(({ left }) => left > 0);
+
+/** The building with that countdown set to `seconds`, and its shown length with it. */
+export const withCountdown = (building: BuildingData, field: BuildingCountdown["field"], seconds: number): BuildingData => ({
+  ...building,
+  [field]: seconds,
+  ...(building["cL"] !== undefined && { cL: seconds }),
+});
+
+/** The building without that countdown and what belongs to it; its level stays. */
+export const withoutCountdown = (building: BuildingData, field: BuildingCountdown["field"]): BuildingData => {
+  const { [field]: _left, cL: _length, hl: _helpers, wd: _paidOff, ...rest } = building;
+  return rest as BuildingData;
+};
