@@ -970,6 +970,8 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["13.8","Under the hood","The server quietly checks a new way of keeping building timers."],
   ["13.10","Frostmaw","The Frozen Wasteland closes on 31 December at 16:00 UTC."],
   ["13.10","Frostmaw","Frostmaw's snowstorms, scenes and \"???\" raids on your yard have stopped, because there is no longer time to finish the event from there."],
+  ["13.12","Behind the scenes","Better tools for the team to follow support tickets and suggestions from Discord."],
+  ["13.12","Behind the scenes","The privacy page now says what we keep about a Discord ticket."],
 ];
 
 /** Every release and when it was tagged (UTC). */
@@ -1074,4 +1076,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.9","2026-12-28T08:38:30Z"],
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
+  ["13.12","2026-12-29T03:39:33Z"],
 ];
