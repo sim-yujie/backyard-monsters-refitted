@@ -72,7 +72,7 @@ export class ErrorsPage extends Page<Reading> {
     this.bucket = LISTS.find(([id]) => id === show)?.[0] ?? "action";
   }
 
-  private readonly days = new Region(h("div", { class: "charts" }));
+  private readonly days = new Region(h("div", {}));
 
   protected fetch(): Promise<Reading> {
     return fetchErrors(this.source, this.sort, this.bucket).then(({ groups, buckets }) => ({ groups, buckets: buckets ?? null }));
@@ -92,7 +92,7 @@ export class ErrorsPage extends Page<Reading> {
         const points = series(days, pick);
         return chartCard(title, `${count(total(points) ?? 0)} in 30 days`, points, { kind: "bar", unit });
       };
-      this.days.show(days, () => [quiet("Every error is counted here, also the ones that are not ours."), each("In browsers", "errors", (day) => day.browserErrors), each("On the server", "errors", (day) => day.serverErrors)]);
+      this.days.show(days, () => [quiet("Every error is counted here, also the ones that are not ours."), h("div", { class: "charts" }, each("In browsers", "errors", (day) => day.browserErrors), each("On the server", "errors", (day) => day.serverErrors))]);
     } catch (err) {
       this.days.show(errorWords(err), () => [errorBox(`Not read: ${errorWords(err)}`, () => void this.showDays())]);
     }

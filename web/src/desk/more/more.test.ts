@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
-import type { SuspiciousResult } from "../../admin/api";
+import type { PlayerModeration, SuspiciousResult } from "../../admin/api";
 import { boot, type DeskApp } from "../app";
+import { playerChoices } from "../player";
 import { PAGE_IDS, readRoute } from "../route";
 import { findPages, GROUPS, PAGES } from "./pages";
 import { suspects } from "./suspicious";
@@ -100,6 +101,67 @@ describe("finding things", () => {
     const flag = (userid: number, why: string) => ({ userid, check: "x", why });
     const result = { scripts: { even: [flag(1, "a")], noHousekeeping: [flag(2, "b")], agents: [], botChecks: [flag(3, "only counted")] }, hours: { long: [flag(2, "c")], tabOpen: [] }, empire: { climbs: [], newInTop: [] } } as unknown as SuspiciousResult;
     expect(suspects(result).map(({ userid, reasons }) => [userid, reasons.map((one) => one.why)])).toEqual([[2, ["b", "c"]], [1, ["a"]]]);
+  });
+});
+
+describe("old chat lines and errors by day", () => {
+  it("a line leads to its whole room at that time, a country's room too, but a private message does not", async () => {
+    const line = (id: number, channel: string) => ({ id, userid: 7, username: "Maze", channel, message: `line ${id}`, shown: `line ${id}`, flagged: null, at: "2026-12-10T09:00:00.000Z" });
+    answers["/chatlog"] = { lines: [line(3, "chat:country:SG"), line(2, "mail:12")], nextBefore: null };
+    await open("#/more/lines?q=line");
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("main .said a")].filter((one) => one.textContent === "The room at that time");
+    expect(links).toHaveLength(1);
+    const to = new URLSearchParams(links[0]!.getAttribute("href")!.split("?")[1]);
+    expect(to.get("room")).toBe("chat:country:SG");
+    expect(Number(to.get("until"))).toBe(Date.parse("2026-12-10T09:03:00Z"));
+    app?.live.stop();
+    app?.open.stop();
+    document.body.replaceChildren();
+    await open(links[0]!.getAttribute("href")!);
+    expect(document.querySelector<HTMLSelectElement>("main select")!.value).toBe("chat:country:SG");
+    expect(document.querySelector("main .said")!.textContent).not.toContain("The room at that time");
+    const asked = new URL(vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/chatlog")).pop()!, "http://localhost").searchParams;
+    expect(asked.get("channel")).toBe("chat:country:SG");
+    expect(asked.get("q")).toBeNull();
+  });
+
+  it("the errors of each day are read only when they are opened", async () => {
+    const read = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/stats/overview")).length;
+    answers["/errors"] = { groups: [], buckets: null };
+    answers["/stats/overview"] = { days: [{ day: "2026-12-27", browserErrors: 40, serverErrors: 2 }, { day: "2026-12-28", browserErrors: 1200, serverErrors: null }] };
+    await open("#/more/errors");
+    expect(read()).toBe(0);
+    const fold = [...document.querySelectorAll<HTMLDetailsElement>("main details.fold")].find((one) => one.textContent!.includes("Errors each day"))!;
+    fold.open = true;
+    await settle();
+    expect(read()).toBe(1);
+    expect([...fold.querySelectorAll(".chart-summary")].map((one) => one.textContent)).toEqual(["1,240 in 30 days", "2 in 30 days"]);
+  });
+});
+
+describe("changing a ban", () => {
+  const record = { username: "Maze", banned: true, banUntil: "2027-01-05T07:55:00Z", banReason: "Automated play", muteUntil: null } as PlayerModeration;
+  const ban = (one: PlayerModeration) => playerChoices(one).find((choice) => choice.id === "ban")!;
+
+  it("says how long the ban is now, and offers the same reason again", () => {
+    expect(ban(record).label).toBe("Change the ban");
+    expect(ban(record).start).toBe("Automated play");
+    expect(ban(record).question("30 days")).toMatch(/^Ban Maze for 30 days from now\? The ban they have ends .*5 Jan/);
+    expect(ban({ ...record, banUntil: null }).question("1 day")).toBe("Ban Maze for 1 day from now? They are banned for good now.");
+    expect(ban(record).question("For good")).toMatch(/^Ban Maze for good\? The ban they have ends/);
+  });
+
+  it("a ban without an end reads as for good in Everything done", async () => {
+    const row = (id: string, action: string) => ({ key: id, kind: "players", id, action, text: "Automated play", more: null, amount: null, until: null, reportId: null, userid: 7, username: "Maze", by: 9, byName: "Owner", at: "2026-12-28T08:00:00Z" });
+    answers["/done"] = { rows: [row("2", "ban"), row("1", "warn")], next: null };
+    const main = await open("#/more/done");
+    expect(main.textContent).toContain("Banned: Maze, for good");
+    expect(main.textContent!.match(/for good/g)).toHaveLength(1);
+  });
+
+  it("a player who is not banned gets a plain ban with an empty reason", () => {
+    const plain = ban({ ...record, banned: false, banUntil: null, banReason: null });
+    expect([plain.label, plain.start, plain.question("7 days")]).toEqual(["Ban", undefined, "Ban Maze for 7 days?"]);
   });
 });
 

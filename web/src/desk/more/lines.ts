@@ -25,6 +25,8 @@ export class LinesPage extends Page<Reading> {
   private readonly caught = h("input", { attrs: { type: "checkbox" } });
   private older: ChatLogEntry[] = [];
   private olderNext: number | null | undefined;
+  /** Everything said in one room is listed: a line needs no link to its room. */
+  private wholeRoom = false;
 
   constructor(desk: Desk, query: URLSearchParams) {
     super(desk, { id: "lines", topics: [], lede: "Every line, as it was typed. A player's name must be whole; words can be a part." });
@@ -52,7 +54,9 @@ export class LinesPage extends Page<Reading> {
   }
 
   protected fetch(): Promise<Reading> {
-    return fetchChatLog(this.query()).then(({ lines, nextBefore }) => ({ lines, next: nextBefore }));
+    const asked = this.query();
+    this.wholeRoom = Boolean(asked.channel) && !asked.q && !asked.player && !asked.userid && !asked.flagged;
+    return fetchChatLog(asked).then(({ lines, nextBefore }) => ({ lines, next: nextBefore }));
   }
 
   protected parts(): Child[] {
@@ -76,8 +80,8 @@ export class LinesPage extends Page<Reading> {
   protected draw({ lines, next }: Reading): void {
     const all = [...lines, ...this.older].sort((a, b) => b.id - a.id);
     const more = this.olderNext === undefined ? next : this.olderNext;
-    this.region.show([all, more, new Date().toDateString()], () => [
-      all.length ? h("ul", { class: "step card log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null, isPrivateMessage(line.channel) ? null : h("small", {}, link(moreHash("lines", "", { room: line.channel, until: Date.parse(line.at) + 3 * 60_000 }), "The room at that time"))))) : quiet("No line fits."),
+    this.region.show([all, more, this.wholeRoom, new Date().toDateString()], () => [
+      all.length ? h("ul", { class: "step card log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null, this.wholeRoom || isPrivateMessage(line.channel) ? null : h("small", {}, link(moreHash("lines", "", { room: line.channel, until: Date.parse(line.at) + 3 * 60_000 }), "The room at that time"))))) : quiet("No line fits."),
       more !== null
         ? h("p", { class: "pad" }, btn("Show older", () => void this.showOlder(more), { key: "older" }))
         : null,
