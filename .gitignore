@@ -76,3 +76,6 @@ shots/art2/
 shots/art3/
 shots/art4/
 shots/art5/
+
+# Pictures of pit floors (web/e2e/pit/shoot.ts), never committed
+/pit-shots/

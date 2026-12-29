@@ -1,0 +1,67 @@
+import { B, M, Q, S, mirrorX, swap, type Idea, type Point } from "../board.js";
+
+export const shield: Idea = {
+  name: "shield",
+  says: "One great wall across the front, everything behind it.",
+  designs: [
+    {
+      name: "great-wall",
+      idea: "A great wall, and everything behind it.",
+      answer: "The wall and its guns face one way. Go round and come in from the back, where no wall stands.",
+      draw: (p) => {
+        const t = p.size;
+        const w = 17 + 2 * Math.min(t, 4);
+        const thick = t >= 2 ? 3 : 2;
+        const teeth = p.pick(true, false);
+        const back = t >= 2 ? -10 : -5;
+        p.hall = [-4.75, -13.5];
+        p.compound([4.75, -13.5]);
+        for (let k = 0; k < thick; k++) p.wall([-w, k], [w, k]);
+        p.repeat(mirrorX, 2, () => {
+          p.wall([w, 0], [w, back]);
+          if (t >= 2) p.wall([w, back], [w - 2, back]);
+          if (teeth) for (let x = t % 2 ? 4 : 5; x + 3 <= w; x += 8) p.wall([x, thick], [x, thick + 2], [x + 3, thick + 2], [x + 3, thick]);
+          for (let x = 2.25, k = 0; x + 2.25 < w; x += 4.25, k++) {
+            p.post(k % 2, k % 2 ? Q : B, [x, -2.75]);
+            if (t || k < 2) p.post(3 + (k % 2), k % 2 ? M : S, [x, -7]);
+          }
+          p.post(2, S, [11, -11.5]);
+          p.post(5, M, [11, -15.75]);
+          if (t >= 2) p.post(6, B, [15.25, -11.5], [15.25, -15.75]);
+          p.trap([w + 2, 2], [w + 2, -1], [w + 3, -4], [w + 4, 0], [w + 2, -7], [w + 4, -8]);
+          p.trap([2, thick + 1], [w - 1, thick + 4], [12, thick + 4], [8, thick + 4]);
+        });
+        p.town(0, [-w, -18.75], [w, -18.75], [0, -1]);
+      },
+    },
+    {
+      name: "crescent",
+      idea: "A stepped crescent of wall shelters a quiet harbour.",
+      answer: "Swing round either tip of the crescent and raid the harbour from behind.",
+      draw: (p) => {
+        const t = p.size;
+        const long = [6, 10, 14, 14, 18][t]!;
+        const curl = p.pick(4, 8);
+        const path: Point[] = [[-long, 18], [4, 18], [4, 14], [10, 14], [10, 10]];
+        p.hall = [0.5, 0.5];
+        p.compound([-8, -8]);
+        if (t >= 3) p.compound([-17, -17]);
+        p.repeat(swap, 2, () => {
+          p.wall(...path);
+          p.wall([-long, 18], [-long, 18 - curl]);
+          if (t >= 2) p.wall([-long, 17], [3, 17], [3, 13], [9, 13], [9, 9]);
+          for (let x = 0.5, k = 0; x > -long + 2.7; x -= 4.25, k++) {
+            p.post(1 + k, k % 2 ? Q : B, [x - 0.5, 14.5]);
+            p.post(2 + k, k % 2 ? M : S, [x - 0.5, 10]);
+          }
+          p.post(0, S, [6, 10.5]);
+          p.prize([-6.25, 3]);
+          if (t) p.store([-10.75, 3]);
+          p.trap([7, 17], [9, 16], [13, 13], [1, 20], [-3, 20], [12, 15]);
+          if (t >= 2) p.trap([5, 20], [-7, 20], [-11, 20], [7, 19]);
+          p.town(0, [-13.5, -13], [-13.5, 5], [-1, 0]);
+        });
+      },
+    },
+  ],
+};
