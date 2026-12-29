@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { escapeLike } from "../friends/friendRules.js";
 import { logger } from "../../utils/logger.js";
 import { channelLink } from "../discordBot/types.js";
 import { awardsForReport, type ShinyAwardView } from "./shinyAwards.js";
@@ -45,6 +46,8 @@ export interface BugReportSummary {
   readonly source: "game" | "discord";
   /** A Discord ticket with something new since the owner last opened this report. */
   readonly discordNews: boolean;
+  /** Its Discord ticket's critical mark; null when it has none or was found not to be critical. */
+  readonly critical: "open" | "solved" | null;
 }
 
 /** What a report from a Discord ticket has besides its words. */
@@ -57,6 +60,13 @@ export interface DiscordTicketDetail {
   readonly openedAt: string | null;
   readonly changedAt: string | null;
   readonly closedAt: string | null;
+  /** The lead's facts and proposed fix, plain text. */
+  readonly finding: string;
+  /** Whose ticket it is in the game, when that is certain. */
+  readonly player: { readonly userid: number; readonly username: string } | null;
+  /** The ticket whose open critical mark this report shows; it stays when the ticket itself is deleted. */
+  readonly criticalId: string | null;
+  readonly criticalReason: string | null;
 }
 
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
@@ -102,14 +112,20 @@ export interface BugReportListQuery {
   /** Only reports with an id below this (the next page). */
   readonly before?: number;
   readonly limit?: number;
-  /** `open`: new or working; `closed`: fixed or won't fix; `replies`: any with an answer not opened yet; or one status. */
+  /** `open`: new or working; `closed`: fixed or won't fix; `replies`: any with an answer not opened yet; `waiting`: open or with one; or one status. */
   readonly filter?: BugReportFilter;
+  /** Words in the message or the player's name, or a report's number (`#12`, `12`). */
+  readonly q?: string;
+  /** Only those sent in the game, or only those from Discord tickets. */
+  readonly source?: "game" | "discord";
+  /** Only this player's: sent in the game, or a Discord ticket known to be theirs. */
+  readonly userid?: number;
 }
 
-export type BugReportFilter = "all" | "open" | "closed" | "replies" | TicketStatus;
+export type BugReportFilter = "all" | "open" | "closed" | "replies" | "waiting" | TicketStatus;
 
 export const isBugReportFilter = (value: unknown): value is BugReportFilter =>
-  value === "all" || value === "open" || value === "closed" || value === "replies" || isTicketStatus(value);
+  value === "all" || value === "open" || value === "closed" || value === "replies" || value === "waiting" || isTicketStatus(value);
 
 const preview = (message: string): string => {
   const first = (message.split(/\r?\n/).find((line) => line.trim() !== "") ?? "").trim();
@@ -137,13 +153,15 @@ interface SummaryRow {
   unread_replies: number | string;
   source: string;
   discord_news: boolean;
+  critical: "open" | "solved" | null;
 }
 
 const SUMMARY_COLUMNS = `id, created_at, userid, username, message, game_version, screen, device,
   screenshot IS NOT NULL AS has_screenshot, picture IS NOT NULL AS has_picture, emailed_at,
   status, status_changed_at, owner_notes <> '' AS has_notes, mail_thread_id,
   ${UNREAD_REPLIES} AS unread_replies, source,
-  EXISTS (SELECT 1 FROM bym.discord_ticket d WHERE d.bug_report_id = bug_report.id AND d.changed_at > coalesce(d.seen_at, '-infinity')) AS discord_news`;
+  EXISTS (SELECT 1 FROM bym.discord_ticket d WHERE d.bug_report_id = bug_report.id AND d.changed_at > coalesce(d.seen_at, '-infinity')) AS discord_news,
+  (SELECT c.state FROM bym.discord_ticket_critical c WHERE c.bug_report_id = bug_report.id AND c.state <> 'not_critical' ORDER BY c.state LIMIT 1) AS critical`;
 
 const summaryOf = (row: SummaryRow): BugReportSummary => ({
   id: Number(row.id),
@@ -163,6 +181,7 @@ const summaryOf = (row: SummaryRow): BugReportSummary => ({
   unreadReplies: Number(row.unread_replies) || 0,
   source: row.source === "discord" ? "discord" : "game",
   discordNews: Boolean(row.discord_news),
+  critical: row.critical ?? null,
 });
 
 /** Reports newest first, a page at a time (at most 100), without their pictures. */
@@ -180,9 +199,24 @@ export const listBugReports = async (
   if (query.filter === "open") where.push(`status IN ('new', 'working')`);
   else if (query.filter === "closed") where.push(`status IN ('fixed', 'wontfix')`);
   else if (query.filter === "replies") where.push(`${UNREAD_REPLIES} > 0`);
+  else if (query.filter === "waiting") where.push(`(status IN ('new', 'working') OR ${UNREAD_REPLIES} > 0)`);
   else if (isTicketStatus(query.filter)) {
     where.push("status = ?");
     params.push(query.filter);
+  }
+  if (query.source) {
+    where.push("source = ?");
+    params.push(query.source);
+  }
+  const q = query.q?.trim().slice(0, 100);
+  if (q) {
+    const number = /^#?(\d{1,15})$/.exec(q)?.[1];
+    where.push("(message ILIKE ? OR username ILIKE ? OR id = ?)");
+    params.push(`%${escapeLike(q)}%`, `%${escapeLike(q)}%`, number === undefined ? -1 : Number(number));
+  }
+  if (query.userid !== undefined) {
+    where.push("(userid = ? OR id IN (SELECT d.bug_report_id FROM bym.discord_ticket d WHERE d.player_userid = ?))");
+    params.push(query.userid, query.userid);
   }
   const rows = await em.execute<SummaryRow[]>(
     `SELECT ${SUMMARY_COLUMNS} FROM bym.bug_report ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
@@ -236,14 +270,20 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
       opened_at: Date | string;
       changed_at: Date | string | null;
       closed_at: Date | string | null;
+      finding: string;
+      player_userid: number | null;
     }[]
   >(
     markRead
       ? `UPDATE bym.discord_ticket SET seen_at = greatest(now(), changed_at) WHERE bug_report_id = ?
-         RETURNING channel_id, pictures, sure, opened_at, changed_at, closed_at`
-      : `SELECT channel_id, pictures, sure, opened_at, changed_at, closed_at FROM bym.discord_ticket WHERE bug_report_id = ?`,
+         RETURNING channel_id, pictures, sure, opened_at, changed_at, closed_at, finding, player_userid`
+      : `SELECT channel_id, pictures, sure, opened_at, changed_at, closed_at, finding, player_userid FROM bym.discord_ticket WHERE bug_report_id = ?`,
     [id]
   );
+  const [player] = row?.player_userid
+    ? await em.execute<{ userid: number; username: string }[]>(`SELECT userid, username FROM bym."user" WHERE userid = ?`, [row.player_userid])
+    : [];
+  const [mark] = await em.execute<{ channel_id: string; reason: string | null }[]>(`SELECT channel_id, reason FROM bym.discord_ticket_critical WHERE bug_report_id = ? AND state = 'open' LIMIT 1`, [id]);
   const guildId = process.env.DISCORD_BOT_GUILD_ID?.trim();
   return {
     url: row && guildId ? channelLink(guildId, row.channel_id) : null,
@@ -252,6 +292,10 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
     openedAt: iso(row?.opened_at ?? null),
     changedAt: iso(row?.changed_at ?? null),
     closedAt: iso(row?.closed_at ?? null),
+    finding: row?.finding ?? "",
+    player: player ? { userid: Number(player.userid), username: player.username } : null,
+    criticalId: mark?.channel_id ?? null,
+    criticalReason: mark?.reason ?? null,
   };
 };
 

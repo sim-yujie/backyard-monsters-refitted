@@ -24,14 +24,14 @@ export interface PepePanel {
   updatedBy: number | null;
 }
 
-const calls = {
+export const pepeCalls = {
   fetch: (): Promise<Envelope<PepePanel>> => adminGet(PATH),
   change: (on: boolean): Promise<Envelope<PepePanel>> => adminPost(PATH, { on }),
 };
 
 export interface PepeEmojisOptions {
   readonly say: (message: string) => void;
-  readonly calls?: typeof calls;
+  readonly calls?: typeof pepeCalls;
 }
 
 export class PepeEmojisView {
@@ -39,10 +39,10 @@ export class PepeEmojisView {
   private panel: PepePanel | null = null;
   private loadError: string | null = null;
   private busy = false;
-  private readonly calls: typeof calls;
+  private readonly calls: typeof pepeCalls;
 
   constructor(private readonly options: PepeEmojisOptions) {
-    this.calls = options.calls ?? calls;
+    this.calls = options.calls ?? pepeCalls;
     this.render();
   }
 

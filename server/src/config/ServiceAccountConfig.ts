@@ -40,16 +40,12 @@ export const CACHE_READ_MICROS_PER_TOKEN = 0.2;
  * check and the Discord bot (`services/discordBot/`) together (26 Dec 2026; $10 before).
  */
 export const MONTHLY_LIMIT_MICROS = 20_000_000;
+/**
+ * Of that, the most reports from the game and suggestions may use together
+ * (owner, 29 Dec 2026): $5 is kept for reading Discord tickets, so a critical
+ * one is still spotted late in the month.
+ */
+export const OTHERS_LIMIT_MICROS = 15_000_000;
 
-/** How often new reports are checked. */
-export const CHECK_EVERY_MS = 3 * 3_600_000;
-
-/** At most this many reports read, and replies sent, in one check; the rest wait for the next. */
-export const REPORTS_PER_CHECK = 20;
-export const REPLIES_PER_CHECK = 10;
-
-/** A report older than this is left to the owner, so switching on again after a pause never writes to a backlog. */
+/** A report older than this is left to the owner's press, so switching on again after a pause never asks about a backlog. */
 export const MAX_REPORT_AGE_MS = 3 * 24 * 3_600_000;
-
-/** A player gets at most one automatic reply in this time, however many reports they send. */
-export const REPLY_GAP_MS = 24 * 3_600_000;

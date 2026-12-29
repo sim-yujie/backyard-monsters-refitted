@@ -1,7 +1,7 @@
 import type Router from "@koa/router";
 import type { Context } from "koa";
 
-import { isAdminUser } from "../../config/AdminConfig.js";
+import { chatReportAward, isAdminUser } from "../../config/AdminConfig.js";
 import { Env } from "../../enums/Env.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
@@ -38,6 +38,21 @@ import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
 import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
+import { mountAdminDeskRoutes } from "./desk.js";
+import { mountAdminCaseRoutes } from "./cases.js";
+import { mountAdminMoreRoutes } from "./more.js";
+import { heldSchedule } from "../../services/events/eventSchedule/scheduleCache.js";
+import { autoFundOn } from "../../services/serverFund/autoFund.js";
+import { serverFundConfig } from "../../config/ServerFundConfig.js";
+import { mountAdminRepairRoutes } from "./repairs.js";
+import { draftLock } from "../../services/cases/view.js";
+import { listRepairs } from "../../services/repairs/record.js";
+import { mayEmailReset } from "../../middleware/rateLimiters.js";
+import { clearAllLoginFailures } from "../../services/auth/loginBackoff.js";
+import { newResetToken, sendEmailChanged, sendResetLink } from "../../services/auth/resetEmail.js";
+import { markHelped } from "../../services/friends/helpedMark.js";
+import { invalidateSightIfFlingerClockChanged } from "../../services/maproom/sight/sightService.js";
+import { notifyAndCount } from "../../services/notifications/notifications.js";
 import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
@@ -241,6 +256,36 @@ export const mountAdminRoutes = (router: Router): void => {
     ok(ctx, { admin: true, userid: ctx.authUser.userid, username: ctx.authUser.username });
   });
 
+  // The new dashboard's own routes: its live line, Now and a player's page (`desk.ts`).
+  mountAdminDeskRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    redis: { send: (command, args) => redis.send(command, args) },
+    socketHost: () => process.env.CHAT_WS_HOST || null,
+  });
+
+  // The owner's repairs for one player, and a critical ticket's mark (`repairs.ts`).
+  mountAdminRepairRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    isGameTeam: (userid) => isAdminUser(userid),
+    account: {
+      endSessions: async (user) => {
+        await endAllSessions(user);
+        await publishModeration({ type: ChatControlType.SignedOut, userId: user.userid });
+      },
+      clearLoginFailures: clearAllLoginFailures,
+      mayEmailReset,
+      newResetToken,
+      sendResetLink,
+      sendEmailChanged,
+    },
+    afterYard: async (user, answer, completed) => {
+      await invalidateSightIfFlingerClockChanged(user, answer.flingerBefore, answer.flingerAfter, answer.flingerYard);
+      if (answer.outpost !== undefined) await notifyAndCount(postgres.em.fork(), user.userid, answer.outpost, "jobs", completed);
+    },
+    // The open game reads its yard again at its next presence ping (30 s), as after a friend's help.
+    showNow: (userid) => markHelped(userid, getCurrentDateTime()),
+  });
+
   // Weekend events' old panel, on the events schedule since 30 Nov 2026 (`weekend.ts`).
   mountAdminWeekendRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
@@ -258,6 +303,19 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // "Connect Discord": its switch and figures (owner, 27 Dec 2026, `discordLink.ts`).
   mountAdminDiscordLinkRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
+  // The new dashboard's cases: facts, Claude's suggestion, repeats, handing over (`cases.ts`).
+  mountAdminCaseRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    wakeBot: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now())).catch(() => undefined)),
+  });
+
+  // The new dashboard's More menu and the record of everything done (`more.ts`).
+  mountAdminMoreRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    schedule: () => heldSchedule().doc,
+    autoFund: () => autoFundOn(serverFundConfig()),
+  });
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
@@ -328,6 +386,9 @@ export const mountAdminRoutes = (router: Router): void => {
       before: intOf(ctx.query.before),
       limit: intOf(ctx.query.limit),
       filter,
+      q: typeof ctx.query.q === "string" ? ctx.query.q : undefined,
+      userid: intOf(ctx.query.userid),
+      source: ctx.query.source === "game" || ctx.query.source === "discord" ? ctx.query.source : undefined,
     });
     ok(ctx, { ...page });
   });
@@ -335,7 +396,8 @@ export const mountAdminRoutes = (router: Router): void => {
   router.get(`${admin}/bugreports/:id`, apiVersion, adminOnly, async (ctx) => {
     const id = reportId(ctx);
     if (id === null) return;
-    const report = await getBugReport(postgres.em.fork(), id);
+    // `peek`: the new dashboard reading again by itself. What the owner has not looked at stays unread.
+    const report = await getBugReport(postgres.em.fork(), id, ctx.query.peek !== "1");
     if (!report) return refuse(ctx, Status.NOT_FOUND, "There is no such bug report.", "notFound");
     ok(ctx, { report });
   });
@@ -373,6 +435,9 @@ export const mountAdminRoutes = (router: Router): void => {
     const text = parseTeamText(body.message);
     if (!text.ok) return refuse(ctx, Status.BAD_REQUEST, text.message, "badReply");
     const em = postgres.em.fork();
+    // Claude's own draft, unchanged, while it says something that is not so yet.
+    const locked = await draftLock(em, { kind: "report", id }, text.text, await listRepairs(em, { reportId: id }));
+    if (locked) return refuse(ctx, Status.CONFLICT, locked, "draftLocked");
     const outcome = await replyToReport(em, id, text.text, ctx.authUser.userid, getCurrentDateTime());
     if (outcome === "notFound") return refuse(ctx, Status.NOT_FOUND, "There is no such bug report.", "notFound");
     if (outcome !== "sent") return refuse(ctx, Status.CONFLICT, NO_REPLY_WORDS[outcome], outcome);
@@ -427,7 +492,7 @@ export const mountAdminRoutes = (router: Router): void => {
     const id = intOf(ctx.params.id);
     const view = id === undefined || id < 1 ? null : await getChatCase(postgres.em.fork(), id);
     if (!view) return refuse(ctx, Status.CONFLICT, CASE_REFUSAL_WORDS.notFound, "notFound");
-    ok(ctx, { case: view });
+    ok(ctx, { case: view, award: chatReportAward() });
   });
 
   router.post(`${admin}/chatcases/:id/act`, apiVersion, adminOnly, async (ctx) => {
@@ -638,6 +703,7 @@ export const mountAdminRoutes = (router: Router): void => {
       reports: await listAllianceReports(postgres.em.fork(), {
         offset: intOf(ctx.query.offset),
         limit: intOf(ctx.query.limit),
+        alliance: intOf(ctx.query.alliance),
       }),
     });
   });

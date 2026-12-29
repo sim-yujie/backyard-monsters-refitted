@@ -10,13 +10,13 @@ import {
   type BugReportDetail,
   type BugReportSummary,
   type SupportMessage,
-  type TicketChange,
   type TicketStatus,
 } from "./api";
-import { discordLink } from "./discordBot";
+import { criticalChip, discordLink, findingBlock } from "./discordBot";
 import { h, replace, type Child } from "./dom";
 import { ago, count, dateTime, statusWord } from "./format";
 import { icon } from "./icons";
+import { changeText } from "./bugWords";
 import { technical } from "./sections";
 import { awardForm, awardRow, errorWords } from "./shiny";
 
@@ -70,28 +70,7 @@ const STATUS_HINTS: Record<TicketStatus, string> = {
   wontfix: "Not a bug, or not worth it; closes it",
 };
 
-/** The words for one change in a report's history. */
-/** The service account in a ticket's history (server `SERVICE_ACCOUNT_ID`). */
-const SERVICE_ACCOUNT_ID = -2;
-
-export const changeText = (change: TicketChange, player: number | null = null): string => {
-  const parts: string[] =
-    change.by === SERVICE_ACCOUNT_ID
-      ? ["Service account"]
-      : change.by !== null && change.by === player && change.status?.to === "working"
-        ? ["Opened again by the player's answer"]
-        : [];
-  if (change.status) {
-    parts.push(
-      change.status.from
-        ? `Status: ${statusWord(change.status.from)} → ${statusWord(change.status.to)}`
-        : `Status: ${statusWord(change.status.to)}`,
-    );
-  }
-  if (change.notes !== null)
-    parts.push(change.notes ? `Notes: ${change.notes}` : "Notes cleared");
-  return parts.join(" · ") || "Changed";
-};
+export { changeText };
 
 /** The conversation with the report's player, oldest first. */
 export const threadView = (thread: readonly SupportMessage[], playerName: string): HTMLElement =>
@@ -178,6 +157,7 @@ export const bugRow = (report: BugReportSummary, open: (id: number) => void, cur
                 report.unreadReplies === 1 ? "New reply" : `${count(report.unreadReplies)} new replies`,
               )
             : null,
+          criticalChip(report.critical ?? null),
           report.source === "discord" ? h("span", { class: "chip discord-kind" }, "Discord") : null,
           report.discordNews ? h("span", { class: "chip chip-info" }, "New messages") : null,
           h("span", { class: "row-when" }, ago(report.createdAt)),
@@ -696,6 +676,7 @@ export class BugsView {
           .join(" · "),
       ),
       discord.pictures ? h("p", {}, h("strong", {}, "Its pictures show: "), discord.pictures) : null,
+      findingBlock(discord.finding ?? ""),
       discord.url
         ? h("p", {}, discordLink(discord.url, "Answer on Discord", "button discord-open"))
         : h("p", { class: "note" }, "The ticket was deleted on Discord. Only this short summary is kept."),

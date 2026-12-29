@@ -1,8 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { CHECK_EVERY_MS, claudeApiKey, MONTHLY_LIMIT_MICROS, serviceKeyHash } from "../../config/ServiceAccountConfig.js";
+import { claudeApiKey, MONTHLY_LIMIT_MICROS, OTHERS_LIMIT_MICROS, serviceKeyHash } from "../../config/ServiceAccountConfig.js";
 import { readAccount, type Actor, type Mode } from "./account.js";
-import { monthOf, spentMicros } from "./budget.js";
+import { monthOf, readSpent, usedUp, type UsedUp } from "./budget.js";
 import { canSend, REPLIES, REPLY_IDS, type ReplyId } from "./replies.js";
 import { CATEGORY_WORDS, type Category } from "./rules.js";
 import { UNTOUCHED } from "./reportActions.js";
@@ -13,36 +13,44 @@ export interface ServiceState {
   readonly mode: Mode;
   readonly modeChangedAt: string | null;
   readonly setup: { readonly claudeKey: boolean; readonly serviceKey: boolean };
-  readonly spend: { readonly month: string; readonly usedUsd: number; readonly limitUsd: number; readonly reached: boolean };
+  readonly spend: {
+    readonly month: string;
+    readonly usedUsd: number;
+    readonly limitUsd: number;
+    /** Reports and suggestions together, and the most they may use. */
+    readonly othersUsd: number;
+    readonly othersLimitUsd: number;
+    /** Either one stops the check: `share` is the reports' and suggestions' own limit, `limit` the whole. */
+    readonly reached: UsedUp | null;
+  };
   readonly lastCheckAt: string | null;
   readonly lastCheckResult: string;
-  /** Null while no check will come: switched off, or no API key. */
-  readonly nextCheckAt: string | null;
+  /** Reports that wait for Claude. */
+  readonly waiting: number;
   readonly keyLastUsedAt: string | null;
   readonly replies: readonly { readonly id: ReplyId; readonly name: string; readonly text: string; readonly approved: boolean }[];
 }
 
-/** Below this much left, no call fits any more: a plain report reserves about $0.20. */
-const TOO_LITTLE_MICROS = 200_000;
-
 export const serviceState = async (em: EntityManager, now: number): Promise<ServiceState> => {
   const account = await readAccount(em);
-  const used = await spentMicros(em, now);
+  const spent = await readSpent(em, now);
   const claudeKey = claudeApiKey() !== null;
-  const due = account.lastRunAt === null ? now : Math.max(now, Date.parse(account.lastRunAt) + CHECK_EVERY_MS);
+  const [waits] = await em.execute<{ n: string }[]>(`SELECT count(*) AS n FROM bym.desk_case WHERE ask_state = 'waiting' AND bug_report_id IS NOT NULL`);
   return {
     mode: account.mode,
     modeChangedAt: account.modeChangedAt,
     setup: { claudeKey, serviceKey: serviceKeyHash() !== null },
     spend: {
       month: monthOf(now),
-      usedUsd: used / 1_000_000,
+      usedUsd: spent.all / 1_000_000,
       limitUsd: MONTHLY_LIMIT_MICROS / 1_000_000,
-      reached: MONTHLY_LIMIT_MICROS - used < TOO_LITTLE_MICROS,
+      othersUsd: spent.others / 1_000_000,
+      othersLimitUsd: OTHERS_LIMIT_MICROS / 1_000_000,
+      reached: usedUp(spent),
     },
     lastCheckAt: account.lastRunAt,
     lastCheckResult: account.lastRunResult,
-    nextCheckAt: account.mode === "off" || !claudeKey ? null : new Date(due).toISOString(),
+    waiting: Number(waits?.n ?? 0),
     keyLastUsedAt: account.keyLastUsedAt,
     replies: REPLY_IDS.map((id) => ({ id, name: REPLIES[id].name, text: REPLIES[id].text, approved: canSend(REPLIES[id]) })),
   };

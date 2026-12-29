@@ -33,6 +33,9 @@ import { closeYard, initYardGateway, routeYard, yardsWritten } from "./yardGatew
 import { readVisitedYard } from "../services/yard/live/readVisitedYard.js";
 import { redeemYardTicket } from "../services/yard/live/yardTicket.js";
 import { YARD_WRITES_CHANNEL } from "../services/yard/live/yardWrites.js";
+import { closeDesk, fanOutLooked, initDeskGateway, routeDesk } from "./deskGateway.js";
+import { deskGatewayDeps } from "./deskGatewayDeps.js";
+import { LOOKED_CHANNEL } from "../services/desk/deskLook.js";
 import { closeWatch, fanOutWatch, initWatchGateway, routeWatch } from "./watchGateway.js";
 import { redeemWatchTicket } from "../services/watch/watchTicket.js";
 import { WATCH_FEED_CHANNEL } from "../services/watch/watchState.js";
@@ -62,6 +65,8 @@ export const initGateway = () => {
   });
   // A visit's live yard (`docs/design/yard-clock.md` §9): likewise.
   initYardGateway({ redeem: redeemYardTicket, read: readVisitedYard, warn: (message) => logger.warn(message) });
+  // The new dashboard's live line (29 Dec 2026), likewise.
+  initDeskGateway(deskGatewayDeps());
   initTransport(() => {
     subscribeControl(handleControlMessage);
     subscribeLive(LIVE_ZONES_CHANNEL, fanOutZones);
@@ -69,6 +74,7 @@ export const initGateway = () => {
     subscribeLive(LIVE_OWN_CHANNEL, fanOutOwn);
     subscribeLive(WATCH_FEED_CHANNEL, fanOutWatch);
     subscribeLive(YARD_WRITES_CHANNEL, yardsWritten);
+    subscribeLive(LOOKED_CHANNEL, fanOutLooked);
   });
   initMaintenanceWatch();
 };
@@ -225,6 +231,13 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
  */
 export const handleMessage = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) => {
   try {
+    if (await routeDesk(ws, data)) return;
+  } catch (err) {
+    logger.error(`Dashboard frame failed: ${err}`);
+    return;
+  }
+
+  try {
     // Player watch's frames (`watchGateway.ts`), as the live map's below.
     if (await routeWatch(ws, data)) return;
   } catch (err) {
@@ -269,6 +282,7 @@ export const handleClose = (ws: ServerWebSocket<SocketData>): void => {
   if (closeLive(ws)) return;
   if (closeWatch(ws)) return;
   if (closeYard(ws)) return;
+  if (closeDesk(ws)) return;
 
   const userId = ws.data.userId;
   if (userId === null) return;

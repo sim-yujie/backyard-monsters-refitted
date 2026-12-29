@@ -159,7 +159,7 @@ export class ChatPanel {
         h(
           "p",
           { class: "small lede" },
-          "Your lines carry the GM badge so players know who is speaking. Click a name to open that player in Moderation.",
+          "Your lines carry the GM badge so players know who is speaking. Click a name to open that player.",
         ),
         h(
           "div",
@@ -406,7 +406,7 @@ export class ChatPanel {
           "button",
           {
             class: "chat-name",
-            attrs: { type: "button", title: `Open ${name} in Moderation`, "data-user": String(line.userId) },
+            attrs: { type: "button", title: `Open ${name}`, "data-user": String(line.userId) },
             onClick: () => this.options.openPlayer(line.userId),
           },
           name,

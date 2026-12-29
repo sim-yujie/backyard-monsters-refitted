@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { changeText } from "./bugs";
-import { inTime, ServiceAccountView, troubles, type ServiceMode, type ServicePage, type ServiceState } from "./serviceAccount";
+import { ServiceAccountView, troubles, type ServiceMode, type ServicePage, type ServiceState } from "./serviceAccount";
 
 const NOW = Date.parse("2026-12-24T10:00:00Z");
 
@@ -10,10 +10,10 @@ const state = (extra: Partial<ServiceState> = {}): ServiceState => ({
   mode: "suggest",
   modeChangedAt: null,
   setup: { claudeKey: true, serviceKey: true },
-  spend: { month: "2026-12", usedUsd: 1.5, limitUsd: 20, reached: false },
+  spend: { month: "2026-12", usedUsd: 1.5, limitUsd: 20, othersUsd: 1.5, othersLimitUsd: 15, reached: null },
   lastCheckAt: "2026-12-24T09:00:00Z",
   lastCheckResult: "2 suggested.",
-  nextCheckAt: "2026-12-24T12:00:00Z",
+  waiting: 2,
   keyLastUsedAt: null,
   replies: [{ id: "looking", name: "We are looking into it", text: "Thanks", approved: true }],
   ...extra,
@@ -106,11 +106,11 @@ describe("ServiceAccountView", () => {
   });
 
   it("a reached limit reads as paused, not as on", async () => {
-    const { view } = await open(page({ state: state({ mode: "on", spend: { month: "2026-12", usedUsd: 19.9, limitUsd: 20, reached: true } }) }));
+    const { view } = await open(page({ state: state({ mode: "on", spend: { month: "2026-12", usedUsd: 19.9, limitUsd: 20, othersUsd: 12, othersLimitUsd: 15, reached: "limit" } }) }));
     const panel = view.element.querySelector(".service-switch")!;
     expect(panel.querySelector("h2")!.textContent).toBe("Bug report checks are paused");
-    expect(panel.textContent).not.toContain("It sorts new bug reports");
-    expect(view.element.textContent).toContain("Next month");
+    expect(panel.textContent).not.toContain("It reads new bug reports");
+    expect(view.element.textContent).toContain("Goes on next month");
   });
 
   it("says a failed load", async () => {
@@ -124,20 +124,10 @@ describe("ServiceAccountView", () => {
 });
 
 describe("troubles", () => {
-  it("names a missing key, and unapproved replies once it is on", () => {
+  it("names a missing key", () => {
     expect(troubles(state())).toEqual([]);
     expect(troubles(state({ setup: { claudeKey: false, serviceKey: true } }))[0]).toContain("Claude API key is not on the game server");
-    const replies = [{ id: "info", name: "x", text: "x", approved: false }];
-    expect(troubles(state({ replies }))).toEqual([]);
-    expect(troubles(state({ replies, mode: "on" }))[0]).toContain("1 reply is not approved");
   });
-});
-
-it("inTime", () => {
-  expect(inTime("2026-12-24T10:00:30Z", NOW)).toBe("Within a minute");
-  expect(inTime("2026-12-24T10:05:00Z", NOW)).toBe("In 5 min");
-  expect(inTime("2026-12-24T12:10:00Z", NOW)).toBe("In 2 h 10 min");
-  expect(inTime("2026-12-24T12:00:00Z", NOW)).toBe("In 2 h");
 });
 
 it("a ticket's history names the service account", () => {

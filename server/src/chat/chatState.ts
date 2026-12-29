@@ -20,6 +20,8 @@ export interface SocketData {
   watch?: import("./watchGateway.js").WatchSocket;
   /** Set once the socket signed in as a visit's live yard (`yardGateway.ts`). */
   yard?: import("./yardGateway.js").YardSocket;
+  /** Set once the socket signed in as the new dashboard's live line (`deskGateway.ts`). */
+  desk?: import("./deskGateway.js").DeskSocket;
 }
 
 /**

@@ -1,6 +1,7 @@
 import "./discordBot.css";
 import { adminGet, adminPost, type Envelope } from "./api";
-import { h, replace, type Child } from "./dom";
+import { discordLink, KIND_WORDS, type OtherKind } from "./discordWords";
+import { h, replace } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { figure } from "./sections";
 import { errorWords } from "./shiny";
@@ -13,6 +14,8 @@ import { errorWords } from "./shiny";
  *
  * Server: `controllers/admin/discordBot.ts`, docs/design/discord-bot.md.
  */
+
+export { discordLink, KIND_WORDS, type OtherKind };
 
 const ADDRESS = "/api/:apiVersion/admin/discordbot";
 
@@ -30,10 +33,22 @@ export interface DiscordBotPanel {
     halt: "limit" | "setup" | "busy" | "discord" | null;
   } | null;
   waiting: { suggestions: number; tickets: number };
-  spent: { bot: number; all: number; limit: number };
+  spent: {
+    /** Tickets and suggestions. */
+    bot: number;
+    all: number;
+    limit: number;
+    /** Reports and suggestions together, and the most they may use. */
+    others: number;
+    othersLimit: number;
+    /** `share`: suggestions wait and tickets are still read; `limit`: neither is read. */
+    usedUp: "share" | "limit" | null;
+  };
 }
 
-export type OtherKind = "ban_appeal" | "payment" | "account" | "player_report" | "question" | "other";
+/** A ticket that blocks a release while it is open; null when it is not critical. */
+export type CriticalMark = "open" | "solved" | null;
+
 
 export interface OtherTicket {
   channelId: string;
@@ -46,6 +61,8 @@ export interface OtherTicket {
   openedAt: string;
   changedAt: string | null;
   closedAt: string | null;
+  critical: CriticalMark;
+  finding: string;
 }
 
 export interface TicketPage {
@@ -67,20 +84,18 @@ const realCalls: DiscordBotCalls = {
   tickets: (offset) => adminGet(`${ADDRESS}/tickets`, { offset }),
 };
 
-export const KIND_WORDS: Readonly<Record<OtherKind, string>> = {
-  ban_appeal: "Ban or mute",
-  payment: "Payment",
-  account: "Account",
-  player_report: "About a player",
-  question: "Question",
-  other: "Other",
-};
 
-/** Only Discord's own address becomes a link. */
-export const discordLink = (url: string | null, words: Child, cls = "discord-link"): HTMLElement =>
-  url && /^https:\/\/discord\.com\/channels\/\d+\/\d+$/.test(url)
-    ? h("a", { class: cls, attrs: { href: url, target: "_blank", rel: "noopener noreferrer" } }, words, h("span", { class: "sr-only" }, " (opens Discord)"))
-    : h("span", { class: cls }, words);
+
+export const criticalChip = (critical: CriticalMark): HTMLElement | null =>
+  critical === "open"
+    ? h("span", { class: "chip chip-bad", attrs: { title: "Blocks the next release until it is solved" } }, "Critical")
+    : critical === "solved"
+      ? h("span", { class: "chip chip-quiet" }, "Critical, solved")
+      : null;
+
+/** What was found out about a ticket and the proposed fix: plain text, never markup. */
+export const findingBlock = (finding: string): HTMLElement | null =>
+  finding ? h("div", { class: "discord-finding" }, h("strong", {}, "Finding"), h("p", {}, finding)) : null;
 
 const dollars = (value: number): string => `$${value.toFixed(2)}`;
 
@@ -99,7 +114,7 @@ export const botWords = (bot: DiscordBotPanel): { level: "off" | "on" | "paused"
   if (live.state === "refused") {
     return { level: "paused", title: "The Discord bot has stopped", means: `${live.reason ?? "Discord refused it."} Then switch it off and on again.` };
   }
-  if (live.halt === "limit") {
+  if (bot.spent.usedUp === "limit") {
     return {
       level: "paused",
       title: "The Discord bot is waiting for next month",
@@ -111,6 +126,13 @@ export const botWords = (bot: DiscordBotPanel): { level: "off" | "on" | "paused"
   }
   if (live.state === "down") return { level: "paused", title: "The Discord bot is connecting again", means: `${live.reason ?? "The line dropped."} Nothing is lost: it catches up by itself.` };
   if (live.halt) return { level: "paused", title: "The Discord bot is waiting", means: `${live.halt === "discord" ? "Discord" : "Claude"} does not answer right now. It tries again by itself.` };
+  if (bot.spent.usedUp === "share") {
+    return {
+      level: "paused",
+      title: "The Discord bot reads only tickets until next month",
+      means: `This month's $${bot.spent.othersLimit} for reports and suggestions is used up. Tickets are still read. New suggestions are kept and read when the month starts.`,
+    };
+  }
   return {
     level: "on",
     title: "The Discord bot is on",
@@ -224,7 +246,7 @@ export class DiscordBotView {
 
   private status(bot: DiscordBotPanel): HTMLElement {
     const share = Math.min(100, (bot.spent.all / bot.spent.limit) * 100);
-    const fill = h("span", { class: `meter-fill meter-${share >= 100 || bot.live?.halt === "limit" ? "bad" : share >= 80 ? "warn" : "ok"}` });
+    const fill = h("span", { class: `meter-fill meter-${share >= 100 || bot.spent.usedUp === "limit" ? "bad" : share >= 80 ? "warn" : "ok"}` });
     fill.style.width = `${share}%`;
     const other = bot.spent.all - bot.spent.bot;
     const waiting = [
@@ -247,6 +269,7 @@ export class DiscordBotView {
             {},
             h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill),
             other >= 0.005 ? `${dollars(bot.spent.bot)} this bot, ${dollars(other)} service account` : "All of it by this bot",
+            `. Reports and suggestions ${dollars(bot.spent.others)} of $${bot.spent.othersLimit}`,
           ),
         ),
         figure(
@@ -289,6 +312,7 @@ export class DiscordBotView {
       h(
         "div",
         { class: "discord-ticket-head" },
+        criticalChip(ticket.critical),
         h("span", { class: "chip discord-kind" }, ticket.kind ? KIND_WORDS[ticket.kind] : "Not read"),
         ticket.closedAt ? h("span", { class: "note" }, "Closed") : null,
         !ticket.sure && !ticket.failed ? h("span", { class: "chip chip-warn" }, "Not sure") : null,
@@ -298,6 +322,7 @@ export class DiscordBotView {
       ticket.failed
         ? h("p", { class: "note" }, "Claude gave no usable answer for its newest messages. Open it on Discord.")
         : h("p", { class: "note" }, ticket.summary),
+      findingBlock(ticket.finding),
     );
   }
 }

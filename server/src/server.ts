@@ -39,6 +39,7 @@ import { dispose as disposeLogs } from "@logtape/logtape";
 import { setYardWrites, YARD_WRITES_CHANNEL } from "./services/yard/live/yardWrites.js";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { startSightNotices } from "./services/maproom/sight/sightNotices.js";
+import { stopDeskNotices } from "./chat/deskGateway.js";
 import { publishMailNudge } from "./chat/chatControl.js";
 import { setMailNudge } from "./services/mail/mailNudge.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
@@ -58,10 +59,12 @@ import { flushMouseCounts, startMouseCounts } from "./services/watch/mouseCounts
 import { pageSorter } from "./services/watch/noNote.js";
 import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
+import { startDeskLook } from "./services/desk/deskLook.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startGiftList } from "./services/raids/christmasGiftList.js";
-import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
+import { deskNotices } from "./services/desk/deskNotices.js";
+import { startCaseAsker } from "./services/cases/asker.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL, startDiscordBot } from "./services/discordBot/bot.js";
 import { listenTo } from "./services/discordBot/control.js";
 import { claudeApiKey } from "./config/ServiceAccountConfig.js";
@@ -331,6 +334,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     secret: process.env.SECRET_KEY ?? "",
   });
   sweeps.push(["player watch", startWatchState(() => postgres.em.fork(), process.env.REDIS_URL)]);
+  // Which player's page is open on the new dashboard (`services/desk/deskLook.ts`).
+  sweeps.push(["dashboard look", startDeskLook(process.env.REDIS_URL, (channel, message) => redis.publish(channel, message))]);
 
   // The owner's dashboard (`docs/design/admin-dashboard-api.md`): who played
   // and what they did each UTC day, kept in Redis for 8 days; the server's
@@ -357,17 +362,28 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
-  // The service account's 3-hourly bug report check (docs/design/service-account.md):
-  // never runs without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
-  sweeps.push(["service account", startServiceAccount(() => postgres.em.fork())]);
+  const claude = () => {
+    const key = claudeApiKey();
+    return key ? claudeClient(key) : null;
+  };
+  // Claude's suggestions for bug reports from the game (docs/design/new-dashboard.md):
+  // nothing is asked without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
+  sweeps.push([
+    "case helper",
+    startCaseAsker({
+      em: () => postgres.em.fork(),
+      claude,
+      listen: (heard) => {
+        const notices = deskNotices({ notice: heard, listening: () => heard(null), lost: () => undefined }, "Case notices");
+        return () => notices.stop();
+      },
+    }),
+  ]);
   // The Discord bot (docs/design/discord-bot.md): nothing runs without its settings or while its switch is off.
   const stopDiscordBot = startDiscordBot({
     em: () => postgres.em.fork(),
     redis: { send: (command, args) => redis.send(command, args) },
-    claude: () => {
-      const key = claudeApiKey();
-      return key ? claudeClient(key) : null;
-    },
+    claude,
     telegram: (text) => sendTelegram(text),
     onControl: (listener) => listenTo(process.env.REDIS_URL, DISCORD_BOT_CONTROL, listener),
   });
@@ -501,6 +517,7 @@ Server running on: ${BASE_URL}:${PORT}
       ["yard clock comparison", () => stopClockWatch?.()],
       ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
       ["sight notices", () => sightNotices?.stop()],
+      ["dashboard notices", () => stopDeskNotices()],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],
       ["log files", () => disposeLogs()],

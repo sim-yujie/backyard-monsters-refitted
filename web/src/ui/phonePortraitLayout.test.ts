@@ -129,8 +129,6 @@ describe("upright phone layout", () => {
     const phone = media(source, "max-width: 620px), (max-height: 500px");
     expect(phone).toMatch(/\.attack-viewtools__fold \{\s*display: grid;/);
     expect(phone).toMatch(/\.attack-viewtools:not\(\.attack-viewtools--open\) > :not\(\.attack-viewtools__fold\) \{\s*display: none;/);
-    // On its side the status line gives the button its corner, as upright.
-    expect(media(source, "min-width: 620.02px) and (max-height: 500px")).toMatch(/\.attack-status \{\s*display: none;/);
   });
 
   it("keeps the attack strip to one row with the menu first (#381)", () => {

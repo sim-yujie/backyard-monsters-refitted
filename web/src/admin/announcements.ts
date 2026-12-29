@@ -1,6 +1,7 @@
 import { announcementContent } from "@/ui/announcements/announcementContent";
 import { giftAmount } from "@/ui/announcements/announcementGift";
 import "@/ui/announcements/announcements.css";
+import "./announcementPreview.css";
 import {
   deleteAnnouncement,
   fetchAnnouncementImage,
@@ -34,7 +35,7 @@ import { errorWords } from "./shiny";
  */
 
 /** Until the server says otherwise. */
-const DEFAULT_LIMITS: AnnouncementLimits = {
+export const DEFAULT_LIMITS: AnnouncementLimits = {
   titleMax: 80,
   bodyMax: 2000,
   images: 3,
@@ -42,7 +43,7 @@ const DEFAULT_LIMITS: AnnouncementLimits = {
   shinyMax: 10_000,
   glimmersMax: 1_000,
 };
-const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+export const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 /** The widest picture kept as it is; wider ones are made this wide. */
 const MAX_PICTURE_WIDTH = 1600;
 /** Bigger files than this are read only to be made smaller. */
@@ -68,7 +69,7 @@ export interface Draft {
   glimmers: string;
 }
 
-const emptyDraft = (): Draft => ({
+export const emptyDraft = (): Draft => ({
   title: "",
   body: "",
   status: "draft",
@@ -195,7 +196,7 @@ const readAsDataUrl = (blob: Blob): Promise<string> =>
  * otherwise made at most {@link MAX_PICTURE_WIDTH} wide and saved as WebP
  * (JPEG where the browser cannot), smaller each try until it fits.
  */
-const shrinkPicture = async (file: File, maxBytes: number): Promise<string> => {
+export const shrinkPicture = async (file: File, maxBytes: number): Promise<string> => {
   if (file.size <= maxBytes) {
     const bitmap = await createImageBitmap(file).catch(() => null);
     const fits = bitmap !== null && bitmap.width <= MAX_PICTURE_WIDTH;
@@ -228,6 +229,46 @@ const shrinkPicture = async (file: File, maxBytes: number): Promise<string> => {
 export interface AnnouncementsOptions {
   say(message: string): void;
 }
+
+/** The game's pop-up, drawn by the game's code in the game's colours. */
+export const announcementPreview = (draft: Pick<Draft, "title" | "body" | "pictures" | "shiny" | "glimmers">): HTMLElement => {
+  const content = announcementContent(
+    draft.body.trim() || "Your text shows here.",
+    draft.pictures.map((picture) => picture.src).filter((src) => src !== ""),
+  );
+  const gift = { shiny: Math.max(0, giftOf(draft) || 0), glimmers: Math.max(0, glimmersOf(draft) || 0) };
+  return h(
+    "div",
+    { class: "game-look ann-preview" },
+    h(
+      "section",
+      { class: "ann-preview-panel", attrs: { "aria-label": "Preview" } },
+      h(
+        "header",
+        { class: "ann-preview-titlebar" },
+        h("h2", { class: "ann-preview-title" }, draft.title.trim() || "Title"),
+        h("span", { class: "ann-preview-close", attrs: { "aria-hidden": "true" } }, "×"),
+      ),
+      h(
+        "div",
+        { class: "ann-preview-body" },
+        content,
+        gift.shiny > 0 || gift.glimmers > 0
+          ? h(
+              "div",
+              { class: "announcement-gift" },
+              giftAmount(gift),
+              h("span", { class: "ann-preview-done" }, "Claim"),
+            )
+          : h(
+              "div",
+              { class: "ann-preview-foot" },
+              h("span", { class: "ann-preview-done" }, "Got it"),
+            ),
+      ),
+    ),
+  );
+};
 
 let fieldCount = 0;
 
@@ -540,7 +581,7 @@ export class AnnouncementsView {
     const limits = this.limits;
     const draft = this.draft;
     const preview = h("div", { class: "ann-preview-slot" });
-    const drawPreview = () => replace(preview, this.renderPreview());
+    const drawPreview = () => replace(preview, announcementPreview(this.draft));
     const set = (patch: Partial<Draft>) => {
       this.draft = { ...this.draft, ...patch };
       this.problem = null;
@@ -887,47 +928,6 @@ export class AnnouncementsView {
       { class: "ann-editor panel" },
       form,
       h("div", { class: "ann-preview-wrap" }, h("h3", {}, "How players see it"), preview),
-    );
-  }
-
-  /** The game's pop-up, drawn by the game's code in the game's colours. */
-  private renderPreview(): HTMLElement {
-    const draft = this.draft;
-    const content = announcementContent(
-      draft.body.trim() || "Your text shows here.",
-      draft.pictures.map((picture) => picture.src).filter((src) => src !== ""),
-    );
-    const gift = { shiny: Math.max(0, giftOf(draft) || 0), glimmers: Math.max(0, glimmersOf(draft) || 0) };
-    return h(
-      "div",
-      { class: "game-look ann-preview" },
-      h(
-        "section",
-        { class: "ann-preview-panel", attrs: { "aria-label": "Preview" } },
-        h(
-          "header",
-          { class: "ann-preview-titlebar" },
-          h("h2", { class: "ann-preview-title" }, draft.title.trim() || "Title"),
-          h("span", { class: "ann-preview-close", attrs: { "aria-hidden": "true" } }, "×"),
-        ),
-        h(
-          "div",
-          { class: "ann-preview-body" },
-          content,
-          gift.shiny > 0 || gift.glimmers > 0
-            ? h(
-                "div",
-                { class: "announcement-gift" },
-                giftAmount(gift),
-                h("span", { class: "ann-preview-done" }, "Claim"),
-              )
-            : h(
-                "div",
-                { class: "ann-preview-foot" },
-                h("span", { class: "ann-preview-done" }, "Got it"),
-              ),
-        ),
-      ),
     );
   }
 }

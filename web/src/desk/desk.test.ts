@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SESSION_STORAGE_KEY } from "@/config";
+import { boot, type DeskApp } from "./app";
+import { gate } from "./places";
+import { readRoute } from "./route";
+
+/** The new dashboard as the owner uses it: what a change from the server may and may not do to the page. */
+
+interface Call {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  body: Record<string, unknown> | null;
+}
+
+let calls: Call[] = [];
+let owner = true;
+let message = "";
+let status = "new";
+let thread: object[] = [];
+let app: DeskApp | null = null;
+
+const summary = () => ({
+  id: 7, createdAt: "2026-12-28T08:00:00Z", userid: 42, username: "Maze", preview: message, gameVersion: "", screen: "", device: "", hasScreenshot: false, hasPicture: false,
+  emailed: false, status, statusChangedAt: null, hasNotes: false, unreadReplies: 0, source: "game", discordNews: false, critical: null,
+});
+const detail = () => ({
+  ...summary(), message, contactEmail: null, userAgent: "", screenSize: "", errors: [], screenshotType: null, pictureType: null, emailedAt: null, browser: "", ownerNotes: "",
+  notesChangedAt: null, changes: [], thread, cannotReply: null, awards: [], discord: null,
+});
+
+const answer = (call: Call): unknown => {
+  const at = call.path.replace(/^.*\/admin/, "");
+  if (!owner) return undefined;
+  if (at === "/me") return { username: "Owner" };
+  if (at === "/release-check") return { check: { verdict: "clear", critical: [], doubts: [], changesAt: null } };
+  if (at === "/bugreports") return { reports: call.query.get("source") === "discord" || (call.query.get("filter") === "waiting" && status === "fixed") ? [] : [summary()], nextBefore: null };
+  if (at === "/bugreports/7") return { report: detail() };
+  if (at === "/live/ticket") return Response.json({ reason: "noSocket" }, { status: 409 });
+  if (at === "/players/42/page") {
+    return {
+      player: {
+        userid: 42, username: "Maze", bot: false, gameTeam: false, joinedAt: null, lastSeenAt: null, look: null, country: null, alliance: null, discordTag: null, emailMasked: "m•••@e•••.com",
+        device: null, visits: [], yard: null, errors: [], shinyGiven: [],
+      },
+    };
+  }
+  return Response.json({ error: "not in this test" }, { status: 500 });
+};
+
+beforeEach(() => {
+  calls = [];
+  owner = true;
+  status = "new";
+  thread = [];
+  message = "It <img src=x onerror=alert(1)> stopped";
+  document.body.replaceChildren();
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: "owner-token", userId: 9 }));
+  vi.stubGlobal("scrollTo", () => undefined);
+  vi.stubGlobal("scrollBy", () => undefined);
+  Element.prototype.scrollIntoView = () => undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit = {}) => {
+      const parsed = new URL(url, "http://localhost");
+      const call = { method: init.method ?? "GET", path: parsed.pathname, query: parsed.searchParams, body: typeof init.body === "string" ? (JSON.parse(init.body) as Record<string, unknown>) : null };
+      calls.push(call);
+      const found = answer(call);
+      if (found === undefined) return new Response("Not Found", { status: 404 });
+      return found instanceof Response ? found : Response.json(found);
+    }),
+  );
+});
+
+afterEach(() => {
+  app?.live.stop();
+  app?.open.stop();
+  app = null;
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/desk");
+});
+
+const settle = async (): Promise<void> => {
+  for (let i = 0; i < 30; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+const start = async (hash: string): Promise<void> => {
+  history.replaceState(null, "", `/desk${hash}`);
+  app = await boot();
+  await settle();
+};
+/** What the live line does when the server says this part changed. */
+const change = async (...topics: ("reports" | "tickets")[]): Promise<void> => {
+  (app!.live as unknown as { options: { onChange: (topics: ReadonlySet<string>) => void } }).options.onChange(new Set(topics));
+  await new Promise((resolve) => setTimeout(resolve, 1_100));
+  await settle();
+};
+
+describe("the new dashboard", () => {
+  it("shows nothing of itself to anyone but the owner", async () => {
+    owner = false;
+    await start("");
+    expect(app).toBeNull();
+    expect(document.body.textContent).toContain("Not found");
+    expect(document.querySelector("nav")).toBeNull();
+    expect(calls.map((call) => call.path.replace(/^.*\/admin/, ""))).toEqual(["/me"]);
+  });
+
+  it("shows a player's words as text, never as a page", async () => {
+    await start("#/case/report-7");
+    expect(document.body.textContent).toContain("<img src=x onerror=alert(1)>");
+    expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it("keeps typed words, focus and caret when a change arrives, and holds the player's new words behind a button", async () => {
+    await start("#/case/report-7");
+    const reply = document.querySelector<HTMLTextAreaElement>("#reply")!;
+    reply.focus();
+    reply.value = "We are looking into it";
+    reply.dispatchEvent(new Event("input"));
+    reply.setSelectionRange(4, 4);
+    status = "working";
+    thread = [{ id: "m1", from: "player", text: "still <b>broken</b>", at: "2026-12-28T09:00:00Z", unread: true }];
+    await change("reports");
+    expect(document.body.textContent).not.toContain("still <b>broken</b>");
+    expect(document.querySelector<HTMLSelectElement>(".status select")!.value).toBe("working");
+    expect(document.querySelector("#reply")).toBe(reply);
+    expect(document.activeElement).toBe(reply);
+    expect(reply.value).toBe("We are looking into it");
+    expect(reply.selectionStart).toBe(4);
+    // Read again in the background: that is not the owner reading it.
+    expect(calls.filter((call) => call.path.endsWith("/bugreports/7")).map((call) => call.query.get("peek"))).toEqual([null, "1"]);
+    [...document.querySelectorAll("button")].find((button) => button.textContent!.includes("1 new message"))!.click();
+    await settle();
+    expect(document.body.textContent).toContain("still <b>broken</b>");
+    expect(document.querySelector("#reply")).toBe(reply);
+    expect(reply.value).toBe("We are looking into it");
+  });
+
+  it("keeps an unsent reply when the owner looks at another place and comes back", async () => {
+    await start("#/case/report-7");
+    const reply = document.querySelector<HTMLTextAreaElement>("#reply")!;
+    reply.value = "Half a sentence";
+    reply.dispatchEvent(new Event("input"));
+    for (const hash of ["#/more", "#/case/report-7"]) {
+      history.replaceState(null, "", `/desk${hash}`);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      await settle();
+    }
+    expect(document.querySelector<HTMLTextAreaElement>("#reply")!.value).toBe("Half a sentence");
+  });
+
+  it("reads only what changed, and takes a closed report off the list by itself", async () => {
+    await start("#/cases?show=game");
+    expect(document.querySelectorAll(".wait li")).toHaveLength(1);
+    status = "fixed";
+    calls = [];
+    await change("reports");
+    expect(document.querySelectorAll(".wait li")).toHaveLength(0);
+    expect(calls.some((call) => call.path.includes("photo"))).toBe(false);
+  });
+
+  it("empties the page when the owner signs out in this browser", async () => {
+    await start("#/case/report-7");
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    window.dispatchEvent(new StorageEvent("storage", { key: SESSION_STORAGE_KEY }));
+    expect(document.body.textContent).toContain("Not found");
+    expect(document.body.textContent).not.toContain("Maze");
+  });
+
+  it("says so when it cannot tell whether a release is safe", () => {
+    expect(gate({ verdict: "blocked", critical: [], doubts: [] } as never, null).textContent).toContain("blocked");
+    expect(gate({ verdict: "clear", critical: [], doubts: [] } as never, null).textContent).toContain("Nothing blocks");
+    const unsure = gate({ verdict: "unknown", critical: [], doubts: ["The Discord bot is switched off."] } as never, null).textContent;
+    expect(unsure).toContain("Cannot tell");
+    expect(unsure).toContain("switched off");
+    expect(gate(null, "no answer").textContent).toContain("Cannot tell");
+  });
+
+  it("reads its addresses, and sends an unknown one to Now", () => {
+    expect(readRoute("#/case/report-12")).toEqual({ place: "case", kind: "report", id: "12" });
+    expect(readRoute("", "?bug=12")).toEqual({ place: "case", kind: "report", id: "12" });
+    expect(readRoute("#/cases?show=chat&q=goo")).toEqual({ place: "cases", show: "chat", q: "goo" });
+    expect(readRoute("#/player/42")).toEqual({ place: "player", id: 42 });
+    for (const odd of ["#/player/x", "#/case/report-1x", "#/case/evil-1", "#/nowhere", ""]) expect(readRoute(odd).place).toBe("now");
+  });
+});

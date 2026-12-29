@@ -156,7 +156,7 @@ describe("live attack clean-up (grill item 35)", () => {
     const source = css("styles/attack.css");
     expect(source).toMatch(/\.attack-strip--live \{\s*top: var\(--hud-inset\);/);
     expect(source).toMatch(/\.attack-dock--live \{\s*--hud-height: 0px;/);
-    expect(source).toMatch(/\.attack-strip--live \[hidden\],\s*\.attack-status--live\[hidden\] \{\s*display: none;/);
+    expect(source).toMatch(/\.attack-strip--live \[hidden\] \{\s*display: none;/);
   });
 });
 

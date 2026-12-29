@@ -48,6 +48,7 @@ import {
   type ErrorReading,
   type Level,
 } from "./sections";
+import { showNotFound } from "./notFound";
 import { QueueView } from "./queue";
 import { ServerFundView } from "./serverFund";
 import { ShinyView } from "./shiny";
@@ -60,6 +61,7 @@ import { ServiceAccountView } from "./serviceAccount";
 import { SuggestionsView } from "./suggestions";
 import { MonstersView } from "./monsters";
 import { applyTheme, readTheme, themePicker } from "./theme";
+import { linkedDesk } from "./toDesk";
 import {
   PAGES,
   ScrollMemory,
@@ -153,21 +155,7 @@ export const sectionLevels = (
   return levels;
 };
 
-/** The plain page anyone but the owner gets. */
-export const showNotFound = (): void => {
-  document.title = "Not found";
-  document.body.className = "notfound-body";
-  replace(
-    document.body,
-    h(
-      "main",
-      { class: "notfound" },
-      h("h1", {}, "Not found"),
-      h("p", {}, "There is nothing at this address."),
-      h("a", { attrs: { href: "/" } }, "Go to the game"),
-    ),
-  );
-};
+export { showNotFound };
 
 const skeleton = (lines = 3) =>
   h(
@@ -614,6 +602,7 @@ class Dashboard {
           h(
             "main",
             { class: "page" },
+            h("p", { class: "to-desk" }, "Everything here is on the new dashboard now. ", h("a", { attrs: { href: "/desk" } }, "Open it")),
             this.home,
             ...VIEWS.filter(([id]) => id !== "home").map(([id]) => this.sections[id as SectionId].element),
           ),
@@ -1381,6 +1370,12 @@ export const boot = async (): Promise<void> => {
         ),
       ),
     );
+    return;
+  }
+  // An alert's link goes to the new dashboard, once this is known to be the owner.
+  const desk = linkedDesk();
+  if (desk) {
+    location.replace(desk);
     return;
   }
   await new Dashboard(username).start();

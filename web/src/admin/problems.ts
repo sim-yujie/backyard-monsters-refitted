@@ -66,7 +66,7 @@ const explain = (key: string, report: AdminHealthReport): Explained | null => {
       return {
         title: "The machine has stopped reporting its health",
         detail:
-          "The game may be fine, but this page cannot see disk space, backups or the server's parts until it reports again.",
+          "The game may be fine, but this page cannot see the whole disk, backups or the server's parts until it reports again.",
         steps: [
           {
             text: "Switch the machine's health report back on:",
@@ -132,7 +132,7 @@ export const topItems = (report: AdminHealthReport): TopItem[] => {
       level: "warn",
       key: `unchecked:${key}`,
       title: known?.title ?? `"${key}" could not be checked`,
-      detail: "Probably nothing wrong: the check could not run just now. It tries again every minute.",
+      detail: "Probably nothing wrong: the check could not run just now.",
       steps: [],
       section: known?.section ?? "health",
     });
