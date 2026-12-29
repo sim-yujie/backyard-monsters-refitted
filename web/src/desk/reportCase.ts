@@ -4,12 +4,12 @@ import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
 import { count, plural, statusWord } from "../admin/format";
 import { errorWords } from "../admin/shiny";
-import { fetchReport, type KnownPlayer, type ReportDetail } from "./calls";
+import { fetchCaseRepairs, fetchReport, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { DiscordReply } from "./discordReply";
 import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
-import { ShinyForm } from "./forms";
 import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
 import { btn, errorBox, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
+import { CriticalForm, RepairPanel, repairWords, type Group } from "./repair";
 
 /**
  * One bug report: sent in the game, or from a Discord ticket. Reads itself
@@ -38,7 +38,11 @@ export class ReportCase implements Screen {
   private readonly status = new Region(h("div", {}));
   private readonly history = new Region(h("div", {}));
   private readonly note: NoteBox;
-  private shiny: ShinyForm | null = null;
+  private panel: RepairPanel | null = null;
+  /** Something in the player's yard is stuck. */
+  private stuck = false;
+  private repairs: RepairRecord[] = [];
+  private readonly critical: CriticalForm;
   private reply: { element: HTMLElement; draw(report: ReportDetail): void } | null = null;
   private readonly discord: DiscordReply;
   private readonly reader = new Reader(() => this.read(true));
@@ -61,8 +65,18 @@ export class ReportCase implements Screen {
       this.takeQuietly((await updateTicket(this.id, { notes })).report);
       this.desk.say("Note saved");
     });
+    this.critical = new CriticalForm(desk, this.key, () => this.report?.discord?.criticalId ?? null, () => void this.reader.ask());
     void this.open();
+    void this.done.ask();
   }
+
+  /** What was repaired from this case. */
+  private readonly done = new Reader(async () => {
+    const read = await fetchCaseRepairs({ report: this.id }).catch(() => null);
+    if (!read) return;
+    this.repairs = read.repairs;
+    if (this.report) this.draw();
+  });
 
   /** The owner opens it: this reading marks the answers as read. */
   private async open(): Promise<void> {
@@ -72,7 +86,7 @@ export class ReportCase implements Screen {
   }
 
   async refresh(topics: Topics): Promise<void> {
-    await Promise.all([touches(topics, "reports", "tickets", "shiny") ? this.reader.ask() : undefined, this.player?.refresh(topics)]);
+    await Promise.all([touches(topics, "reports", "tickets", "shiny") ? this.reader.ask() : undefined, touches(topics, "repairs") ? this.done.ask() : undefined, this.panel?.refresh(topics), this.player?.refresh(topics)]);
   }
 
   casesChanged(): void {
@@ -141,6 +155,7 @@ export class ReportCase implements Screen {
     this.frame.side.replaceChildren(
       this.card.element,
       this.status.element,
+      this.critical.element,
       h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "History"), this.history.element),
       this.note.element,
     );
@@ -152,7 +167,7 @@ export class ReportCase implements Screen {
     this.playerFor = who?.userid ?? null;
     if (!who) {
       this.player = null;
-      this.shiny = null;
+      this.panel = null;
       this.frame.body("fix").replaceChildren(quiet(this.report!.source === "discord" ? "It is not known which player in the game this is, so there is nothing to repair from here." : "There is no game account with this report, so there is nothing to repair from here."));
       return;
     }
@@ -161,12 +176,25 @@ export class ReportCase implements Screen {
       if (this.player === reading) this.draw();
     });
     this.player = reading;
-    this.shiny = new ShinyForm(this.desk, who, {
-      ...(this.report!.source === "discord" ? {} : { bugReportId: this.id }),
-      onGiven: (updated) => (updated ? this.take(updated) : void this.reader.ask()),
+    this.panel = new RepairPanel(this.desk, who, {
+      key: this.key,
+      from: { reportId: this.id },
+      fits: this.fits(),
+      facts: () => reading.page.value,
+      changed: (view) => {
+        this.stuck = view.yards.some((yard) => yard.problems.length > 0);
+        void this.done.ask();
+        this.progress();
+      },
     });
-    this.frame.body("fix").replaceChildren(h("h3", { class: "h3" }, "Give Shiny"), this.shiny.element);
+    this.frame.body("fix").replaceChildren(this.panel.element);
     void reading.refresh("all");
+  }
+
+  /** What a critical ticket's reason points at. */
+  private fits(): Group[] {
+    const reason = this.report!.discord?.criticalReason;
+    return reason === "lost_progress" ? ["give"] : reason === "cannot_play" ? ["account"] : [];
   }
 
   private buildReply(report: ReportDetail): void {
@@ -220,18 +248,20 @@ export class ReportCase implements Screen {
       this.waiting ? [btn(newWords ? `${plural(newWords, "new message")}. Show ${newWords === 1 ? "it" : "them"}` : "The ticket changed. Show it", () => void this.showNews(), { look: "pill", key: "show-news" })] : [],
     );
     this.facts.show([...this.ownFacts(report), ...(this.player?.facts(this.key) ?? [])], this.player?.loading ?? false);
-    this.shiny?.setBalance(this.player?.page.value?.yard?.shiny ?? null);
     const who = this.who();
     this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
-    this.status.show([report.status, critical], () => [this.statusPick(report.status), critical ? h("p", { class: "care-note" }, "Setting it to Fixed does not lift the release block. Tell Claude when the problem is solved, and Claude lifts it.") : null]);
-    this.history.show([report.changes, report.awards], () => [
-      report.changes.length + report.awards.length
+    this.status.show([report.status], () => [this.statusPick(report.status)]);
+    this.critical.show(critical, report.status === "fixed");
+    const gifts = report.awards.filter((award) => !this.repairs.some((repair) => repair.kind === "shiny" && repair.at === award.at));
+    this.history.show([report.changes, gifts, this.repairs], () => [
+      report.changes.length + gifts.length + this.repairs.length
         ? h(
             "ul",
             { class: "log" },
             ...[
               ...report.changes.map((change) => ({ at: change.at, words: changeText(change, report.userid) })),
-              ...report.awards.map((award) => ({ at: award.at, words: `${count(award.amount)} Shiny given: ${award.reason}` })),
+              ...this.repairs.map((repair) => ({ at: repair.at, words: repairWords(repair) })),
+              ...gifts.map((award) => ({ at: award.at, words: `${count(award.amount)} Shiny given: ${award.reason}` })),
             ]
               .sort((a, b) => b.at.localeCompare(a.at))
               .map((entry) => h("li", {}, h("small", {}, time(entry.at)), h("span", {}, entry.words))),
@@ -296,22 +326,27 @@ export class ReportCase implements Screen {
     if (!report) return;
     const answered = report.source === "discord" ? this.discord.copied : report.cannotReply !== null || report.thread.at(-1)?.from === "team";
     const done = new Set<string>();
-    if (report.awards.length) done.add("fix");
+    const repaired = report.awards.length + this.repairs.length > 0;
+    if (repaired) done.add("fix");
     if (answered && report.cannotReply !== "signedOut") done.add("reply");
     const closed = report.status === "fixed" || report.status === "wontfix";
     let next: Next;
     if (this.waiting) next = { step: "said", small: "Next step", words: "Read the new message", go: "Go to the message" };
+    else if (closed && report.critical === "open") next = { step: null, small: "One thing left", words: "It still blocks the release", act: { label: "Is it solved?", run: () => this.critical.focus() } };
     else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${statusWord(report.status)}` };
     else if (!answered)
       next = {
-        ...(report.discord?.finding && this.shiny && !report.awards.length ? { via: { step: "fix", words: "Read the facts, then repair", go: "Go to the repair" } } : {}),
+        ...(this.panel && !repaired && (this.stuck || report.discord?.finding) ? { via: { step: "fix", words: this.stuck ? "Something in the yard is stuck" : "Read the facts, then repair", go: "Go to the repair" } } : {}),
         step: "reply", small: "Next step", words: report.source === "discord" ? "Reply on Discord" : "Reply", go: "Go to the reply" };
     else next = { step: null, small: "All steps done", words: "Close this case", act: { label: "Mark as fixed, next case", run: () => void this.close() } };
     this.frame.set(done, next);
   }
 
   private async close(): Promise<void> {
-    if (await this.setStatus("fixed")) this.frame.step(1);
+    if (!(await this.setStatus("fixed"))) return;
+    // A critical one asks one more thing before the next case.
+    if (this.report?.critical === "open") this.critical.focus();
+    else this.frame.step(1);
   }
 }
 
