@@ -43,7 +43,7 @@ import { artUrl } from "../artUrl";
  * Each readout is the resource's icon (issue #93) and the amount, in full up
  * to 99,999 and short past it, "475.9K" or "11.1B" (`formatBarAmount`; owner,
  * 15 Nov 2026: the full "10,874,100" was long and cluttered). When the bar is
- * too narrow for every readout — a phone — it drops the brand, then the caps,
+ * too narrow for every readout — a phone — it drops the word "Workers", then the caps,
  * rather than wrap or scroll; see {@link HudFit}. A short amount
  * hides small changes on a big pool, so every readout also carries the exact
  * figure (issue #92): as its tooltip and accessible name for a mouse or a
@@ -69,7 +69,7 @@ import { artUrl } from "../artUrl";
  * the Inferno's rates (Flash's resource bubble gave the Inferno's rate too).
  *
  * The yard lays it out as its `corner` (the HUD redesign, #171, option B:
- * "a game, not a dashboard"): no brand and no screen tabs, the readouts and
+ * "a game, not a dashboard"): no screen tabs, the readouts and
  * Workers in one glass bar at the top left, each amount over its thin fill
  * bar, and the Account menu as a pill at the top right with the player's name
  * and critter, and their level under the name while an own yard is bound
@@ -91,10 +91,10 @@ import { artUrl } from "../artUrl";
  * an amount, a cap or the window's width changes.
  */
 export const HudFit = {
-  /** Brand, every amount in full, and the caps beside them. */
+  /** Every amount in full, and the caps beside them. */
   FULL: "full",
-  /** The brand and the word "Workers" give their room to the readouts. */
-  NO_BRAND: "no-brand",
+  /** The word "Workers" gives its room to the readouts. */
+  NO_WORDS: "no-words",
   /** Caps leave the text for the tooltip and the bubble; the fill bars stay. */
   NO_CAPS: "no-caps",
   /**
@@ -106,7 +106,7 @@ export const HudFit = {
 } as const;
 export type HudFit = (typeof HudFit)[keyof typeof HudFit];
 
-const FIT_ORDER: readonly HudFit[] = [HudFit.FULL, HudFit.NO_BRAND, HudFit.NO_CAPS, HudFit.COMPACT];
+const FIT_ORDER: readonly HudFit[] = [HudFit.FULL, HudFit.NO_WORDS, HudFit.NO_CAPS, HudFit.COMPACT];
 
 /** What a full silo's readout says on hover and in its bubble (design §3.1). */
 export const FULL_NOTE = "Full: new income is lost. Build or upgrade Storage Silos.";
@@ -173,7 +173,7 @@ export interface HudOptions {
   /** Keep the currency readouts visible without opening shops or resource offers. */
   spendingDisabled?: boolean;
   /**
-   * "bar" (default): one bar across the top with the brand and the screen
+   * "bar" (default): one bar across the top with the screen
    * tabs. "corner": the yard's (#171), see the class comment.
    */
   layout?: "bar" | "corner";
@@ -375,10 +375,6 @@ export class Hud {
     // bar itself (`MapRoomUi`) and never calls `mount`.
     window.addEventListener("resize", this.onResize);
 
-    const brand = document.createElement("span");
-    brand.className = "hud__brand";
-    brand.textContent = "Backyard Monsters";
-
     const resources = document.createElement("ul");
     resources.className = "hud__resources";
     resources.setAttribute("aria-label", "Resources");
@@ -515,7 +511,7 @@ export class Hud {
       bar.append(resources, this.workers);
       this.element.append(bar);
     } else {
-      this.element.append(brand, resources, this.workers, spacer, scenes);
+      this.element.append(resources, this.workers, spacer, scenes);
     }
 
     if (options.onSignOut || this.accountDisabled) {
@@ -966,7 +962,7 @@ export class Hud {
     const showCap =
       !this.corner &&
       readout.cap !== undefined &&
-      (this.fitted === HudFit.FULL || this.fitted === HudFit.NO_BRAND);
+      (this.fitted === HudFit.FULL || this.fitted === HudFit.NO_WORDS);
     setText(readout.capText, showCap ? ` / ${formatBarAmount(readout.cap)}` : "");
     readout.bar.hidden = state === null;
     readout.fill.style.width = state === null ? "" : `${+(state.fraction * 100).toFixed(2)}%`;

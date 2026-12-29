@@ -493,32 +493,6 @@ export const eventYardOutcome = (
     ? { outcome: `Victory! ${possessive(name)} Town Hall is down.`, tone: "win" }
     : { outcome: `${possessive(name)} Town Hall still stands. Bring it down to win.`, tone: "lose" };
 
-/**
- * What the attack screen calls its target: "Kozu Tribe's camp", "Ann's
- * outpost", "Bob's yard" (#187). The guided start's practice camp (issue
- * #227) is a camp by name already: "The practice camp", or "the practice
- * camp" inside a sentence. A Moloch tribe is named for its band already:
- * "Moloch's Minions" (Inferno WP 2.10). Another player's Inferno yard is
- * "Bob's Inferno yard" (WP 3.5).
- */
-export const targetLabel = (
-  target: {
-    readonly baseid: string;
-    readonly kind: AttackTargetKind;
-    readonly name: string;
-    readonly mapversion?: number;
-    readonly infernoTribe?: boolean;
-    readonly infernoPlayer?: boolean;
-  },
-  sentenceStart = true,
-): string => {
-  if (isPracticeCamp(target)) return sentenceStart ? "The practice camp" : "the practice camp";
-  if (target.infernoTribe) return target.name;
-  if (target.infernoPlayer) return `${possessive(target.name)} Inferno yard`;
-  const noun = target.kind === "wild" ? "camp" : target.kind === "outpost" ? "outpost" : "yard";
-  return `${possessive(target.name)} ${noun}`;
-};
-
 export const summariseAttack = (session: AttackSession): AttackSummary => {
   const { load } = requireLoaded(session);
   const state = session.state();
