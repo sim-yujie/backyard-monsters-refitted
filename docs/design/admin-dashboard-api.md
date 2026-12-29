@@ -46,6 +46,7 @@ URL (`URL.createObjectURL`), since an `<img src>` cannot send the header.
 | `GET /api/:apiVersion/admin/stats/daily?from=YYYY-MM-DD&to=YYYY-MM-DD` | `{ from, to, days: DailyStat[] }`; default the last 30 finished days; at most 400 days, else `400 badRange` |
 | `GET /api/:apiVersion/admin/bugreports?filter=&before=&limit=` | `{ reports: BugReportSummary[], nextBefore: number \| null }`, newest first |
 | `GET /api/:apiVersion/admin/bugreports/:id` | `{ report: BugReportDetail }`, or `404 notFound` |
+| Routes of the new dashboard at `/desk` | see `docs/design/new-dashboard.md` |
 | `GET /api/:apiVersion/admin/bugreports/:id/screenshot` | the picture's bytes with its type (JPEG/PNG/WebP), or `404` |
 | `GET /api/:apiVersion/admin/bugreports/:id/picture` | the player's added picture, the same way |
 | `POST /api/:apiVersion/admin/bugreports/:id/ticket` | body `{ status?, notes? }`; answers `{ report: BugReportDetail }` as it is afterwards; `400 badTicket`, `404 notFound` |
