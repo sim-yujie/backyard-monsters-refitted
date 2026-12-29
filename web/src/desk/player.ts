@@ -4,6 +4,7 @@ import { h, type Child } from "../admin/dom";
 import { count, lookName, plural, shortDay, splitLine } from "../admin/format";
 import { actionWord, BAN_LENGTHS, banStatus, DEFAULT_WARNING, MUTE_LENGTHS, untilWords } from "../admin/moderation";
 import { errorWords } from "../admin/shiny";
+import { errorList } from "./errorList";
 import { revealEmail, type PlayerPageView } from "./calls";
 import { caseLinks, jobWords, PlayerReading, recordWords } from "./facts";
 import { DecisionForm, type Choice, type Decision } from "./forms";
@@ -165,7 +166,7 @@ export class PlayerScreen implements Screen {
     ]);
     this.regions.errors.show([player.errors], () => [
       player.errors.length
-        ? h("ul", { class: "log" }, ...player.errors.map((error) => h("li", {}, h("small", {}, time(error.lastSeen), `, ${error.place || "unknown place"}, version ${error.gameVersion || "unknown"}`), h("span", { class: "pre" }, error.message))))
+        ? errorList(player.errors)
         : quiet("None recorded."),
     ]);
     if (reports.value) {

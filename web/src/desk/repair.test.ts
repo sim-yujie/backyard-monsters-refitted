@@ -55,8 +55,6 @@ beforeEach(() => {
   view = {
     yards: [{ baseid: null, name: "Main yard", problems: [], jobs: { running: 2, waiting: 0, busy: 2 }, workers: 5 }],
     holds: { resources: { cap: 1000, held: { r1: 1, r2: 2, r3: 3, r4: 4 } }, monsters: [{ id: "C1", name: "Pokey", housed: 3, space: 10 }], shiny: 100 },
-    limits: { resource: { once: 500, day: 900 }, shiny: { once: 50, day: 80 }, monsterSpace: { once: 100, day: 200 } },
-    today: { r1: 0, r2: 0, r3: 0, r4: 0, space: 0, shiny: 60 },
     account: true,
     repairs: [],
   };
@@ -86,7 +84,7 @@ describe("the repair panel", () => {
     expect(text()).toContain("cannot be finished from here");
     expect(text()).not.toContain("Finish it now");
     // What is left of the day, not of one repair.
-    expect(text()).toContain("You can give 20 now");
+    expect(text()).toContain("Has 100 now");
   });
 
   it("opens what is stuck, and offers only the fixes the server names", async () => {
@@ -175,11 +173,11 @@ describe("the repair panel", () => {
     const made = await panel();
     pick("resources");
     type("input[id^=give-r2]", "12,000");
-    answers = [() => refusal("overLimit")];
+    answers = [() => refusal("full")];
     await press("See what will change");
     expect(sent[0]!.body).toEqual({ repair: { kind: "resources", r2: 12_000 } });
-    expect(text()).toContain("Refused: overLimit");
-    view = { ...view, today: { ...view.today, r2: 400 } };
+    expect(text()).toContain("Refused: full");
+    view = { ...view, holds: { ...view.holds!, shiny: 400 } };
     await new Promise((done) => setTimeout(done, 1_050));
     await made.refresh(new Set(["repairs"]) as never);
     expect(document.querySelector<HTMLInputElement>("input[id^=give-r2]")!.value).toBe("12,000");

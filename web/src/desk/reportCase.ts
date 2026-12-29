@@ -6,6 +6,7 @@ import { count, plural, statusWord } from "../admin/format";
 import { errorWords } from "../admin/shiny";
 import { CaseHelp, Draft } from "./caseHelp";
 import { fetchCaseRepairs, fetchReport, replyToAll, type CaseView, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
+import { errorList, reportErrors } from "./errorList";
 import { DiscordReply } from "./discordReply";
 import { caseLinks, FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
@@ -318,11 +319,11 @@ export class ReportCase implements Screen {
     if (report.source === "game" && (report.device || report.browser || report.gameVersion)) {
       facts.push({
         title: "Device and version",
-        value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join(", "),
+        value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join("\n"),
         source: "Sent with the report",
       });
     }
-    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), source: "Sent with the report" });
+    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), body: () => errorList(reportErrors(report.errors)), source: "Sent with the report" });
     return facts;
   }
 

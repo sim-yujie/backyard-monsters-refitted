@@ -1,9 +1,10 @@
 import { h, type Child } from "../admin/dom";
 import { plural } from "../admin/format";
 import { errorWords } from "../admin/shiny";
-import { fetchCase, pressCase, REASON_WORDS, setCritical, type CaseSuggestion, type CaseView, type CriticalReason, type GroupMember, type HandResult } from "./calls";
+import { fetchCase, pressCase, REASON_WORDS, setCritical, type CaseSuggestion, type CaseView, type CriticalReason, type GroupMember, type HandResult, type ServerFact } from "./calls";
 import type { Fact, FactList } from "./facts";
 import { draftField, type Desk, type Next } from "./frame";
+import { errorList, reportErrors } from "./errorList";
 import { btn, doneBox, errorBox, ic, link, linkBtn, quiet, Reader, reasonOf, Region, time, when } from "./parts";
 import { caseHash } from "./route";
 
@@ -24,6 +25,15 @@ const RESULT_WORDS: Readonly<Record<HandResult, string>> = {
   not_a_fault: "it is not a fault in the game",
   need_info: "more is needed to find it",
   other: "see what it says",
+};
+
+/** A fact that is errors. A report's own line holds its place and the player's clock in its words. */
+const errorBody = (errors: NonNullable<ServerFact["errors"]>): HTMLElement => {
+  const others = Math.max(...errors.map((one) => one.others));
+  const raw = errors.flatMap(({ message, place, screen, gameVersion, lastSeen }) =>
+    reportErrors([message]).map((one) => ({ ...one, ...(!one.place && place && { place }), ...(screen && { screen }), ...(gameVersion && { gameVersion }), ...(lastSeen && { lastSeen }) })),
+  );
+  return h("div", {}, errorList(raw), others > 0 ? h("p", {}, `${others >= 199 ? "199 or more" : others} other ${others === 1 ? "player" : "players"} had one of these too.`) : null);
 };
 
 const guess = (tag: string, ...body: Child[]): HTMLElement => h("div", { class: "guess" }, h("p", { class: "tag" }, tag), ...body);
@@ -107,7 +117,7 @@ export class CaseHelp {
 
   /** The server's numbered facts; null when they could not be read. */
   facts(): Fact[] | null {
-    return this.view?.facts.map(({ id, label, value, source, at }) => ({ id, title: label, value, source: at ? `${source}, ${when(at)}` : source })) ?? null;
+    return this.view?.facts.map(({ id, label, value, errors, source, at }) => ({ id, title: label, value, ...(errors?.length && { body: () => errorBody(errors) }), source: at ? `${source}, ${when(at)}` : source })) ?? null;
   }
 
   /** One press for the server; its answer is the case as it is then. */

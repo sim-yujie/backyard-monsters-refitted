@@ -68,6 +68,20 @@ describe("a case that thinks along", () => {
     expect(document.querySelector(".pointed")!.textContent).toContain("Sniper Tower");
   });
 
+  it("shows errors as an itemized list, with the exact text folded away", async () => {
+    const one = { place: "", screen: "", gameVersion: "13.1", lastSeen: null, others: 0 };
+    view = base({ facts: [{ id: "sent", label: "Errors just before", value: "raw", source: "The report", at: null, errors: [
+      { ...one, message: "19:37:50 error: Cannot read 'x' (https://game.test/static/chat-DCiCo8ok.js:1:2)" },
+      { ...one, message: "19:38:10 error: Cannot read 'x' (https://game.test/static/chat-DCiCo8ok.js:1:2)", others: 3 },
+    ] }] });
+    await open();
+    expect(document.querySelectorAll(".errs > li")).toHaveLength(1);
+    expect(document.querySelector(".errs .times")!.textContent).toBe("2 times");
+    expect(document.querySelector(".errs .names")!.textContent).toContain("chat");
+    expect(document.querySelector<HTMLDetailsElement>(".errs details")!.open).toBe(false);
+    expect(text()).toContain("3 other players had one of these too.");
+  });
+
   it("says why there is no suggestion and keeps the facts", async () => {
     view = base({ suggestion: suggestion({ state: "waiting", why: "This month's $20 for Claude is used up.", askedAt: null, canAsk: false, cause: null, repair: null, draft: null }) });
     await open();

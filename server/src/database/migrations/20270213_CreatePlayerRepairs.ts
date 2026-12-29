@@ -7,7 +7,7 @@ import { Migration } from "@mikro-orm/migrations";
  *
  * `request_id` makes one press do its work once. `changes` is what the owner
  * was shown and confirmed, `[{label, before, after}]`; an email is only ever
- * in it masked. `given` holds the amounts, for the limits per day. The rows
+ * in it masked. `given` holds the amounts. The rows
  * go with the account (`services/privacy/deleteAccount.ts`).
  *
  * Additive only. Uses `bym.desk_notice()` from 20270212_AddDashboardNotices.

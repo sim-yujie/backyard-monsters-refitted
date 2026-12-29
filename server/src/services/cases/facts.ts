@@ -32,15 +32,18 @@ export interface CaseFact {
   readonly source: string;
   /** When it happened; the page shows it in the owner's own time. */
   readonly at: string | null;
-  /** An error as it was recorded, whole, so the page need not read `value`'s wording. The owner's only. */
-  readonly error?: CaseError;
+  /** The errors as they were recorded, whole, so the page need not read `value`'s wording. The owner's only. */
+  readonly errors?: readonly CaseError[];
 }
 
 export interface CaseError {
   readonly message: string;
   readonly place: string;
+  readonly screen: string;
   readonly gameVersion: string;
   readonly lastSeen: string | null;
+  /** How many other players had it, counted up to a limit. */
+  readonly others: number;
 }
 
 /** What the case's player holds and could be given, for what repairs apply (`options.ts`). */
@@ -63,7 +66,7 @@ const DAY_MS = 86_400_000;
 const ERRORS_AROUND_MS = DAY_MS;
 const ATTACKS_BACK_MS = 3 * DAY_MS;
 const GIVEN_BACK_MS = 30 * DAY_MS;
-const MOST = { sentErrors: 5, errors: 4, attacks: 4, stuck: 6, given: 4, moderation: 3 } as const;
+const MOST = { sentErrors: 5, errors: 10, plainErrors: 4, attacks: 4, stuck: 6, given: 4, moderation: 3 } as const;
 /** Counting how many players had an error stops here. */
 const COUNT_CAP = 200;
 
@@ -93,8 +96,8 @@ const readMain = async (em: EntityManager, userid: number): Promise<MainRow | nu
 };
 
 const errorsAround = (em: EntityManager, userid: number, at: number) =>
-  em.execute<{ id: string; fingerprint: string; message: string; place: string; last_seen: Date | string; game_version: string; players: string }[]>(
-    `SELECT e.id, e.fingerprint, e.message, e.place, e.game_version, r.last_seen,
+  em.execute<{ id: string; fingerprint: string; message: string; place: string; screen: string; last_seen: Date | string; game_version: string; players: string }[]>(
+    `SELECT e.id, e.fingerprint, e.message, e.place, e.screen, e.game_version, r.last_seen,
             (SELECT count(DISTINCT o.userid) FROM (SELECT userid FROM bym.app_error_reporter WHERE error_id = e.id AND userid <> 0 LIMIT ${COUNT_CAP}) o) AS players
        FROM (SELECT error_id, max(last_seen) AS last_seen FROM bym.app_error_reporter
               WHERE userid = ? AND userid <> 0 AND last_seen BETWEEN ? AND ? GROUP BY error_id ORDER BY 2 DESC LIMIT ${MOST.errors}) r
@@ -142,8 +145,8 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   const { player } = subject;
   const facts: CaseFact[] = [];
   const names = [player?.username];
-  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string; error?: CaseError } = {}): void => {
-    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null, ...(more.error && { error: more.error }) });
+  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string; errors?: readonly CaseError[] } = {}): void => {
+    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null, ...(more.errors && { errors: more.errors }) });
   };
   const report = "The report";
 
@@ -167,24 +170,40 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   const device = [subject.device, subject.browser, subject.screenSize && `Screen ${subject.screenSize}`].filter(Boolean).join("\n");
   if (device) add("device", "Device", report, device);
   if (subject.screen) add("where", "Open when sent", report, subject.screen);
-  for (const [index, line] of subject.errors.slice(-MOST.sentErrors).entries()) add(`sent-${index}`, "Error just before", report, line, { plain: clip(line), error: { message: line, place: "", gameVersion: version, lastSeen: null } });
+  if (subject.errors.length) {
+    // The page gets them all, whole; Claude the last few, kept short.
+    add("sent", "Errors just before", report, subject.errors.join("\n"), {
+      plain: subject.errors.slice(-MOST.sentErrors).map((line) => clip(line)).join("\n"),
+      errors: subject.errors.map((line) => ({ message: line, place: "", screen: "", gameVersion: version, lastSeen: null, others: 0 })),
+    });
+  }
 
   const errorKinds = subject.errors.map((line) => errorFingerprint("report", line, ""));
   if (player) {
     const errors = await errorsAround(em, player.userid, subject.at);
-    for (const error of errors) {
-      const others = Number(error.players) - 1;
-      const shared = others > 0 ? `\nAlso seen by ${others >= COUNT_CAP - 1 ? `${COUNT_CAP - 1} or more` : others} other player${others === 1 ? "" : "s"}` : "";
-      const words = (message: string, place: string): string => `${message}${place ? `\nIn ${place}` : ""}${shared}`;
-      add(`error-${error.id}`, "Game error", "Error log", words(error.message, error.place), {
-        at: error.last_seen,
-        // What goes to Claude is kept short.
-        plain: words(clip(error.message), clip(error.place, 80)),
-        error: { message: error.message, place: error.place, gameVersion: shortVersion(error.game_version), lastSeen: iso(error.last_seen) },
+    const words = (cut: (text: string, most?: number) => string, list: typeof errors): string =>
+      list
+        .map((error) => {
+          const others = Number(error.players) - 1;
+          const shared = others > 0 ? `\nAlso seen by ${others >= COUNT_CAP - 1 ? `${COUNT_CAP - 1} or more` : others} other player${others === 1 ? "" : "s"}` : "";
+          return `${cut(error.message)}${error.place ? `\nIn ${cut(error.place, 80)}` : ""}${shared}`;
+        })
+        .join("\n");
+    if (errors.length) {
+      add("errors", "Errors in their game", "Error log", words((text) => text, errors), {
+        at: errors[0]!.last_seen,
+        plain: words(clip, errors.slice(0, MOST.plainErrors)),
+        errors: errors.map((error) => ({
+          message: error.message,
+          place: error.place,
+          screen: error.screen,
+          gameVersion: error.game_version,
+          lastSeen: iso(error.last_seen),
+          others: Math.max(0, Number(error.players) - 1),
+        })),
       });
-      errorKinds.push(error.fingerprint);
-    }
-    if (errors.length === 0) add("no-errors", "Game errors", "Error log", "None recorded in the day before and after");
+      errorKinds.push(...errors.map(({ fingerprint }) => fingerprint));
+    } else add("errors", "Errors in their game", "Error log", "None recorded in the day before and after");
   }
 
   let yards: readonly YardLook[] = [];

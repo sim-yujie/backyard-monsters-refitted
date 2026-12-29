@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Context } from "koa";
 import { z } from "zod";
 
-import { MAX_CRITICAL_NOTE, MAX_REPAIR_REASON, REPAIR_LIMITS } from "../../config/RepairConfig.js";
+import { MAX_CRITICAL_NOTE, MAX_REPAIR_REASON } from "../../config/RepairConfig.js";
 import { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
@@ -13,7 +13,7 @@ import { parseTeamText } from "../../services/admin/supportMail.js";
 import { isBot } from "../../services/bots/isBot.js";
 import { setCritical, type TicketRefusal } from "../../services/discordBot/critical.js";
 import { confirmAccount, previewAccount, type AccountEffects, type AccountRepair } from "../../services/repairs/accountHelp.js";
-import { ALREADY, caseIsTheirs, givenToday, isSecondPress, listRepairs, repairByRequest, type RepairPreview, type RepairPress, type RepairRecord } from "../../services/repairs/record.js";
+import { ALREADY, caseIsTheirs, isSecondPress, listRepairs, repairByRequest, type RepairPreview, type RepairPress, type RepairRecord } from "../../services/repairs/record.js";
 import { confirmShiny, previewShiny } from "../../services/repairs/shinyRepair.js";
 import { completedOf, confirmYardRepair, giveFacts, lookAtYards, previewYardRepair, type YardRepair } from "../../services/repairs/yardRepairs.js";
 import type { CompletedJob } from "../../services/yard/catchUp.js";
@@ -25,7 +25,7 @@ import type { adminOnly as AdminGuard } from "./routes.js";
 /**
  * The owner's repairs for one player (docs/design/new-dashboard.md "Repairs"):
  *
- * - `GET  /admin/players/:id/repairs`: what is stuck, what they hold, the limits, and every repair so far.
+ * - `GET  /admin/players/:id/repairs`: what is stuck, what they hold, and every repair so far.
  * - `POST /admin/players/:id/repairs/preview` `{repair}`: what it would change. Writes nothing.
  * - `POST /admin/players/:id/repairs` `{repair, seen, requestId, reason, message, reportId?, ticketId?, checked?}`: does it.
  * - `GET  /admin/repairs?report=|ticket=`: the repairs done from one case.
@@ -154,8 +154,6 @@ export const mountAdminRepairRoutes = (router: Router, admin: string, adminOnly:
         error: 0,
         yards: await lookAtYards(em, user.userid, now),
         holds: user.save ? giveFacts(user.save as never) : null,
-        limits: REPAIR_LIMITS,
-        today: await givenToday(em, user.userid, now),
         account: !isGameTeam(user.userid),
         repairs: await listRepairs(em, { userid: user.userid }),
       });
@@ -171,7 +169,7 @@ export const mountAdminRepairRoutes = (router: Router, admin: string, adminOnly:
         ? await previewYardRepair(em, user, repair)
         : isAccount(repair)
           ? await previewAccount(em, user.userid, repair)
-          : await previewShiny(em, user.userid, repair.amount, getCurrentDateTime());
+          : await previewShiny(em, user.userid, repair.amount);
       answer(ctx, Status.OK, { error: 0, preview });
     })
   );

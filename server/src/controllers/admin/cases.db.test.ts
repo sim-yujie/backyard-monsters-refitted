@@ -266,7 +266,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       const of = (label: string) => facts.find((fact) => fact.label === label);
       expect(of("Game version")).toMatchObject({ value: expect.stringMatching(/^13\.1, older than the live 13\.\d+$/), source: "The report" });
       expect(of("Stuck")).toMatchObject({ value: expect.stringContaining("Main yard, "), source: "The yard now" });
-      expect(of("Game error")).toMatchObject({ value: expect.stringContaining("\nAlso seen by 1 other player"), source: "Error log", error: { message: expect.stringContaining("x failed"), place: "/static/a.js" } });
+      expect(of("Errors in their game")).toMatchObject({ value: expect.stringContaining("\nAlso seen by 1 other player"), source: "Error log", errors: [{ message: expect.stringContaining("x failed"), place: "/static/a.js", others: 1 }] });
       expect(of("Attacked")).toMatchObject({ value: "By casetest_994003, on their main yard; how it ended is not kept", source: "Attack log" });
       expect(of("Storage")!.value).toMatch(/^Twigs: 1,000 of [\d,]+\nPebbles: 2,000 of /);
       expect(of("Housing")!.value).toMatch(/^\d+ of \d+ space used/);

@@ -51,6 +51,8 @@ export interface PlayerError {
   readonly place: string;
   readonly lastSeen: string;
   readonly gameVersion: string;
+  /** Where in the game: "yard", "attack". */
+  readonly screen: string;
 }
 
 export interface PlayerPage {
@@ -169,8 +171,8 @@ export const playerPage = async (
       `SELECT device, user_agent, game_version, created_at FROM bym.bug_report WHERE userid = ? AND source = 'game' ORDER BY id DESC LIMIT 1`,
       [userid]
     ),
-    em.execute<{ message: string; place: string; last_seen: Date | string; game_version: string }[]>(
-      `SELECT e.message, e.place, max(r.last_seen) AS last_seen, e.game_version
+    em.execute<{ message: string; place: string; last_seen: Date | string; game_version: string; screen: string }[]>(
+      `SELECT e.message, e.place, max(r.last_seen) AS last_seen, e.game_version, e.screen
          FROM bym.app_error_reporter r JOIN bym.app_error e ON e.id = r.error_id
         WHERE r.userid = ? AND e.level = 'error' GROUP BY e.id ORDER BY 3 DESC LIMIT 5`,
       [userid]
@@ -209,7 +211,7 @@ export const playerPage = async (
             protectedUntil,
             mapRoom: whole(row.mapversion),
           },
-    errors: errors.map((error) => ({ message: error.message, place: error.place, lastSeen: iso(error.last_seen)!, gameVersion: error.game_version })),
+    errors: errors.map((error) => ({ message: error.message, place: error.place, lastSeen: iso(error.last_seen)!, gameVersion: error.game_version, screen: error.screen })),
     shinyGiven: awards.awards,
   };
 };
