@@ -3,6 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { BUG_REPORTS_PER_DAY, bugReportEmail } from "../../config/BugReportConfig.js";
 import { transporter } from "../../config/MailConfig.js";
+import { mailFrom } from "../../config/MailFrom.js";
 import { sandboxStartAvailable } from "../../config/GameConfig.js";
 import { bugReportLimitErr } from "../../errors/errors.js";
 import { logger } from "../../utils/logger.js";
@@ -115,9 +116,6 @@ export interface BugReportMail {
 
 export type SendBugReportMail = (mail: BugReportMail) => Promise<unknown>;
 
-/** Who the email comes from when `MAIL_FROM` is not set (as for the reset email). */
-const DEFAULT_MAIL_FROM = "Backyard Monsters Refitted <info@bymrefitted.com>";
-
 /** One line of a header: no line breaks, cut to `max`. */
 const oneLine = (text: string, max: number): string => {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -168,7 +166,7 @@ export const bugReportMail = (
       : []),
   ];
   return {
-    from: env.MAIL_FROM?.trim() || DEFAULT_MAIL_FROM,
+    from: mailFrom(env),
     to,
     ...(replyEmail && { replyTo: replyEmail }),
     subject: `Bug report #${id}: ${oneLine(row.message, 60)}`,
