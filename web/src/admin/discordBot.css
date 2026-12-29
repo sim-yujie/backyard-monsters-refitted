@@ -55,6 +55,20 @@ a.idea-link:not(:hover) {
   text-decoration: none;
 }
 
+.discord-finding {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.discord-finding p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* The figures are the panel's lower half, without a second frame. */
 .discord .figures {
   margin: 0 -24px -24px;

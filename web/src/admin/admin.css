@@ -1373,142 +1373,6 @@ button {
   }
 }
 
-.charts {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 1024px) {
-  .charts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.chart-card {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: 16px 16px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  min-width: 0;
-}
-
-.chart-head h3 {
-  font-size: 1rem;
-  font-weight: 650;
-}
-
-.chart-summary {
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-.chart-figure {
-  margin: 0;
-}
-
-.chart {
-  min-height: 168px;
-}
-
-.chart-svg {
-  display: block;
-  max-width: 100%;
-  touch-action: pan-y;
-  cursor: crosshair;
-  border-radius: 6px;
-}
-
-.chart-svg .grid {
-  stroke: var(--grid);
-  stroke-width: 1;
-}
-
-.chart-svg .baseline {
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-
-.chart-svg .tick {
-  fill: var(--ink-3);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-svg .gap-label {
-  fill: var(--ink-3);
-  font-size: 12px;
-}
-
-.chart-svg .bar {
-  fill: var(--series);
-  transition: fill 120ms var(--ease);
-}
-
-.chart-svg .bar.on {
-  fill: var(--series-on);
-}
-
-.chart-svg .line.partial {
-  stroke-dasharray: 4 4;
-  opacity: 0.55;
-}
-
-.chart-svg .bar.partial {
-  opacity: 0.5;
-}
-
-.chart-svg .dot.partial {
-  fill: var(--surface);
-  stroke: var(--series);
-}
-
-.chart-svg .partial-label {
-  fill: var(--ink-2);
-  font-size: 11px;
-  font-style: italic;
-}
-
-.chart-svg .line {
-  fill: none;
-  stroke: var(--series);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.chart-svg .guide {
-  stroke: var(--ink-3);
-  stroke-width: 1;
-}
-
-.chart-svg .dot {
-  fill: var(--series);
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-
-.chart-caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  margin: 6px 0 0;
-  min-height: 1.5em;
-  font-size: 0.875rem;
-}
-
-.chart-caption strong {
-  font-size: 0.9375rem;
-}
-
-.chart-caption span {
-  color: var(--ink-2);
-}
-
 .table-wrap {
   max-height: 360px;
   overflow: auto;
@@ -2667,116 +2531,8 @@ tbody th {
   }
 }
 
-/*
- * The preview: the game's popup in the game's own colours and font
- * (web/src/ui/styles/tokens.css and ui.css), whatever the dashboard's theme,
- * with the words and pictures styled by the game's announcements.css.
- */
-@font-face {
-  font-family: "Titan One";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/titan-one/titan-one-latin.woff2") format("woff2");
-}
-
-.game-look {
-  --colour-surface-raised: rgb(15 20 28 / 94%);
-  --colour-surface-sunken: rgb(255 255 255 / 5%);
-  --colour-border: rgb(255 255 255 / 9%);
-  --colour-border-subtle: rgb(255 255 255 / 6%);
-  --colour-text: #edf1f5;
-  --colour-text-strong: #ffffff;
-  --colour-text-secondary: #c3ccd7;
-  --colour-text-muted: #a7b2c0;
-  --colour-accent: #3dd6f5;
-  --colour-accent-text: #04212a;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --text-sm: 13px;
-  --text-md: 15px;
-  --text-lg: 18px;
-  --leading-normal: 1.45;
-  --radius-sm: 6px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-
-  padding: 24px 16px;
-  border-radius: var(--radius-sm);
-  background:
-    linear-gradient(rgb(8 12 16 / 55%), rgb(8 12 16 / 55%)),
-    linear-gradient(160deg, #5c8a3a, #3c6427 55%, #2d4d1f);
-  color: var(--colour-text);
-  font-family: "Titan One", ui-sans-serif, system-ui, sans-serif;
-  color-scheme: dark;
-}
-
-.ann-preview-panel {
-  max-width: 520px;
-  margin: 0 auto;
-  border: 1px solid var(--colour-border);
-  border-radius: var(--radius-lg);
-  background: var(--colour-surface-raised);
-  box-shadow: 0 20px 60px rgb(0 0 0 / 45%);
-  overflow: hidden;
-}
-
-.ann-preview-titlebar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 12px 12px 16px;
-  border-bottom: 1px solid var(--colour-border-subtle);
-}
-
-.ann-preview-title {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 400;
-  line-height: 1.2;
-  color: var(--colour-text-strong);
-  overflow-wrap: anywhere;
-}
-
-.ann-preview-close {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 8%);
-  color: var(--colour-text-secondary);
-  font-size: 20px;
-  line-height: 1;
-}
-
-.ann-preview-body {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 16px;
-}
-
 .ann-gift .field-input {
   max-width: 160px;
-}
-
-.ann-preview-foot {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.ann-preview-done {
-  min-width: 128px;
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
-  background: var(--colour-accent);
-  color: var(--colour-accent-text);
-  text-align: center;
 }
 
 /* ---- Moderation ---- */
@@ -7010,4 +6766,17 @@ tbody th {
 .fund-admin__skipped {
   color: var(--warn-text);
   font-size: 0.8125rem;
+}
+
+/* The way to the new dashboard (`src/desk/`). */
+.to-desk {
+  margin-bottom: 12px;
+}
+
+.to-desk a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+  font-weight: 700;
 }

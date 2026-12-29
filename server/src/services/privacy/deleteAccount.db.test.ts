@@ -96,6 +96,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     const users = await ids();
     const list = users.length ? users.join(",") : "0";
     await sql(`DELETE FROM bym.message WHERE userid IN (${list}) OR targetid IN (${list})`);
+    await sql(`DELETE FROM bym.player_repair WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.player_profile WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.photo_report WHERE reporter_id IN (${list}) OR reported_id IN (${list})`);
     await sql(`DELETE FROM bym.thread WHERE userid IN (${list}) OR targetid IN (${list})`);
@@ -377,6 +378,13 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
   test("deleting removes their rows and keys and keeps others' history without their name", async () => {
     const { p, q, r, allianceId, pq, qr, pr, notice } = await world();
     const account = await findAccount(orm.em, "zz_del_p");
+    // A repair of P, and one of Q that P pressed.
+    for (const [userid, by] of [[p, q], [q, p]])
+      await sql(
+        `INSERT INTO bym.player_repair (request_id, userid, username, kind, title, reason, changes, given, repaired_by, repaired_at)
+         VALUES (?, ?, 'zz_del', 'shiny', 'Give back Shiny', 'lost', '[]', '{}', ?, now())`,
+        [randomUUID(), userid, by]
+      );
 
     const done = await deleteAccount(orm.em, store.redis, account);
     expect(done.rows["account (login and email)"]).toBe(1);
@@ -385,6 +393,9 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     expect(await countOf(`bym."user" WHERE userid = ?`, [p])).toBe(0);
     expect(await countOf(`bym.save WHERE userid = ?`, [p])).toBe(0);
     expect(await countOf(`bym.world_map_cell WHERE uid = ?`, [p])).toBe(0);
+    // The repairs of their account go; one they made for another player stays, without their number.
+    expect(await countOf(`bym.player_repair WHERE userid = ?`, [p])).toBe(0);
+    expect(await sql(`SELECT repaired_by FROM bym.player_repair WHERE userid = ?`, [q])).toEqual([{ repaired_by: null }]);
     // Mail no one else will read: R had blocked P, and the game's notice.
     expect(await countOf(`bym.thread WHERE threadid IN (?, ?)`, [pr, notice])).toBe(0);
     expect(await countOf(`bym.message WHERE threadid IN (?, ?)`, [pr, notice])).toBe(0);
@@ -482,8 +493,25 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     // A suggestion they posted on Discord stays, without their Discord id.
     await sql(`UPDATE bym."user" SET discord_id = '910000000000000077' WHERE username = 'zz_del_p'`);
     await sql(`INSERT INTO bym.discord_suggestion (thread_id, title, author_id, posted_at) VALUES ('zz_del', 'An idea', '910000000000000077', now())`);
+    // A Discord ticket of theirs stays, without their account and what was found out about it.
+    await sql(
+      `INSERT INTO bym.discord_ticket (channel_id, opened_at, player_userid, finding) SELECT 'zz_del', now(), userid, 'Their yard is empty.' FROM bym."user" WHERE username = 'zz_del_p'`
+    );
+    // What was worked out about that ticket, and about a report of theirs.
+    await sql(`INSERT INTO bym.desk_case (case_key, ticket_id, answer, hand_state, handed_at, hand_facts) VALUES ('ticket-zz_del', 'zz_del', '{"draft":{}}', 'with', now(), '{}')`);
+    const [{ id: reportId }] = (await sql(
+      `INSERT INTO bym.bug_report (userid, message, game_version, screen, device) SELECT userid, 'help', '13', 'yard', 'phone' FROM bym."user" WHERE username = 'zz_del_p' RETURNING id`
+    )) as [{ id: string }];
+    await sql(`INSERT INTO bym.desk_case (case_key, bug_report_id, answer) VALUES (?, ?, '{}')`, [`report-${reportId}`, reportId]);
     await deleteAccount(orm.em, store.redis, await findAccount(orm.em, "zz_del_p"));
+    expect(await one(`DELETE FROM bym.discord_ticket WHERE channel_id = 'zz_del' RETURNING player_userid, finding, finding_at`)).toEqual({
+      player_userid: null,
+      finding: "",
+      finding_at: null,
+    });
     expect(await one(`DELETE FROM bym.discord_suggestion WHERE thread_id = 'zz_del' RETURNING author_id`)).toEqual({ author_id: null });
+
+    expect(await countOf(`bym.desk_case WHERE case_key IN ('ticket-zz_del', ?)`, [`report-${reportId}`])).toBe(0);
 
     const q = await findAccount(orm.em, "zz_del_q");
     const plan = await planAccountDeletion(orm.em, store.redis, q);

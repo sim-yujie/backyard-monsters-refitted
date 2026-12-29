@@ -1,0 +1,137 @@
+/* The charts of both dashboards (`charts.ts`, `chartCard`). */
+
+.charts {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.chart-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: 16px 16px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.chart-head h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.chart-summary {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+}
+
+.chart-figure {
+  margin: 0;
+}
+
+.chart {
+  min-height: 168px;
+}
+
+.chart-svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+  cursor: crosshair;
+  border-radius: 6px;
+}
+
+.chart-svg .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.chart-svg .baseline {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.chart-svg .tick {
+  fill: var(--ink-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-svg .gap-label {
+  fill: var(--ink-3);
+  font-size: 12px;
+}
+
+.chart-svg .bar {
+  fill: var(--series);
+  transition: fill 120ms var(--ease);
+}
+
+.chart-svg .bar.on {
+  fill: var(--series-on);
+}
+
+.chart-svg .line.partial {
+  stroke-dasharray: 4 4;
+  opacity: 0.55;
+}
+
+.chart-svg .bar.partial {
+  opacity: 0.5;
+}
+
+.chart-svg .dot.partial {
+  fill: var(--surface);
+  stroke: var(--series);
+}
+
+.chart-svg .partial-label {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-style: italic;
+}
+
+.chart-svg .line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-svg .guide {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.chart-svg .dot {
+  fill: var(--series);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 6px 0 0;
+  min-height: 1.5em;
+  font-size: 0.875rem;
+}
+
+.chart-caption strong {
+  font-size: 0.9375rem;
+}
+
+.chart-caption span {
+  color: var(--ink-2);
+}

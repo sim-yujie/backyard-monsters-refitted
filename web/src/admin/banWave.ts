@@ -41,7 +41,7 @@ const DAYS_SHOWN = 10;
 const PLAYER_READS =
   "Each is signed out at once and can't sign in again: they read \"This account is suspended\" and how to appeal on Discord. Their yards are left as they are. You can lift any ban from the Ban log.";
 
-const SKIP_WORDS: Record<string, string> = {
+export const SKIP_WORDS: Record<string, string> = {
   notCandidate: "no longer on the list",
   noPlayer: "account gone",
   gameTeam: "game team account",

@@ -124,6 +124,16 @@ const byRequest = async (em: EntityManager, requestId: string): Promise<ShinyAwa
   return row ? viewOf(row) : null;
 };
 
+/** What the new dashboard's repair adds to a gift (`services/repairs/`), all in the gift's own transaction. */
+export interface ShinyGiftOptions {
+  /** The player's message in place of the usual one; null sends none. */
+  readonly message?: string | null;
+  /** Runs once the yard is locked, before anything is given; throwing gives nothing. */
+  readonly underLock?: (tx: EntityManager, save: Save) => Promise<void>;
+  /** Runs after the gift is written, before it is committed. */
+  readonly alsoWrite?: (tx: EntityManager) => Promise<void>;
+}
+
 /**
  * Gives `award.amount` Shiny to the player's main yard, keeps the award, and
  * mails the player: into the report's thread when given from a report (which
@@ -134,7 +144,8 @@ export const giveShiny = async (
   em: EntityManager,
   award: ShinyAwardRequest,
   by: number,
-  now: number
+  now: number,
+  options: ShinyGiftOptions = {}
 ): Promise<AwardOutcome> => {
   const earlier = await byRequest(em, award.requestId);
   if (earlier) return { outcome: "already", award: earlier };
@@ -164,18 +175,23 @@ export const giveShiny = async (
         { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
       );
       if (!save || save.type !== BaseType.MAIN || save.userid !== award.userid) return { outcome: "noMainYard" };
+      await options.underLock?.(tx, save);
       save.credits += award.amount;
       await tx.flush();
 
       const mail = awardMail(award.amount, award.reason);
-      const threadid = await writeTeamMessage(tx, {
-        userid: award.userid,
-        threadid: reportThread,
-        subject: award.bugReportId === null ? mail.subject : REPORT_SUBJECT,
-        text: mail.text,
-        type: award.bugReportId === null ? TEAM_NOTICE : TEAM_MESSAGE,
-        now,
-      });
+      const text = options.message === undefined ? mail.text : options.message;
+      const threadid =
+        text === null
+          ? reportThread
+          : await writeTeamMessage(tx, {
+              userid: award.userid,
+              threadid: reportThread,
+              subject: award.bugReportId === null ? mail.subject : REPORT_SUBJECT,
+              text,
+              type: award.bugReportId === null ? TEAM_NOTICE : TEAM_MESSAGE,
+              now,
+            });
       if (award.bugReportId !== null && threadid !== reportThread) {
         await tx.execute(`UPDATE bym.bug_report SET mail_thread_id = ? WHERE id = ?`, [threadid, award.bugReportId]);
       }
@@ -185,6 +201,7 @@ export const giveShiny = async (
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, to_timestamp(?)) RETURNING ${AWARD_COLUMNS}`,
         [award.requestId, award.userid, player.username, award.amount, award.reason, award.bugReportId, threadid, by, now]
       );
+      await options.alsoWrite?.(tx);
       return { outcome: "given", award: viewOf(row!) };
     });
     if (done.outcome === "given") {
@@ -201,20 +218,22 @@ export const giveShiny = async (
   }
 };
 
-/** Awards newest first, a page at a time (at most 100). */
+/** Awards newest first, a page at a time (at most 100); of one player with `userid`. */
 export const listShinyAwards = async (
   em: EntityManager,
-  query: { before?: number; limit?: number } = {}
+  query: { before?: number; limit?: number; userid?: number } = {}
 ): Promise<{ awards: ShinyAwardView[]; nextBefore: number | null; total: { awards: number; shiny: number } }> => {
   const limit = Math.min(100, Math.max(1, Math.floor(query.limit ?? 50) || 50));
   const before = query.before !== undefined && Number.isSafeInteger(query.before) ? query.before : null;
+  const userid = query.userid ?? null;
   const rows = await em.execute<AwardRow[]>(
-    `SELECT ${AWARD_COLUMNS} FROM bym.shiny_award ${before === null ? "" : "WHERE id < ?"}
+    `SELECT ${AWARD_COLUMNS} FROM bym.shiny_award WHERE (?::bigint IS NULL OR id < ?::bigint) AND (?::int IS NULL OR userid = ?::int)
       ORDER BY id DESC LIMIT ${limit + 1}`,
-    before === null ? [] : [before]
+    [before, before, userid, userid]
   );
   const [sum] = await em.execute<{ awards: string | number; shiny: string | number | null }[]>(
-    `SELECT count(*) AS awards, sum(amount) AS shiny FROM bym.shiny_award`
+    `SELECT count(*) AS awards, sum(amount) AS shiny FROM bym.shiny_award WHERE (?::int IS NULL OR userid = ?::int)`,
+    [userid, userid]
   );
   const awards = rows.slice(0, limit).map(viewOf);
   return {

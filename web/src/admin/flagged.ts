@@ -59,7 +59,7 @@ export const fieldWord = (name: string): string =>
     .toLowerCase()
     .replace(/^./, (first) => first.toUpperCase());
 
-const KIND_WORDS: Readonly<Record<CheatKind, string>> = {
+export const KIND_WORDS: Readonly<Record<CheatKind, string>> = {
   fight: "Fight",
   economy: "Economy",
   attack: "Tampered attack",
@@ -68,7 +68,7 @@ const KIND_WORDS: Readonly<Record<CheatKind, string>> = {
   other: "Other",
 };
 
-const KIND_HINTS: Readonly<Record<CheatKind, string>> = {
+export const KIND_HINTS: Readonly<Record<CheatKind, string>> = {
   fight: "The attack save did not match the server's own replay of the battle",
   economy: "A yard save broke an economy rule",
   attack: "The attack request was changed (this check also bans)",

@@ -1,3 +1,4 @@
+import "./charts.css";
 import { h, svg } from "./dom";
 import { count, dayLabel, shortDay } from "./format";
 

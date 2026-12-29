@@ -14,6 +14,7 @@ import { clients } from "./chatState.js";
 export const applyModeration = (message: ChatControlMessage): boolean => {
   if (
     message.type !== ChatControlType.Kick &&
+    message.type !== ChatControlType.SignedOut &&
     message.type !== ChatControlType.Notice &&
     message.type !== ChatControlType.Mute
   ) {
@@ -30,6 +31,12 @@ export const applyModeration = (message: ChatControlMessage): boolean => {
       clients.delete(client.userId);
       client.ws.close();
       logger.info(`Chat: closed banned user ${client.userId}`);
+      return true;
+    case ChatControlType.SignedOut:
+      leaveAllChannels(client);
+      clients.delete(client.userId);
+      client.ws.close();
+      logger.info(`Chat: closed signed-out user ${client.userId}`);
       return true;
     case ChatControlType.Mute:
       client.mutedUntil = message.until;

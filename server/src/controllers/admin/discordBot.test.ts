@@ -33,7 +33,7 @@ const call = async (method: string, path: string, id: string | undefined, body: 
 describe("the Discord bot's dashboard addresses", () => {
   test("every one passes the owner's guard first", () => {
     const { router, guard } = mounted();
-    expect(router.stack).toHaveLength(6);
+    expect(router.stack).toHaveLength(7);
     for (const layer of router.stack) expect(layer.stack).toContain(guard as never);
   });
 
@@ -44,5 +44,17 @@ describe("the Discord bot's dashboard addresses", () => {
     expect(await call("POST", tag, "1", { status: "Chat" })).toMatchObject({ status: 400, body: { reason: "badStatus" } });
     expect(await call("POST", tag, "1", { status: "planned" })).toMatchObject({ status: 409, body: { reason: "notSetUp" } });
     expect(await call("POST", "/admin/discordbot/suggestions/:id/apart", "1", {})).toMatchObject({ status: 409, body: { reason: "alone" } });
+  });
+
+  test("the record of ideas answers with its figures and one page, whatever was asked", async () => {
+    const path = "/admin/discordbot/records";
+    const { router, guard } = mounted();
+    const layer = router.stack.find((one) => one.path === path)!;
+    expect(layer.stack.indexOf(guard as never)).toBeLessThan(layer.stack.length - 1);
+    for (const query of [{}, { outcome: "built", offset: "100" }, { outcome: "'; DROP", offset: "-1" }]) {
+      const ctx = { params: {}, query, set: () => undefined, authUser: { userid: 1 } } as any;
+      await layer.stack.at(-1)!(ctx, async () => undefined);
+      expect(ctx).toMatchObject({ status: 200, body: { error: 0, records: [], more: false } });
+    }
   });
 });

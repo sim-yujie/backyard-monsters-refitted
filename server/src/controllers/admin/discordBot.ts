@@ -16,6 +16,7 @@ import {
   type TagRefusal,
 } from "../../services/discordBot/dashboard.js";
 import { makeDiscordRest, type DiscordRest } from "../../services/discordBot/rest.js";
+import { isOutcome, listRecords, refreshRecords, summariseRecords } from "../../services/discordBot/records.js";
 import * as store from "../../services/discordBot/store.js";
 import { realClock } from "../../services/telegramBridge/outbox.js";
 import { logger } from "../../utils/logger.js";
@@ -28,11 +29,12 @@ import { parseBridgeSwitch } from "./telegramBridge.js";
  *
  * - `GET  /admin/discordbot`: the switch, the connection, what waits, the spend.
  * - `POST /admin/discordbot { on }`: the off switch, on every server at once.
- * - `GET  /admin/discordbot/suggestions?filter=&sort=&offset=`: the ideas, 50 a page.
+ * - `GET  /admin/discordbot/suggestions?filter=&sort=&offset=&key=&q=`: the ideas, 50 a page.
+ * - `GET  /admin/discordbot/records?outcome=&offset=`: what became of every idea, 100 a page.
  * - `POST /admin/discordbot/suggestions/:id/tag { status }`: puts that status
  *   tag on the post on Discord: the bot's only write there.
  * - `POST /admin/discordbot/suggestions/:id/apart`: this post is another idea.
- * - `GET  /admin/discordbot/tickets?offset=`: tickets that are no bugs.
+ * - `GET  /admin/discordbot/tickets?offset=&id=&state=&q=&userid=`: tickets that are no bugs.
  *
  * Owner-only, like every dashboard route (`adminOnly`).
  */
@@ -77,6 +79,7 @@ export const mountAdminDiscordBotRoutes = (
     const value = Number(ctx.query.offset);
     return Number.isSafeInteger(value) && value > 0 && value < 1_000_000 ? value : 0;
   };
+  const words = (ctx: Context): string | undefined => (typeof ctx.query.q === "string" && ctx.query.q.trim() ? ctx.query.q : undefined);
   const threadId = (ctx: Context): string | null => {
     if (/^\d{1,21}$/.test(ctx.params.id ?? "")) return ctx.params.id;
     refuse(ctx, Status.NOT_FOUND, TAG_WORDS.notFound, "notFound");
@@ -100,8 +103,17 @@ export const mountAdminDiscordBotRoutes = (
       filter: isSuggestionFilter(ctx.query.filter) ? ctx.query.filter : "open",
       sort: ctx.query.sort === "newest" ? "newest" : "wanted",
       offset: offset(ctx),
+      key: typeof ctx.query.key === "string" && /^[gt]\d{1,21}$/.test(ctx.query.key) ? ctx.query.key : undefined,
+      q: words(ctx),
     });
     ok(ctx, { ...list });
+  });
+
+  // What became of every idea players had; the lead corrects one through Claude Code (`controllers/lead`).
+  router.get(`${admin}/discordbot/records`, apiVersion, adminOnly, async (ctx) => {
+    const outcome = isOutcome(ctx.query.outcome) ? ctx.query.outcome : null;
+    const [summary, list] = await Promise.all([summariseRecords(em()), listRecords(em(), outcome, offset(ctx))]);
+    ok(ctx, { summary, ...list });
   });
 
   router.post(`${admin}/discordbot/suggestions/:id/tag`, apiVersion, adminOnly, async (ctx) => {
@@ -120,11 +132,19 @@ export const mountAdminDiscordBotRoutes = (
   router.post(`${admin}/discordbot/suggestions/:id/apart`, apiVersion, adminOnly, async (ctx) => {
     const id = threadId(ctx);
     if (id === null) return;
-    if (!(await store.takeOutOfGroup(em(), id))) return refuse(ctx, Status.CONFLICT, "This post is already on its own.", "alone");
+    const lines = await store.takeOutOfGroup(em(), id);
+    if (!lines) return refuse(ctx, Status.CONFLICT, "This post is already on its own.", "alone");
+    await refreshRecords(em(), lines, true);
     ok(ctx, {});
   });
 
   router.get(`${admin}/discordbot/tickets`, apiVersion, adminOnly, async (ctx) => {
-    ok(ctx, { ...(await listOtherTickets(em(), guildId(), offset(ctx))) });
+    ok(ctx, { ...(await listOtherTickets(em(), guildId(), {
+        offset: offset(ctx),
+        id: typeof ctx.query.id === "string" ? ctx.query.id : undefined,
+        state: ctx.query.state === "open" || ctx.query.state === "closed" ? ctx.query.state : undefined,
+        q: words(ctx),
+        userid: /^\d{1,9}$/.test(String(ctx.query.userid)) ? Number(ctx.query.userid) : undefined,
+      })) });
   });
 };

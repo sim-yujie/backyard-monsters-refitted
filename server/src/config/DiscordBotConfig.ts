@@ -104,3 +104,9 @@ export const SUGGESTION_SETTLE_MS = 60_000;
 
 /** After this many failed readings a suggestion or ticket is shown unread. */
 export const MAX_READINGS = 3;
+
+/** At most this many messages an hour about critical tickets; the next ones wait and go together in one. */
+export const CRITICAL_ALERTS_PER_HOUR = 10;
+
+/** A ticket still not read this long after its first new message means the bot is not keeping up, so a release cannot be called clear. */
+export const TICKET_OVERDUE_MS = 30 * 60_000;

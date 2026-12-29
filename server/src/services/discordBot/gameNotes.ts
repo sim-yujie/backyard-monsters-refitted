@@ -1,4 +1,4 @@
-import { GAME_NOTES } from "./gameNotes.generated.js";
+import { GAME_NOTES, RELEASES } from "./gameNotes.generated.js";
 
 /**
  * What the game already has, for the "Already exists" suggestion: one short
@@ -22,8 +22,8 @@ export interface GameNote {
 
 const MAX_LINE = 150;
 
-/** The short lines of one release's notes. */
-export const notesOfRelease = (version: string, markdown: string): GameNote[] => {
+/** The short lines of one release's notes: what is new, or (`fixes`) what was put right. */
+export const notesOfRelease = (version: string, markdown: string, fixes = false): GameNote[] => {
   let section = "";
   const items: { section: string; text: string }[] = [];
   for (const line of markdown.split("\n")) {
@@ -33,7 +33,7 @@ export const notesOfRelease = (version: string, markdown: string): GameNote[] =>
   }
   return items.flatMap(({ section: where, text: raw }) => {
     const text = raw.replace(/\*\*|`/g, "");
-    if (/fix/i.test(where) || /^fix/i.test(text)) return [];
+    if ((/fix/i.test(where) || /^fix/i.test(text)) !== fixes) return [];
     const sentences = text.split(/(?<=[.!?])\s/);
     const short = sentences[0]!.length < 45 && sentences[1] ? `${sentences[0]} ${sentences[1]}` : sentences[0]!;
     return [{ version, section: where, text: short.slice(0, MAX_LINE) }];
@@ -41,6 +41,11 @@ export const notesOfRelease = (version: string, markdown: string): GameNote[] =>
 };
 
 export const VERSIONS: ReadonlySet<string> = new Set(GAME_NOTES.map(([version]) => version));
+
+const RELEASED: ReadonlyMap<string, Date> = new Map(RELEASES.map(([version, at]) => [version, new Date(at)]));
+
+/** When a version went live ("13.3"), or null for one this server does not know. */
+export const releasedAt = (version: string): Date | null => RELEASED.get(version) ?? null;
 
 const lineOf = ([version, section, text]: readonly [string, string, string]): string => `${version} | ${section} | ${text}`;
 

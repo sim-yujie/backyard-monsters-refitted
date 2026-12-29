@@ -94,6 +94,11 @@ If something is wrong, the page says what:
 | The bot cannot see the suggestions channel | step 4 |
 | A status tag is missing | the tags must be called Not doing, Already exists, Planned and Under review |
 
+A tag of your own called "Done" is fine. The bot counts those posts as in the game.
+
+A critical ticket also sends you a Telegram message, on the same line as the
+game's other alerts.
+
 ## Stopping it
 
 Press **Off** on the same page. To remove it for good, also remove the bot from your Discord server and press **Reset Token**.

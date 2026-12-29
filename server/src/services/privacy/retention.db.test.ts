@@ -308,6 +308,22 @@ describe.skipIf(!dbName)("the daily privacy clean-up (retention.ts)", () => {
     expect(left.map((row) => Number(row.userid))).toEqual([29, 0]);
   });
 
+  test("what was worked out about a case goes with its report or ticket after 180 days", async () => {
+    const made: string[] = [];
+    for (const days of [181, 179]) {
+      const [row] = await sql<{ id: string }>(`INSERT INTO bym.bug_report (message, game_version, screen, device, created_at) VALUES ('zz-ret', '1', '', '', ?) RETURNING id`, [ago(days)]);
+      await sql(`INSERT INTO bym.desk_case (case_key, bug_report_id, answer, hand_facts) VALUES (?, ?, '{}', '{}')`, [`report-${row!.id}`, row!.id]);
+      await sql(`INSERT INTO bym.discord_ticket (channel_id, opened_at) VALUES (?, ?)`, [`zz-ret-${days}`, ago(days)]);
+      await sql(`INSERT INTO bym.desk_case (case_key, ticket_id, answer) VALUES (?, ?, '{}')`, [`ticket-zz-ret-${days}`, `zz-ret-${days}`]);
+      made.push(`report-${row!.id}`, `ticket-zz-ret-${days}`);
+    }
+    await runRetentionCleanup(orm.em, { now: NOW, config: CONFIG, pauseMs: 0 });
+    const left = await sql<{ case_key: string }>(`SELECT case_key FROM bym.desk_case WHERE case_key IN (?, ?, ?, ?)`, made);
+    expect(left.map((row) => row.case_key).sort()).toEqual(made.slice(2).sort());
+    await sql(`DELETE FROM bym.bug_report WHERE message = 'zz-ret'`);
+    await sql(`DELETE FROM bym.discord_ticket WHERE channel_id LIKE 'zz-ret-%'`);
+  });
+
   test("each limit is its own setting", async () => {
     await thread(990005, 40);
     await attackLog(40);

@@ -1,6 +1,7 @@
 import "./discordBot.css";
 import { adminGet, adminPost, type Envelope } from "./api";
 import { discordLink, fetchDiscordBot, type DiscordBotPanel } from "./discordBot";
+import { STATUSES, STATUS_WORDS, type SuggestionStatus } from "./discordWords";
 import { h, replace } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { icon } from "./icons";
@@ -19,18 +20,10 @@ import { errorWords } from "./shiny";
 
 const ADDRESS = "/api/:apiVersion/admin/discordbot/suggestions";
 
-export const STATUSES = ["under_review", "planned", "not_doing", "already_exists"] as const;
-export type SuggestionStatus = (typeof STATUSES)[number];
+export { STATUSES, STATUS_WORDS, type SuggestionStatus };
 export type SuggestionFilter = "open" | "all" | SuggestionStatus;
 export type SuggestionSort = "wanted" | "newest";
 
-/** The tags as the owner named them on Discord. */
-export const STATUS_WORDS: Readonly<Record<SuggestionStatus, string>> = {
-  under_review: "Under review",
-  planned: "Planned",
-  not_doing: "Not doing",
-  already_exists: "Already exists",
-};
 
 const FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["open", "To decide"],
@@ -47,6 +40,8 @@ export interface SuggestionPost {
   postedAt: string;
   category: string;
   status: SuggestionStatus | null;
+  /** It has a tag like "Done" on Discord. */
+  done: boolean;
   archived: boolean;
   reactions: number;
   state: "waiting" | "read" | "failed";
@@ -58,6 +53,8 @@ export interface SuggestionLine {
   title: string;
   players: number;
   reactions: number;
+  /** The version that has it; `asked`: built after a player asked. */
+  inGame: { version: string; asked: boolean } | null;
   posts: SuggestionPost[];
 }
 
@@ -91,6 +88,8 @@ export interface SuggestionsOptions {
 
 const statusPill = (status: SuggestionStatus): HTMLElement =>
   h("span", { class: `pill idea-${status}` }, h("span", { class: "pill-dot" }), STATUS_WORDS[status]);
+
+const donePill = (): HTMLElement => h("span", { class: "pill idea-already_exists" }, h("span", { class: "pill-dot" }), "Done");
 
 /** Every different value once, in order. */
 const once = <T>(values: readonly T[]): T[] => [...new Set(values)];
@@ -237,8 +236,8 @@ export class SuggestionsView {
         ? "The Discord bot is not set up yet, so nothing is read."
         : !bot.on
           ? "The Discord bot is off, so new suggestions are not read and tags cannot be set."
-          : bot.live?.halt === "limit"
-            ? "This month's money for Claude is used up. New suggestions are read next month."
+          : bot.spent.usedUp !== null
+            ? `This month's $${bot.spent.usedUp === "limit" ? bot.spent.limit : bot.spent.othersLimit} for ${bot.spent.usedUp === "limit" ? "Claude" : "reports and suggestions"} is used up. New suggestions are read next month.`
             : bot.live?.state === "refused"
               ? "The Discord bot has stopped."
               : null;
@@ -298,7 +297,7 @@ export class SuggestionsView {
     const open = this.opened.has(line.key);
     const several = line.posts.length > 1;
     const newest = line.posts[0]!;
-    const untagged = line.posts.filter((post) => post.status === null);
+    const untagged = line.posts.filter((post) => post.status === null && !post.done);
     const statuses = once(line.posts.map((post) => post.status).filter((status) => status !== null));
     const listId = `idea-posts-${line.key}`;
     const votes = line.players + line.reactions;
@@ -319,10 +318,12 @@ export class SuggestionsView {
           "p",
           { class: "idea-meta" },
           ...statuses.map(statusPill),
+          line.posts.some((post) => post.done) ? donePill() : null,
           h(
             "span",
             {},
             [
+              line.inGame ? `${line.inGame.asked ? "Built in" : "In the game since"} beta ${line.inGame.version}` : null,
               once(line.posts.flatMap((post) => post.category.split(", ")).filter(Boolean)).join(", "),
               `${plural(line.players, "player")} asked`,
               line.reactions ? plural(line.reactions, "reaction") : null,
@@ -414,6 +415,7 @@ export class SuggestionsView {
           "p",
           { class: "idea-meta" },
           post.status ? statusPill(post.status) : null,
+          post.done ? donePill() : null,
           h("span", { attrs: { title: dateTime(post.postedAt) } }, [post.category, post.reactions ? plural(post.reactions, "reaction") : null, ago(post.postedAt, this.now())].filter(Boolean).join(" · ")),
         ),
       ),

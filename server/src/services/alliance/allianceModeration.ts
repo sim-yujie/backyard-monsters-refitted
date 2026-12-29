@@ -77,10 +77,10 @@ export interface AllianceReportRow {
   last_at: string;
 }
 
-/** Open reports for the dashboard, one row per alliance, most reported first. */
+/** Open reports for the dashboard, one row per alliance, most reported first; `alliance`: only that one. */
 export const listAllianceReports = async (
   em: Em,
-  { offset = 0, limit = 50 }: { offset?: number; limit?: number } = {}
+  { offset = 0, limit = 50, alliance }: { offset?: number; limit?: number; alliance?: number } = {}
 ): Promise<AllianceReportRow[]> => {
   const rows = await em.execute<(AllianceReportRow & { member_count: string; reports: string })[]>(
     `SELECT r.alliance_id,
@@ -94,11 +94,11 @@ export const listAllianceReports = async (
             max(r.created_at) AS last_at
        FROM bym.alliance_report r
        LEFT JOIN bym.alliance a ON a.id = r.alliance_id
-      WHERE r.closed_at IS NULL
+      WHERE r.closed_at IS NULL ${alliance === undefined ? "" : "AND r.alliance_id = ?"}
       GROUP BY r.alliance_id, a.name, a.description
       ORDER BY count(*) DESC, min(r.created_at) ASC
       OFFSET ? LIMIT ?`,
-    [Math.max(0, offset), Math.min(Math.max(1, limit), 200)]
+    [...(alliance === undefined ? [] : [alliance]), Math.max(0, offset), Math.min(Math.max(1, limit), 200)]
   );
 
   return rows.map((row) => ({ ...row, member_count: Number(row.member_count), reports: Number(row.reports) }));

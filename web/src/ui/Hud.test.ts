@@ -243,7 +243,7 @@ describe("the HUD", () => {
 
   /**
    * jsdom lays nothing out, so the list reports the widths a browser would:
-   * the brand gives the list 100 px when it goes, and short amounts need
+   * the word gives the list 100 px when it goes, and short amounts need
    * less room than full ones.
    */
   const lay = (widths: { room: number; full: number; compact: number }): void => {
@@ -259,7 +259,7 @@ describe("the HUD", () => {
     });
   };
 
-  it("drops the brand, then the caps, keeping the top bar's spelling, rather than overflow (#134)", () => {
+  it("drops the word Workers, then the caps, keeping the top bar's spelling, rather than overflow (#134)", () => {
     lay({ room: 600, full: 550, compact: 300 });
     hud.setResources({ r1: 15_000_000, r2: 87_450 }, 5);
     expect(hud.fitLevel).toBe("full");
@@ -268,8 +268,8 @@ describe("the HUD", () => {
 
     lay({ room: 500, full: 550, compact: 300 });
     window.dispatchEvent(new Event("resize"));
-    expect(hud.fitLevel).toBe("no-brand");
-    expect(hud.element.dataset["fit"]).toBe("no-brand");
+    expect(hud.fitLevel).toBe("no-words");
+    expect(hud.element.dataset["fit"]).toBe("no-words");
     expect(button("r2").textContent).toBe("87,450");
 
     lay({ room: 300, full: 550, compact: 300 });
@@ -362,7 +362,7 @@ describe("the HUD's Account control (#173)", () => {
 describe("the yard's corner layout (#171)", () => {
   afterEach(() => document.body.replaceChildren());
 
-  it("drops the brand and the screen tabs and keeps the readouts and Workers in one bar", () => {
+  it("drops the screen tabs and keeps the readouts and Workers in one bar", () => {
     const hud = new Hud({
       scenes: [],
       layout: "corner",
@@ -371,7 +371,6 @@ describe("the yard's corner layout (#171)", () => {
       accountName: "agenttester",
     }).mount(document.body);
     expect(hud.element.classList.contains("hud--corner")).toBe(true);
-    expect(hud.element.querySelector(".hud__brand")).toBeNull();
     expect(hud.element.querySelector(".hud__scenes")).toBeNull();
     const bar = hud.element.querySelector(".hud__bar")!;
     expect(bar.querySelector(".hud__resources")).not.toBeNull();
