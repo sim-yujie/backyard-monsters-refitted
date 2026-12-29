@@ -80,6 +80,7 @@
 .pairs > div:first-child { border-top: 0; }
 .pairs dt { color: var(--ink2); }
 .pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pairs dd small { display: block; }
 .pairs .address { font: 0.93em/1.45 ui-monospace, Menlo, Consolas, monospace; user-select: all; }
 .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 18px; margin: 16px 0; }
 .figs strong { display: block; font-size: 1.75em; line-height: 1.15; font-weight: 850; }

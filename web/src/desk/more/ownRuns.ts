@@ -1,8 +1,10 @@
 import { h } from "../../admin/dom";
+import { fetchDominion } from "../../admin/dominion";
 import { everydayCalls } from "../../admin/everydayWasteland";
 import { errorWords } from "../../admin/shiny";
 import { ic, link, Region } from "../parts";
 import { moreHash, type PageId } from "../route";
+import { seasonNow } from "./dominion";
 import { pageInfo } from "./pages";
 
 /** What has its own switch and is not in the schedule: one line each on the Events page, with how it is now. */
@@ -12,6 +14,7 @@ interface OwnRun {
 }
 
 const OWN: readonly OwnRun[] = [
+  { page: "dominion", now: () => fetchDominion().then((panel) => ({ text: panel.problems.length ? "A world has a problem" : seasonNow(panel).word, on: panel.enabled && panel.phase !== "over" })) },
   { page: "wasteland", now: () => everydayCalls.fetch().then(({ on }) => ({ text: on ? "On" : "Off", on })) },
 ];
 

@@ -29,6 +29,7 @@ export const PAGE_IDS = [
   "announcements",
   "events",
   "wasteland",
+  "dominion",
   "fund",
   "chat",
   "lines",

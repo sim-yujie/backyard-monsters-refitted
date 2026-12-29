@@ -94,6 +94,8 @@ describe("finding things", () => {
     expect(first("backup")).toBe("#/more/server");
     expect(first("pepe")).toBe("#/more/chat?at=pepe");
     expect(first("wasteland")).toBe("#/more/wasteland");
+    expect(first("dominion")).toBe("#/more/dominion");
+    expect(first("season")).toBe("#/more/dominion");
     expect(first("connect discord")).toBe("#/more/helpers?at=discordLink");
     expect(findPages("zzz")).toEqual([]);
     expect(findPages("s")).toEqual([]);
@@ -209,6 +211,81 @@ describe("switches of their own", () => {
     expect(helper("discordLink").textContent).toMatch(/Not set up/);
     expect(helper("discordLink").textContent).toContain("DISCORD_LINK_GUILD_ID is empty");
     expect(helper("discordLink").textContent).toContain("The bot is not in the server");
+  });
+});
+
+describe("Monster Dominion", () => {
+  const START = Date.UTC(2030, 0, 1, 12) / 1000;
+  const DAY = 86_400;
+  const season = {
+    now: START - 20 * DAY, enabled: false, startsAt: START, endsAt: START + 14 * DAY, resultsUntil: START + 21 * DAY, opensAt: START - 7 * DAY, registration: "auto", registrationOpen: false, phase: "before",
+    pinned: false, drawn: false, registered: 3, worlds: 0, bots: 0, problems: [], updatedAt: null, log: [{ at: "2026-12-28T08:00:00Z", by: 9, summary: "Event switched off" }],
+  };
+  const type = async (at: number, value: string): Promise<void> => {
+    const input = document.querySelectorAll<HTMLInputElement>("main .form input")[at]!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+  };
+
+  it("shows the season, and turns it on only after the question", async () => {
+    answers["/dominion"] = season;
+    const main = await open("#/more/dominion");
+    expect(main.textContent).toMatch(/Off. Players see nothing of it/);
+    expect(main.textContent).toContain("Tue 1 Jan 2030, 12:00 UTC".replace("Tue ", "Tue, "));
+    expect(main.textContent).toContain("Event switched off");
+    await press(/^Turn on/);
+    expect(question()).toMatch(/for everybody/);
+    expect(sent).toEqual([]);
+    await press(/^Yes, turn on/);
+    expect(sent).toMatchObject([{ at: "/dominion", body: { action: "switch", on: true } }]);
+  });
+
+  it("a new start is read as UTC, says who moves along, and asks again when the date is changed", async () => {
+    answers["/dominion"] = season;
+    await open("#/more/dominion");
+    await press(/^Change the start/);
+    expect(document.querySelector("main .form .need")!.textContent).toBe("Pick a date and a time.");
+    await type(0, "2030-02-01");
+    await press(/^Change the start/);
+    expect(question()).toMatch(/1 Feb 2030, 12:00 UTC/);
+    expect(question()).toMatch(/3 registered players and their yard plans move along/);
+    await type(1, "08:30");
+    expect(document.querySelector("main .confirm")).toBeNull();
+    await press(/^Change the start/);
+    await press(/^Yes, save it/);
+    expect(sent).toMatchObject([{ at: "/dominion", body: { action: "schedule", startsAt: Date.UTC(2030, 1, 1, 8, 30) / 1000 } }]);
+    expect(sent[0]!.body).not.toHaveProperty("newSeason");
+  });
+
+  it("players of the last season are left behind only after a second question of its own", async () => {
+    answers["/dominion"] = { ...season, drawn: true, phase: "results", now: START + 15 * DAY };
+    await open("#/more/dominion");
+    await type(0, "2030-02-01");
+    const real = fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      const answer = await real(url, init);
+      const body = init.method === "POST" && url.includes("/dominion") ? (JSON.parse(init.body as string) as { newSeason?: boolean }) : null;
+      return body && !body.newSeason ? Response.json({ error: "The 3 registered players must register again.", reason: "confirmNew" }, { status: 409 }) : answer;
+    }));
+    await press(/^Change the start/);
+    await press(/^Yes, save it/);
+    expect(document.querySelector("main")!.textContent).toContain("must register again");
+    expect(sent).toHaveLength(1);
+    await press(/^Start a new season without them/);
+    expect(question()).toMatch(/without the 3 players/);
+    expect(sent).toHaveLength(1);
+    await press(/^Yes, start a new season/);
+    expect(sent.at(-1)).toMatchObject({ body: { action: "schedule", newSeason: true } });
+  });
+
+  it("a pinned test server only shows it, and a failing world has its exact text folded away", async () => {
+    answers["/dominion"] = { ...season, enabled: true, pinned: true, drawn: true, phase: "battle", now: START + DAY, worlds: 4, bots: 7, problems: [{ world: 2, since: START, message: "bad seat" }] };
+    const main = await open("#/more/dominion");
+    expect(main.textContent).toContain("DOMINION_START_UTC");
+    expect(main.textContent).toContain("World 2 has a problem");
+    expect(main.querySelector(".problems details")!.textContent).toContain("bad seat");
+    expect([...main.querySelectorAll("button")].filter((one) => one.closest("[hidden]") === null)).toEqual([]);
   });
 });
 

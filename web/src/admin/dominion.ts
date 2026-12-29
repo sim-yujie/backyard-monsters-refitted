@@ -37,8 +37,8 @@ type Change =
   | { action: "switch"; on: boolean };
 
 const PATH = "/api/:apiVersion/admin/dominion";
-const fetchDominion = (): Promise<Envelope<DominionPanel>> => adminGet(PATH);
-const changeDominion = (change: Change): Promise<Envelope<DominionPanel>> => adminPost(PATH, { ...change });
+export const fetchDominion = (): Promise<Envelope<DominionPanel>> => adminGet(PATH);
+export const changeDominion = (change: Change): Promise<Envelope<DominionPanel>> => adminPost(PATH, { ...change });
 
 const iso = (at: number): string => new Date(at * 1000).toISOString();
 

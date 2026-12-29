@@ -4,6 +4,7 @@ import type { PageId } from "../route";
 import { AnnouncementEditor, AnnouncementsPage } from "./announcements";
 import { BansPage } from "./bans";
 import { ChatPage } from "./chat";
+import { DominionPage } from "./dominion";
 import { DonePage } from "./done";
 import { ErrorsPage } from "./errors";
 import { EventRunPage, WeekendRulesPage } from "./eventRun";
@@ -32,6 +33,8 @@ export const makePage = (desk: Desk, page: PageId, id: string, params: URLSearch
       return id === "new" ? new AnnouncementEditor(desk, null) : number ? new AnnouncementEditor(desk, number) : new AnnouncementsPage(desk);
     case "events":
       return id === "rules" ? new WeekendRulesPage(desk) : id ? new EventRunPage(desk, id) : new EventsPage(desk, at);
+    case "dominion":
+      return new DominionPage(desk);
     case "wasteland":
       return new WastelandPage(desk);
     case "fund":

@@ -53,6 +53,7 @@ export const GROUPS: readonly { readonly title: string; readonly pages: readonly
         words: "schedule calendar weekend boost repeat cancel",
         now: ({ events: e }) => e && { text: e.now.length ? (e.now.length === 1 ? e.now[0]! : `${e.now.length} running`) : e.next ? `${e.next.name}, ${when(new Date(e.next.startsAt * 1000).toISOString())}` : "Nothing planned", on: e.now.length > 0 },
       },
+      { id: "dominion", from: "events", label: "Monster Dominion", line: "The season: start, registration, on and off", words: "season worlds registration register bots start" },
       { id: "wasteland", from: "events", label: "Everyday Frozen Wasteland", line: "For each player alone, at any time of the year", words: "ice throne krampus portal town hall 7 solo switch" },
       {
         id: "fund",
