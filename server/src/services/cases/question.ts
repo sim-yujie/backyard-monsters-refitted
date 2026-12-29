@@ -6,7 +6,7 @@ import type { CaseQuestion } from "./answer.js";
 import type { CaseRef } from "./caseKey.js";
 import { gatherFacts } from "./facts.js";
 import { repairOptions } from "./options.js";
-import { alikeTo, joinCases, readPool, signsOfSubject } from "./repeats.js";
+import { alikeTo, joinCases, offered, readPool, signsOfSubject } from "./repeats.js";
 import { readSubject, type CaseSubject } from "./subject.js";
 
 export interface PreparedQuestion {
@@ -27,15 +27,17 @@ export const prepareQuestion = async (em: EntityManager, ref: CaseRef, now: numb
   const subject = words === undefined ? kept : { ...kept, words };
   const found = await gatherFacts(em, subject, now);
   const options = await repairOptions(em, subject, found, isAdminUser);
-  const alike = alikeTo(signsOfSubject(subject), await readPool(em, subject.key, now));
+  const pool = await readPool(em, subject.key, now);
+  const alike = alikeTo(signsOfSubject(subject), pool);
+  const similar = offered(alike, pool);
   // With every one of them: which of several was asked about first must not decide the groups.
   for (const { signs, same } of alike) if (same) await joinCases(em, subject.key, signs.key, "server");
   const names = [...named, ...(subject.player ? [subject.player.username] : [])];
-  const others = alike.flatMap(({ signs }) => (signs.username ? [signs.username] : []));
+  const others = similar.flatMap(({ username }) => (username ? [username] : []));
   const clean = cleaner([...names, ...others]);
   return {
     subject,
-    question: { facts: found.facts, options, similar: alike.map(({ signs }) => ({ key: signs.key, line: clean(signs.line) })) },
+    question: { facts: found.facts, options, similar: similar.map(({ key, line }) => ({ key, line: clean(line) })) },
     names: [...names, ...others],
   };
 };

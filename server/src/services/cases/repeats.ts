@@ -32,9 +32,10 @@ export interface Signs {
   /** A short line for Claude, not cleaned yet. */
   readonly line: string;
   readonly username: string | null;
+  readonly group: string | null;
 }
 
-const signsOf = (key: string, text: string, screen: string, errors: readonly string[], username: string | null, page = key): Signs => ({
+const signsOf = (key: string, text: string, screen: string, errors: readonly string[], username: string | null, page = key, group: string | null = null): Signs => ({
   key,
   page,
   words: keyWords(text),
@@ -42,6 +43,7 @@ const signsOf = (key: string, text: string, screen: string, errors: readonly str
   errors: new Set(errors),
   line: text.replace(/\s+/g, " ").trim().slice(0, 200),
   username,
+  group,
 });
 
 export const signsOfSubject = (subject: CaseSubject): Signs =>
@@ -56,8 +58,8 @@ export const signsOfSubject = (subject: CaseSubject): Signs =>
 /** The other open cases, newest first; those the owner set apart are left out. */
 export const readPool = async (em: EntityManager, except: string, now: number): Promise<Signs[]> => {
   const since = new Date(now - BACK_MS);
-  const rows = await em.execute<{ key: string; text: string; screen: string; errors: unknown; username: string | null; bug: string | null }[]>(
-    `SELECT p.* FROM (
+  const rows = await em.execute<{ key: string; text: string; screen: string; errors: unknown; username: string | null; bug: string | null; group_id: string | null }[]>(
+    `SELECT p.*, c.group_id FROM (
        (SELECT 'report-' || r.id AS key, left(r.message, 1500) AS text, r.screen, r.errors, r.username, r.created_at AS at, NULL::bigint AS bug
           FROM bym.bug_report r WHERE r.source = 'game' AND r.status IN ('new', 'working') AND r.created_at > ? ORDER BY r.created_at DESC LIMIT ${MOST_COMPARED})
        UNION ALL
@@ -71,7 +73,7 @@ export const readPool = async (em: EntityManager, except: string, now: number): 
   return rows.map((row) => {
     const errors = typeof row.errors === "string" ? (JSON.parse(row.errors) as unknown) : row.errors;
     const lines = Array.isArray(errors) ? errors.filter((line): line is string => typeof line === "string") : [];
-    return signsOf(row.key, row.text, row.screen, lines.map((line) => errorFingerprint("report", line, "")), row.username, pageOf(row.key, row.bug));
+    return signsOf(row.key, row.text, row.screen, lines.map((line) => errorFingerprint("report", line, "")), row.username, pageOf(row.key, row.bug), row.group_id);
   });
 };
 
@@ -102,6 +104,23 @@ export const alikeTo = (one: Signs, pool: readonly Signs[]): Alike[] => {
     .filter(({ score, same }) => same || score >= 1.5)
     .sort((a, b) => Number(b.same) - Number(a.same) || b.score - a.score)
     .slice(0, MOST_OFFERED);
+};
+
+/**
+ * What is offered to Claude: the most alike, then the newest others, one of
+ * each group. A report in another language shares no words with the rest, so
+ * only Claude can see that it is about the same.
+ */
+export const offered = (alike: readonly Alike[], pool: readonly Signs[]): Signs[] => {
+  const list = alike.map(({ signs }) => signs);
+  const groups = new Set(list.map((one) => one.group));
+  for (const one of pool) {
+    if (list.length >= MOST_OFFERED) break;
+    if (list.includes(one) || (one.group !== null && groups.has(one.group))) continue;
+    list.push(one);
+    groups.add(one.group);
+  }
+  return list;
 };
 
 /* ── The groups ─────────────────────────────────────────────────────── */

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { caseBlocks, checkCase, locksOf, type CasePart, type CaseQuestion } from "./answer.js";
 import type { CaseFact } from "./facts.js";
-import { alikeTo, type Signs } from "./repeats.js";
+import { alikeTo, offered, type Signs } from "./repeats.js";
 import { keyWords } from "../discordBot/gameNotes.js";
 import { compareVersions, fixesLike, LIVE_VERSION, shortVersion } from "./versions.js";
 import { parseKey } from "./caseKey.js";
@@ -98,7 +98,7 @@ describe("what goes along with a question", () => {
 });
 
 describe("repeats by the server's own signs", () => {
-  const signs = (key: string, text: string, extra: Partial<Signs> = {}): Signs => ({ key, page: key, words: keyWords(text), screen: "", errors: new Set(), line: text, username: null, ...extra });
+  const signs = (key: string, text: string, extra: Partial<Signs> = {}): Signs => ({ key, page: key, words: keyWords(text), screen: "", errors: new Set(), line: text, username: null, group: null, ...extra });
   const pool = [
     signs("report-1", "The sniper tower upgrade shows a giant countdown and never finishes"),
     signs("report-2", "Chat messages vanish when switching tabs", { errors: new Set(["e1"]), screen: "map" }),
@@ -114,6 +114,12 @@ describe("repeats by the server's own signs", () => {
     expect(alikeTo(signs("report-5", "sniper tower shoots too slowly"), pool)).toMatchObject([{ same: false, signs: { key: "report-1" } }]);
     expect(alikeTo(signs("report-5", "login fails", { errors: new Set(["e1"]), screen: "sign in" }), pool)[0]).toMatchObject({ same: false });
     expect(alikeTo(signs("report-5", "zzz qqq"), pool)).toEqual([]);
+  });
+  test("Claude is offered the newest others too, one of each group: another language shares no words", () => {
+    const more = [...pool, signs("report-4", "one", { group: "7" }), signs("report-6", "two", { group: "7" })];
+    const alike = alikeTo(signs("report-5", "sniper tower shoots too slowly"), more);
+    expect(offered(alike, more).map((one) => one.key)).toEqual(["report-1", "report-2", "report-3", "report-4"]);
+    expect(offered([], Array.from({ length: 50 }, (_, i) => signs(`report-${i + 10}`, "x")))).toHaveLength(6);
   });
 });
 

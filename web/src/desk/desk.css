@@ -228,6 +228,9 @@ textarea.is-guess { border: 2px dashed var(--guess); background: var(--guessbg);
 .tag { color: var(--guess); font-weight: 700; font-size: 0.9em; }
 .guess .big { font-size: 1.12em; font-weight: 700; line-height: 1.35; }
 .tags + .row, .tags + .care-note, .tags ~ .confirm { margin-top: 12px; }
+.care-note > svg { flex: none; margin-top: 3px; }
+.care-note > svg + span { flex: 1; min-width: 0; }
+.care-note + .guess { margin-top: 12px; }
 .evidence > li { padding: 10px 0; border-top: 1px solid var(--line); }
 .evidence > li:first-child { border-top: 0; padding-top: 0; }
 .evidence summary { cursor: pointer; color: var(--link); min-height: 32px; align-content: center; }
