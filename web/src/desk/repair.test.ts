@@ -189,7 +189,7 @@ describe("the repair panel", () => {
 describe("a critical ticket", () => {
   it("is set only with a note, by a press", async () => {
     const done = vi.fn();
-    const form = new CriticalForm(desk, "report-7", () => "995000000000001", done);
+    const form = new CriticalForm(desk, "report-7", done);
     document.body.replaceChildren(form.element);
     form.show(true, true);
     expect(text()).toContain("still blocks the next release");
@@ -198,7 +198,7 @@ describe("a critical ticket", () => {
     expect(text()).toContain("Write a short note first.");
     type("textarea", "Gave it back");
     await press("It is solved");
-    expect(sent).toEqual([{ path: expect.stringMatching(/tickets\/995000000000001\/critical$/), body: { state: "solved", note: "Gave it back" } }]);
+    expect(sent).toEqual([{ path: expect.stringMatching(/cases\/report-7\/critical$/), body: { state: "solved", note: "Gave it back" } }]);
     expect(done).toHaveBeenCalledOnce();
   });
 });

@@ -340,6 +340,30 @@ export class RepairPanel {
     if (touches(topics, "repairs", "shiny", "player")) await this.reader.ask();
   }
 
+  /**
+   * "See what will change" of a suggested repair: the very press the owner
+   * would make here. False when this panel does not offer it (any more).
+   */
+  start(repair: { readonly kind: Repair["kind"]; readonly baseid: string | null; readonly problem: string | null; readonly fix: StuckFix | null }): boolean {
+    if (!this.built) return false;
+    const { kind } = repair;
+    const { fold: part, confirm } = this.parts[kind === "stuck" ? "stuck" : kind === "resources" || kind === "monsters" || kind === "shiny" ? "give" : "account"];
+    part.open = true;
+    part.scrollIntoView({ block: "start" });
+    // Another one is being confirmed there: that one first.
+    if (confirm.open) return true;
+    if (kind === "stuck") {
+      const button = part.querySelector<HTMLElement>(`[data-key="${CSS.escape(`${repair.baseid ?? "main"}:${repair.problem}:${repair.fix}`)}"]`);
+      button?.click();
+      return button !== null;
+    }
+    const pick = part.querySelector<HTMLElement>(`input[type="radio"][value="${kind}"]`);
+    pick?.click();
+    if (this.parts.account.fold === part) part.querySelector<HTMLElement>('[data-key="account-look"]')?.click();
+    else [...part.querySelectorAll<HTMLElement>('input[type="text"]')].find((field) => !field.closest("[hidden]"))?.focus({ preventScroll: true });
+    return pick !== null;
+  }
+
   private async read(): Promise<void> {
     try {
       this.view = await fetchRepairs(this.player.userid);
@@ -605,7 +629,6 @@ export class CriticalForm {
   constructor(
     private readonly desk: Desk,
     private readonly key: string,
-    private readonly ticketId: () => string | null,
     private readonly done: () => void,
   ) {
     const n = ++forms;
@@ -615,7 +638,7 @@ export class CriticalForm {
     });
     this.element = h(
       "section",
-      { class: "critical form", attrs: { "aria-label": "Critical ticket" } },
+      { class: "critical form", attrs: { "aria-label": "Critical case" } },
       this.head.element,
       h("label", { class: "field", attrs: { for: this.note.id } }, h("span", {}, "What solved it, or why it is not critical, ", h("small", {}, "only you see this")), this.note),
       this.foot.element,
@@ -637,18 +660,17 @@ export class CriticalForm {
   }
 
   private async set(state: "solved" | "not_critical"): Promise<void> {
-    const id = this.ticketId();
     const note = this.note.value.trim();
     if (this.busy) return;
-    this.problem = !note ? "Write a short note first." : id === null ? "The ticket could not be found. Reload the page." : null;
-    if (this.problem || id === null) {
+    this.problem = !note ? "Write a short note first." : null;
+    if (this.problem) {
       this.draw();
       return this.note.focus();
     }
     this.busy = state;
     this.draw();
     try {
-      await setCritical(id, state, note);
+      await setCritical(this.key, state, note);
       this.note.value = "";
       this.desk.drafts.delete(`${this.key}:critical`);
       this.desk.say(state === "solved" ? "Set to solved. It no longer blocks a release" : "Set to not critical. It no longer blocks a release");

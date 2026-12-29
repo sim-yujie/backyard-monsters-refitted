@@ -10,7 +10,7 @@ import { KIND_WORDS, STATUS_WORDS } from "../admin/discordWords";
 import { outcomeWords, rowWords } from "../admin/evidence";
 import { plural, statusWord } from "../admin/format";
 import type { SuggestionFilter, SuggestionLine, SuggestionSort } from "../admin/suggestions";
-import { fetchIdeas, fetchPhotos, fetchReleaseCheck, fetchReports, fetchTickets, type ReleaseCheck, type ReportQuery, type Ticket } from "./calls";
+import { fetchCaseMarks, fetchIdeas, fetchPhotos, fetchReleaseCheck, fetchReports, fetchTickets, type CaseMark, type ReleaseCheck, type ReportQuery, type Ticket } from "./calls";
 import type { Topic } from "./live";
 import { Reader, titleOf } from "./parts";
 
@@ -255,9 +255,19 @@ export class OpenCases {
   readonly ideas: Feed;
   /** The cases that wait for an answer or a decision: all but the suggestions. */
   readonly waiting: readonly Feed[];
+  /** Which cases are with Claude, and how many players share one; by the case's address. */
+  marks: ReadonlyMap<string, CaseMark> = new Map();
   release: ReleaseCheck | null = null;
   releaseError: unknown = null;
   private releaseTimer = 0;
+  private readonly marksReader = new Reader(async () => {
+    try {
+      this.marks = new Map((await fetchCaseMarks()).marks.map((mark) => [mark.key, mark]));
+    } catch {
+      return; // The rows show without their marks; the next change reads them again.
+    }
+    this.changed();
+  });
   private readonly releaseReader = new Reader(() => this.readRelease());
 
   constructor(private readonly changed: Changed) {
@@ -274,7 +284,7 @@ export class OpenCases {
     const wanted = (feed: { topics: readonly Topic[] }): boolean => topics === "all" || feed.topics.some((topic) => topics.has(topic));
     await Promise.all([
       ...[...this.waiting, this.ideas].filter(wanted).map((feed) => feed.refresh()),
-      ...(wanted({ topics: ["tickets", "reports"] }) ? [this.releaseReader.ask()] : []),
+      ...(wanted({ topics: ["tickets", "reports"] }) ? [this.releaseReader.ask(), this.marksReader.ask()] : []),
     ]);
   }
 
@@ -288,13 +298,25 @@ export class OpenCases {
     return sortRows([...criticals, ...this.waiting.flatMap((feed) => feed.rows).filter((row) => !known.has(row.key))]);
   }
 
-  /** Every open critical ticket, also one far down its list. */
+  /** The cases handed over for a code fix, and those that came back, newest first; also one far down its list. */
+  handed(): CaseRow[] {
+    const known = new Map([...this.criticals(), ...this.waiting.flatMap((feed) => feed.rows)].map((row) => [row.key, row]));
+    return [...this.marks.values()]
+      .flatMap(({ key, hand, handed }): CaseRow[] => {
+        if (!hand || !handed) return [];
+        const row = known.get(key);
+        return [{ key, kind: key.startsWith("ticket-") ? "discord" : "game", critical: false, title: titleOf(handed.title), who: handed.who, words: handed.who ?? "", status: "Closed", news: null, ...row, at: handed.at }];
+      })
+      .sort((a, b) => b.at.localeCompare(a.at));
+  }
+
+  /** Every open critical case, also one far down its list. */
   criticals(): CaseRow[] {
     return (this.release?.critical ?? []).map((ticket) => ({
       key: ticket.bugReportId === null ? `ticket-${ticket.id}` : `report-${ticket.bugReportId}`,
-      kind: "discord",
+      kind: ticket.id.startsWith("report-") ? "game" : "discord",
       critical: true,
-      title: ticket.title || "A critical ticket",
+      title: this.game.rows.find((row) => row.key === ticket.id)?.title ?? (ticket.title || "A critical ticket"),
       who: ticket.player?.username ?? null,
       words: ticket.summary,
       at: ticket.changedAt ?? ticket.openedAt ?? "",

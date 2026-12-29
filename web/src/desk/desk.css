@@ -207,6 +207,22 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .seg span { display: flex; align-items: center; min-height: 38px; padding: 0 13px; border-radius: 19px; }
 .seg :checked + span { background: var(--act); color: var(--actink); font-weight: 700; }
 .seg :focus-visible + span { outline: 3px solid var(--focus); }
+.found, .handed { background: var(--chip); border-radius: 14px; padding: 10px 14px; display: grid; gap: 6px; margin-bottom: 12px; }
+.found h3 { font-size: 1em; }
+.handed.back { background: var(--goodbg); }
+.hand-line, .other { margin-top: 12px; }
+.ask { display: grid; gap: 8px; justify-items: start; margin-bottom: 12px; }
+.facts li.pointed { background: var(--guessbg); border-radius: 10px; box-shadow: inset 0 0 0 2px var(--guess); }
+.facts li:focus { outline: 0; }
+.repeats .reps li { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); }
+.repeats .reps li > p { flex: 1 1 240px; min-width: 0; }
+.repeats .reps li:first-child { border-top: 0; }
+.also .tick small { display: block; }
+.also .tick { padding: 6px 0; }
+.markform > .form { padding-top: 8px; }
+textarea.is-guess { border: 2px dashed var(--guess); background: var(--guessbg); }
+.mark.with { color: var(--ink2); }
+.mark.back { color: var(--goodtext); }
 /* A dashed purple edge always means "suggested, not done". */
 .guess { border: 2px dashed var(--guess); background: var(--guessbg); border-radius: 14px; padding: 12px 14px; display: grid; gap: 7px; margin-bottom: 12px; }
 .tag { color: var(--guess); font-weight: 700; font-size: 0.9em; }

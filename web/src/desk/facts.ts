@@ -16,6 +16,8 @@ import { caseHash, playerHash } from "./route";
 /** What the server already knows about a case, each fact with where it comes from. */
 
 export interface Fact {
+  /** Tells two facts with the same title apart. */
+  readonly id?: string;
   readonly title: string;
   readonly value: string;
   readonly source: string;
@@ -51,11 +53,13 @@ export class PlayerReading {
   readonly reports: Part<{ reports: BugReportSummary[]; more: boolean; tickets: Ticket[] }> = { value: null, failed: false };
   /** The answer to the first reading of `page` when it failed. */
   error: unknown = null;
-  private readonly readers: { topics: Parameters<typeof touches> extends [Topics, ...infer T] ? T : never; reader: Reader }[];
+  private readers: { topics: Parameters<typeof touches> extends [Topics, ...infer T] ? T : never; reader: Reader }[];
 
   constructor(
     readonly userid: number,
     private readonly changed: () => void,
+    /** A case whose facts the server gathers needs only the profile and the player's other cases. */
+    private readonly lean = false,
   ) {
     const reader = <T>(part: Part<T>, read: () => Promise<T>): Reader =>
       new Reader(async () => {
@@ -81,6 +85,7 @@ export class PlayerReading {
         }),
       },
     ];
+    if (lean) this.readers = [this.readers[0]!, this.readers[3]!];
   }
 
   async refresh(topics: Topics): Promise<void> {
@@ -88,7 +93,7 @@ export class PlayerReading {
   }
 
   get loading(): boolean {
-    return [this.page, this.attacks, this.record, this.reports].some((part) => part.value === null && !part.failed);
+    return (this.lean ? [this.page, this.reports] : [this.page, this.attacks, this.record, this.reports]).some((part) => part.value === null && !part.failed);
   }
 
   /** The facts a case shows about its player. `without`: the case itself, not listed as an earlier one. */
@@ -189,11 +194,22 @@ export class FactList {
   private readonly moved = new Set<string>();
   readonly element = this.region.element;
 
+  /** Shows the fact with this number: scrolls to it and marks it for a moment. */
+  point(n: number): void {
+    const item = this.element.querySelectorAll<HTMLElement>("ol.facts > li")[n - 1];
+    if (!item) return;
+    for (const other of this.element.querySelectorAll(".pointed")) other.classList.remove("pointed");
+    item.classList.add("pointed");
+    item.scrollIntoView({ block: "nearest" });
+    item.focus({ preventScroll: true });
+  }
+
   show(facts: readonly Fact[], loading: boolean): void {
-    for (const { title, value } of facts) {
-      const before = this.seen.get(title);
-      if (before !== undefined && before !== value) this.moved.add(title);
-      this.seen.set(title, value);
+    for (const { id, title, value } of facts) {
+      const key = id ?? title;
+      const before = this.seen.get(key);
+      if (before !== undefined && before !== value) this.moved.add(key);
+      this.seen.set(key, value);
     }
     this.region.show([facts, loading, [...this.moved]], () => [
       h(
@@ -202,11 +218,11 @@ export class FactList {
         ...facts.map((fact, i) =>
           h(
             "li",
-            { attrs: { value: String(i + 1), "data-key": `fact-${fact.title}` } },
+            { attrs: { value: String(i + 1), "data-key": `fact-${fact.id ?? fact.title}`, tabindex: "-1" } },
             h("h3", {}, fact.title),
             h("p", { class: "pre" }, fact.value),
             fact.links?.length ? h("p", { class: "links" }, ...fact.links.map((one): Child => link(one.href, one.words))) : null,
-            h("small", {}, fact.source, this.moved.has(fact.title) ? h("b", { class: "changed" }, " Changed while you were here") : null),
+            h("small", {}, fact.source, this.moved.has(fact.id ?? fact.title) ? h("b", { class: "changed" }, " Changed while you were here") : null),
           ),
         ),
       ),
