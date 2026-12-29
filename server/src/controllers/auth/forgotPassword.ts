@@ -9,6 +9,7 @@ import { postgres } from "../../server.js";
 import { User } from "../../database/models/user.model.js";
 import { ForgotPasswordSchema } from "../../schemas/AuthSchemas.js";
 import { transporter } from "../../config/MailConfig.js";
+import { mailFrom } from "../../config/MailFrom.js";
 import { isBot } from "../../services/bots/isBot.js";
 import { hashResetToken } from "../../services/auth/resetToken.js";
 import { sandboxStartAvailable } from "../../config/GameConfig.js";
@@ -20,9 +21,6 @@ import { sandboxStartAvailable } from "../../config/GameConfig.js";
 export const FORGOT_PASSWORD_SENT = {
   message: "If an account uses that email, a link to reset its password is on its way.",
 };
-
-/** Who the reset email comes from when `MAIL_FROM` is not set. */
-const DEFAULT_MAIL_FROM = "Backyard Monsters Refitted <info@bymrefitted.com>";
 
 /**
  * Reads the email template and sends the reset link.
@@ -41,10 +39,10 @@ const sendResetEmail = async (email: string, token: string): Promise<void> => {
   const resetLink = `${process.env.WEB_URL}/reset-password?token=${token}`;
 
   await transporter.sendMail({
-    // The mail service refuses a sender whose domain it has not verified.
-    from: process.env.MAIL_FROM?.trim() || DEFAULT_MAIL_FROM,
+    from: mailFrom(),
     to: email,
-    subject: "Password reset request | BYM Refitted",
+    subject: "Reset your Backyard Monsters Revamped password",
+    text: `Someone asked to reset the password of your Backyard Monsters Revamped account.\n\nChoose a new password (the link works for 20 minutes):\n${resetLink}\n\nIf you did not ask for this, ignore this email. Your password stays the same.\n`,
     html: html.replace("{{resetLink}}", resetLink),
   });
 };
