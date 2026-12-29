@@ -43,7 +43,7 @@ html, body { overflow-anchor: none; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; background: var(--bg); }
-body { margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 16.5px/1.45 Nunito, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); font: 400 16.5px/1.45 Nunito, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 h1, h2, h3, p, ul, ol, figure, fieldset { margin: 0; padding: 0; border: 0; }
 fieldset { min-width: 0; }
 ul, ol { list-style: none; }
@@ -119,7 +119,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .search label:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
 .search input { border: 0 !important; background: none !important; padding: 0 !important; min-height: 42px !important; outline: 0 !important; min-width: 0; }
 .search kbd { font: inherit; font-size: 0.85em; color: var(--ink2); border: 1px solid var(--line2); border-radius: 4px; padding: 0 6px; }
-.hits { position: absolute; z-index: 20; top: calc(100% + 5px); right: 0; width: max(100%, 300px); max-height: min(420px, 60dvh); overflow-y: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 5px; box-shadow: 0 10px 30px #0004; }
+.hits { position: absolute; z-index: 20; top: calc(100% + 5px); right: 0; width: max(100%, 300px); max-height: min(420px, 60vh); max-height: min(420px, 60dvh); overflow-y: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 5px; box-shadow: 0 10px 30px #0004; }
 .hits.none { padding: 12px; }
 .hits a, .plist a { display: flex; gap: 10px; align-items: center; padding: 7px; text-decoration: none; border-radius: 10px; min-height: 48px; }
 .hits a:hover, .plist a:hover { background: var(--chip); }
@@ -142,7 +142,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .steps .here i { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 .steps button > span { white-space: nowrap; }
 .steps em { font-style: normal; font-weight: 800; font-size: 13.5px; color: var(--actink); background: var(--act); border-radius: 10px; padding: 0 8px; }
-.side { padding-top: 42px; display: grid; gap: 16px; align-content: start; font-size: 0.93em; position: sticky; top: 60px; align-self: start; max-height: calc(100dvh - 150px); overflow-y: auto; padding-inline: 4px; }
+.side { padding-top: 42px; display: grid; gap: 16px; align-content: start; font-size: 0.93em; position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 150px); max-height: calc(100dvh - 150px); overflow-y: auto; padding-inline: 4px; }
 .side summary { font-weight: 800; cursor: pointer; min-height: 32px; }
 .pcard .face { margin-bottom: 8px; }
 .pname { font-weight: 800; font-size: 1.1em; }
@@ -347,9 +347,9 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 .alarm { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 40; width: max-content; max-width: 94vw; }
 .alarm .btn { box-shadow: 0 6px 20px #0005; }
 #pic { border: 0; border-radius: 14px; padding: 14px; background: var(--panel); color: var(--ink); max-width: min(94vw, 1100px); }
-#pic img { max-height: 78dvh; margin-top: 10px; }
+#pic img { max-height: 78vh; max-height: 78dvh; margin-top: 10px; }
 #pic::backdrop { background: #000a; }
-.notfound-body { min-height: 100dvh; display: grid; place-items: center; }
+.notfound-body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; }
 .notfound { text-align: center; display: grid; gap: 10px; padding: 24px; }
 
 @media (max-width: 1199px) {
