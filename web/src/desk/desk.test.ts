@@ -124,6 +124,9 @@ describe("the new dashboard", () => {
     HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
       this.open = true;
     };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
     await start("#/case/report-7");
     const shown = document.querySelector<HTMLImageElement>(".thread img")!;
     expect(shown.src).toBe("blob:shot");
@@ -133,7 +136,14 @@ describe("the new dashboard", () => {
     expect(document.querySelector(".thread img")).toBe(shown);
     expect(calls.filter((call) => call.path.endsWith("/bugreports/7/picture"))).toHaveLength(1);
     shown.click();
-    expect(document.querySelector<HTMLDialogElement>("#pic")!.open).toBe(true);
+    const large = document.querySelector<HTMLDialogElement>("#pic")!;
+    expect(large.open).toBe(true);
+    // Another page never opens under a large picture, and the picture in the case stays good for the next press.
+    const forgotten = vi.spyOn(URL, "revokeObjectURL");
+    location.hash = "#/cases";
+    await settle();
+    expect(large.open).toBe(false);
+    expect(forgotten).toHaveBeenCalledTimes(1);
   });
 
   it("keeps typed words, focus and caret when a change arrives, and holds the player's new words behind a button", async () => {

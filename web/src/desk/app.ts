@@ -109,10 +109,10 @@ export class DeskApp implements Desk {
       event.preventDefault();
       this.focusPage();
     });
-    this.pic.addEventListener("close", () => {
-      const src = this.pic.querySelector("img")?.src;
-      if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
-      this.pic.replaceChildren();
+    this.pic.addEventListener("close", () => this.pic.replaceChildren());
+    // Beside the picture is outside it: the window has no more to press there.
+    this.pic.addEventListener("click", (event) => {
+      if (event.target === this.pic) this.pic.close();
     });
     this.wordTheme();
     window.addEventListener("hashchange", () => this.goTo(true));
@@ -148,7 +148,7 @@ export class DeskApp implements Desk {
   }
 
   picture(src: string, alt: string): void {
-    this.pic.replaceChildren(h("form", { attrs: { method: "dialog" } }, btn("Close", null, { submit: true })), h("img", { attrs: { src, alt } }));
+    this.pic.replaceChildren(h("form", { attrs: { method: "dialog" } }, btn("Close", null, { submit: true })), h("div", { class: "pic-scroll" }, h("img", { attrs: { src, alt, title: "Press to see it at full size" }, onClick: (event: Event) => (event.currentTarget as HTMLElement).classList.toggle("full") })));
     if (!this.pic.open) this.pic.showModal();
   }
 
@@ -287,6 +287,7 @@ export class DeskApp implements Desk {
   /* ── Places ── */
 
   private goTo(focus: boolean): void {
+    if (this.pic.open) this.pic.close();
     if (this.screen) this.scrolls.set(this.hash, window.scrollY);
     this.hash = location.hash;
     this.route = readRoute(location.hash, location.search);
