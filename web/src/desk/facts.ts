@@ -9,6 +9,7 @@ import { h, type Child } from "../admin/dom";
 import { count, lookName, plural } from "../admin/format";
 import { banStatus } from "../admin/moderation";
 import { fetchPlayerPage, fetchReports, fetchTickets, type PlayerPageView, type Ticket, type YardJob } from "./calls";
+import { errorList } from "./errorList";
 import { touches, type Topics } from "./frame";
 import { link, Reader, Region, titleOf, when } from "./parts";
 import { caseHash, playerHash } from "./route";
@@ -18,6 +19,8 @@ import { caseHash, playerHash } from "./route";
 export interface Fact {
   readonly title: string;
   readonly value: string;
+  /** Drawn in place of `value`, which still says whether it changed. */
+  readonly body?: () => Child;
   readonly source: string;
   /** Links under the value. */
   readonly links?: readonly { readonly href: string; readonly words: string }[];
@@ -119,14 +122,15 @@ export class PlayerReading {
             protectedUntil ? `protected until ${when(protectedUntil)}` : null,
           ]
             .filter(Boolean)
-            .join(". "),
+            .join("\n"),
           source: `Yard, last saved ${when(savedAt)}. A job finishes when the yard is next opened`,
         });
       }
       if (page.errors.length) {
         facts.push({
           title: "Errors in their game",
-          value: page.errors.map((error) => `${error.message} (${error.place || "unknown place"}, version ${error.gameVersion || "unknown"}, last ${when(error.lastSeen)})`).join("\n"),
+          value: page.errors.map((error) => `${error.message} ${error.lastSeen}`).join("\n"),
+          body: () => errorList(page.errors),
           source: "Recorded errors, newest first",
         });
       }
@@ -204,7 +208,7 @@ export class FactList {
             "li",
             { attrs: { value: String(i + 1), "data-key": `fact-${fact.title}` } },
             h("h3", {}, fact.title),
-            h("p", { class: "pre" }, fact.value),
+            fact.body ? fact.body() : h("p", { class: "pre" }, fact.value),
             fact.links?.length ? h("p", { class: "links" }, ...fact.links.map((one): Child => link(one.href, one.words))) : null,
             h("small", {}, fact.source, this.moved.has(fact.title) ? h("b", { class: "changed" }, " Changed while you were here") : null),
           ),

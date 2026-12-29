@@ -4,6 +4,7 @@ import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
 import { count, plural, statusWord } from "../admin/format";
 import { errorWords } from "../admin/shiny";
+import { errorList, reportErrors } from "./errorList";
 import { fetchCaseRepairs, fetchReport, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { DiscordReply } from "./discordReply";
 import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
@@ -285,7 +286,7 @@ export class ReportCase implements Screen {
         source: "Sent with the report",
       });
     }
-    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), source: "Sent with the report" });
+    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), body: () => errorList(reportErrors(report.errors)), source: "Sent with the report" });
     return facts;
   }
 

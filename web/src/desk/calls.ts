@@ -92,7 +92,7 @@ export interface PlayerPageView {
     protectedUntil: string | null;
     mapRoom: number;
   } | null;
-  errors: { message: string; place: string; lastSeen: string; gameVersion: string }[];
+  errors: { message: string; place: string; lastSeen: string; gameVersion: string; screen: string }[];
   shinyGiven: ShinyAwardView[];
 }
 
@@ -198,10 +198,6 @@ export interface RepairRecord {
   delivery: "waiting" | "sent" | "failed" | null;
   at: string;
 }
-interface Limit {
-  once: number;
-  day: number;
-}
 export interface RepairsView {
   yards: YardLook[];
   holds: {
@@ -209,9 +205,6 @@ export interface RepairsView {
     monsters: { id: string; name: string; housed: number; space: number }[];
     shiny: number;
   } | null;
-  limits: { resource: Limit; shiny: Limit; monsterSpace: Limit };
-  /** Given in the last 24 hours. */
-  today: Record<ResourceKey | "space" | "shiny", number>;
   /** Whether account help is open for this player. */
   account: boolean;
   repairs: RepairRecord[];
