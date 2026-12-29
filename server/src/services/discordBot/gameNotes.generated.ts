@@ -970,6 +970,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["13.8","Under the hood","The server quietly checks a new way of keeping building timers."],
   ["13.10","Frostmaw","The Frozen Wasteland closes on 31 December at 16:00 UTC."],
   ["13.10","Frostmaw","Frostmaw's snowstorms, scenes and \"???\" raids on your yard have stopped, because there is no longer time to finish the event from there."],
+  ["13.12","Screens","A calmer screen: the line of counts in the corner of raids, replays and test battles is gone, and so is the game's name in the top bar."],
   ["13.12","Behind the scenes","A new dashboard for the team, so we can find out what went wrong and answer bug reports faster."],
   ["13.12","Behind the scenes","The team can now fix a stuck timer or worker, give back something you lost to a fault, and help you back into your account."],
   ["13.12","Behind the scenes","Better tools for the team to follow support tickets and suggestions from Discord."],
@@ -1204,5 +1205,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.9","2026-12-28T08:38:30Z"],
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
-  ["13.12","2026-12-29T08:21:25Z"],
+  ["13.12","2026-12-29T11:25:27Z"],
 ];

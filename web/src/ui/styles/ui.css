@@ -814,19 +814,6 @@ select option {
   box-shadow: var(--shadow-float);
 }
 
-.hud__brand {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: var(--display-weight);
-  letter-spacing: var(--display-tracking);
-  white-space: nowrap;
-}
-
-/* The readouts in full come before the name (#134, `HudFit` in Hud.ts). */
-.hud:not([data-fit="full"]) .hud__brand {
-  display: none;
-}
-
 .hud__resources {
   display: flex;
   gap: var(--space-2);
@@ -1548,10 +1535,6 @@ select option {
     padding: var(--space-1) var(--space-2);
     border-width: 0 0 1px;
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  }
-
-  .hud__brand {
-    display: none;
   }
 
   .hud__resources {

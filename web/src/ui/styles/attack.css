@@ -282,10 +282,6 @@
   display: none;
 }
 
-.attack-status {
-  max-width: min(60vw, 520px);
-}
-
 /* Beside the dock's column the notices keep to the battlefield left of it
    (from 1366 wide they already do): on a phone on its side the Baiter test's
    note ran under the Army window (beta 9 play-test). A phone held upright
@@ -301,13 +297,12 @@
 /* ── A live attack: the screen cleaned up (owner, beta 7, grill item 35) ──
    No HUD above the strip (AttackScene creates none), so the strip takes the
    top edge and the Army panel follows it up; no Map / Yard / Log out menu,
-   no status line, no minimap. Replays, defence views and tests keep theirs. */
+   no minimap. Replays, defence views and tests keep theirs. */
 .attack-strip--live {
   top: var(--hud-inset);
 }
 
-.attack-strip--live [hidden],
-.attack-status--live[hidden] {
+.attack-strip--live [hidden] {
   display: none;
 }
 
@@ -386,10 +381,6 @@
   }
 
   .attack-strip__title {
-    display: none;
-  }
-
-  .attack-status {
     display: none;
   }
 
@@ -601,11 +592,6 @@
      strip, in the room the menu button left. */
   .attack-strip--live > .guide-help:not([hidden]) {
     display: block;
-  }
-
-  /* The status line goes, as upright: the map button has that corner (#381). */
-  .attack-status {
-    display: none;
   }
 
   .attack-menu {

@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { attackScreenParts } from "./attackScreenParts";
 
 describe("attackScreenParts (beta 7, grill item 35)", () => {
-  it("cleans up a live attack: no HUD, menu, status line or minimap", () => {
+  it("cleans up a live attack: no HUD, menu or minimap", () => {
     expect(attackScreenParts({ practice: false, watching: false, raiding: false })).toEqual({
       live: true,
       hud: false,
       menu: false,
-      statusLine: false,
       minimap: false,
     });
   });
@@ -17,7 +16,6 @@ describe("attackScreenParts (beta 7, grill item 35)", () => {
       live: false,
       hud: true,
       menu: true,
-      statusLine: true,
       minimap: true,
     });
   });
@@ -27,12 +25,11 @@ describe("attackScreenParts (beta 7, grill item 35)", () => {
     expect(attackScreenParts({ practice: true, watching: false, raiding: false }).minimap).toBe(true);
   });
 
-  it("shows a raid with no HUD, menu or status line, but its minimap", () => {
+  it("shows a raid with no HUD or menu, but its minimap", () => {
     expect(attackScreenParts({ practice: false, watching: false, raiding: true })).toEqual({
       live: false,
       hud: false,
       menu: false,
-      statusLine: false,
       minimap: true,
     });
   });

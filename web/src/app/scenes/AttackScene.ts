@@ -25,7 +25,6 @@ import {
   type AttackSpeed,
 } from "@/game/attack/AttackSession";
 import { consumeAttackTarget, fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
-import { targetLabel } from "@/game/attack/attackSave";
 import { withLootExtras } from "@/game/attack/lootExtras";
 import {
   BattleWallClock,
@@ -45,7 +44,7 @@ import {
   type WatchRun,
 } from "@/game/autoAttack/watchRun";
 import { DEFENCE_REFUSAL_TEXT, defenceReadout, type DefenceRefusal } from "@/game/defences/defenceWatch";
-import { concealTraps, countedBuildings } from "@/game/attack/trapReveal";
+import { concealTraps } from "@/game/attack/trapReveal";
 import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/game/raid/raidSession";
 import { MOLOCH_RAID_TITLE } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
@@ -224,7 +223,6 @@ export class AttackScene implements Scene {
   /** The dock's tab row (Army, Catapult, Siege); it also keeps the sheet open or closed. */
   private dockTabs: DockTabs | null = null;
   private dockWatch: MutationObserver | null = null;
-  private status: HTMLElement | null = null;
 
   private viewTools: HTMLElement | null = null;
   private zoomControl: ZoomControl | null = null;
@@ -233,7 +231,6 @@ export class AttackScene implements Scene {
 
   private sinceUiTick = 0;
   /** The buildings the counts cover, traps left out (#72). */
-  private buildingCount = 0;
   private fitZoom = 0.05;
   private inset = { top: 0, bottom: 0 };
 
@@ -301,17 +298,12 @@ export class AttackScene implements Scene {
     this.notices.mount(context.overlay.content);
     this.notices.setTopInset(this.inset.top);
 
-    this.status = document.createElement("div");
-    this.status.className = this.live ? "cell-readout attack-status attack-status--live" : "cell-readout attack-status";
-    context.overlay.content.append(this.status);
-
     this.buildDock(context);
     // No army to send: the raiders come in the server's waves.
     if (this.raiding && this.dock) this.dock.hidden = true;
 
     const target = this.target;
     if (!target && this.practice) {
-      this.status.textContent = "No practice attack was set up.";
       this.notices.show("attack-load", "Open the Wild Monster Baiter in your yard to bring a practice attack.", {
         level: "info",
         actionLabel: "Back to the yard",
@@ -320,7 +312,6 @@ export class AttackScene implements Scene {
       return;
     }
     if (!target && this.raiding) {
-      this.status.textContent = "No raid to play.";
       this.notices.show("attack-load", "The wild monsters are not here.", {
         level: "info",
         actionLabel: "Back to the yard",
@@ -329,7 +320,6 @@ export class AttackScene implements Scene {
       return;
     }
     if (!target && this.watching && this.watchRefused) {
-      this.status.textContent = `${DEFENCE_REFUSAL_TEXT[this.watchRefused]}.`;
       this.notices.show("attack-load", `${DEFENCE_REFUSAL_TEXT[this.watchRefused]}.`, {
         level: "info",
         actionLabel: "Back to the yard",
@@ -338,7 +328,6 @@ export class AttackScene implements Scene {
       return;
     }
     if (!target && this.watching) {
-      this.status.textContent = "No replay was chosen.";
       this.notices.show("attack-load", "Run an auto-attack from the map, then press Watch.", {
         level: "info",
         actionLabel: "Back to the map",
@@ -347,7 +336,6 @@ export class AttackScene implements Scene {
       return;
     }
     if (!target) {
-      this.status.textContent = "No target was chosen.";
       this.notices.show("attack-load", "Pick a target on the map and press Attack.", {
         level: "info",
         actionLabel: "Back to the map",
@@ -356,13 +344,6 @@ export class AttackScene implements Scene {
       return;
     }
 
-    this.status.textContent = this.practice
-      ? "Setting up the practice attack…"
-      : this.watching
-        ? "Setting up the replay…"
-        : this.raiding
-          ? "The wild monsters are coming…"
-          : `Loading ${targetLabel(target, false)}…`;
     await this.load(target, context);
   }
 
@@ -403,8 +384,6 @@ export class AttackScene implements Scene {
     this.retreatButton = null;
     this.menu?.destroy();
     this.menu = null;
-    this.status?.remove();
-    this.status = null;
     this.hud?.destroy();
     this.hud = null;
     setResourceRealm("surface");
@@ -511,7 +490,6 @@ export class AttackScene implements Scene {
             : "The attack could not start.",
         { level: "error", actionLabel: "Back to the map", onAction: () => context.goTo(SceneName.MAP) },
       );
-      if (this.status) this.status.textContent = "The attack did not start.";
       return;
     }
 
@@ -545,7 +523,6 @@ export class AttackScene implements Scene {
     this.life = yardLifeOf(response, yard, "attack", molochYard);
     this.renderer.setLife(this.life);
     this.cagedChampions();
-    this.buildingCount = countedBuildings(yard.buildings.map((building) => building.type));
     this.startCamera(yard, context);
 
     // A replay fights with the server's own seed and Declare War (issue #221).
@@ -587,7 +564,6 @@ export class AttackScene implements Scene {
     }
     this.unsubscribe = session.subscribe((state) => this.onSessionChange(state));
     this.refreshStrip(session.state());
-    this.refreshStatus(session.state());
 
     // The attacker's own pool, not the defender's the load carries; the drop
     // package keeps it current as bombs go out (#92).
@@ -1109,7 +1085,6 @@ export class AttackScene implements Scene {
   private onSessionChange(state: AttackSessionState): void {
     this.showBoosts();
     this.refreshStrip(state);
-    this.refreshStatus(state);
     this.fellPens(state);
     this.bunkerPens();
     // The end plugin (WP6) takes over from here; a pending retreat question
@@ -1260,39 +1235,6 @@ export class AttackScene implements Scene {
   /** The loot readout's side: won by the attacker, or the yard's loss in a defence replay. */
   private lootChange(): AmountChange {
     return isDefenceWatch(this.watchRun) ? "loss" : "gain";
-  }
-
-  private refreshStatus(state: AttackSessionState): void {
-    const status = this.status;
-    const yard = this.yard;
-    const target = this.target;
-    if (!status || !yard || !target) return;
-    // A live attack's and a raid's screen have no status line: the strip says it all.
-    if (!this.parts.statusLine) {
-      status.hidden = true;
-      return;
-    }
-    const sent = Object.values(state.remaining).reduce((sum, count) => sum + count, 0);
-    if (this.practice) {
-      // An ended test has put its battle to rest (#308): nobody is left attacking on screen.
-      const friend = this.run?.friend;
-      const whose = friend?.role === "tester" ? `${friend.inviter.name}'s yard` : "your yard";
-      status.textContent =
-        `Test on ${whose} · ${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
-        (state.phase === "ended" ? "over" : `${state.creepsAlive} attacking`);
-      return;
-    }
-    if (isDefenceWatch(this.watchRun)) {
-      status.textContent =
-        `Your yard · ${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
-        (state.phase === "ended" ? "over" : `${state.creepsAlive} attacking`);
-      return;
-    }
-    status.textContent =
-      `${targetLabel(target)} · ` +
-      `${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
-      `${state.creepsAlive} on the field · ${sent} left to send` +
-      (state.declareWar ? " · Declare War" : "");
   }
 
   /* ── Retreat ────────────────────────────────────────────────────────── */
