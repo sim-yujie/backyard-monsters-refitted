@@ -32,7 +32,7 @@ export const MAX_DESK_SOCKETS = 30;
 /** Changes this close together are one push. */
 const GATHER_MS = 120;
 
-export const DESK_TOPICS = ["reports", "tickets", "suggestions", "chat", "photos", "moderation", "shiny"] as const;
+export const DESK_TOPICS = ["reports", "tickets", "suggestions", "chat", "photos", "moderation", "shiny", "repairs"] as const;
 export type DeskTopic = (typeof DESK_TOPICS)[number];
 
 export interface DeskSocket {

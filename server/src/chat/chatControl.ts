@@ -23,6 +23,7 @@ export type ChatControlMessage =
       banReason: string;
     }
   | { type: ChatControlType.Notice; userId: number }
+  | { type: ChatControlType.SignedOut; userId: number }
   | {
       type: ChatControlType.Mute;
       userId: number;
@@ -80,7 +81,7 @@ export const disconnectCountryChat = async (userId: number, keep: string | null)
  * @param {ChatControlMessage} message - A Kick, Notice or Mute.
  */
 export const publishModeration = async (
-  message: Extract<ChatControlMessage, { type: ChatControlType.Kick | ChatControlType.Notice | ChatControlType.Mute }>,
+  message: Extract<ChatControlMessage, { type: ChatControlType.Kick | ChatControlType.SignedOut | ChatControlType.Notice | ChatControlType.Mute }>,
 ) => {
   await redis
     .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))

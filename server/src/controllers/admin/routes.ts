@@ -38,6 +38,13 @@ import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
 import { mountAdminDeskRoutes } from "./desk.js";
+import { mountAdminRepairRoutes } from "./repairs.js";
+import { mayEmailReset } from "../../middleware/rateLimiters.js";
+import { clearAllLoginFailures } from "../../services/auth/loginBackoff.js";
+import { newResetToken, sendEmailChanged, sendResetLink } from "../../services/auth/resetEmail.js";
+import { markHelped } from "../../services/friends/helpedMark.js";
+import { invalidateSightIfFlingerClockChanged } from "../../services/maproom/sight/sightService.js";
+import { notifyAndCount } from "../../services/notifications/notifications.js";
 import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
@@ -245,6 +252,29 @@ export const mountAdminRoutes = (router: Router): void => {
     em: () => postgres.em.fork(),
     redis: { send: (command, args) => redis.send(command, args) },
     socketHost: () => process.env.CHAT_WS_HOST || null,
+  });
+
+  // The owner's repairs for one player, and a critical ticket's mark (`repairs.ts`).
+  mountAdminRepairRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    isGameTeam: (userid) => isAdminUser(userid),
+    account: {
+      endSessions: async (user) => {
+        await endAllSessions(user);
+        await publishModeration({ type: ChatControlType.SignedOut, userId: user.userid });
+      },
+      clearLoginFailures: clearAllLoginFailures,
+      mayEmailReset,
+      newResetToken,
+      sendResetLink,
+      sendEmailChanged,
+    },
+    afterYard: async (user, answer, completed) => {
+      await invalidateSightIfFlingerClockChanged(user, answer.flingerBefore, answer.flingerAfter, answer.flingerYard);
+      if (answer.outpost !== undefined) await notifyAndCount(postgres.em.fork(), user.userid, answer.outpost, "jobs", completed);
+    },
+    // The open game reads its yard again at its next presence ping (30 s), as after a friend's help.
+    showNow: (userid) => markHelped(userid, getCurrentDateTime()),
   });
 
   // Weekend events' old panel, on the events schedule since 30 Nov 2026 (`weekend.ts`).
