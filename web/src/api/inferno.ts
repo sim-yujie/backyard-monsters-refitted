@@ -487,6 +487,8 @@ export interface PitView {
   readonly raid: { readonly tries: number; readonly best: number };
   readonly next: number | null;
   readonly floorsOpen: number;
+  /** Any floor may be attacked (`PIT_PLAYTEST`, the test game only). */
+  readonly playtest?: true;
   readonly floors: readonly PitFloorView[];
   /** New monsters the pit has unlocked, by id. */
   readonly monsters: readonly string[];

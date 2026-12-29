@@ -43,7 +43,7 @@ import {
   releaseInfernoTribeFinalLock,
   type InfernoTribeSession,
 } from "./infernoTribeSession.js";
-import { nextPitFloor, pitFloorOf, pitFloorYardOf, pitLootLeft, pitProgressAfter } from "./pit.js";
+import { nextPitFloor, pitFloorOf, pitFloorYardOf, pitLootLeft, pitPlaytest, pitProgressAfter } from "./pit.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 
@@ -186,7 +186,7 @@ const writePitLanding = async (
         entryHoused: session.session.entryHoused,
         logged: flung,
       });
-      inferno.monsters = subtractHoused(inferno.monsters, taken[inferno.baseid]);
+      if (!pitPlaytest()) inferno.monsters = subtractHoused(inferno.monsters, taken[inferno.baseid]);
       syncInfernoCap(main, inferno);
 
       const loot = pitAttackLoot(battle?.attackloot, pitLootLeft(floor, progress.pitYards[baseid]?.looted));

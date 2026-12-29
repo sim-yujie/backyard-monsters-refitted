@@ -64,6 +64,7 @@ export class PitScreen {
   private next: number | null = null;
   private card: HTMLElement | null = null;
   private busy = false;
+  private playtest = false;
 
   constructor(
     host: HTMLElement,
@@ -105,6 +106,7 @@ export class PitScreen {
     this.setStatus(null);
     this.floors = pit.floors;
     this.next = pit.next;
+    this.playtest = pit.playtest === true;
     this.busy = false;
     const cleared = pit.floors.filter((floor) => floor.cleared).length;
     this.progress.replaceChildren(
@@ -122,6 +124,8 @@ export class PitScreen {
       cue.addEventListener("click", () => this.openCard(last));
       this.progress.append(cue);
     }
+
+    if (this.playtest) this.progress.append(this.anyFloor());
 
     this.closeCard();
     for (const old of this.map.querySelectorAll(".pit-floor, .pit-map__prize")) old.remove();
@@ -148,18 +152,38 @@ export class PitScreen {
     this.popup.close();
   }
 
+  /** In a playtest every floor can be attacked, cleared or not. */
+  private stateOf(floor: PitFloorView): PitFloorState {
+    return this.playtest ? "next" : pitFloorState(floor, this.next);
+  }
+
+  /** The playtest's row of floors: the map has room for ten only. */
+  private anyFloor(): HTMLElement {
+    const row = element("div", "pit-window__any");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:4px;width:100%";
+    for (const floor of this.floors) {
+      const pick = element("button", "btn", `${floor.floor}${floor.cleared ? " ✓" : ""}`);
+      pick.type = "button";
+      pick.style.cssText = "min-width:44px;padding:4px 6px";
+      pick.setAttribute("aria-label", `Playtest: floor ${floor.floor}${floor.cleared ? ", cleared" : ""}`);
+      pick.addEventListener("click", () => this.openCard(floor));
+      row.append(pick);
+    }
+    return row;
+  }
+
   /** Ten pips beside the count: one lit per cleared floor. */
   private pips(): HTMLElement {
     const row = element("span", "pit-window__pips");
     row.setAttribute("aria-hidden", "true");
     for (const floor of this.floors) {
-      row.append(element("span", `pit-window__pip pit-window__pip--${pitFloorState(floor, this.next)}`));
+      row.append(element("span", `pit-window__pip pit-window__pip--${this.stateOf(floor)}`));
     }
     return row;
   }
 
   private badge(floor: PitFloorView, spot: { x: number; y: number }): HTMLButtonElement {
-    const state = pitFloorState(floor, this.next);
+    const state = this.stateOf(floor);
     const badge = element("button", `pit-floor pit-floor--${state}`);
     badge.type = "button";
     const at = pitSpotPercent(spot);
@@ -202,7 +226,7 @@ export class PitScreen {
 
   private openCard(floor: PitFloorView): void {
     this.closeCard();
-    const state = pitFloorState(floor, this.next);
+    const state = this.stateOf(floor);
     const card = element("div", `pit-card pit-card--${state}`);
     card.dataset["floor"] = String(floor.floor);
     card.setAttribute("role", "group");

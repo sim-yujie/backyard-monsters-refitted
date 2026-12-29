@@ -8,6 +8,7 @@ import {
   pitFloorLoot,
   type PitMilestone,
 } from "../../config/PitConfig.js";
+import { isSwitchOn } from "../../config/envValues.js";
 import { UNDER_HALL_TYPE } from "../../game-data/buildingCosts.js";
 import { designedYard } from "../../game-data/tribes/inferno/designedYards.js";
 import { RESOURCE_KEYS, type ResourceAmounts } from "../../game-rules/combat/index.js";
@@ -45,14 +46,23 @@ export const isPitBaseid = (baseid: unknown): boolean => pitFloorOf(baseid) !== 
 /** The base id of floor `floor` (1-based). */
 export const pitBaseidOf = (floor: number): string => String(PIT_FIRST_BASEID + floor - 1);
 
+/**
+ * `PIT_PLAYTEST=on`, for the owner's test game only (this branch, never live):
+ * every floor with a yard file is open, any of them may be attacked at any
+ * time, and the monsters come home after each attack.
+ */
+export const pitPlaytest = (): boolean => isSwitchOn(process.env.PIT_PLAYTEST);
+
+const floorsAllowed = (): number => (pitPlaytest() ? PIT_FLOORS_MAX : PIT_FLOORS_OPEN);
+
 /** Floor `floor`'s yard, as the editor saved it, or undefined when it is not open (or has no file yet). */
 export const pitFloorYardOf = (floor: number): SaveData | undefined =>
-  floor >= 1 && floor <= PIT_FLOORS_OPEN ? designedYard("gauntlet", floor)?.yard : undefined;
+  floor >= 1 && floor <= floorsAllowed() ? designedYard("gauntlet", floor)?.yard : undefined;
 
 /** How many floors can be fought: 1 up to the first one with no yard file, at most {@link PIT_FLOORS_OPEN}. */
 export const pitFloorsOpen = (): number => {
   let open = 0;
-  while (open < PIT_FLOORS_OPEN && pitFloorYardOf(open + 1)) open++;
+  while (open < floorsAllowed() && pitFloorYardOf(open + 1)) open++;
   return open;
 };
 
@@ -103,6 +113,7 @@ export const pitRefusal = (
   const floor = pitFloorOf(baseid);
   if (floor === null) return "notPitFloor";
   if (floor > open) return "floorClosed";
+  if (pitPlaytest()) return null;
   const next = nextPitFloor(progress, open);
   if (next === null) return "pitDone";
   return floor === next ? null : "notNextFloor";
@@ -223,6 +234,8 @@ export interface PitView {
   readonly next: number | null;
   /** How many floors are open now. */
   readonly floorsOpen: number;
+  /** Any floor may be attacked (`PIT_PLAYTEST`, the test game only). */
+  readonly playtest?: true;
   readonly floors: readonly PitFloorView[];
   /** New monsters the pit has unlocked, by id. */
   readonly monsters: readonly string[];
@@ -238,6 +251,7 @@ export const pitViewOf = (progress: InfernoProgressRecord, underHall: number): P
     raid: { tries: progress.pitRaid.tries, best: progress.pitRaid.best },
     next: pitOpen(progress) ? nextPitFloor(progress, open) : null,
     floorsOpen: open,
+    ...(pitPlaytest() && { playtest: true as const }),
     floors: Array.from({ length: open }, (_, index) => {
       const floor = index + 1;
       const milestone = pitMilestoneOf(floor);
