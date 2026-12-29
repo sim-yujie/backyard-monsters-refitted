@@ -16,17 +16,17 @@ const QUIET_WORDS = { siege: "Only the siege number was different", bug: "A know
 /** What was found about one player, one line for each kind. */
 export const countLines = (player: CheatPlayer, real: boolean): string[] => {
   const c = real ? player.tidy.realCounts : player.counts;
-  const lines: [number, string][] = [
-    [c.fight.refused, "fights refused"],
-    [c.economy.refused, "yard saves refused"],
-    [c.yardSave, "yard saves made by hand"],
-    [c.loot, "times too much loot claimed"],
-    [c.attack, "attacks changed on the way"],
-    [c.fight.flagged, "fights let through but written down"],
-    [c.economy.flagged, "yard saves let through but written down"],
-    [c.other, "others"],
+  const lines: [number, string, string][] = [
+    [c.fight.refused, "fight refused", "fights refused"],
+    [c.economy.refused, "yard save refused", "yard saves refused"],
+    [c.yardSave, "yard save made by hand", "yard saves made by hand"],
+    [c.loot, "time too much loot claimed", "times too much loot claimed"],
+    [c.attack, "attack changed on the way", "attacks changed on the way"],
+    [c.fight.flagged, "fight let through but written down", "fights let through but written down"],
+    [c.economy.flagged, "yard save let through but written down", "yard saves let through but written down"],
+    [c.other, "other", "others"],
   ];
-  return lines.filter(([n]) => n > 0).map(([n, words]) => `${count(n)} ${words}`);
+  return lines.filter(([n]) => n > 0).map(([n, one, more]) => `${count(n)} ${n === 1 ? one : more}`);
 };
 
 const entry = (one: CheatEntry, ...more: Child[]): HTMLElement =>

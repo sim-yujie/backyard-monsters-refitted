@@ -55,6 +55,7 @@
 .bits.numbered > li::before { content: counter(n) "."; background: none; width: auto; height: auto; top: 0; left: 0; }
 .wait .bits { font-size: 0.93em; }
 .askrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.quiet + .askrow, .asks + .row, .row + .asks { margin-top: 10px; }
 .askrow .link { min-height: 44px; }
 .asks { display: grid; gap: 8px; }
 .asks:has(.confirm) { flex: 1 1 100%; }
@@ -200,6 +201,7 @@ thead th { position: sticky; top: 0; background: var(--panel); border-top: 0; }
 }
 @media (max-width: 599px) {
   .page { padding-top: 8px; }
+  .rows > li > :first-child { flex-basis: 150px; }
   .page.wide:has(.sidebyside) { width: calc(100% - 24px); }
   .pairs > div { grid-template-columns: 1fr; gap: 0; }
   .figs { grid-template-columns: 1fr 1fr; }

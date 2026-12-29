@@ -104,6 +104,21 @@ describe("finding things", () => {
 });
 
 describe("what touches players asks first", () => {
+  it("a player in two lists has the picture check in both, and it is sent only after the question", async () => {
+    const flag = (userid: number, why: string) => ({ userid, check: "x", why });
+    const result = {
+      day: "2026-12-28", coveredHours: 24, totals: { accounts: 2 }, notes: [], players: { 7: { userid: 7, username: "Maze", banned: false, level: 3, madeAt: null }, 8: { userid: 8, username: "Robin", banned: false, level: 3, madeAt: null } },
+      scripts: { even: [flag(7, "every 12 seconds")], noHousekeeping: [], agents: [], botChecks: [] }, hours: { long: [], tabOpen: [] },
+      shared: { groups: [{ label: "D1", kind: "device", device: null, userids: [7, 8], why: "One device" }], lockstep: [], help: [] }, empire: { climbs: [], newInTop: [], dayGains: [], weekGains: [] }, load: { loops: [], heaviest: [] },
+    };
+    answers["/suspicious"] = { scan: { id: 1, day: "2026-12-28", partial: false, kind: "daily", ranAt: "2026-12-29T00:10:00Z", result }, scans: [], pending: [], running: false, nextDailyAt: "" };
+    await open("#/more/suspicious");
+    expect([...document.querySelectorAll("main button")].filter((one) => /^Send a picture check/.test(one.textContent!))).toHaveLength(3);
+    await press(/^Send a picture check/);
+    expect(question()).toMatch(/Send Maze a picture check/);
+    expect(sent).toEqual([]);
+  });
+
   it("maintenance says what players will notice, and only the second press turns it on", async () => {
     await open("#/more/server");
     await press(/^Turn on/);

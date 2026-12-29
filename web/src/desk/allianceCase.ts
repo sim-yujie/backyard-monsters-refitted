@@ -48,7 +48,7 @@ export class AllianceCase implements Screen {
     this.key = `alliance-${id}`;
     this.frame = new CaseFrame(desk, this.key, [
       ["said", "The report"],
-      ["know", "The alliance"],
+      ["know", "Alliance"],
       ["fix", "Your decision"],
     ]);
     this.element = this.frame.element;

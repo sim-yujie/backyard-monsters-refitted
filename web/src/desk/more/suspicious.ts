@@ -185,11 +185,12 @@ export class SuspiciousPage extends Page<SuspiciousAnswer> {
     return [player.level ? `Level ${player.level}` : null, fresh ? "new account" : null, player.banned ? "banned" : null].filter(Boolean).join(", ");
   }
 
-  private check(result: SuspiciousResult, userid: number, why: string, pending: readonly number[]): Child {
+  /** `place`: the list it stands in; one player can be in several, each with its own button. */
+  private check(result: SuspiciousResult, userid: number, why: string, pending: readonly number[], place: string): Child {
     const player = result.players[String(userid)];
     if (pending.includes(userid)) return h("small", {}, "A picture check is waiting for them");
     if (!player || player.banned) return null;
-    return this.asks.of(`check-${userid}`, {
+    return this.asks.of(`check-${place}-${userid}`, {
       label: "Send a picture check",
       look: "",
       question: `Send ${player.username} a picture check?`,
@@ -214,7 +215,7 @@ export class SuspiciousPage extends Page<SuspiciousAnswer> {
       "li",
       {},
       h("div", {}, h("p", {}, h("strong", {}, this.name(result, userid)), about ? h("small", {}, ` ${about}`) : null), h("ul", { class: "bits" }, ...reasons.map(({ check, why }) => h("li", {}, h("strong", {}, `${check}: `), why)))),
-      h("div", { class: "askrow" }, replays.length ? linkBtn("Watch how they solved it", () => openCheckReplay(replays[0]!), `replay-${userid}`) : null, this.check(result, userid, `${reasons[0]!.check}: ${reasons[0]!.why}`, pending)),
+      h("div", { class: "askrow" }, replays.length ? linkBtn("Watch how they solved it", () => openCheckReplay(replays[0]!), `replay-${userid}`) : null, this.check(result, userid, `${reasons[0]!.check}: ${reasons[0]!.why}`, pending, "sign")),
     );
   }
 
@@ -232,7 +233,7 @@ export class SuspiciousPage extends Page<SuspiciousAnswer> {
           "details",
           { attrs: { "data-key": `group-${title}-${group.label}` } },
           h("summary", {}, "The accounts"),
-          h("ul", { class: "rows" }, ...group.userids.map((id) => h("li", {}, h("span", {}, this.name(result, id), h("small", {}, this.marks(result, id))), this.check(result, id, `${title}: ${group.why}`, pending)))),
+          h("ul", { class: "rows" }, ...group.userids.map((id) => h("li", {}, h("span", {}, this.name(result, id), h("small", {}, this.marks(result, id))), this.check(result, id, `${title}: ${group.why}`, pending, `${title}-${group.label}`)))),
           size > group.userids.length ? quiet(`The first ${count(group.userids.length)} of ${count(size)}.`) : null,
         ),
       ),
