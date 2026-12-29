@@ -12,7 +12,7 @@ const OUTCOMES: readonly (readonly [IdeaOutcome, string])[] = [
   ["built", "Built"],
   ["open", "Open"],
   ["already_there", "Was there"],
-  ["not_doing", "Not doing"],
+  ["not_doing", "Not planned"],
   ["unclear", "Not clear"],
 ];
 const WHY: Readonly<Record<string, string>> = { closed: "The post was closed without a word", quiet: "Nobody wrote in it for long", no_version: "Marked done, but not in which version" };

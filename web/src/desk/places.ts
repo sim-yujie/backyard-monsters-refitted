@@ -154,7 +154,7 @@ const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["open", "To decide"],
   ["under_review", "Under review"],
   ["planned", "Planned"],
-  ["not_doing", "Not doing"],
+  ["not_doing", "Not planned"],
   ["already_exists", "Already exists"],
   ["all", "All"],
 ];

@@ -85,7 +85,7 @@ it. No name and no Discord id. It stays when the posts are deleted.
 |---|---|
 | built | tagged as in the game, and the version came after the first post |
 | already there | the same, but the version is older than the first post |
-| not doing, open | as tagged; no tag and not closed counts as open |
+| not planned, open | as tagged; no tag and not closed counts as open |
 | unclear | closed without a tag, or in the game since an unknown version |
 
 "Tagged as in the game" is **Already exists** or a tag like "Done"
