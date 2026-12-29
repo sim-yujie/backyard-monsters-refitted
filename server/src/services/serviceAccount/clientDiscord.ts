@@ -176,7 +176,7 @@ const recordLine = (record: IdeaRecord): string => {
     built: `built in ${record.version} on ${day(record.builtAt ?? "")}`,
     already_there: `already in the game since ${record.version}`,
     open: "open",
-    not_doing: "not doing",
+    not_doing: "not planned",
     unclear: `unclear: ${WHY[record.why] ?? "?"}`,
   }[record.outcome];
   const hint = !counted && record.version ? `; the bot thinks ${record.version} has it` : "";
@@ -209,7 +209,7 @@ const summary = async (deps: ClientDeps): Promise<number> => {
     `Built after a player asked: ${counts.built}${wait ? `. From asking to release: typically ${wait.typical} days (${wait.shortest} to ${wait.longest})` : ""}`,
     `Already in the game when asked: ${counts.already_there}`,
     `Still open: ${counts.open}${rest.openGone ? ` (and ${rest.openGone} whose posts were deleted)` : ""}`,
-    `Not doing: ${counts.not_doing}`,
+    `Not planned: ${counts.not_doing}`,
     `Unclear, to be settled: ${counts.unclear} (${rest.unclear.closed} closed by hand without a tag, ${rest.unclear.no_version} in the game since an unknown version, ${rest.unclear.quiet} only went quiet)`,
     ...(rest.unreadPosts ? [`Posts not read, in none of these: ${rest.unreadPosts}`] : []),
     "Most wanted of those built:",
