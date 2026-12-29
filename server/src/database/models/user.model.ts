@@ -129,8 +129,9 @@ export class User {
   /**
    * The player's Look and sound choices as the web client last sent them
    * (`POST /player/look`, owner 4 Nov 2026: how players split between Modern
-   * and Classic). Null until the first load that sends them. Only the owner's
-   * dashboard reads them; the game never does.
+   * and Classic). Null until the first load that sends them. The
+   * dashboard reads them; `look_style` also goes back to the game at sign-in,
+   * so the Style follows the account (report 141).
    */
   @Property({ type: "string", length: 8, nullable: true })
   look_style?: string | null;
