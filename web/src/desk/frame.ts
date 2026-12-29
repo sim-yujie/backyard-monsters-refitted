@@ -237,7 +237,7 @@ export class CaseFrame {
         found >= 0 ? h("span", {}, h("span", { class: "word" }, place), `${found + 1} of ${rows.length}`) : h("span", { class: "word" }, "Not in the open list"),
       ),
       h("p", {}, h("small", {}, small), h("strong", {}, words)),
-      btn(step === null ? "Next case" : h("span", {}, "Later", h("span", { class: "word" }, ", next case")), () => this.step(1), { look: "plain", key: "bar-next" }),
+      btn(step === null ? "Next case" : h("span", {}, h("span", { class: "word" }, "Later, "), h("span", { class: "next" }, "next case")), () => this.step(1), { look: "plain", key: "bar-next" }),
       press,
     ]);
   }

@@ -88,8 +88,8 @@ export class TicketCase implements Screen {
         this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
         this.frame.body("reply").replaceChildren(this.reply.element);
         this.frame.body("fix").replaceChildren(this.help.fix, this.help.hand, quiet("It is not known which player in the game this is, so there is nothing to repair from here."));
-        this.frame.who.replaceChildren(this.card.element, this.frame.sideLink("Mark as critical"));
-        this.frame.side.replaceChildren(this.critical.element, this.help.mark.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
+        this.frame.who.replaceChildren(this.card.element, h("p", { class: "quiet how" }, "This ticket has no status here: close it on Discord, and it leaves the list by itself."), this.frame.sideLink("Mark as critical"));
+        this.frame.side.replaceChildren(this.critical.element, this.help.mark.element);
       }
       this.ticket = ticket;
       const who = ticket.player ?? null;

@@ -209,7 +209,7 @@ export class CasesScreen implements Screen {
     });
     this.element = h(
       "main",
-      { class: "col" },
+      { class: "col cases" },
       h("header", { class: "pagehead" }, h("h1", {}, "Cases"), h("div", { class: "search" }, h("label", {}, ic("search", 18), this.input))),
       this.filters.element,
       this.list.element,
@@ -294,6 +294,11 @@ export class CasesScreen implements Screen {
         ? h("nav", { class: "filters sub", attrs: { "aria-label": "Which suggestions" } }, ...IDEA_FILTERS.map(([id, words]) => h("a", { attrs: { href: casesHash(id === "open" ? "ideas" : `ideas.${id}`, this.q), "data-key": `idea-${id}`, ...(id === this.ideas ? { "aria-current": "true" } : {}) } }, words)))
         : null,
     ]);
+    // On a phone the row of filters slides: the chosen one is brought into sight.
+    queueMicrotask(() => {
+      const chosen = this.filters.element.querySelector<HTMLElement>("nav > [aria-current]");
+      if (chosen) chosen.parentElement!.scrollLeft = chosen.offsetLeft - (chosen.parentElement!.clientWidth - chosen.offsetWidth) / 2;
+    });
     const critical = this.show === "critical";
     const loading = critical ? this.desk.open.release === null && this.desk.open.releaseError === null : this.feeds.some((feed) => feed.state === "new");
     const failed = critical ? (this.desk.open.releaseError ? [this.desk.open.releaseError] : []) : this.feeds.filter((feed) => feed.state === "failed").map((feed) => feed.error);

@@ -276,7 +276,7 @@ export class ReportCase implements Screen {
     this.showOthers(report, gathered !== null);
     const who = this.who();
     this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.desk, this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
-    this.status.show([report.status], () => [this.statusPick(report.status), this.frame.sideLink("Note and history")]);
+    this.status.show([report.status], () => [this.statusPick(report.status), this.frame.sideLink("Critical, note, history")]);
     this.critical.show(critical, report.status === "fixed");
     const gifts = report.awards.filter((award) => !this.repairs.some((repair) => repair.kind === "shiny" && repair.at === award.at));
     this.history.show([report.changes, gifts, this.repairs], () => [
