@@ -680,7 +680,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
         return [...new Set(heard)];
       };
       const id = await report();
-      expect(await during(() => ask(pretend(() => says(answer())).client))).toEqual(["reports"]);
+      expect(await during(() => ask(pretend(() => says(answer())).client))).toEqual(["reports", "service"]);
       expect(await during(() => post("hand", `report-${id}`))).toEqual(["reports"]);
       expect(await during(() => view(id))).toEqual([]);
       expect(await during(() => ask(pretend(() => says(answer())).client))).toEqual([]);

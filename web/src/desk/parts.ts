@@ -89,7 +89,7 @@ export const critMark = (words = "Critical"): HTMLElement => h("span", { class: 
 
 /** A round letter where a player has no picture here. */
 export const face = (name: string | null, icon: IconName, look = ""): HTMLElement =>
-  h("span", { class: `face ${look}${name ? "" : " idea"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
+  h("span", { class: `face ${look}${name ? "" : " noone"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
 
 /** The server's word for why it refused, or null. */
 export const reasonOf = (err: unknown): string | null => {

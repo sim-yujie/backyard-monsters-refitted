@@ -198,12 +198,12 @@ export const healthRows = (report: AdminHealthReport, now = Date.now()): HTMLEle
 export const problemList = (items: readonly TopItem[], desk: Desk): HTMLElement =>
   h(
     "ul",
-    { class: "wrongs" },
+    { class: "problems" },
     ...items.map((item) =>
       h(
         "li",
         { class: `is-${item.level}` },
-        h("h3", {}, ic("warn"), item.title),
+        h("h3", {}, ic("warn"), h("span", {}, item.title)),
         h("p", {}, item.detail),
         item.steps.length
           ? h(

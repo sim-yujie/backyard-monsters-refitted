@@ -40,6 +40,8 @@ const SIGNS: readonly (readonly [string, Pick])[] = [
   ["Big climb in the empire list", (r) => r.empire.climbs],
   ["New account in the top 100", (r) => r.empire.newInTop],
 ];
+/** The server's own names of the lists it may cut to their first 100 (`listTotals`). */
+const TOTALS: Readonly<Record<string, string>> = { "Actions without the game's note": "noNote", "Checks the game sent by itself": "scripts.botChecks", "Mouse not moved before clicks": "mouse", "Tab left open": "hours.tabOpen", "Most devices and networks": "devices.most", "Biggest gains in a day": "empire.dayGains", "Biggest gains in a week": "empire.weekGains", "Cloudflare check": "turnstile.trouble" };
 /** Only counted: nobody is on the list for these. */
 const COUNTED: readonly (readonly [string, string, Pick])[] = [
   ["Actions without the game's note", "20 or more in the day. Three such days put a player on the list for a ban.", (r) => r.noNote],
@@ -130,13 +132,15 @@ export class SuspiciousPage extends Page<SuspiciousAnswer> {
 
   private build(result: ResultWithChecks, scan: NonNullable<SuspiciousAnswer["scan"]>, pending: readonly number[]): Child[] {
     const list = suspects(result);
+    // A list of signs was longer than the 100 the server keeps.
+    const cut = Object.keys(result.listTotals ?? {}).some((key) => !Object.values(TOTALS).includes(key));
     const shown = this.all ? list : list.slice(0, SHOWN);
     const { shared, load, totals, notes } = result;
     const groups = shared.groups.length + shared.lockstep.length + shared.help.length;
     const counted = COUNTED.map(([title, means, pick]) => [title, title === "Cloudflare check" ? turnstileTotalsLine(result) : means, pick(result) ?? []] as const).filter(([, , flags]) => flags.length > 0);
     return [
       quiet(scan.partial ? `Today so far, ${result.coveredHours} of 24 hours, scanned ${when(scan.ranAt)}.` : `The whole of ${shortDay(result.day)}, scanned ${when(scan.ranAt)}. Days are UTC.`),
-      figures([count(totals.accounts), "accounts played"], [count(list.length), "with a sign of a robot"], [count(groups), "groups of accounts"], [count(load.loops.length), "stuck tabs"]),
+      figures([count(totals.accounts), "accounts played"], [`${count(list.length)}${cut ? " or more" : ""}`, "with a sign of a robot"], [count(groups), "groups of accounts"], [count(load.loops.length), "stuck tabs"]),
       card(
         "Players to look at",
         shown.length ? h("ul", { class: "rows tall" }, ...shown.map((one) => this.suspect(result, one, pending))) : quiet("Nobody."),
@@ -159,9 +163,13 @@ export class SuspiciousPage extends Page<SuspiciousAnswer> {
           : quiet("None."),
       ),
       load.loops.length ? fold(`Stuck tabs (${load.loops.length})`, "loops", quiet("Game tabs that are signed out and keep asking the server."), h("ul", { class: "rows tall" }, ...load.loops.map((loop) => h("li", {}, h("span", {}, h("strong", {}, `${loop.kind === "loop" ? "Tab in a loop" : "Many sign-ins"}, ${loop.label}`), h("p", {}, loop.why), loop.signedInAs.length ? h("p", { class: "links" }, ...loop.signedInAs.map((id) => this.name(result, id))) : null))))) : null,
-      ...counted.map(([title, means, flags]) => fold(`${title} (${count(flags.length)})`, title, means ? quiet(means) : null, h("ul", { class: "rows tall" }, ...flags.map((flag) => h("li", {}, h("span", {}, this.name(result, flag.userid), h("p", {}, flag.why))))))),
+      ...counted.map(([title, means, flags]) => fold(`${title} (${count(this.total(result, title, flags.length))})`, title, means ? quiet(means) : null, this.total(result, title, flags.length) > flags.length ? quiet(`The first ${count(flags.length)} are listed.`) : null, h("ul", { class: "rows tall" }, ...flags.map((flag) => h("li", {}, h("span", {}, this.name(result, flag.userid), h("p", {}, flag.why))))))),
       notes.length ? fold("About this scan", "notes", h("ul", { class: "bits" }, ...notes.map((note) => h("li", {}, note)))) : null,
     ];
+  }
+
+  private total(result: SuspiciousResult, title: string, listed: number): number {
+    return Math.max(listed, result.listTotals?.[TOTALS[title] ?? ""] ?? 0);
   }
 
   private name(result: SuspiciousResult, userid: number): HTMLElement {

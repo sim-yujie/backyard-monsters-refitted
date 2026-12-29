@@ -52,7 +52,7 @@ export class MonstersPage extends Page<Reading> {
     const list = [...side.monsters].sort((a, b) => b[this.sort] - a[this.sort]);
     const most = Math.max(1, ...side.monsters.map((one) => one[this.sort]));
     this.region.show([stats, champions, this.side, this.sort, this.who], () => [
-      quiet(`${countingWords(stats).replaceAll(" · ", ", ")}.`),
+      quiet(`${countingWords(stats).replaceAll(" · ", ", ").replace(/\.$/, "")}.`),
       h("div", { class: "row tools" }, segments("How far back", "period", [["7", "7 days"], ["30", "30 days"], ["all", "All"]], this.period, (value) => {
         this.period = value;
         void this.again();

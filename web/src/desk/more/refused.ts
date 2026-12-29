@@ -1,10 +1,10 @@
-import { fetchCheatPlayer, fetchCheatPlayers, type CheatEntry, type CheatPlayer } from "../../admin/api";
+import { fetchCheatPlayer, fetchCheatPlayers, isNotFound, type CheatEntry, type CheatPlayer } from "../../admin/api";
 import { h, type Child } from "../../admin/dom";
 import { count } from "../../admin/format";
 import { bugWords, fieldWord, KIND_HINTS, KIND_WORDS, shownPlayers, triesOf, tryQuiet, yardName } from "../../admin/flagged";
 import { errorWords } from "../../admin/shiny";
 import type { Desk } from "../frame";
-import { btn, errorBox, link, quiet, Region, when } from "../parts";
+import { btn, errorBox, link, quiet, reasonOf, Region, when } from "../parts";
 import { moreHash, playerHash } from "../route";
 import { fold, Page, segments } from "./page";
 
@@ -138,6 +138,8 @@ export const loadTries = async (userid: number, region: Region): Promise<void> =
     const { history } = await fetchCheatPlayer(userid);
     region.show(history, () => triesView(history));
   } catch (err) {
-    region.show(errorWords(err), () => [errorBox(`Not read: ${errorWords(err)}`)]);
+    // The server answers a player with none of them as unknown.
+    if (isNotFound(err) && reasonOf(err) !== null) region.show([], () => [quiet("None.")]);
+    else region.show(errorWords(err), () => [errorBox(`Not read: ${errorWords(err)}`)]);
   }
 };

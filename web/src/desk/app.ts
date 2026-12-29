@@ -67,7 +67,7 @@ export class DeskApp implements Desk {
   private toastTimer = 0;
   private readonly alarm = new Region(h("div", { class: "alarm", attrs: { "aria-live": "assertive" } }));
   private readonly pic = h("dialog", { attrs: { id: "pic", "aria-label": "Picture" } });
-  private readonly search = new PlayerSearch("Find a player or a page", true);
+  private readonly search = new PlayerSearch("Player or page", true);
   private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("sun", 20));
   /** Critical cases the owner has seen in the list, so a new one stands out. */
   private knownCriticals: Set<string> | null = null;

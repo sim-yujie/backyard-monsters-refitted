@@ -66,10 +66,10 @@ export class LinesPage extends Page<Reading> {
   }
 
   protected draw({ lines, next }: Reading): void {
-    const all = [...lines, ...this.older];
+    const all = [...lines, ...this.older].sort((a, b) => b.id - a.id);
     const more = this.olderNext === undefined ? next : this.olderNext;
     this.region.show([all, more, new Date().toDateString()], () => [
-      all.length ? h("ul", { class: "log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null))) : quiet("No line fits."),
+      all.length ? h("ul", { class: "step card log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null))) : quiet("No line fits."),
       more !== null
         ? h("p", { class: "pad" }, btn("Show older", () => void this.showOlder(more), { key: "older" }))
         : null,

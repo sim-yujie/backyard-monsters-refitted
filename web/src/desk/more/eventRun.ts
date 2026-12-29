@@ -411,7 +411,7 @@ export class WeekendRulesPage extends Page<ScheduleView> {
           h(
             "li",
             {},
-            h("strong", {}, `${i + 1}. ${name(id)}`),
+            h("strong", {}, name(id)),
             btn("Earlier", () => {
               [next.rotation[i - 1], next.rotation[i]] = [next.rotation[i]!, next.rotation[i - 1]!];
               update();
