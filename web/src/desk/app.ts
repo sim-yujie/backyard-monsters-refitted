@@ -39,7 +39,7 @@ const LATELY_KEY = "bymr-desk-lately";
 /** A blink of the line is not worth a banner. */
 const BANNER_AFTER_MS = 3_000;
 
-const LIVE_WORDS: Readonly<Record<LiveState, string>> = { connecting: "Connecting", live: "Live", lost: "Not live", off: "Not live", out: "Signed out" };
+const LIVE_WORDS: Readonly<Record<LiveState, string>> = { connecting: "Connecting", live: "Connected", lost: "Not connected", off: "Not connected", out: "Signed out" };
 
 const deviceDark = (): MediaQueryList | undefined => window.matchMedia?.("(prefers-color-scheme: dark)");
 const isDark = (): boolean => {
@@ -76,7 +76,7 @@ export class DeskApp implements Desk {
   private readonly alarm = new Region(h("div", { class: "alarm", attrs: { "aria-live": "assertive" } }));
   private readonly pic = h("dialog", { attrs: { id: "pic", "aria-label": "Picture" } });
   private readonly search = new PlayerSearch("Player or page", true);
-  private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("sun", 20));
+  private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("moon", 20));
   /** Critical cases the owner has seen in the list, so a new one stands out. */
   private knownCriticals: Set<string> | null = null;
   private freshCritical: string | null = null;
@@ -374,6 +374,7 @@ export class DeskApp implements Desk {
   }
 
   private wordTheme(): void {
+    this.themeButton.replaceChildren(ic(isDark() ? "sun" : "moon", 20));
     this.themeButton.setAttribute("aria-label", isDark() ? "Use light colours" : "Use dark colours");
   }
 }

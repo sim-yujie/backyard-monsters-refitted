@@ -45,7 +45,7 @@ const rowItem = (row: CaseRow, kind: boolean, mark?: CaseMark, open = true): HTM
       { attrs: { href: caseHash(row.key), "data-key": row.key } },
       kindIcon(row.kind),
       h("span", {}, h("strong", {}, row.title), h("small", {}, row.photo ? h("span", { class: "has-photo" }, ic("photo", 15), "Photo. ") : null, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
-      h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, row.status || !open ? h("small", {}, row.status ?? WAITING) : null, h("small", {}, when(row.at))),
+      h("span", { class: "end of-case" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, row.status || !open ? h("small", {}, row.status ?? WAITING) : null, h("small", {}, when(row.at))),
       ic("chev", 18),
     ),
   );

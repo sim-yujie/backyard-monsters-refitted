@@ -1,6 +1,6 @@
 /* The pages under More. The colours, buttons, fields and sections are desk.css's. */
 
-.moregrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 6px 34px; align-items: start; margin-top: 4px; }
+.moregrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 6px 34px; align-items: start; margin-top: 4px; }
 .moregrid h2 { margin-top: 22px; }
 .moregrid a { gap: 12px; padding: 9px 0; min-height: 60px; }
 .moregrid a > span:first-child { flex: 1; min-width: 0; }
@@ -43,7 +43,7 @@
 .rows .is-warn, .log .is-warn { background: var(--warnbg); border-radius: 8px; padding-inline: 12px; }
 .rows .end { text-align: right; }
 .wait .end.is-on { color: var(--goodtext); font-weight: 700; }
-.rows summary, .folded summary, .log summary, .page .step summary, .fold details > summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--link); }
+.rows summary, .folded summary, .log summary, .page .step summary, .fold details:not(.do) > summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--link); }
 .rows.step { padding-block: 8px; }
 .numbered { counter-reset: n; }
 .numbered > li { counter-increment: n; }
