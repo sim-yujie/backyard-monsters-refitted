@@ -29,15 +29,15 @@ const PNG = Buffer.from(
 describe("mail on nodemailer 10.1 (security audit 2026-10-29, L6)", () => {
   test("a password reset mail builds with its link and one recipient", async () => {
     const info = await transport().sendMail({
-      from: "BYM Refitted <noreply@example.com>",
+      from: "BYM Revamped <noreply@example.com>",
       to: "player@example.com",
-      subject: "Password reset request | BYM Refitted",
+      subject: "Reset your Backyard Monsters Revamped password",
       html: '<a href="https://game.example/reset-password?token=abc.def">Reset</a>',
     });
     const message = info.message.toString();
 
     expect(info.envelope).toEqual({ from: "noreply@example.com", to: ["player@example.com"] });
-    expect(message).toContain("Subject: Password reset request | BYM Refitted");
+    expect(message).toContain("Subject: Reset your Backyard Monsters Revamped password");
     expect(message).toContain("reset-password?token=abc.def");
   });
 

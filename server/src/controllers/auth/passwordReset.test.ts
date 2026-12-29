@@ -14,6 +14,7 @@ type Row = Record<string, unknown>;
 let user: Row | null;
 let botIds: number[];
 let mailsSent: number;
+let lastMail: { from: string; subject: string; text: string; html: string } | undefined;
 let mailFails: boolean;
 
 const em = {
@@ -51,8 +52,9 @@ mock.module("../../server.js", () => ({
 }));
 mock.module("../../config/MailConfig.js", () => ({
   transporter: {
-    sendMail: async () => {
+    sendMail: async (mail: NonNullable<typeof lastMail>) => {
       if (mailFails) throw new Error("mail server down");
+      lastMail = mail;
       mailsSent++;
     },
   },
@@ -93,6 +95,7 @@ beforeEach(() => {
   user = realUser();
   botIds = [];
   mailsSent = 0;
+  lastMail = undefined;
   mailFails = false;
   deletedKeys = [];
   failedFrom = [];
@@ -125,6 +128,29 @@ describe("forgot password answers the same whether or not the account exists", (
     expect(bot).toEqual(known);
     expect(user.resetToken).toBe("");
     expect(mailsSent).toBe(1);
+  });
+
+  test("the email is this game's own: its name, its links and pictures, and the reset link in both forms", async () => {
+    const saved = { from: process.env.MAIL_FROM, web: process.env.WEB_URL };
+    delete process.env.MAIL_FROM;
+    process.env.WEB_URL = "https://play.example.com";
+    try {
+      await call(forgotPassword, { email: EMAIL });
+      await settle();
+    } finally {
+      if (saved.from !== undefined) process.env.MAIL_FROM = saved.from;
+      if (saved.web === undefined) delete process.env.WEB_URL;
+      else process.env.WEB_URL = saved.web;
+    }
+    const mail = lastMail!;
+    expect(Object.values(mail).join("\n")).not.toMatch(/refitted/i);
+    expect(mail.from).toContain("Backyard Monsters Revamped");
+    const link = /https:\/\/play\.example\.com\/reset-password\?token=[\w.-]+/;
+    expect(mail.html).toMatch(link);
+    expect(mail.html).not.toContain("{{");
+    expect(mail.text).toMatch(link);
+    const hosts = [...mail.html.matchAll(/(?:src|href)="https:\/\/([^/"]+)/g)].map((match) => match[1]);
+    expect(new Set(hosts)).toEqual(new Set(["play.bymrevamped.com", "play.example.com", "bymrevamped.com", "discord.gg"]));
   });
 
   test("a mail server failure is logged, not shown", async () => {
