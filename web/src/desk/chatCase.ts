@@ -160,7 +160,8 @@ export class ChatCase implements Screen {
       this.frame.body("said").replaceChildren(this.lines.element, this.news.element);
       this.frame.body("know").replaceChildren(this.facts.element);
       this.frame.body("fix").replaceChildren(this.result, this.formBox, this.scope.element);
-      this.frame.side.replaceChildren(this.card.element, h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "Earlier decisions"), this.history.element));
+      this.frame.who.replaceChildren(this.card.element);
+      this.frame.side.replaceChildren(h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "Earlier decisions"), this.history.element));
     }
     this.shown = reading;
     this.waiting = null;
@@ -189,7 +190,7 @@ export class ChatCase implements Screen {
       this.waiting ? [btn(more > 0 ? `${plural(more, "new line")}. Show ${more === 1 ? "it" : "them"}` : "Something new was reported. Show it", () => this.show(this.waiting!), { look: "pill", key: "show-news" })] : [],
     );
     const facts: Fact[] = row
-      ? [{ title: "Reported by", value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter", links: (chatCase?.reporters ?? []).slice(0, 8).map((one) => ({ href: playerHash(one.userid), words: `Open ${one.username ?? `#${one.userid}`}` })) }]
+      ? [{ title: "Reported by", main: true, value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter", links: (chatCase?.reporters ?? []).slice(0, 8).map((one) => ({ href: playerHash(one.userid), words: `Open ${one.username ?? `#${one.userid}`}` })) }]
       : [];
     this.facts.show([...facts, ...this.player.facts(this.key)], this.player.loading);
     if (row && !row.gameTeam) {
@@ -202,7 +203,7 @@ export class ChatCase implements Screen {
       this.formBox.replaceChildren(...(row?.gameTeam ? [quiet("A game team account cannot be warned, paused or banned.")] : []));
     }
     this.scope.show([row && !row.gameTeam ? scopeOf(row) : null], () => (row && !row.gameTeam ? [quiet(`${scopeWords(scopeOf(row))}.`)] : []));
-    this.card.show([this.name, this.player.page.value], () => playerCard(this.player.page.value, { userid: this.userid, username: this.name }));
+    this.card.show([this.name, this.player.page.value], () => playerCard(this.desk, this.player.page.value, { userid: this.userid, username: this.name }));
     this.history.show([closed], () => [
       closed.length
         ? h(

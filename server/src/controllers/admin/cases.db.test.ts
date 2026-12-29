@@ -272,6 +272,9 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect(of("Storage")!.value).toMatch(/^Twigs: 1,000 of [\d,]+\nPebbles: 2,000 of /);
       expect(of("Housing")!.value).toMatch(/^\d+ of \d+ space used/);
       expect(of("Moderation")).toMatchObject({ value: "Muted in chat", source: "Moderation log" });
+      // The page puts what is wrong first: errors, and what is stuck, full or out of date.
+      expect(facts.filter((fact) => fact.unusual).map((fact) => fact.label)).toEqual(expect.arrayContaining(["Game version", "Stuck", "Errors in their game"]));
+      for (const usual of ["Last in the game", "Attacked", "Moderation", "Shiny"]) expect(of(usual)?.unusual).toBeUndefined();
       const nameless = [...plain.values()].join("\n");
       expect(nameless).not.toMatch(/casetest|994\d{3}|10\.1\.2\.3|@/);
       expect(nameless).toContain("By another player");

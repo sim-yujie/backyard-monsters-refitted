@@ -66,9 +66,16 @@ export interface YardJob {
   endsAt: string | null;
 }
 
+/** What the game shows for a player: the critter they picked, or the upload number of their photo. */
+export interface PlayerPic {
+  pic: string | null;
+  photo: number | null;
+}
+
 export interface PlayerPageView {
   userid: number;
   username: string;
+  picture?: PlayerPic;
   bot: boolean;
   gameTeam: boolean;
   joinedAt: string | null;
@@ -226,6 +233,8 @@ export interface ServerFact {
   value: string;
   source: string;
   at: string | null;
+  /** An error, or something stuck, full or on an old game version. */
+  unusual?: boolean;
   /** The errors as they were recorded, whole. `others`: how many other players had it. */
   errors?: { message: string; place: string; screen: string; gameVersion: string; lastSeen: string | null; others: number }[];
 }

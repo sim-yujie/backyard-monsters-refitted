@@ -155,6 +155,8 @@ export interface PlayerMatch {
   lastSeenAt: string | null;
   /** The Style the player's game last sent (`modern`/`classic`); null before beta 6 or on other clients. */
   look?: string | null;
+  /** The critter they picked and their photo's upload number, for `game/playerPicture.ts`. */
+  picture?: { pic: string | null; photo: number | null };
 }
 
 export type ShinyAwardRequest = {

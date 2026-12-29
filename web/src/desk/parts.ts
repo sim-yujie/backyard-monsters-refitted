@@ -1,4 +1,6 @@
 import { ApiError } from "@/api/http";
+import { artUrl } from "@/artUrl";
+import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { append, h, svg, type Child } from "../admin/dom";
 import { dateOnly, dateTime } from "../admin/format";
 
@@ -18,6 +20,7 @@ const PATHS = {
   in: ["M17 7 7 17", "M16 17H7V8"],
   lock: ["M6 11h12v10H6z", "M8 11V7a4 4 0 0 1 8 0v4"],
   ask: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7", "M12 16.5h.01"],
+  moon: ["M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"],
   sun: ["M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 2v2", "M12 20v2", "M2 12h2", "M20 12h2", "m5 5 1.4 1.4", "m17.6 17.6 1.4 1.4", "m5 19 1.4-1.4", "m17.6 6.4 1.4-1.4"],
   photo: ["M3 5h18v14H3z", "m3 16 5-5 4 4 3-3 6 6"],
   idea: ["M9 18h6", "M10 21h4", "M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 2.1h5.2c0-.9.3-1.6.9-2.1A6 6 0 0 0 12 3Z"],
@@ -87,9 +90,14 @@ export const skeleton = (): HTMLElement =>
 
 export const critMark = (words = "Critical"): HTMLElement => h("span", { class: "mark crit" }, ic("warn", 14), words);
 
-/** A round letter where a player has no picture here. */
-export const face = (name: string | null, icon: IconName, look = ""): HTMLElement =>
-  h("span", { class: `face ${look}${name ? "" : " noone"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
+/** One of the game's own pictures, beside words that say the same. `path` is under `web/public/ui`. */
+export const gameIcon = (path: string, look = ""): HTMLImageElement => h("img", { class: `gameicon ${look}`.trim(), attrs: { src: artUrl(`${import.meta.env.BASE_URL}ui/${path}.webp`), alt: "" } });
+
+/** A player's picture as the game shows it. `picture` is undefined until the server has said which one it is. */
+export const face = (userid: number, picture: { readonly pic: string | null; readonly photo: number | null } | undefined, look = ""): HTMLElement =>
+  picture
+    ? showPlayerPicture(h("img", { class: `face ${look}`.trim(), attrs: { alt: "" } }), playerPicture(userid, picture.pic, picture.photo, look ? "full" : "small"))
+    : h("span", { class: `face noone ${look}`.trim(), attrs: { "aria-hidden": "true" } }, ic("players"));
 
 /** The server's word for why it refused, or null. */
 export const reasonOf = (err: unknown): string | null => {
