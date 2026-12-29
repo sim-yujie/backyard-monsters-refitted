@@ -1,4 +1,6 @@
 import { ApiError } from "@/api/http";
+import { artUrl } from "@/artUrl";
+import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { append, h, svg, type Child } from "../admin/dom";
 import { dateOnly, dateTime } from "../admin/format";
 
@@ -87,9 +89,14 @@ export const skeleton = (): HTMLElement =>
 
 export const critMark = (words = "Critical"): HTMLElement => h("span", { class: "mark crit" }, ic("warn", 14), words);
 
-/** A round letter where a player has no picture here. */
-export const face = (name: string | null, icon: IconName, look = ""): HTMLElement =>
-  h("span", { class: `face ${look}${name ? "" : " noone"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
+/** One of the game's own pictures, beside words that say the same. `path` is under `web/public/ui`. */
+export const gameIcon = (path: string, look = ""): HTMLImageElement => h("img", { class: `gameicon ${look}`.trim(), attrs: { src: artUrl(`${import.meta.env.BASE_URL}ui/${path}.webp`), alt: "" } });
+
+/** A player's picture as the game shows it. `picture` is undefined until the server has said which one it is. */
+export const face = (userid: number, picture: { readonly pic: string | null; readonly photo: number | null } | undefined, look = ""): HTMLElement =>
+  picture
+    ? showPlayerPicture(h("img", { class: `face ${look}`.trim(), attrs: { alt: "" } }), playerPicture(userid, picture.pic, picture.photo, look ? "full" : "small"))
+    : h("span", { class: `face noone ${look}`.trim(), attrs: { "aria-hidden": "true" } }, ic("players"));
 
 /** The server's word for why it refused, or null. */
 export const reasonOf = (err: unknown): string | null => {

@@ -88,7 +88,8 @@ export class TicketCase implements Screen {
         this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
         this.frame.body("reply").replaceChildren(this.reply.element);
         this.frame.body("fix").replaceChildren(this.help.fix, this.help.hand, quiet("It is not known which player in the game this is, so there is nothing to repair from here."));
-        this.frame.side.replaceChildren(this.card.element, this.critical.element, this.help.mark.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
+        this.frame.who.replaceChildren(this.card.element);
+        this.frame.side.replaceChildren(this.critical.element, this.help.mark.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
       }
       this.ticket = ticket;
       const who = ticket.player ?? null;
@@ -137,9 +138,9 @@ export class TicketCase implements Screen {
     ]);
     this.help.showTranslation(null);
     const facts: Fact[] = [];
-    if (ticket.finding) facts.push({ title: "What was found out", value: ticket.finding, source: "Written by Claude after looking into it" });
-    if (!ticket.sure && !ticket.failed) facts.push({ title: "Not certain", value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
-    if (!ticket.player) facts.push({ title: "Player", value: "It is not known which player in the game this is.", source: "The Discord bot" });
+    if (ticket.finding) facts.push({ title: "What was found out", main: true, value: ticket.finding, source: "Written by Claude after looking into it" });
+    if (!ticket.sure && !ticket.failed) facts.push({ title: "Not certain", main: true, value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
+    if (!ticket.player) facts.push({ title: "Player", main: true, value: "It is not known which player in the game this is.", source: "The Discord bot" });
     const gathered = this.help.facts();
     this.facts.show(gathered ?? [...facts, ...(this.player?.facts(this.key) ?? [])], gathered ? false : this.help.loading || (this.player?.loading ?? false));
     const earlier = gathered ? this.player?.reports.value : null;
@@ -150,7 +151,7 @@ export class TicketCase implements Screen {
       links.length ? h("details", { class: "do", attrs: { "data-key": "earlier" } }, h("summary", {}, `${links.length} other ${links.length === 1 ? "case" : "cases"} of this player`), h("ul", { class: "reps" }, ...links.slice(0, 10).map((one) => h("li", {}, link(one.href, one.words), h("small", {}, when(one.at)))))) : null,
     ]);
     const who = ticket.player ?? null;
-    this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet("It is not known which player this is.")]));
+    this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.desk, this.player?.page.value ?? null, who) : [quiet("It is not known which player this is.")]));
     this.critical.show(ticket.critical === "open", false);
     this.reply.take(this.help.view?.suggestion ?? null);
     this.reply.draw(ticket.url, ticket.closedAt);

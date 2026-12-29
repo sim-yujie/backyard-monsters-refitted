@@ -94,7 +94,7 @@ export class PhotoCase implements Screen {
       this.frame.body("said").replaceChildren(this.picture.element);
       this.frame.body("know").replaceChildren(this.facts.element);
       this.frame.body("fix").replaceChildren(this.result, this.formBox, this.state.element);
-      this.frame.side.replaceChildren(this.card.element);
+      this.frame.who.replaceChildren(this.card.element);
     }
     this.view = view;
     this.desk.opened(view.userid, this.name);
@@ -115,9 +115,9 @@ export class PhotoCase implements Screen {
     ]);
     this.facts.show(
       [
-        { title: "Reported by", value: reporterWords(view) || "Nobody", source: "Photo reports" },
-        ...(view.kept ? [{ title: "Kept before", value: "You looked at this photo before and kept it.", source: "Photo reports" }] : []),
-        ...(view.blocked ? [{ title: "Uploads", value: "This player cannot upload photos.", source: "Photo reports" }] : []),
+        { title: "Reported by", main: true, value: reporterWords(view) || "Nobody", source: "Photo reports" },
+        ...(view.kept ? [{ title: "Kept before", main: true, value: "You looked at this photo before and kept it.", source: "Photo reports" }] : []),
+        ...(view.blocked ? [{ title: "Uploads", main: true, value: "This player cannot upload photos.", source: "Photo reports" }] : []),
         ...this.player.facts(this.key),
       ],
       this.player.loading,
@@ -131,7 +131,7 @@ export class PhotoCase implements Screen {
       view.closed ? quiet(closedWords(view.closed)) : null,
       view.blocked ? h("div", { class: "row" }, btn("Allow uploads again", () => void this.act({ choice: "unblock", length: null, reason: "" }).catch((err: unknown) => this.desk.say(String(err instanceof Error ? err.message : err))), { key: "unblock" })) : null,
     ]);
-    this.card.show([this.name, this.player.page.value], () => playerCard(this.player.page.value, { userid: this.userid, username: this.name }));
+    this.card.show([this.name, this.player.page.value], () => playerCard(this.desk, this.player.page.value, { userid: this.userid, username: this.name }));
     this.frame.set(new Set(open ? [] : ["fix"]), open ? { step: "fix", small: "Next step", words: "Your decision", go: "Go to your decision" } : { step: null, small: "All done", words: view.closed ? closedWords(view.closed) : "Closed" });
   }
 

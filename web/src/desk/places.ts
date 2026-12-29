@@ -2,7 +2,7 @@ import { h, type Child } from "../admin/dom";
 import { plural } from "../admin/format";
 import { errorWords } from "../admin/shiny";
 import type { SuggestionFilter } from "../admin/suggestions";
-import { REASON_WORDS, type CaseMark, type CriticalTicket, type ReleaseCheck } from "./calls";
+import { REASON_WORDS, type CaseMark, type CriticalTicket, type PlayerPic, type ReleaseCheck } from "./calls";
 import {
   allianceFeed,
   chatFeed,
@@ -14,13 +14,14 @@ import {
   reportFeed,
   sortRows,
   ticketFeed,
+  WAITING,
   type CaseRow,
   type Feed,
   type RowKind,
 } from "./feeds";
 import type { Desk, Screen, Topics } from "./frame";
 import { Around } from "./more/around";
-import { btn, critMark, errorBox, face, ic, link, quiet, Region, skeleton, when } from "./parts";
+import { btn, critMark, errorBox, face, gameIcon, ic, link, quiet, Region, skeleton, when } from "./parts";
 import { caseHash, casesHash, moreHash, playerHash } from "./route";
 import { PlayerSearch } from "./search";
 
@@ -28,37 +29,52 @@ import { PlayerSearch } from "./search";
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const ICONS: Readonly<Record<RowKind, Parameters<typeof ic>[0]>> = { game: "cases", discord: "cases", chat: "cases", photo: "photo", alliance: "players", idea: "idea" };
+/** The game's own icon for each kind of case. */
+const ICONS: Readonly<Record<RowKind, string>> = { game: "mail", discord: "chat", chat: "mute", photo: "camera", alliance: "alliance", idea: "goals" };
+const kindIcon = (kind: RowKind, look = ""): HTMLElement => gameIcon(`icons/${ICONS[kind]}-64`, look);
 
 const HAND_WORDS = { with: "With Claude", back: "Back from Claude" } as const;
 
-const rowItem = (row: CaseRow, kind: boolean, mark?: CaseMark): HTMLElement =>
+/** `open`: a list of what waits, where a row that only waits need not say so. */
+const rowItem = (row: CaseRow, kind: boolean, mark?: CaseMark, open = true): HTMLElement =>
   h(
     "li",
     {},
     h(
       "a",
       { attrs: { href: caseHash(row.key), "data-key": row.key } },
-      face(row.who, ICONS[row.kind], row.critical ? "crit" : ""),
+      kindIcon(row.kind),
       h("span", {}, h("strong", {}, row.title), h("small", {}, row.photo ? h("span", { class: "has-photo" }, ic("photo", 15), "Photo. ") : null, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
-      h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, h("small", {}, row.status), h("small", {}, when(row.at))),
+      h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, row.status || !open ? h("small", {}, row.status ?? WAITING) : null, h("small", {}, when(row.at))),
       ic("chev", 18),
     ),
   );
+
+/** Without the server's own names for its settings: "not set up (DISCORD_BOT_TOKEN is empty)" is "not set up". More > helpers says them whole. */
+export const plainDoubt = (words: string): string => {
+  const setting = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
+  const short = words.replace(/\s*\([^()]*\)/g, (part) => (setting.test(part) ? "" : part));
+  return setting.test(short) ? `${short.split(":")[0]!.replace(/\.$/, "")}: a setting on the server is missing or wrong.` : short;
+};
 
 /** Whether a release may go: the server's own answer, with "cannot tell" as its own state. */
 export const gate = (check: ReleaseCheck | null, error: string | null): HTMLElement => {
   const box = (look: string, icon: Parameters<typeof ic>[0], title: string, ...words: Child[]): HTMLElement =>
     h("div", { class: `gate ${look}` }, ic(icon, 20), h("div", {}, h("p", {}, h("strong", {}, title), " ", ...words)));
   if (!check) return error ? box("unsure", "ask", "Cannot tell if a release is safe.", `The check could not be read: ${error}`) : box("unsure", "ask", "Checking if a release is safe…");
-  const doubts = check.doubts.length ? h("ul", {}, ...check.doubts.map((doubt) => h("li", {}, doubt))) : null;
-  let element: HTMLElement;
+  const doubts = check.doubts.length ? h("ul", {}, ...check.doubts.map((doubt) => h("li", {}, plainDoubt(doubt)))) : null;
+  const bot = h("p", {}, h("a", { class: "link", attrs: { href: moreHash("helpers", "", { at: "discordBot" }), "data-key": "bot" } }, "Look at the Discord bot"));
   if (check.verdict === "blocked") {
-    const n = check.critical.length;
-    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical case is", "critical cases are")} open. Open each one and set it to solved, or to not critical, to lift the block. You can still decide to release anyway.`);
-  } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical case is open.");
-  else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical case is known, but some may have been missed:");
-  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { class: "link", attrs: { href: moreHash("helpers", "", { at: "discordBot" }), "data-key": "bot" } }, "Look at the Discord bot")));
+    return h(
+      "details",
+      { class: "gate shut", attrs: { "data-key": "gate" } },
+      h("summary", {}, ic("lock", 20), h("strong", {}, `Release blocked by ${plural(check.critical.length, "critical case")}`), h("span", { class: "why" }, "Why?")),
+      h("div", {}, h("p", {}, "Set each one to solved, or to not critical, to lift the block. You can still decide to release anyway."), ...(doubts ? [h("p", {}, "There may be more:"), doubts, bot] : [])),
+    );
+  }
+  if (check.verdict === "clear") return box("free", "ok", "Nothing blocks a release.", "No critical case is open.");
+  const element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical case is known, but some may have been missed:");
+  if (doubts) element.lastElementChild!.append(doubts, bot);
   return element;
 };
 
@@ -105,8 +121,8 @@ export class NowScreen implements Screen {
         criticals.length ? `${NUMBER[criticals.length] ?? criticals.length} ${criticals.length === 1 ? "thing needs" : "things need"} you now.` : failed.length ? "Some lists could not be read." : rest.length || back.length ? "Nothing is urgent." : "Nothing is waiting.",
       ),
       failed.length ? errorBox(`${plural(failed.length, "list")} could not be read, so something may be missing here.`, () => void open.refresh("all")) : null,
-      gate(release, releaseError),
       criticals.length ? h("ol", { class: "crits" }, ...criticals.map((ticket, i) => this.critical(ticket, i === 0))) : null,
+      gate(release, releaseError),
       back.length ? h("h2", {}, "Back from Claude") : null,
       back.length ? h("ul", { class: "wait" }, ...back.map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       rest.length ? h("h2", {}, more ? `${rest.length}+ can wait` : `${rest.length} can wait`) : null,
@@ -127,7 +143,7 @@ export class NowScreen implements Screen {
     return h(
       "li",
       {},
-      face(ticket.player?.username ?? null, "warn", "big"),
+      kindIcon(ticket.id.startsWith("report-") ? "game" : "discord", "big"),
       h("div", {}, h("p", {}, h("strong", {}, open.criticals().find((row) => row.key === key)?.title ?? ticket.title)), h("small", {}, [reason ? sentence(REASON_WORDS[reason]) : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null, mark?.hand ? HAND_WORDS[mark.hand] : null, mark && mark.players > 1 ? `${mark.players} players` : null].filter(Boolean).join(", "))),
       ticket.gone && ticket.bugReportId === null
         ? null
@@ -151,7 +167,7 @@ const SHOWS = [
 type Show = (typeof SHOWS)[number][0];
 
 const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
-  ["open", "Needs your answer"],
+  ["open", WAITING],
   ["under_review", "Under review"],
   ["planned", "Planned"],
   ["not_doing", "Not planned"],
@@ -287,7 +303,7 @@ export class CasesScreen implements Screen {
     const { marks } = this.desk.open;
     this.list.show([rows, [...marks.values()], loading, failed.length, more, partly, new Date().toDateString()], () => [
       failed.length ? errorBox(`${failed.length === 1 ? "A list" : `${failed.length} lists`} could not be read: ${errorWords(failed[0])}`, () => void (this.own ? this.refresh("all") : this.desk.open.refresh("all"))) : null,
-      rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord" || this.show === "claude", marks.get(row.key)))) : null,
+      rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord" || this.show === "claude", marks.get(row.key), this.show !== "closed" && (this.show !== "ideas" || this.ideas === "open")))) : null,
       loading ? skeleton() : rows.length === 0 && !failed.length ? h("p", { class: "quiet pad" }, this.q ? `Nothing here has “${this.q}”.` : critical ? "No critical case is open." : this.show === "claude" ? "No case is with Claude." : "Nothing here.") : null,
       partly ? quiet("Chat, photo and alliance reports are searched only among those loaded so far.") : null,
       more ? h("p", { class: "pad" }, btn("Show more", () => void Promise.all(this.feeds.filter((feed) => feed.more).map((feed) => feed.showMore())), { key: "more" })) : null,
@@ -295,18 +311,25 @@ export class CasesScreen implements Screen {
   }
 }
 
+/** A player opened lately in this tab. */
+export interface Lately {
+  readonly userid: number;
+  readonly username: string;
+  readonly picture?: PlayerPic;
+}
+
 export class PlayersScreen implements Screen {
   readonly title = "Players";
   readonly element: HTMLElement;
 
-  constructor(lately: readonly { userid: number; username: string }[]) {
+  constructor(lately: readonly Lately[]) {
     this.element = h(
       "main",
       { class: "col tool" },
       h("header", { class: "pagehead" }, h("h1", {}, "Players")),
       new PlayerSearch("Name, earlier name or number", false).element,
       lately.length ? h("h2", {}, "Opened lately") : null,
-      lately.length ? h("ul", { class: "plist" }, ...lately.map((player) => h("li", {}, link(playerHash(player.userid), face(player.username, "players"), h("span", {}, h("strong", {}, player.username), h("small", {}, `Number ${player.userid}`)), ic("chev"))))) : null,
+      lately.length ? h("ul", { class: "plist" }, ...lately.map((player) => h("li", {}, link(playerHash(player.userid), face(player.userid, player.picture), h("span", {}, h("strong", {}, player.username), h("small", {}, `Number ${player.userid}`)), ic("chev"))))) : null,
     );
   }
 

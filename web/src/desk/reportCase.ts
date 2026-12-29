@@ -2,13 +2,14 @@ import { MAX_REPLY, replyToReport, TICKET_STATUSES, updateTicket, type SupportMe
 import { discordLink } from "../admin/discordWords";
 import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
-import { count, plural, statusWord } from "../admin/format";
+import { count, plural } from "../admin/format";
 import { errorWords } from "../admin/shiny";
 import { CaseHelp, Draft } from "./caseHelp";
 import { fetchCaseRepairs, fetchReport, replyToAll, type CaseView, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { errorList, reportErrors } from "./errorList";
 import { DiscordReply } from "./discordReply";
 import { Evidence } from "./evidence";
+import { deskStatus } from "./feeds";
 import { caseLinks, FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
 import { btn, errorBox, link, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
@@ -167,9 +168,8 @@ export class ReportCase implements Screen {
     this.frame.body("said").replaceChildren(this.message.element, this.help.translation, this.news.element, this.help.repeats);
     this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
     this.buildReply(report);
+    this.frame.who.replaceChildren(this.card.element, this.status.element);
     this.frame.side.replaceChildren(
-      this.card.element,
-      this.status.element,
       this.critical.element,
       this.help.mark.element,
       h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "History"), this.history.element),
@@ -248,7 +248,6 @@ export class ReportCase implements Screen {
     this.frame.showHead({
       critical: critical ? "Critical: it blocks the next release" : null,
       title: titleOf(report.message),
-      aside: "Status, note and history",
       from: `${report.source === "discord" ? "Discord ticket" : "Report from the game"}, ${when(report.createdAt)}`,
     });
     const name = report.username ?? "The player";
@@ -276,8 +275,8 @@ export class ReportCase implements Screen {
     this.facts.show(gathered ?? [...this.ownFacts(report), ...(this.player?.facts(this.key) ?? [])], gathered ? false : this.help.loading || (this.player?.loading ?? false));
     this.showOthers(report, gathered !== null);
     const who = this.who();
-    this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
-    this.status.show([report.status], () => [this.statusPick(report.status)]);
+    this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.desk, this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
+    this.status.show([report.status], () => [this.statusPick(report.status), this.frame.sideLink("Note and history")]);
     this.critical.show(critical, report.status === "fixed");
     const gifts = report.awards.filter((award) => !this.repairs.some((repair) => repair.kind === "shiny" && repair.at === award.at));
     this.history.show([report.changes, gifts, this.repairs], () => [
@@ -286,7 +285,7 @@ export class ReportCase implements Screen {
             "ul",
             { class: "log" },
             ...[
-              ...report.changes.map((change) => ({ at: change.at, words: changeText(change, report.userid) })),
+              ...report.changes.map((change) => ({ at: change.at, words: changeText(change, report.userid, deskStatus) })),
               ...this.repairs.map((repair) => ({ at: repair.at, words: repairWords(repair) })),
               ...gifts.map((award) => ({ at: award.at, words: `${count(award.amount)} Shiny given: ${award.reason}` })),
             ]
@@ -319,8 +318,8 @@ export class ReportCase implements Screen {
 
   private ownFacts(report: ReportDetail): Fact[] {
     const facts: Fact[] = [];
-    if (report.discord?.finding) facts.push({ title: "What was found out", value: report.discord.finding, source: "Written by Claude after looking into it" });
-    if (report.discord && !report.discord.sure) facts.push({ title: "Not certain", value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
+    if (report.discord?.finding) facts.push({ title: "What was found out", main: true, value: report.discord.finding, source: "Written by Claude after looking into it" });
+    if (report.discord && !report.discord.sure) facts.push({ title: "Not certain", main: true, value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
     if (report.source === "game" && (report.device || report.browser || report.gameVersion)) {
       facts.push({
         title: "Device and version",
@@ -328,7 +327,7 @@ export class ReportCase implements Screen {
         source: "Sent with the report",
       });
     }
-    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), body: () => errorList(reportErrors(report.errors)), source: "Sent with the report" });
+    if (report.errors.length) facts.push({ title: "Errors at that moment", main: true, value: report.errors.join("\n"), body: () => errorList(reportErrors(report.errors)), source: "Sent with the report" });
     return facts;
   }
 
@@ -343,7 +342,7 @@ export class ReportCase implements Screen {
     const pick = h(
       "select",
       { attrs: { id: "status", "data-key": "status" } },
-      ...TICKET_STATUSES.map((one) => h("option", { attrs: { value: one, ...(one === status ? { selected: "" } : {}) } }, statusWord(one))),
+      ...TICKET_STATUSES.map((one) => h("option", { attrs: { value: one, ...(one === status ? { selected: "" } : {}) } }, deskStatus(one))),
     );
     pick.addEventListener("change", () => void this.setStatus(pick.value as TicketStatus).then((done) => done || (pick.value = status)));
     return h("label", { class: "status" }, "Status ", pick);
@@ -352,7 +351,7 @@ export class ReportCase implements Screen {
   private async setStatus(status: TicketStatus): Promise<boolean> {
     try {
       this.takeQuietly((await updateTicket(this.id, { status })).report);
-      this.desk.say(`Set to ${statusWord(status)}`);
+      this.desk.say(`Set to ${deskStatus(status)}`);
       return true;
     } catch (err) {
       this.desk.say(`Not changed: ${errorWords(err)}`);
@@ -375,7 +374,7 @@ export class ReportCase implements Screen {
     let next: Next;
     if (this.waiting) next = { step: "said", small: "Next step", words: "Read the new message", go: "Go to the message" };
     else if (closed && report.critical === "open") next = { step: null, small: "One thing left", words: "It still blocks the release", act: { label: "Is it solved?", run: () => this.critical.focus() } };
-    else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${statusWord(report.status)}` };
+    else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${deskStatus(report.status)}` };
     else if (handed) next = handed;
     else if (!answered)
       next = {

@@ -10,8 +10,8 @@ import { count, lookName, plural } from "../admin/format";
 import { banStatus } from "../admin/moderation";
 import { fetchPlayerPage, fetchReports, fetchTickets, type PlayerPageView, type Ticket, type YardJob } from "./calls";
 import { errorList } from "./errorList";
-import { touches, type Topics } from "./frame";
-import { link, Reader, Region, titleOf, when } from "./parts";
+import { touches, type Desk, type Topics } from "./frame";
+import { face, link, Reader, Region, titleOf, when } from "./parts";
 import { caseHash, playerHash } from "./route";
 
 /** What the server already knows about a case, each fact with where it comes from. */
@@ -21,8 +21,10 @@ export interface Fact {
   readonly id?: string;
   readonly title: string;
   readonly value: string;
-  /** The ones to read first. With at least one, the others are folded away. */
+  /** The ones to read first: errors, and what is stuck, full or out of date. The others are folded away. */
   readonly main?: boolean;
+  /** Looked at and in order, in a few words: said on the fold it is in. */
+  readonly fine?: string;
   /** Changes all the time, so a change gets no mark. */
   readonly restless?: boolean;
   /** Drawn in place of `value`, which still says whether it changed. */
@@ -81,7 +83,7 @@ export class PlayerReading {
         this.changed();
       });
     this.readers = [
-      { topics: ["player", "shiny", "repairs", "moderation"], reader: reader(this.page, async () => (await Promise.all([fetchPlayerPage(userid), loadNames()]))[0].player) },
+      { topics: ["player", "shiny", "repairs", "moderation", "photos"], reader: reader(this.page, async () => (await Promise.all([fetchPlayerPage(userid), loadNames()]))[0].player) },
       { topics: ["player"], reader: reader(this.attacks, async () => (await fetchAttackLog(userid, { side: "both", range: "7d" })).log) },
       { topics: ["moderation", "chat"], reader: reader(this.record, async () => (await fetchPlayerModeration(userid)).player) },
       {
@@ -106,7 +108,7 @@ export class PlayerReading {
   /** The facts a case shows about its player. `without`: the case itself, not listed as an earlier one. */
   facts(without: string): Fact[] {
     const facts: Fact[] = [];
-    const failed = (title: string): Fact => ({ title, value: "Could not be read.", source: "The game server" });
+    const failed = (title: string): Fact => ({ title, main: true, value: "Could not be read.", source: "The game server" });
     const page = this.page.value;
     if (page) {
       facts.push({
@@ -138,6 +140,7 @@ export class PlayerReading {
       if (page.errors.length) {
         facts.push({
           title: "Errors in their game",
+          main: true,
           value: page.errors.map((error) => `${error.message} ${error.lastSeen}`).join("\n"),
           body: () => errorList(page.errors),
           source: "Recorded errors, newest first",
@@ -166,7 +169,7 @@ export class PlayerReading {
       });
     } else if (this.reports.failed) facts.push(failed("Other reports"));
     const record = this.record.value;
-    if (record) facts.push({ title: "Moderation", value: recordWords(record), source: "Moderation history" });
+    if (record) facts.push({ title: "Moderation", main: record.log.length > 0 || record.banned || record.muteUntil !== null, value: recordWords(record), source: "Moderation history" });
     else if (this.record.failed) facts.push(failed("Moderation"));
     if (page?.shinyGiven.length) {
       const last = page.shinyGiven[0]!;
@@ -195,7 +198,14 @@ export const caseLinks = (earlier: { reports: BugReportSummary[]; tickets: Ticke
     ...earlier.tickets.map((ticket) => ({ href: caseHash(`ticket-${ticket.channelId}`), words: ticket.title || "A ticket", at: ticket.changedAt ?? ticket.openedAt })),
   ].sort((a, b) => b.at.localeCompare(a.at));
 
-/** The numbered facts. One that changes while the case is open says so. */
+/** "Nothing is stuck, storage is not full. Device, Shiny, Attacked": what is under the fold, so nothing has to be opened to know. */
+const foldWords = (rest: readonly Fact[]): string => {
+  const fine = rest.flatMap((fact) => fact.fine ?? []).join(", ");
+  const others = [...new Set(rest.filter((fact) => !fact.fine).map((fact) => fact.title))].join(", ");
+  return [fine && fine.charAt(0).toUpperCase() + fine.slice(1), others].filter(Boolean).join(". ");
+};
+
+/** The facts, in the server's order (`value` is a fact's number there). One that changes while the case is open says so. */
 export class FactList {
   private readonly region = new Region(h("div", {}));
   private readonly seen = new Map<string, string>();
@@ -227,8 +237,8 @@ export class FactList {
       const rest = numbered.filter((one) => !first.includes(one));
       const list = (some: typeof numbered): HTMLElement => h("ol", { class: "facts" }, ...some.map(({ fact, n }) => this.item(fact, n)));
       return [
-        ...(facts.some((fact) => fact.main) && rest.length > 1
-          ? [list(first), h("details", { class: "do", attrs: { "data-key": "more-facts" } }, h("summary", {}, `${rest.length} more facts`), list(rest))]
+        ...(facts.some((fact) => fact.main || fact.fine) && rest.length > 1
+          ? [first.length ? list(first) : null, h("details", { class: "do", attrs: { "data-key": "more-facts" } }, h("summary", {}, `${rest.length} ${first.length ? "more facts" : "facts"}`, h("small", {}, foldWords(rest.map(({ fact }) => fact)))), list(rest))]
           : [list(numbered)]),
         loading ? h("p", { class: "quiet", attrs: { role: "status" } }, "Reading more about the player…") : null,
       ];
@@ -248,30 +258,35 @@ export class FactList {
 }
 
 /** The small card about the player beside a case. */
-export const playerCard = (page: PlayerPageView | null, known: { userid: number; username: string }): Child[] => [
+export const playerCard = (desk: Desk, page: PlayerPageView | null, known: { userid: number; username: string }): Child[] => {
+  // Now their picture is known too, for "Opened lately".
+  if (page) desk.opened(known.userid, known.username, page.picture);
+  return [
   h(
     "div",
     { class: "pcard" },
-    h("span", { class: "face big", attrs: { "aria-hidden": "true" } }, ([...known.username][0] ?? "?").toUpperCase()),
+    face(known.userid, page?.picture, "big"),
     h(
       "div",
       {},
       h("a", { class: "pname", attrs: { href: playerHash(known.userid), "data-key": "pcard" } }, known.username),
-      page
+      page ? h("p", {}, page.yard ? `Level ${page.yard.level}` : "No yard") : null,
+    ),
+    page
         ? h(
-            "p",
+            "small",
             {},
             [
-              page.yard ? `Level ${page.yard.level}` : "No yard",
               page.joinedAt ? `joined ${when(page.joinedAt)}` : null,
               lookName(page.look),
               page.device ? page.device.device : null,
               page.lastSeenAt ? `last here ${when(page.lastSeenAt)}` : null,
             ]
               .filter(Boolean)
-              .join(", "),
+              .join(", ")
+              .replace(/^./, (first) => first.toUpperCase()),
           )
         : null,
-    ),
   ),
-];
+  ];
+};

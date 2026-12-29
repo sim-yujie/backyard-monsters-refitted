@@ -1,11 +1,11 @@
-import type { TicketChange } from "./api";
+import type { TicketChange, TicketStatus } from "./api";
 import { statusWord } from "./format";
 
 /** The service account in a ticket's history (server `SERVICE_ACCOUNT_ID`). */
 const SERVICE_ACCOUNT_ID = -2;
 
-/** The words for one change in a report's history, on both dashboards. */
-export const changeText = (change: TicketChange, player: number | null = null): string => {
+/** The words for one change in a report's history, on both dashboards. `word`: what a status is called there. */
+export const changeText = (change: TicketChange, player: number | null = null, word: (status: TicketStatus) => string = statusWord): string => {
   const parts: string[] =
     change.by === SERVICE_ACCOUNT_ID
       ? ["Service account"]
@@ -15,8 +15,8 @@ export const changeText = (change: TicketChange, player: number | null = null): 
   if (change.status) {
     parts.push(
       change.status.from
-        ? `Status: ${statusWord(change.status.from)} → ${statusWord(change.status.to)}`
-        : `Status: ${statusWord(change.status.to)}`,
+        ? `Status: ${word(change.status.from)} → ${word(change.status.to)}`
+        : `Status: ${word(change.status.to)}`,
     );
   }
   if (change.notes !== null)
