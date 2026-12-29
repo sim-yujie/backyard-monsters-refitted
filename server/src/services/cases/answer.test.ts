@@ -98,7 +98,7 @@ describe("what goes along with a question", () => {
 });
 
 describe("repeats by the server's own signs", () => {
-  const signs = (key: string, text: string, extra: Partial<Signs> = {}): Signs => ({ key, words: keyWords(text), screen: "", errors: new Set(), line: text, username: null, ...extra });
+  const signs = (key: string, text: string, extra: Partial<Signs> = {}): Signs => ({ key, page: key, words: keyWords(text), screen: "", errors: new Set(), line: text, username: null, ...extra });
   const pool = [
     signs("report-1", "The sniper tower upgrade shows a giant countdown and never finishes"),
     signs("report-2", "Chat messages vanish when switching tabs", { errors: new Set(["e1"]), screen: "map" }),

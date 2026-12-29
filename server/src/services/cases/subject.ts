@@ -33,6 +33,16 @@ const PLAYER = `u.userid, u.username, EXISTS (SELECT 1 FROM bym.bot b WHERE b.us
 const playerOf = (row: Record<string, any>): CaseSubject["player"] =>
   row.userid === null ? null : { userid: Number(row.userid), username: row.username, bot: row.bot === true };
 
+/** The dashboard opens a ticket that is a bug as its bug report; the case is the ticket's. */
+export const caseOf = async (em: EntityManager, ref: CaseRef): Promise<CaseRef> => {
+  if (ref.kind === "ticket") return ref;
+  const [ticket] = await em.execute<{ channel_id: string }[]>(`SELECT channel_id FROM bym.discord_ticket WHERE bug_report_id = ?`, [ref.id]);
+  return ticket ? { kind: "ticket", id: ticket.channel_id } : ref;
+};
+
+/** Where the dashboard shows a case: a ticket that is a bug has its bug report's page. */
+export const pageOf = (key: string, bugReportId: string | number | null): string => (key.startsWith("ticket-") && bugReportId !== null ? `report-${bugReportId}` : key);
+
 /** The case, or null when its report or ticket is gone. A Discord ticket's own bug report is not a case of its own. */
 export const readSubject = async (em: EntityManager, ref: CaseRef): Promise<CaseSubject | null> => {
   if (ref.kind === "ticket") {

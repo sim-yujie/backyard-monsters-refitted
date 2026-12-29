@@ -16,7 +16,7 @@ import { gatherFacts, type CaseFact, type CaseFacts } from "./facts.js";
 import { doneSince, optionFor, repairOptions, type RepairOption } from "./options.js";
 import { alikeTo, groupOf, MANY_BACK_MS, MANY_PLAYERS, playersIn, readPool, signsOfSubject, type GroupMember } from "./repeats.js";
 import { readCase, type CaseRow } from "./store.js";
-import { readSubject, type CaseSubject } from "./subject.js";
+import { pageOf, readSubject, type CaseSubject } from "./subject.js";
 
 /** One case as the dashboard shows it: the facts of this moment, and what Claude made of the earlier ones. */
 
@@ -59,7 +59,7 @@ export interface CaseView {
   /** Enough of them lately to say so: a reason to mark the case as critical, which only the owner or the lead does. */
   readonly many: boolean;
   /** Cases that look alike but were not put together. */
-  readonly maybe: readonly { readonly key: string; readonly line: string }[];
+  readonly maybe: readonly { readonly key: string; readonly page: string; readonly line: string }[];
   readonly hand: CaseRow["hand"];
   /** The lead's words on a report; a ticket's are on the ticket. */
   readonly finding: string;
@@ -183,7 +183,7 @@ export const caseView = async (em: EntityManager, ref: CaseRef, now: number): Pr
       maybe: alikeTo(signsOfSubject(subject), await readPool(em, subject.key, now))
         .filter(({ signs }) => !together.has(signs.key))
         .slice(0, 5)
-        .map(({ signs }) => ({ key: signs.key, line: signs.line.slice(0, 140) })),
+        .map(({ signs }) => ({ key: signs.key, page: signs.page, line: signs.line.slice(0, 140) })),
       hand: row.hand,
       finding: row.finding,
       critical: await readMark(em, ref.kind === "report" ? subject.key : ref.id),
@@ -192,22 +192,26 @@ export const caseView = async (em: EntityManager, ref: CaseRef, now: number): Pr
 };
 
 export interface CaseMark {
+  /** Its address on the dashboard. */
   readonly key: string;
   readonly hand: "with" | "back" | null;
   /** Players in its group; 1 for a case by itself. */
   readonly players: number;
+  /** Of a handed case, so the list of them does not hang on what else is loaded. */
+  readonly handed: { readonly title: string; readonly who: string | null; readonly at: string } | null;
 }
 
 /** What the lists show of the cases: which are with the lead and how many players share one. */
 export const caseMarks = async (em: EntityManager): Promise<CaseMark[]> => {
-  const rows = await em.execute<{ case_key: string; hand_state: "with" | "back" | null; players: string | null }[]>(
-    `SELECT c.case_key, c.hand_state, g.players FROM bym.desk_case c
+  const rows = await em.execute<{ case_key: string; bug: string | null; hand_state: "with" | "back" | null; players: string | null; title: string; who: string | null; at: Date | string | null }[]>(
+    `SELECT c.case_key, t.bug_report_id AS bug, c.hand_state, g.players, coalesce(c.back_at, c.handed_at) AS at, u.username AS who, left(coalesce(t.title, r.message), 200) AS title FROM bym.desk_case c
        LEFT JOIN (SELECT o.group_id, count(DISTINCT coalesce('u' || coalesce(r.userid, t.player_userid), o.case_key)) AS players
                     FROM bym.desk_case o LEFT JOIN bym.bug_report r ON r.id = o.bug_report_id LEFT JOIN bym.discord_ticket t ON t.channel_id = o.ticket_id
                    WHERE o.group_id IS NOT NULL GROUP BY o.group_id) g ON g.group_id = c.group_id
        LEFT JOIN bym.bug_report r ON r.id = c.bug_report_id LEFT JOIN bym.discord_ticket t ON t.channel_id = c.ticket_id
+       LEFT JOIN bym."user" u ON u.userid = coalesce(r.userid, t.player_userid)
       WHERE (c.hand_state IS NOT NULL OR c.group_id IS NOT NULL) AND (r.status IN ('new', 'working') OR (t.channel_id IS NOT NULL AND t.closed_at IS NULL) OR c.hand_state IS NOT NULL)
       LIMIT 2000`
   );
-  return rows.map((row) => ({ key: row.case_key, hand: row.hand_state, players: Math.max(1, Number(row.players ?? 1)) }));
+  return rows.map((row) => ({ key: pageOf(row.case_key, row.bug), hand: row.hand_state, players: Math.max(1, Number(row.players ?? 1)), handed: row.hand_state && { title: row.title, who: row.who, at: new Date(row.at!).toISOString() } }));
 };

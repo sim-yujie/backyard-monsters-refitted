@@ -16,7 +16,7 @@ import { compareVersions, fixesLike, LIVE_VERSION, shortVersion } from "./versio
  * opened or asked about, with a handful of small indexed reads, and not
  * stored; only a case handed to the lead keeps the facts as they were.
  *
- * `value` is the owner's and can name another player. `plain` is the same
+ * `value` is the owner's, whole, one item per line, and can name another player. `plain` is the same
  * without names, addresses or account numbers: the only one that goes to
  * Claude, to the lead's key and into a stored pack.
  */
@@ -32,6 +32,15 @@ export interface CaseFact {
   readonly source: string;
   /** When it happened; the page shows it in the owner's own time. */
   readonly at: string | null;
+  /** An error as it was recorded, whole, so the page need not read `value`'s wording. The owner's only. */
+  readonly error?: CaseError;
+}
+
+export interface CaseError {
+  readonly message: string;
+  readonly place: string;
+  readonly gameVersion: string;
+  readonly lastSeen: string | null;
 }
 
 /** What the case's player holds and could be given, for what repairs apply (`options.ts`). */
@@ -54,7 +63,7 @@ const DAY_MS = 86_400_000;
 const ERRORS_AROUND_MS = DAY_MS;
 const ATTACKS_BACK_MS = 3 * DAY_MS;
 const GIVEN_BACK_MS = 30 * DAY_MS;
-const MOST = { sentErrors: 3, errors: 4, attacks: 4, stuck: 6, given: 4, moderation: 3 } as const;
+const MOST = { sentErrors: 5, errors: 4, attacks: 4, stuck: 6, given: 4, moderation: 3 } as const;
 /** Counting how many players had an error stops here. */
 const COUNT_CAP = 200;
 
@@ -123,7 +132,7 @@ const attackLog = (em: EntityManager, column: "attacker_userid" | "defender_user
 const lootWords = (raw: ReplayRow["loot"]): string => {
   const loot = (typeof raw === "string" ? (JSON.parse(raw) as Record<string, unknown>) : raw) ?? {};
   const parts = RESOURCES.map(([key, name]) => [name, Number(loot[key]) || 0] as const).filter(([, amount]) => amount > 0);
-  return parts.length ? `${parts.map(([name, amount]) => `${num(amount)} ${name}`).join(", ")} taken` : "nothing taken";
+  return parts.length ? parts.map(([name, amount]) => `${num(amount)} ${name}`).join(", ") : "nothing";
 };
 
 const DONE_WORDS: Readonly<Record<string, string>> = { ban: "Banned", unban: "Ban lifted", mute: "Muted in chat", unmute: "Chat mute lifted", warn: "Warned" };
@@ -133,8 +142,8 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   const { player } = subject;
   const facts: CaseFact[] = [];
   const names = [player?.username];
-  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string } = {}): void => {
-    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null });
+  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string; error?: CaseError } = {}): void => {
+    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null, ...(more.error && { error: more.error }) });
   };
   const report = "The report";
 
@@ -155,18 +164,24 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
     const behind = version !== "" && compareVersions(version, LIVE_VERSION) < 0;
     add("version", "Game version", report, behind ? `${version}, older than the live ${LIVE_VERSION}` : `${version || subject.gameVersion}, the live one`);
   }
-  const device = [subject.device, subject.browser, subject.screenSize && `screen ${subject.screenSize}`].filter(Boolean).join(", ");
+  const device = [subject.device, subject.browser, subject.screenSize && `Screen ${subject.screenSize}`].filter(Boolean).join("\n");
   if (device) add("device", "Device", report, device);
   if (subject.screen) add("where", "Open when sent", report, subject.screen);
-  for (const [index, line] of subject.errors.slice(-MOST.sentErrors).entries()) add(`sent-${index}`, "Error just before", report, clip(line));
+  for (const [index, line] of subject.errors.slice(-MOST.sentErrors).entries()) add(`sent-${index}`, "Error just before", report, line, { plain: clip(line), error: { message: line, place: "", gameVersion: version, lastSeen: null } });
 
   const errorKinds = subject.errors.map((line) => errorFingerprint("report", line, ""));
   if (player) {
     const errors = await errorsAround(em, player.userid, subject.at);
     for (const error of errors) {
       const others = Number(error.players) - 1;
-      const shared = others > 0 ? `, also seen by ${others >= COUNT_CAP - 1 ? `${COUNT_CAP - 1} or more` : others} other player${others === 1 ? "" : "s"}` : "";
-      add(`error-${error.id}`, "Game error", "Error log", `${clip(error.message)}${error.place ? ` (${clip(error.place, 80)})` : ""}${shared}`, { at: error.last_seen });
+      const shared = others > 0 ? `\nAlso seen by ${others >= COUNT_CAP - 1 ? `${COUNT_CAP - 1} or more` : others} other player${others === 1 ? "" : "s"}` : "";
+      const words = (message: string, place: string): string => `${message}${place ? `\nIn ${place}` : ""}${shared}`;
+      add(`error-${error.id}`, "Game error", "Error log", words(error.message, error.place), {
+        at: error.last_seen,
+        // What goes to Claude is kept short.
+        plain: words(clip(error.message), clip(error.place, 80)),
+        error: { message: error.message, place: error.place, gameVersion: shortVersion(error.game_version), lastSeen: iso(error.last_seen) },
+      });
       errorKinds.push(error.fingerprint);
     }
     if (errors.length === 0) add("no-errors", "Game errors", "Error log", "None recorded in the day before and after");
@@ -182,7 +197,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
       const where = yard.baseid === null ? "Main yard" : yard.name;
       // An outpost's place on the map would name its owner.
       const nameless = yard.baseid === null ? "Main yard" : yard.name.replace(/ at .*/, "");
-      const what = `${problem.what}${problem.job ? `, ${problem.job.toLowerCase()}` : ""}: ${problem.why}`;
+      const what = `${problem.what}${problem.job ? `, ${problem.job.toLowerCase()}` : ""}\n${problem.why}`;
       add(`stuck-${yard.baseid ?? "main"}-${problem.id}`, "Stuck", "The yard now", `${where}, ${what}`, { plain: `${nameless}, ${what}` });
     }
     if (stuck.length > MOST.stuck) add("stuck-more", "Stuck", "The yard now", `${stuck.length - MOST.stuck} more stuck jobs`);
@@ -191,7 +206,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
     if (home) {
       const { running, waiting, busy } = home.jobs;
       const parts = [`${running} running`, waiting ? `${waiting} waiting for a repair the player has to press` : "", `${busy} of ${home.workers} workers busy`];
-      add("jobs", "Building jobs", "The yard now", parts.filter(Boolean).join(", "));
+      add("jobs", "Building jobs", "The yard now", parts.filter(Boolean).join("\n"));
     }
 
     const { save } = main;
@@ -201,7 +216,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
       "storage",
       "Storage",
       "The yard now",
-      `${RESOURCES.map(([key, name]) => `${name} ${num(resources.held[key]!)}`).join(", ")}; room for ${num(resources.cap)} of each${full.length ? ` (${full.map(([, name]) => name).join(", ")} full)` : ""}`
+      RESOURCES.map(([key, name]) => `${name}: ${num(resources.held[key]!)} of ${num(resources.cap)}${resources.held[key]! >= resources.cap ? ", full" : ""}`).join("\n")
     );
     const used = housingUsedBy(housedCounts(save.monsters), highestAcademyLevels([save.academy]));
     const space = housingCapacityNow(save as never, housingExpansionActive(save.storedata, seconds), seconds);
@@ -213,9 +228,16 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   if (player) {
     const received = await attacksReceived(em, player.userid, now);
     for (const attack of received) {
-      const words = `lost ${lootWords(attack.loot).replace("nothing taken", "nothing").replace(" taken", "")}${attack.housed_lost ? ` and ${num(attack.housed_lost)} monsters in Housing` : ""}, damage ${attack.damage_before}% to ${attack.damage_after}%${attack.attacker_left ? ", the attacker left before the end" : ""}`;
+      const words = [
+        `Lost ${lootWords(attack.loot)}`,
+        attack.housed_lost ? `${num(attack.housed_lost)} monsters lost in Housing` : "",
+        `Damage ${attack.damage_before}% to ${attack.damage_after}%`,
+        attack.attacker_left ? "The attacker left before the end" : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
       names.push(attack.attacker_username);
-      add(`hit-${attack.id}`, "Attacked", "Defence replays", `By ${attack.attacker_username}: ${words}`, { at: attack.attacked_at, plain: `By another player: ${words}` });
+      add(`hit-${attack.id}`, "Attacked", "Defence replays", `By ${attack.attacker_username}\n${words}`, { at: attack.attacked_at, plain: `By another player\n${words}` });
     }
     if (received.length === 0) {
       for (const attack of await attackLog(em, "defender_userid", player.userid, now)) {

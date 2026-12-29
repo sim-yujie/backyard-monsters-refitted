@@ -266,9 +266,9 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       const of = (label: string) => facts.find((fact) => fact.label === label);
       expect(of("Game version")).toMatchObject({ value: expect.stringMatching(/^13\.1, older than the live 13\.\d+$/), source: "The report" });
       expect(of("Stuck")).toMatchObject({ value: expect.stringContaining("Main yard, "), source: "The yard now" });
-      expect(of("Game error")).toMatchObject({ value: expect.stringContaining("also seen by 1 other player"), source: "Error log" });
+      expect(of("Game error")).toMatchObject({ value: expect.stringContaining("\nAlso seen by 1 other player"), source: "Error log", error: { message: expect.stringContaining("x failed"), place: "/static/a.js" } });
       expect(of("Attacked")).toMatchObject({ value: "By casetest_994003, on their main yard; how it ended is not kept", source: "Attack log" });
-      expect(of("Storage")!.value).toContain("Twigs 1,000, Pebbles 2,000");
+      expect(of("Storage")!.value).toMatch(/^Twigs: 1,000 of [\d,]+\nPebbles: 2,000 of /);
       expect(of("Housing")!.value).toMatch(/^\d+ of \d+ space used/);
       expect(of("Moderation")).toMatchObject({ value: "Muted in chat", source: "Moderation log" });
       const nameless = [...plain.values()].join("\n");
@@ -518,7 +518,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect((await view(a)).group.map((member) => member.key)).toEqual([`report-${b}`]);
       expect(await view(b)).toMatchObject({ players: 2, many: false, group: [{ username: `casetest_${PLAYER}`, by: "server", canWrite: true }] });
       expect(asked.flatMap((one) => one.similar.map((line) => line.about)).join()).not.toContain("casetest");
-      expect((await callOn(router, "GET", "/admin/cases/marks")).body.marks).toEqual(expect.arrayContaining([{ key: `report-${a}`, hand: null, players: 2 }]));
+      expect((await callOn(router, "GET", "/admin/cases/marks")).body.marks).toEqual(expect.arrayContaining([{ key: `report-${a}`, hand: null, players: 2, handed: null }]));
 
       expect((await post("split", `report-${b}`)).body.case).toMatchObject({ group: [], players: 1 });
       expect((await view(a)).group).toEqual([]);
@@ -585,6 +585,11 @@ describe.skipIf(!dbName)("cases on a real database", () => {
     expect(await sql(`SELECT 1 FROM bym.desk_case`)).toEqual([]);
     expect(await callOn(router, "GET", "/admin/cases/:key", { key: `report-${id}` })).toMatchObject({ status: 409, body: { reason: "notFound" } });
     expect((await post("critical", `report-${id}`, { state: "solved", note: "Deleted." })).body).toEqual({ error: 0, case: null });
+    // A ticket deleted on Discord: its bug report's page settles the mark.
+    const [bug] = await sql<{ id: string }>(`INSERT INTO bym.bug_report (message, game_version, screen, device, source) VALUES ('x', '', '', '', 'discord') RETURNING id`);
+    await sql(`INSERT INTO bym.discord_ticket_critical (channel_id, reason, marked_by, marked_at, bug_report_id) VALUES (?, 'cheat_bug', 'bot', now(), ?)`, [TICKET, bug!.id]);
+    expect((await post("critical", `report-${bug!.id}`, { state: "solved", note: "Fixed." })).status).toBe(200);
+    expect((await sql(`SELECT state FROM bym.discord_ticket_critical WHERE channel_id = ?`, [TICKET]))[0]!.state).toBe("solved");
   });
 
   describe("handing a case to the lead", () => {
@@ -626,6 +631,20 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect((await key("GET", "/:key", { key: name })).status).toBe(404);
       expect((await key("POST", "/:key/back", { key: name }, { result: "other", note: "x" })).body).toMatchObject({ reason: "notHanded" });
       expect(await mail()).toEqual([]);
+    });
+
+    test("a ticket that is a bug is opened by its bug report, with the repairs done there", async () => {
+      const [bug] = await sql<{ id: string }>(`INSERT INTO bym.bug_report (message, game_version, screen, device, source) VALUES ('Tower stuck', '', '', '', 'discord') RETURNING id`);
+      await sql(`INSERT INTO bym.discord_ticket (channel_id, opened_at, kind, title, summary, player_userid, bug_report_id) VALUES (?, now(), 'bug', 'Tower stuck', 'The tower never finishes.', ?, ?)`, [TICKET, PLAYER, bug!.id]);
+      const page = `report-${bug!.id}`;
+      expect((await post("hand", page)).body.case).toMatchObject({ key: `ticket-${TICKET}`, hand: { state: "with" } });
+      expect((await callOn(router, "GET", "/admin/cases/marks")).body.marks).toEqual([{ key: page, hand: "with", players: 1, handed: { title: "Tower stuck", who: `casetest_${PLAYER}`, at: expect.any(String) } }]);
+      await repaired(Number(bug!.id), "stuck");
+      expect(await listRepairs(em(), { ticketId: TICKET })).toHaveLength(1);
+      const id = await report();
+      expect((await post("join", `report-${id}`, { other: page })).body.case.group).toMatchObject([{ key: `ticket-${TICKET}`, page, canWrite: false }]);
+      expect((await post("critical", page, { state: "open", reason: "cheat_bug" })).body.case.critical).toMatchObject({ state: "open" });
+      expect((await post("critical", page, { state: "not_critical", note: "x" })).status).toBe(200);
     });
 
     test("the owner takes it back, and nothing of the pack is left", async () => {

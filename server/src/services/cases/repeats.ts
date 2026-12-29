@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { keyWords } from "../discordBot/gameNotes.js";
 import { errorFingerprint } from "../errors/errorText.js";
 import { keyOf, parseKey, type CaseRef } from "./caseKey.js";
-import type { CaseSubject } from "./subject.js";
+import { pageOf, type CaseSubject } from "./subject.js";
 
 /**
  * Cases about the same fault (docs/design/new-dashboard.md "Repeats"). The
@@ -24,6 +24,8 @@ export const MANY_BACK_MS = 7 * 86_400_000;
 
 export interface Signs {
   readonly key: string;
+  /** Its address on the dashboard ({@link pageOf}). */
+  readonly page: string;
   readonly words: ReadonlySet<string>;
   readonly screen: string;
   readonly errors: ReadonlySet<string>;
@@ -32,8 +34,9 @@ export interface Signs {
   readonly username: string | null;
 }
 
-const signsOf = (key: string, text: string, screen: string, errors: readonly string[], username: string | null): Signs => ({
+const signsOf = (key: string, text: string, screen: string, errors: readonly string[], username: string | null, page = key): Signs => ({
   key,
+  page,
   words: keyWords(text),
   screen: screen.trim().toLowerCase(),
   errors: new Set(errors),
@@ -53,12 +56,12 @@ export const signsOfSubject = (subject: CaseSubject): Signs =>
 /** The other open cases, newest first; those the owner set apart are left out. */
 export const readPool = async (em: EntityManager, except: string, now: number): Promise<Signs[]> => {
   const since = new Date(now - BACK_MS);
-  const rows = await em.execute<{ key: string; text: string; screen: string; errors: unknown; username: string | null }[]>(
+  const rows = await em.execute<{ key: string; text: string; screen: string; errors: unknown; username: string | null; bug: string | null }[]>(
     `SELECT p.* FROM (
-       (SELECT 'report-' || r.id AS key, left(r.message, 1500) AS text, r.screen, r.errors, r.username, r.created_at AS at
+       (SELECT 'report-' || r.id AS key, left(r.message, 1500) AS text, r.screen, r.errors, r.username, r.created_at AS at, NULL::bigint AS bug
           FROM bym.bug_report r WHERE r.source = 'game' AND r.status IN ('new', 'working') AND r.created_at > ? ORDER BY r.created_at DESC LIMIT ${MOST_COMPARED})
        UNION ALL
-       (SELECT 'ticket-' || t.channel_id, t.title || E'\\n' || t.summary, '', '[]'::jsonb, u.username, coalesce(t.changed_at, t.opened_at)
+       (SELECT 'ticket-' || t.channel_id, t.title || E'\\n' || t.summary, '', '[]'::jsonb, u.username, coalesce(t.changed_at, t.opened_at), t.bug_report_id
           FROM bym.discord_ticket t LEFT JOIN bym."user" u ON u.userid = t.player_userid
          WHERE t.closed_at IS NULL AND t.title <> '' AND t.opened_at > ? ORDER BY t.opened_at DESC LIMIT ${MOST_COMPARED})
      ) p LEFT JOIN bym.desk_case c ON c.case_key = p.key
@@ -68,7 +71,7 @@ export const readPool = async (em: EntityManager, except: string, now: number): 
   return rows.map((row) => {
     const errors = typeof row.errors === "string" ? (JSON.parse(row.errors) as unknown) : row.errors;
     const lines = Array.isArray(errors) ? errors.filter((line): line is string => typeof line === "string") : [];
-    return signsOf(row.key, row.text, row.screen, lines.map((line) => errorFingerprint("report", line, "")), row.username);
+    return signsOf(row.key, row.text, row.screen, lines.map((line) => errorFingerprint("report", line, "")), row.username, pageOf(row.key, row.bug));
   });
 };
 
@@ -175,6 +178,8 @@ export const splitCase = (em: EntityManager, key: string): Promise<boolean> =>
 
 export interface GroupMember {
   readonly key: string;
+  /** Its address on the dashboard ({@link pageOf}). */
+  readonly page: string;
   readonly userid: number | null;
   readonly username: string | null;
   /** The first of the player's words, or the ticket's title. */
@@ -191,18 +196,19 @@ export interface GroupMember {
 /** The other cases of this one's group, newest first. */
 export const groupOf = async (em: EntityManager, key: string): Promise<GroupMember[]> => {
   const rows = await em.execute<Record<string, any>[]>(
-    `SELECT c.case_key, c.grouped_by, coalesce(r.userid, t.player_userid) AS userid, u.username, left(coalesce(r.message, t.title), 400) AS line,
+    `SELECT c.case_key, t.bug_report_id AS bug, c.grouped_by, coalesce(r.userid, t.player_userid) AS userid, u.username, left(coalesce(r.message, t.title), 400) AS line,
             coalesce(r.created_at, t.opened_at) AS at, coalesce(r.status IN ('new', 'working'), t.closed_at IS NULL) AS open,
             coalesce(r.mail_thread_id IS NOT NULL, false) AS answered, (r.id IS NOT NULL AND u.userid IS NOT NULL) AS can_write
        FROM bym.desk_case one JOIN bym.desk_case c ON c.group_id = one.group_id AND c.case_key <> one.case_key
        LEFT JOIN bym.bug_report r ON r.id = c.bug_report_id
        LEFT JOIN bym.discord_ticket t ON t.channel_id = c.ticket_id
        LEFT JOIN bym."user" u ON u.userid = coalesce(r.userid, t.player_userid)
-      WHERE one.case_key = ? ORDER BY 6 DESC LIMIT 100`,
+      WHERE one.case_key = ? ORDER BY coalesce(r.created_at, t.opened_at) DESC, c.case_key LIMIT 100`,
     [key]
   );
   return rows.map((row) => ({
     key: row.case_key,
+    page: pageOf(row.case_key, row.bug),
     userid: row.userid === null ? null : Number(row.userid),
     username: row.username,
     line: (row.line as string).split("\n").find((part) => part.trim() !== "")?.trim().slice(0, 140) ?? "",

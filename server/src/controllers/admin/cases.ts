@@ -12,7 +12,7 @@ import { parseTeamText, replyToReport } from "../../services/admin/supportMail.j
 import { keyOf, parseKey, type CaseRef } from "../../services/cases/caseKey.js";
 import { handCase, packOf, takeBack } from "../../services/cases/hand.js";
 import { groupOf, joinCases, splitCase } from "../../services/cases/repeats.js";
-import { readSubject } from "../../services/cases/subject.js";
+import { caseOf, readSubject } from "../../services/cases/subject.js";
 import { ownerAsks } from "../../services/cases/store.js";
 import { caseMarks, caseView, claudeAway, draftLock } from "../../services/cases/view.js";
 import { CRITICAL_REASONS, setCritical, type TicketRefusal } from "../../services/discordBot/critical.js";
@@ -80,9 +80,9 @@ export const mountAdminCaseRoutes = (router: Router, admin: string, adminOnly: t
   };
   const guarded = async (ctx: Context, work: (ref: CaseRef) => Promise<void>): Promise<void> => {
     try {
-      const ref = parseKey(ctx.params.key);
-      if (!ref) throw new Refused("notFound", GONE);
-      await work(ref);
+      const page = parseKey(ctx.params.key);
+      if (!page) throw new Refused("notFound", GONE);
+      await work(await caseOf(fork(), page));
     } catch (err) {
       if (!(err instanceof Refused)) throw err;
       answer(ctx, Status.CONFLICT, { error: err.message, reason: err.reason });
@@ -133,7 +133,8 @@ export const mountAdminCaseRoutes = (router: Router, admin: string, adminOnly: t
 
   router.post(`${admin}/cases/:key/join`, apiVersion, adminOnly, (ctx) =>
     guarded(ctx, async (ref) => {
-      const other = parseKey(parse(z.object({ other: z.string() }), ctx.request.body).other);
+      const named = parseKey(parse(z.object({ other: z.string() }), ctx.request.body).other);
+      const other = named && (await caseOf(fork(), named));
       if (!other || keyOf(other) === keyOf(ref) || !(await joinCases(fork(), keyOf(ref), keyOf(other), "owner"))) throw new Refused("notFound", "That case is gone.");
       await show(ctx, ref);
     })
@@ -203,7 +204,12 @@ export const mountAdminCaseRoutes = (router: Router, admin: string, adminOnly: t
         z.object({ state: z.enum(["open", "solved", "not_critical"]), reason: z.enum(CRITICAL_REASONS).optional(), note: z.string().trim().max(MAX_CRITICAL_NOTE).default("") }),
         ctx.request.body
       );
-      const id = ref.kind === "report" ? keyOf(ref) : ref.id;
+      let id = ref.kind === "report" ? keyOf(ref) : ref.id;
+      if (ref.kind === "report") {
+        // Of a ticket deleted on Discord only its bug report and its open mark are left.
+        const [mark] = await fork().execute<{ channel_id: string }[]>(`SELECT channel_id FROM bym.discord_ticket_critical WHERE bug_report_id = ? AND state = 'open' LIMIT 1`, [ref.id]);
+        if (mark) id = mark.channel_id;
+      }
       const refusal = await fork().transactional((tx) => setCritical(tx, id, { state, note, ...(reason && { reason }) }, Date.now(), "owner"));
       if (refusal) throw new Refused(refusal, CRITICAL_WORDS[refusal]);
       logger.info(`Dashboard: ${keyOf(ref)} set to ${state} by ${ctx.authUser.userid}`);

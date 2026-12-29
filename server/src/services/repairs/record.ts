@@ -167,8 +167,14 @@ export const caseIsTheirs = async (em: EntityManager, userid: number, reportId: 
 
 /** A player's repairs, or those done from one report or ticket; newest first. */
 export const listRepairs = async (em: EntityManager, by: { userid: number } | { reportId: number } | { ticketId: string }, limit = 50): Promise<RepairRecord[]> => {
-  const [column, value] = "userid" in by ? ["userid", by.userid] : "reportId" in by ? ["bug_report_id", by.reportId] : ["ticket_id", by.ticketId];
-  const rows = await em.execute<Record<string, any>[]>(`SELECT ${COLUMNS} FROM bym.player_repair WHERE ${column} = ? ORDER BY id DESC LIMIT ${limit}`, [value]);
+  const [where, value] =
+    "userid" in by
+      ? ["userid = ?", by.userid]
+      : "reportId" in by
+        ? ["bug_report_id = ?", by.reportId]
+        : // A ticket that is a bug is opened, and repaired from, as its bug report.
+          ["ticket_id = ? OR bug_report_id = (SELECT bug_report_id FROM bym.discord_ticket WHERE channel_id = ?)", by.ticketId];
+  const rows = await em.execute<Record<string, any>[]>(`SELECT ${COLUMNS} FROM bym.player_repair WHERE ${where} ORDER BY id DESC LIMIT ${limit}`, "ticketId" in by ? [value, value] : [value]);
   return rows.map(viewOf);
 };
 

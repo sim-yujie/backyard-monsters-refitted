@@ -34,7 +34,7 @@ const show = ({ key, handedAt, note, pack, finding, status }: HandedCase): strin
   ...(pack.words || "(nothing kept)").split("\n").map((line) => `  ${line}`),
   "",
   "Facts at the time:",
-  ...pack.facts.map((fact, index) => `  ${String(index + 1).padStart(2)}. ${fact.label}: ${fact.value}${fact.at ? `, ${when(fact.at)}` : ""}  [${fact.source}]`),
+  ...pack.facts.map((fact, index) => `  ${String(index + 1).padStart(2)}. ${fact.label}: ${fact.value.split("\n").join("\n        ")}${fact.at ? `, ${when(fact.at)}` : ""}  [${fact.source}]`),
   "",
   pack.cause ? `Claude's guess (${pack.cause.sure}): ${pack.cause.text} Based on fact ${pack.cause.facts.join(", ") || "(gone since)"}.` : "Claude's guess: none, the facts carry no cause.",
   ...(pack.check ? [`To make sure: ${pack.check}`] : []),
