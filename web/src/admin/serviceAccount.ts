@@ -88,14 +88,14 @@ const MODES: readonly { mode: ServiceMode; label: string; title: string; means: 
     mode: "suggest",
     label: "Suggest only",
     title: "The service account only suggests",
-    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Claude Code can only read, so a release cannot start the maintenance countdown.",
+    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Claude Code can read cases and run the maintenance countdown for a release, and changes nothing else.",
     done: "Service account only suggests now",
   },
   {
     mode: "on",
     label: "On",
     title: "The service account is on",
-    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Nothing is sent or changed by itself. Claude Code can also use its few commands, such as the maintenance countdown for a release.",
+    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Nothing is sent or changed by itself. Claude Code can also write what it found on a case, and use a standard reply you approved.",
     done: "Service account is on",
   },
 ];
@@ -164,7 +164,7 @@ export class ServiceAccountView {
     // Off is never asked about: it has to be quick.
     if (mode === "on") {
       const ask = this.options.confirm ?? ((words: string) => window.confirm(words));
-      if (!ask("Switch the service account on? Claude Code can then use its few commands: the maintenance countdown, a standard reply you approved, and notes on reports.")) return;
+      if (!ask("Switch the service account on? Claude Code can then write what it found on a case, change a report's status and send a standard reply you approved.")) return;
     }
     this.busy = true;
     this.render();

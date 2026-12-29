@@ -360,6 +360,7 @@ export class ReportCase implements Screen {
   }
 
   private progress(): void {
+    this.panel?.foldFor(this.help.view?.suggestion.repair?.state === "open");
     const report = this.report;
     if (!report) return;
     const answered = report.source === "discord" ? this.discord.copied : report.cannotReply !== null || report.thread.at(-1)?.from === "team";
@@ -461,7 +462,7 @@ class GameReply {
     this.draft.take(view?.suggestion ?? null, report.thread.filter((message) => message.from === "team").at(-1)?.at ?? null);
     const others = (view?.group ?? []).filter((member) => member.canWrite && member.open).map((member) => ({ id: Number(member.key.replace("report-", "")), name: member.username ?? "", line: member.line, answered: member.answered }));
     for (const id of this.alsoTo) if (!others.some((one) => one.id === id)) this.alsoTo.delete(id);
-    this.also.show(others, () =>
+    this.also.show([others, this.draft.foreign], () =>
       others.length
         ? [
             h(
@@ -469,6 +470,7 @@ class GameReply {
               { class: "do also", attrs: { "data-key": "also" } },
               h("summary", {}, `Also send it to others with the same problem (${others.length})`),
               h("p", { class: "hint" }, "Only those you tick get these words. A repair is always one player at a time."),
+              this.draft.foreign ? h("p", { class: "care-note" }, `This draft is in ${this.draft.foreign}. Tick only players who read that.`) : null,
               ...others.map((one) => {
                 const tick = h("input", { attrs: { type: "checkbox", "data-key": `also-${one.id}` } });
                 tick.checked = this.alsoTo.has(one.id);

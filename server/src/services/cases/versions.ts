@@ -21,6 +21,8 @@ for (const { words } of FIXES) for (const word of words) RARITY.set(word, (RARIT
 
 /** Two telling words in common at least, or it is only the same topic by chance. */
 const SHARED_WORDS = 2;
+/** A long message shares some words with everything: one more is wanted for each so many of its own. */
+const WORDS_PER_SHARED = 15;
 const LEAST_SCORE = 5;
 
 /**
@@ -31,12 +33,13 @@ const LEAST_SCORE = 5;
 export const fixesLike = (text: string, since: string, limit = 3, recent = 5): Fix[] => {
   const from = since || (RELEASES.at(-1 - recent)?.[0] ?? "0");
   const wanted = keyWords(text);
+  const least = Math.max(SHARED_WORDS, Math.ceil(wanted.size / WORDS_PER_SHARED));
   return FIXES.filter(({ version }) => compareVersions(version, from) > 0)
     .map(({ version, text: fix, words }) => {
       const shared = [...words].filter((word) => wanted.has(word));
       return { version, text: fix, shared: shared.length, score: shared.reduce((sum, word) => sum + Math.log(1 + FIXES.length / RARITY.get(word)!), 0) };
     })
-    .filter(({ shared, score }) => shared >= SHARED_WORDS && score >= LEAST_SCORE)
+    .filter(({ shared, score }) => shared >= least && score >= LEAST_SCORE)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map(({ version, text: fix }) => ({ version, text: fix }));

@@ -239,11 +239,12 @@ textarea.is-guess { border: 2px dashed var(--guess); background: var(--guessbg);
 /* A dashed purple edge always means "suggested, not done". */
 .guess { border: 2px dashed var(--guess); background: var(--guessbg); border-radius: 14px; padding: 12px 14px; display: grid; gap: 7px; margin-bottom: 12px; }
 .tag { color: var(--guess); font-weight: 700; font-size: 0.9em; }
+.points { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
 .guess .big { font-size: 1.12em; font-weight: 700; line-height: 1.35; }
 .tags + .row, .tags + .care-note, .tags ~ .confirm { margin-top: 12px; }
 .care-note > svg { flex: none; margin-top: 3px; }
 .care-note > svg + span { flex: 1; min-width: 0; }
-.care-note + .guess { margin-top: 12px; }
+.care-note + .guess, .care-note + .btn { margin-top: 12px; }
 .evidence > li { padding: 10px 0; border-top: 1px solid var(--line); }
 .evidence > li:first-child { border-top: 0; padding-top: 0; }
 .evidence summary { cursor: pointer; color: var(--link); min-height: 32px; align-content: center; }
@@ -353,7 +354,14 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 
 @media (max-width: 1199px) {
   .case { grid-template-columns: 196px minmax(0, 1fr); gap: 24px; }
-  .side { grid-column: 2; padding-top: 0; position: static; max-height: none; overflow: visible; }
+  .case .col { max-width: 760px; margin-inline: 0; }
+  .side { grid-column: 2; max-width: 760px; padding-top: 0; position: static; max-height: none; overflow: visible; }
+}
+/* For fingers: also an iPad held sideways, and any larger touch screen. */
+@media (max-width: 1199px), (max-height: 500px), (pointer: coarse) {
+  .btn.small, .link, .links > *, .filters a, .seg span, .side summary, .evidence summary, .fold > summary, .pname, .brief .today a, .pad a, .reps a, .atk a, .gate a, .side .pname a { min-height: 44px; }
+  .link, .pname, .today a, .pad a, .reps a, .atk a, .gate a { display: inline-flex; align-items: center; min-width: 44px; }
+  .side summary { align-content: center; }
 }
 @media (max-width: 899px), (max-height: 500px) {
   .top { position: static; }
@@ -365,11 +373,9 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
   .steps em { padding: 0 5px; font-size: 12.5px; }
   .step { scroll-margin-top: 66px; }
   .case { display: block; padding: 0; }
-  .case .col { width: calc(100% - 24px); }
+  .case .col { width: calc(100% - 24px); max-width: none; margin-inline: auto; }
+  .side { max-width: none; }
   .side { padding: 20px 14px; }
-  .btn.small, .link, .links > *, .filters a, .seg span, .side summary, .evidence summary, .fold > summary, .pname, .brief .today a, .pad a, .reps a, .atk a, .gate a { min-height: 44px; }
-  .link, .pname, .today a, .pad a, .reps a, .atk a, .gate a { display: inline-flex; align-items: center; min-width: 44px; }
-  .side summary { align-content: center; }
   .alarm { top: 8px; }
   .place { padding-bottom: 90px; }
   .bar .in { padding: 7px 12px; min-height: 0; gap: 10px; }

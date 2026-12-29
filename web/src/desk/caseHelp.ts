@@ -27,6 +27,13 @@ const RESULT_WORDS: Readonly<Record<HandResult, string>> = {
   other: "see what it says",
 };
 
+/** One sentence per line: the first says it, the rest explain it. */
+const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+(?=[\p{Lu}\d"“])/u);
+const itemised = (text: string): Child[] => {
+  const [first, ...rest] = sentences(text);
+  return [h("p", { class: "big" }, first!), rest.length > 1 ? h("ul", { class: "points" }, ...rest.map((one) => h("li", {}, one))) : rest.length ? h("p", {}, rest[0]!) : null];
+};
+
 /** A fact that is errors. A report's own line holds its place and the player's clock in its words. */
 const errorBody = (errors: NonNullable<ServerFact["errors"]>): HTMLElement => {
   const others = Math.max(...errors.map((one) => one.others));
@@ -117,7 +124,10 @@ export class CaseHelp {
 
   /** The server's numbered facts; null when they could not be read. */
   facts(): Fact[] | null {
-    return this.view?.facts.map(({ id, label, value, errors, source, at }) => ({ id, title: label, value, ...(errors?.length && { body: () => errorBody(errors) }), source: at ? `${source}, ${when(at)}` : source })) ?? null;
+    const cause = this.view?.suggestion.cause;
+    // What the cause rests on and what is stuck; the rest is a press away.
+    const main = (id: string, n: number): boolean => cause != null && (cause.facts.some((one) => one.n === n) || (id.startsWith("stuck-") && id !== "stuck-none"));
+    return this.view?.facts.map(({ id, label, value, errors, source, at }, i) => ({ id, title: label, value: id === "seen" && at ? when(at) : value, restless: id === "seen", main: main(id, i + 1), ...(errors?.length && { body: () => errorBody(errors) }), source: at && id !== "seen" ? `${source}, ${when(at)}` : source })) ?? null;
   }
 
   /** One press for the server; its answer is the case as it is then. */
@@ -171,9 +181,9 @@ export class CaseHelp {
       shown
         ? guess(
             cause ? `Claude's suggestion, ${cause.sure}` : "Claude's suggestion",
-            h("p", { class: "big" }, cause ? cause.text : "The facts do not show a cause."),
+            ...itemised(cause ? cause.text : "The facts do not show a cause."),
             cause?.facts.length
-              ? h("p", { class: "rests" }, "Based on ", ...cause.facts.flatMap(({ n }) => (n === null ? [] : [linkBtn(`fact ${n}`, () => this.deps.facts.point(n), `rests-${n}`), " "])))
+              ? h("p", { class: "rests" }, "Based on ", ...cause.facts.flatMap(({ n }) => (n === null ? [] : [n])).flatMap((n, i) => [i ? ", " : null, linkBtn(`fact ${n}`, () => this.deps.facts.point(n), `rests-${n}`)]))
               : null,
             moved.length || lost
               ? h("p", { class: "care-note" }, [moved.length ? `${moved.length === 1 ? `Fact ${moved[0]} has` : `Facts ${moved.join(" and ")} have`} changed since.` : null, lost ? "A fact it rests on is gone since." : null].filter(Boolean).join(" "))
@@ -335,7 +345,7 @@ class MarkForm {
     private readonly key: string,
     private readonly done: () => void,
   ) {
-    this.pick = h("select", { attrs: { id: "mark-why" } }, ...REASONS.map((reason) => h("option", { attrs: { value: reason } }, sentence(REASON_WORDS[reason]))));
+    this.pick = h("select", { attrs: { id: "mark-why" } }, ...REASONS.map((reason) => h("option", { attrs: { value: reason } }, reason === "many_players" ? "Many players" : sentence(REASON_WORDS[reason]))));
     this.note = draftField(desk, `${key}:mark`, h("input", { attrs: { id: "mark-note", type: "text", maxlength: String(MARK_NOTE_MAX), autocomplete: "off" } }));
     this.element = h(
       "details",
@@ -426,12 +436,21 @@ export class Draft {
   private place(text: string): void {
     this.placed = text;
     this.box.value = text;
+    // All of it to be seen at once, or it goes out half read.
+    this.box.style.height = "auto";
+    if (this.box.scrollHeight > 0) this.box.style.height = `${Math.min(this.box.scrollHeight + 6, 460)}px`;
     this.changed();
   }
 
   private get isDraft(): boolean {
     const draft = this.suggestion?.draft;
     return draft != null && this.box.value.trim() !== "" && [draft.text, draft.english].some((text) => loose(text) === loose(this.box.value));
+  }
+
+  /** The language of the draft in the box when it is not English, for a reply that goes to others too. */
+  get foreign(): string | null {
+    const language = this.isDraft ? this.suggestion?.draft?.language : undefined;
+    return language && language !== "English" ? language : null;
   }
 
   /** Why the words in the box cannot go out, or null. */

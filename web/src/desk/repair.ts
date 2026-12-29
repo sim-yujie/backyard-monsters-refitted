@@ -340,6 +340,14 @@ export class RepairPanel {
     if (touches(topics, "repairs", "shiny", "player")) await this.reader.ask();
   }
 
+  /** One suggested repair is on the page: the list of stuck things folds away once, so there is one thing to press. */
+  private folded = false;
+  foldFor(suggested: boolean): void {
+    if (!suggested || this.folded || !this.built) return;
+    this.folded = true;
+    if (!Object.values(this.parts).some(({ confirm }) => confirm.open)) for (const { fold: part } of Object.values(this.parts)) part.open = false;
+  }
+
   /**
    * "See what will change" of a suggested repair: the very press the owner
    * would make here. False when this panel does not offer it (any more).

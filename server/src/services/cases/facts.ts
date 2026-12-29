@@ -62,6 +62,7 @@ export interface CaseFacts {
 }
 
 const DAY_MS = 86_400_000;
+const SCREEN_WORDS: Readonly<Record<string, string>> = { boot: "The loading screen", login: "The sign-in page", yard: "The yard", attack: "An attack", raid: "A raid", maproom2: "The map" };
 /** Errors this close to the report count. */
 const ERRORS_AROUND_MS = DAY_MS;
 const ATTACKS_BACK_MS = 3 * DAY_MS;
@@ -169,7 +170,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   }
   const device = [subject.device, subject.browser, subject.screenSize && `Screen ${subject.screenSize}`].filter(Boolean).join("\n");
   if (device) add("device", "Device", report, device);
-  if (subject.screen) add("where", "Open when sent", report, subject.screen);
+  if (subject.screen) add("where", "Open when sent", report, SCREEN_WORDS[subject.screen] ?? subject.screen);
   if (subject.errors.length) {
     // The page gets them all, whole; Claude the last few, kept short.
     add("sent", "Errors just before", report, subject.errors.join("\n"), {
@@ -197,7 +198,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
           message: error.message,
           place: error.place,
           screen: error.screen,
-          gameVersion: error.game_version,
+          gameVersion: shortVersion(error.game_version) || error.game_version,
           lastSeen: iso(error.last_seen),
           others: Math.max(0, Number(error.players) - 1),
         })),

@@ -36,6 +36,11 @@ Otherwise it says it is not sure. `cd server && bun run gen:game-notes`
 rebuilds the notes from `docs/releases`, and the release dates from the git
 tags; **run it with every release**.
 
+The same question also gives the owner a likely cause, a repair and a draft
+reply for the ticket (new-dashboard.md, "Cases that think along"). For that the
+question holds the facts about the player's game, without names. The owner
+copies the reply into Discord.
+
 ## Critical tickets
 
 Critical means (owner, 29 Dec 2026): lost progress or Shiny, cannot sign in or
@@ -119,7 +124,8 @@ switch on the dashboard starts **off**.
 
 ## What leaves the server
 
-To Claude: a post's title and text; a ticket's messages and up to 6 pictures.
+To Claude: a post's title and text; a ticket's messages, up to 6 pictures and
+facts about the player's game (list: service-account.md).
 Removed first: email and IP addresses, sign-in codes and links, names of the
 people in the conversation. Pictures go as they are. A name typed by someone
 else cannot be recognised and stays.
@@ -147,7 +153,8 @@ $4 per million in, $20 per million out, $0.20 per million read from cache.
 |---|---|---|
 | Old suggestions, 8 at a time | notes about 25,000, cached | about $0.013 a post |
 | One new suggestion | 5,000 to 7,000 in, 700 out | up to $0.045 |
-| One reading of a ticket | 3,000 to 5,000 in, 900 out | up to $0.04 |
+| One reading of a ticket, with facts, cause and draft | 4,500 to 6,500 in, 1,400 out | up to $0.055 |
+| One bug report from the game, the same | 2,500 to 3,500 in, 1,200 out | up to $0.04 |
 | One picture | at most 4,784 in | at most $0.019 |
 
 300 old suggestions: about $4, once.
@@ -160,17 +167,19 @@ The records add no question.
 
 The volumes are assumptions; the real ones are unknown until it runs.
 
-| Daily players | Tickets a day | Suggestions a day | Claude a month | Database writes |
-|---|---|---|---|---|
-| 400 | 3 | 2 | about $9 | under 1 a minute |
-| 4,000 | 30 | 20 | about $90 | a few a minute |
-| 40,000 | 300 | 200 | about $900 | under 1 a second |
+| Daily players | Game reports a day | Tickets a day | Suggestions a day | Claude a month | $20 lasts |
+|---|---|---|---|---|---|
+| 400 | 4 | 3 | 2 | about $16 | the month |
+| 4,000 | 40 | 30 | 20 | about $160 | about 4 days |
+| 40,000 | 400 | 300 | 200 | about $1,600 | about 9 hours |
 
 The ticket figure counts 1.5 readings and half a picture each. The server's work
 stays small at every size: one connection, one question at a time, a queue of
 at most 1,000 events (past that it drops them and lists once). **The money does
-not scale:** from roughly 900 daily players on, $20 runs out before the month does and
-the rest waits. Then raise the limit or read less.
+not scale:** from roughly 500 daily players on, $20 runs out before the month does and
+the rest waits: no causes, drafts or critical marks from Claude, while the
+facts, repairs, grouping by the server and replies go on. The release check then
+says "cannot tell". Then raise the limit or read less.
 
 ## When something fails
 

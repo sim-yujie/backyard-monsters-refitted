@@ -157,6 +157,7 @@ export class TicketCase implements Screen {
   }
 
   private progress(): void {
+    this.panel?.foldFor(this.help.view?.suggestion.repair?.state === "open");
     if (!this.ticket) return;
     const closed = this.ticket.closedAt !== null;
     const handed = closed ? null : this.help.next(this.reply.copied);

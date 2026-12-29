@@ -68,6 +68,23 @@ describe("a case that thinks along", () => {
     expect(document.querySelector(".pointed")!.textContent).toContain("Sniper Tower");
   });
 
+  it("folds the facts the cause does not rest on, keeps their numbers, and opens the fold for one that is asked for", async () => {
+    const more = ["a", "b", "c"].map((id) => ({ id, label: id, value: id, source: "The yard now", at: null }));
+    view = base({ facts: [...base().facts, ...more] });
+    await open();
+    const fold = document.querySelector<HTMLDetailsElement>('[data-key="more-facts"]')!;
+    expect(fold.open).toBe(false);
+    expect(fold.textContent).toContain("4 more facts");
+    expect([...document.querySelectorAll("ol.facts > li")].map((one) => one.getAttribute("value"))).toEqual(["2", "1", "3", "4", "5"]);
+  });
+
+  it("gives each sentence of a longer cause a line of its own", async () => {
+    view = base({ suggestion: suggestion({ cause: { text: "The map stopped loading. The connection dropped at 14:02. Two files were missing, e.g. the scenes.", sure: "possible", facts: [{ n: 1, changed: false }] } }) });
+    await open();
+    expect(document.querySelector(".guess .big")!.textContent).toBe("The map stopped loading.");
+    expect(document.querySelectorAll(".guess .points li")).toHaveLength(2);
+  });
+
   it("shows errors as an itemized list, with the exact text folded away", async () => {
     const one = { place: "", screen: "", gameVersion: "13.1", lastSeen: null, others: 0 };
     view = base({ facts: [{ id: "sent", label: "Errors just before", value: "raw", source: "The report", at: null, errors: [

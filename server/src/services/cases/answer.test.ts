@@ -137,6 +137,12 @@ describe("versions", () => {
     expect(fixesLike("the game", "2")).toEqual([]);
   });
 
+  test("a long message about something else matches no fix by chance", () => {
+    const long =
+      "Got a black screen when I opened the map, had to close the game twice. After that my attack on the outpost froze and the loot never arrived, around two million twigs. It happened again an hour later, and a third time this morning before work. I play on an iPad in the living room, the internet is fine for everything else. My brother has the same game on his phone and says it never happens there.";
+    expect(fixesLike(long, "13.9").map((fix) => fix.text)).not.toContainEqual(expect.stringContaining("screen stays on"));
+  });
+
   test("a case's name", () => {
     expect(parseKey("report-12")).toEqual({ kind: "report", id: 12 });
     expect(parseKey("ticket-123456")).toEqual({ kind: "ticket", id: "123456" });

@@ -9,6 +9,7 @@ import { CriticalForm, RepairPanel } from "./repair";
 
 interface Sent {
   path: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the page sent, read by the test
   body: Record<string, any>;
 }
 let sent: Sent[] = [];
@@ -66,6 +67,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const { pathname } = new URL(url, "http://localhost");
       if ((init.method ?? "GET") === "GET") return Response.json(view);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the page sent, read by the test
       const call = { path: pathname, body: JSON.parse(init.body as string) as Record<string, any> };
       sent.push(call);
       const answer = answers.shift()?.(call) ?? { error: 0 };
