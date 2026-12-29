@@ -4,7 +4,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
 import { discordBotSetup, type DiscordBotConfig } from "../../config/DiscordBotConfig.js";
-import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
+import { MONTHLY_LIMIT_MICROS, OTHERS_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
 import ormConfig from "../../mikro-orm.config.js";
 import { FakeDiscord, fastClock, FORUM, GUILD, tagId, TAGS, TICKET_THREADS, TICKETS, TOOL, userId } from "../../testing/fakeDiscord.js";
 import { getBugReport, listBugReports, updateBugReportTicket } from "../admin/bugReportsAdmin.js";
@@ -35,7 +35,7 @@ import { switchBot, takeOutOfGroup } from "./store.js";
 const dbName = process.env.DASHBOARD_TEST_DB;
 
 /** The part of an answer on what to do about a case, when a test does not care. */
-const CASE = { cause: "", cause_facts: [], cause_sure: "unknown", check: "", repair: "none", repair_why: "", language: "English", draft: "Thanks for writing.", draft_english: "Thanks for writing.", draft_says: "nothing_done", same_as: "" };
+const CASE = { cause: "", cause_facts: [], cause_sure: "unknown", check: "", repair: "none", repair_why: "", language: "English", player_english: "", draft: "Thanks for writing.", draft_english: "Thanks for writing.", draft_says: "nothing_done", same_as: "" };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const PLAYER = 998_501;
 
@@ -162,7 +162,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     stops.push(stop);
     return stop;
   };
-  const status = () => JSON.parse(redis.values.get(STATUS_KEY) ?? "{}") as { problems?: string[]; state?: string; listing?: boolean; halt?: string | null };
+  const status = () => JSON.parse(redis.values.get(STATUS_KEY) ?? "{}") as { problems?: string[]; state?: string; listing?: boolean; halt?: string | null; suggestionsPausedUntil?: number | null };
   const listed = async () => (await sql(`SELECT first_listed_at FROM bym.discord_bot`))[0]!.first_listed_at !== null;
   const read = async (id: string) => (await sql(`SELECT 1 FROM bym.discord_suggestion WHERE thread_id = ? AND state = 'read'`, [id])).length === 1;
   const ticketRow = async (id: string) => (await sql(`SELECT * FROM bym.discord_ticket WHERE channel_id = ?`, [id]))[0];
@@ -185,7 +185,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     await sql(`DELETE FROM bym.discord_suggestion_group`);
     await sql(`DELETE FROM bym.bug_report WHERE source = 'discord'`);
     await sql(`DELETE FROM bym.service_usage`);
-    await sql(`UPDATE bym.discord_bot SET "on" = false, first_listed_at = NULL, limit_told_month = ''`);
+    await sql(`UPDATE bym.discord_bot SET "on" = false, first_listed_at = NULL, limit_told_month = '', share_told_month = ''`);
     await sql(`DELETE FROM bym."user" WHERE userid = ?`, [PLAYER]);
   };
   afterAll(async () => {
@@ -540,12 +540,14 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     const stop = start(500);
     await until(() => told.length === 1);
     expect(told[0]).toContain("$20");
-    expect(status().halt).toBe("limit");
+    // Whether tickets can be read is found out with the first ticket.
+    expect(status()).toMatchObject({ halt: null, suggestionsPausedUntil: expect.any(Number) });
+    expect((await botPanel(em(), redis.redis, null, Date.now())).spent.usedUp).toBe("limit");
     expect(claude.asked).toHaveLength(0);
     expect((await listSuggestions(em(), GUILD)).lines[0]!.posts[0]).toMatchObject({ threadId: id, state: "waiting", suggested: null });
     await stop();
     start(500);
-    await until(() => status().halt === "limit");
+    await until(() => Boolean(status().suggestionsPausedUntil));
     expect(told).toHaveLength(1);
     await stops.at(-1)!();
     // Next month (the money is there again): what waited is read.
@@ -555,6 +557,77 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     const spent = await spentMicros(em(), Date.now());
     expect(spent).toBe(8000);
     expect((await sql(`SELECT used_for FROM bym.service_usage WHERE month <> '2000-01'`))[0]!.used_for).toBe("discord");
+  });
+
+  test("the $15 for reports and suggestions is used up: tickets are still read and the release check knows; at $20 it does not", async () => {
+    const month = new Date().toISOString().slice(0, 7);
+    const spend = (micros: number, usedFor: string) => sql(`INSERT INTO bym.service_usage (at, month, reserved_micros, actual_micros, used_for) VALUES (now(), ?, 0, ?, ?)`, [month, micros, usedFor]);
+    await spend(OTHERS_LIMIT_MICROS - 5_000_000, "reports");
+    await spend(5_000_000, "discord");
+    const idea = discord.post("Dark chat", "Please", { at: Date.now() - 3_600_000 });
+    start(500);
+    await until(() => told.length === 1);
+    expect(told[0]).toContain("$15 for reports and suggestions is used up");
+    expect(told[0]).toContain("tickets are still read");
+    const first = discord.ticket("ticket-1");
+    discord.say(first, "ann", "the page is white");
+    claude.say.ticket = () => ({ kind: "bug", critical: "cannot_play" });
+    await until(() => ticketRead(first));
+    await until(() => told.length === 2);
+    expect(told[1]).toStartWith("Critical Discord ticket");
+    expect(await check()).toMatchObject({ verdict: "blocked", doubts: [] });
+    await setCritical(em(), first, { state: "solved", note: "Works again." }, Date.now());
+    await until(async () => (await check()).verdict === "clear");
+    expect(await read(idea)).toBe(false);
+    expect(claude.asked.map((one) => one.kind)).toEqual(["ticket"]);
+    expect(status()).toMatchObject({ halt: null, suggestionsPausedUntil: expect.any(Number) });
+    expect((await botPanel(em(), redis.redis, null, Date.now())).spent).toMatchObject({ bot: 5.008, all: 15.008, others: 15, limit: 20, othersLimit: 15, usedUp: "share" });
+
+    // The rest goes too: now nothing is read, the owner is told of that as well, and the check cannot say.
+    await spend(5_000_000, "tickets");
+    const second = discord.ticket("ticket-2");
+    discord.say(second, "bob", "the page is white");
+    await until(() => status().halt === "limit");
+    await until(() => told.length === 3);
+    expect(told[2]).toContain("$20");
+    expect(await check()).toMatchObject({ verdict: "unknown", doubts: ["One ticket waits to be read and the bot is not getting to it."] });
+    expect((await botPanel(em(), redis.redis, null, Date.now())).spent.usedUp).toBe("limit");
+    expect(claude.asked).toHaveLength(1);
+  });
+
+  test("a restart with the $15 used up tells nothing twice and goes on with tickets; next month suggestions go on", async () => {
+    await sql(`INSERT INTO bym.service_usage (at, month, reserved_micros, actual_micros) VALUES (now(), ?, 0, ?)`, [new Date().toISOString().slice(0, 7), OTHERS_LIMIT_MICROS]);
+    const idea = discord.post("Dark chat", "Please", { at: Date.now() - 3_600_000 });
+    const stop = start(500);
+    await until(() => told.length === 1);
+    await stop();
+    const id = discord.ticket("ticket-1");
+    discord.say(id, "ann", "hello");
+    start(500);
+    await until(() => ticketRead(id));
+    await until(() => Boolean(status().suggestionsPausedUntil));
+    expect(told).toHaveLength(1);
+    await stops.at(-1)!();
+    await sql(`UPDATE bym.service_usage SET month = '2000-01'`);
+    start(500);
+    await until(() => read(idea));
+    expect((await botPanel(em(), redis.redis, null, Date.now())).spent.usedUp).toBeNull();
+    expect((await sql(`SELECT used_for FROM bym.service_usage ORDER BY id`)).map((row) => row.used_for)).toEqual(["reports", "tickets", "discord"]);
+  });
+
+  test("a ticket in another language: its English is kept with the case, and goes when the words are deleted", async () => {
+    await player("GoldenAnn", userId("ann"));
+    claude.say.ticket = () => ({ language: "German", player_english: "GoldenAnn says the map is black." });
+    start(500);
+    await until(listed);
+    const id = discord.ticket("ticket-1");
+    const said = discord.say(id, "ann", "Die Karte ist schwarz");
+    await until(async () => (await readCase(em(), `ticket-${id}`)).state === "done");
+    expect((await readCase(em(), `ticket-${id}`)).answer!.translation).toEqual({ text: "[player] says the map is black.", language: "German" });
+    expect(claude.asked).toHaveLength(1);
+    expect(JSON.stringify(await ticketRow(id))).not.toContain("map is black.");
+    discord.unsay(id, said);
+    await until(async () => (await readCase(em(), `ticket-${id}`)).answer === null);
   });
 
   test("a deleted message does not stay in the summary because the money is used up", async () => {
@@ -873,7 +946,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     redis.announce();
     await until(async () => (await caseOf(id)).answer?.draft?.text === "Draft 2");
     expect(claude.asked[1]!.data.earlier_draft).toBe("Draft 1");
-    expect(await caseOf(id)).toMatchObject({ state: "done", ownerAsks: 1 });
+    expect(await caseOf(id)).toMatchObject({ state: "done" });
     discord.say(id, "owner", "Looking into it");
     await Bun.sleep(150);
     expect(claude.asked).toHaveLength(2);

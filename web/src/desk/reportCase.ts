@@ -161,7 +161,7 @@ export class ReportCase implements Screen {
 
   private build(report: ReportDetail): void {
     this.frame.ready();
-    this.frame.body("said").replaceChildren(this.message.element, this.news.element, this.help.repeats);
+    this.frame.body("said").replaceChildren(this.message.element, this.help.translation, this.news.element, this.help.repeats);
     this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
     this.buildReply(report);
     this.frame.side.replaceChildren(
@@ -263,6 +263,8 @@ export class ReportCase implements Screen {
       ),
       ...report.thread.map((message) => bubble(message, name)),
     ]);
+    // Words that wait behind the button are not told in English before it is pressed.
+    if (!this.waiting) this.help.showTranslation(report.source === "game" ? (report.thread.filter((message) => message.from === "player").at(-1)?.at ?? null) : null);
     const newWords = this.waiting ? this.waiting.thread.filter((message) => message.from === "player" && !report.thread.some((known) => known.id === message.id)).length : 0;
     this.news.show([this.waiting !== null, newWords], () =>
       this.waiting ? [btn(newWords ? `${plural(newWords, "new message")}. Show ${newWords === 1 ? "it" : "them"}` : "The ticket changed. Show it", () => void this.showNews(), { look: "pill", key: "show-news" })] : [],

@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Context } from "koa";
 import { z } from "zod";
 
-import { MAX_HAND_NOTE, OWNER_ASKS_PER_CASE } from "../../config/CaseConfig.js";
+import { MAX_HAND_NOTE } from "../../config/CaseConfig.js";
 import { MAX_CRITICAL_NOTE } from "../../config/RepairConfig.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
@@ -118,7 +118,6 @@ export const mountAdminCaseRoutes = (router: Router, admin: string, adminOnly: t
       const refusal = await ownerAsks(fork(), ref, now);
       if (refusal === "notFound") throw new Refused(refusal, GONE);
       if (refusal === "waiting") throw new Refused(refusal, "Claude is already looking at this one.");
-      if (refusal === "tooMany") throw new Refused(refusal, `You asked ${OWNER_ASKS_PER_CASE} times for this case. Write the reply yourself, or hand the case over.`);
       if (ref.kind === "ticket") await wakeBot();
       await show(ctx, ref);
     })

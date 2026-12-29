@@ -8,6 +8,7 @@ import { readSupportThread } from "../admin/supportMail.js";
 import { plainLine } from "../discordBot/words.js";
 import { holdMode, logAction, readAccount } from "../serviceAccount/account.js";
 import { askClaude, type Asked } from "../serviceAccount/askClaude.js";
+import { nextMonth, type UsedUp } from "../serviceAccount/budget.js";
 import { triageRequest, type ClaudeClient, type TriagePicture, type TriageReport } from "../serviceAccount/claudeTriage.js";
 import { answerSchema, CATEGORY_WORDS, NOTE_MAX, type Answer } from "../serviceAccount/rules.js";
 import { realClock, type Clock } from "../telegramBridge/outbox.js";
@@ -40,11 +41,6 @@ export interface AskerDeps {
 
 const LONGEST_TIMER_MS = 20 * 24 * 3_600_000;
 const TALK_KEPT = 6;
-
-const nextMonth = (now: number): number => {
-  const day = new Date(now);
-  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 1);
-};
 
 const readPicture = async (em: EntityManager, id: number): Promise<TriagePicture | null> => {
   // The picture the player added, or else the automatic screenshot.
@@ -98,6 +94,7 @@ export class CaseAsker {
   private timer: unknown = null;
   private failures = 0;
   private haltedUntil = 0;
+  private haltedWhy: "limit" | "setup" | "busy" = "busy";
   private readonly clock: Clock;
 
   constructor(private readonly deps: AskerDeps) {
@@ -121,7 +118,7 @@ export class CaseAsker {
     void this.run()
       .catch((error) => {
         logger.error(`Cases: asking failed: ${error}`);
-        this.haltedUntil = this.clock.now() + CASE_RETRY_MS[0];
+        this.halt("busy", this.clock.now() + CASE_RETRY_MS[0]);
       })
       .finally(() => {
         this.running = false;
@@ -130,6 +127,11 @@ export class CaseAsker {
           this.wake();
         } else void this.plan();
       });
+  }
+
+  private halt(why: "limit" | "setup" | "busy", until: number): void {
+    this.haltedWhy = why;
+    this.haltedUntil = until;
   }
 
   /** Whether the switch and the key let it ask at all. */
@@ -169,13 +171,13 @@ export class CaseAsker {
       const due = await claimDue(em(), now);
       if (!due) return;
       // While Claude is away, only the owner's own press is tried.
-      if (now < this.haltedUntil && !due.byOwner) return askLater(em(), due.key, "busy", this.haltedUntil);
+      if (now < this.haltedUntil && !due.byOwner) return askLater(em(), due.key, this.haltedWhy, this.haltedUntil);
       const stop = await this.ask(due);
-      if (stop === "limit") return askLater(em(), due.key, "limit", (this.haltedUntil = nextMonth(now)));
       if (stop) {
-        const wait = stop === "setup" ? CASE_RETRY_MS.at(-1)! : CASE_RETRY_MS[Math.min(this.failures++, CASE_RETRY_MS.length - 1)]!;
-        this.haltedUntil = this.clock.now() + wait;
-        return askLater(em(), due.key, stop, this.haltedUntil);
+        // Only the reports wait: the Discord bot asks about tickets by itself, and they have money of their own.
+        if (stop === "limit" || stop === "share") this.halt("limit", nextMonth(now));
+        else this.halt(stop, this.clock.now() + (stop === "setup" ? CASE_RETRY_MS.at(-1)! : CASE_RETRY_MS[Math.min(this.failures++, CASE_RETRY_MS.length - 1)]!));
+        return askLater(em(), due.key, this.haltedWhy, this.haltedUntil);
       }
       this.failures = 0;
       this.haltedUntil = 0;
@@ -183,7 +185,7 @@ export class CaseAsker {
   }
 
   /** Asks about one report. Answers why Claude cannot be asked now, or null when this one is dealt with. */
-  private async ask(due: DueCase): Promise<"limit" | "setup" | "busy" | null> {
+  private async ask(due: DueCase): Promise<UsedUp | "setup" | "busy" | null> {
     const { em } = this.deps;
     const now = this.clock.now();
     const ref = { kind: "report", id: due.reportId } as const;
@@ -204,7 +206,7 @@ export class CaseAsker {
     const claude = this.deps.claude();
     if (!report) return null;
     if (!claude) return "setup";
-    const put = (picture: TriagePicture | null): Promise<Asked<Answer>> => askClaude(em, claude, triageRequest(report, picture, question), answerSchema, () => this.clock.now(), due.reportId);
+    const put = (picture: TriagePicture | null): Promise<Asked<Answer>> => askClaude(em, claude, triageRequest(report, picture, question), answerSchema, () => this.clock.now(), { usedFor: "reports", reportId: due.reportId });
 
     let asked = await put(null);
     if (asked.kind === "answer" && asked.answer.needs_picture && report.hasPicture) {

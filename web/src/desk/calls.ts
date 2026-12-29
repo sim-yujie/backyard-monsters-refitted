@@ -234,7 +234,6 @@ export interface CaseSuggestion {
   /** Why there is no suggestion, in words. */
   why: string | null;
   askedAt: string | null;
-  asksLeft: number;
   canAsk: boolean;
   /** `n`: the fact's number on the page; null when it is gone since. */
   cause: { text: string; sure: "likely" | "possible"; facts: { n: number | null; changed: boolean }[] } | null;
@@ -242,6 +241,8 @@ export interface CaseSuggestion {
   repair: { kind: Repair["kind"]; baseid: string | null; problem: string | null; fix: StuckFix | null; words: string; why: string; state: "open" | "done" | "gone" } | null;
   /** `lock`: why it cannot go out unchanged. */
   draft: { text: string; english: string; language: string; lock: string | null } | null;
+  /** The player's words in English, when they wrote in another language. */
+  translation: { text: string; language: string } | null;
 }
 export interface GroupMember {
   key: string;

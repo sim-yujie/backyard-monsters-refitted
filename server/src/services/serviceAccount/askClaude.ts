@@ -3,14 +3,14 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import type { ZodType } from "zod";
 
 import { logger } from "../../utils/logger.js";
-import { reserveCall, settleCall } from "./budget.js";
+import { reserveCall, settleCall, type UsedUp } from "./budget.js";
 import { costOf, readAnswerAs, readFailure, reserveFor, type ClaudeClient } from "./claudeTriage.js";
 
 export type Asked<T> =
   | { readonly kind: "answer"; readonly answer: T }
   /** Asking this again will not help. `refused`: Claude would not take the request as it is (a picture, say). */
   | { readonly kind: "unreadable"; readonly refused: boolean }
-  | { readonly kind: "stop"; readonly stop: "limit" | "setup" | "busy" };
+  | { readonly kind: "stop"; readonly stop: UsedUp | "setup" | "busy" };
 
 /** One question, asked a second time only when the first answer was malformed. Every try is reserved before and settled after. */
 export const askClaude = async <T>(
@@ -19,12 +19,13 @@ export const askClaude = async <T>(
   request: Anthropic.MessageCreateParamsNonStreaming,
   schema: ZodType<T>,
   now: () => number,
-  /** The report from the game it is about; null for the Discord bot's questions. */
-  reportId: number | null = null
+  /** Which part of the month's money pays for it (`budget.ts`). `reportId`: the report from the game it is about. */
+  about: { readonly usedFor: "discord" | "tickets" } | { readonly usedFor: "reports"; readonly reportId: number }
 ): Promise<Asked<T>> => {
+  const reportId = about.usedFor === "reports" ? about.reportId : null;
   for (let attempt = 1; ; attempt++) {
-    const usage = await reserveCall(em(), reportId, reserveFor(request), now(), reportId === null ? "discord" : "reports");
-    if (usage === null) return { kind: "stop", stop: "limit" };
+    const usage = await reserveCall(em(), reportId, reserveFor(request), now(), about.usedFor);
+    if (typeof usage === "string") return { kind: "stop", stop: usage };
     let message;
     try {
       message = await claude.create(request);

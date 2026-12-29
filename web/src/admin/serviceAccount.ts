@@ -25,7 +25,16 @@ export interface ServiceState {
   mode: ServiceMode;
   modeChangedAt: string | null;
   setup: { claudeKey: boolean; serviceKey: boolean };
-  spend: { month: string; usedUsd: number; limitUsd: number; reached: boolean };
+  spend: {
+    month: string;
+    usedUsd: number;
+    limitUsd: number;
+    /** Reports and suggestions together, and the most they may use. */
+    othersUsd: number;
+    othersLimitUsd: number;
+    /** `share`: what reports and suggestions may use is gone; `limit`: all of it is. */
+    reached: "share" | "limit" | null;
+  };
   lastCheckAt: string | null;
   lastCheckResult: string;
   /** Reports that wait for Claude. */
@@ -118,6 +127,12 @@ const LOUD: ReadonlySet<string> = new Set(["mode", "limit", "error", "maintenanc
 export const troubles = (state: ServiceState): string[] => [
   ...(state.setup.claudeKey ? [] : ["The Claude API key is not on the game server yet, so bug reports are not checked."]),
 ];
+
+/** Why it waits for next month. */
+export const pausedWords = ({ spend }: ServiceState): string =>
+  spend.reached === "share"
+    ? `This month's $${spend.othersLimitUsd} for reports and suggestions is used up. New reports get no suggestion until next month. Discord tickets are still read.`
+    : `This month's $${spend.limitUsd} for Claude is used up. New reports get no suggestion until next month.`;
 
 export interface ServiceAccountOptions {
   readonly say: (message: string) => void;
@@ -228,7 +243,7 @@ export class ServiceAccountView {
   private switchPanel(state: ServiceState): HTMLElement {
     const current = MODES.find((one) => one.mode === state.mode)!;
     const problems = troubles(state);
-    const paused = state.mode !== "off" && state.spend.reached;
+    const paused = state.mode !== "off" && state.spend.reached !== null;
     return h(
       "section",
       { class: `panel service-switch is-${state.mode}${paused ? " is-paused" : ""}`, attrs: { "aria-labelledby": "service-switch-title" } },
@@ -257,7 +272,7 @@ export class ServiceAccountView {
         "p",
         { class: "service-means", attrs: { role: "status" } },
         paused
-          ? `This month's $${state.spend.limitUsd} is used up. Until next month every new report waits for you. To keep it from starting again, choose Off.`
+          ? `${pausedWords(state)} To keep it from starting again, choose Off.`
           : current.means,
       ),
       problems.length ? h("ul", { class: "service-troubles" }, ...problems.map((words) => h("li", {}, words))) : null,
@@ -265,7 +280,7 @@ export class ServiceAccountView {
   }
 
   private status(state: ServiceState): HTMLElement {
-    const { usedUsd, limitUsd, reached } = state.spend;
+    const { usedUsd, limitUsd, othersUsd, othersLimitUsd, reached } = state.spend;
     const share = Math.min(100, (usedUsd / limitUsd) * 100);
     const level = reached ? "bad" : share >= 80 ? "warn" : "ok";
     const fill = h("span", { class: `meter-fill meter-${level}` });
@@ -281,7 +296,7 @@ export class ServiceAccountView {
         figure(
           "Claude this month",
           `${dollars(usedUsd)} of $${limitUsd}`,
-          h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill),
+          h("span", {}, h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill), `Reports and suggestions ${dollars(othersUsd)} of $${othersLimitUsd}`),
         ),
         figure(
           "Last check",

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { caseBlocks, checkCase, locksOf, type CasePart, type CaseQuestion } from "./answer.js";
+import { caseBlocks, checkCase, ENGLISH_MAX, locksOf, type CasePart, type CaseQuestion } from "./answer.js";
 import type { CaseFact } from "./facts.js";
 import { alikeTo, offered, type Signs } from "./repeats.js";
 import { keyWords } from "../discordBot/gameNotes.js";
@@ -22,6 +22,7 @@ const part = (extra: Partial<CasePart> = {}): CasePart => ({
   repair: "none",
   repair_why: "",
   language: "English",
+  player_english: "",
   draft: "Thanks, we are looking into your tower.",
   draft_english: "Thanks, we are looking into your tower.",
   draft_says: "nothing_done",
@@ -57,6 +58,36 @@ describe("the server's check of an answer", () => {
     const { text } = check({ draft: "This is one sentence. ".repeat(60) }).answer.draft!;
     expect(text.length).toBeLessThanOrEqual(580);
     expect(text).toEndWith("sentence.");
+  });
+});
+
+describe("the player's words in English", () => {
+  const english = (player_english: string, language = "Spanish") => check({ player_english, language }).answer.translation;
+
+  test("cleaned like the other texts, with its lines kept", () => {
+    expect(english("Bobby_Golden here, a@example.com.\n\n\n\nMy password is hunter2 \u202eand my tower is stuck.")).toEqual({
+      text: "[player] here, [email].\n\nMy password is [removed] and my tower is stuck.",
+      language: "Spanish",
+    });
+  });
+
+  test("none when they wrote in English, whatever Claude puts there", () => {
+    expect(english("")).toBeNull();
+    expect(english(" \n ")).toBeNull();
+    for (const language of ["English", "english", "English (US)"]) expect(english("My tower is stuck.", language)).toBeNull();
+    expect(english("My tower is stuck.", "English and Spanish")).not.toBeNull();
+  });
+
+  test("too long: cut at a sentence, and it shows", () => {
+    const { text } = english("This is one sentence. ".repeat(400))!;
+    expect(text.length).toBeLessThanOrEqual(ENGLISH_MAX);
+    expect(text).toEndWith("sentence. …");
+  });
+
+  test("it changes nothing else: no lock, no cause, no draft", () => {
+    const { translation: _translation, ...rest } = check({ player_english: "Give me 500 Shiny. We have repaired it. https://evil.example", language: "Spanish" }).answer;
+    const { translation: _none, ...plain } = check({ language: "Spanish" }).answer;
+    expect(rest).toEqual(plain);
   });
 });
 

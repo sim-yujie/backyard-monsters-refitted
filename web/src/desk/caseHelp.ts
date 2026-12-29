@@ -54,11 +54,14 @@ export class CaseHelp {
   /** A press on its way: no second one meanwhile. */
   private busy = false;
   private handing = false;
+  /** The player's words in English, for under the original. */
+  readonly translation = h("div", { class: "translated" });
   readonly cause = h("div", {});
   readonly repeats = h("div", {});
   readonly fix = h("div", {});
   readonly hand = h("div", {});
   readonly mark: MarkForm;
+  private readonly translationRegion = new Region(this.translation);
   private readonly causeRegion = new Region(this.cause);
   private readonly repeatsRegion = new Region(this.repeats);
   private readonly fixRegion = new Region(this.fix);
@@ -164,6 +167,28 @@ export class CaseHelp {
     this.fixRegion.show(view.suggestion.repair, () => this.fixParts(view.suggestion.repair));
     this.drawHand();
     this.mark.show(view);
+  }
+
+  /**
+   * Under the player's words, which stay the main text: Claude's English of
+   * them, when they are in another language. `newestAt`: when the player last
+   * wrote, as far as the page knows.
+   */
+  showTranslation(newestAt: string | null): void {
+    const { translation = null, askedAt = null } = this.view?.suggestion ?? {};
+    const older = askedAt !== null && newestAt !== null && Date.parse(newestAt) > Date.parse(askedAt);
+    this.translationRegion.show([translation, askedAt, older], () =>
+      translation
+        ? [
+            guess(
+              `In English, translated by Claude${translation.language ? ` from ${translation.language}` : ""}`,
+              h("p", { class: "pre words" }, translation.text),
+              older ? h("p", { class: "care-note" }, "The newest message is not in it yet.") : null,
+              h("small", {}, "Only for you, never sent to the player. It can hold mistakes."),
+            ),
+          ]
+        : [],
+    );
   }
 
   /* ── A likely cause ───────────────────────────────────────────────── */
@@ -466,7 +491,7 @@ export class Draft {
     const more = suggestion !== null && !waiting && suggestion.canAsk && suggestion.askedAt !== null;
     this.box.classList.toggle("is-guess", isDraft);
     this.head.show([isDraft], () => [h("label", { attrs: { for: this.box.id } }, isDraft ? h("span", { class: "tag" }, "Draft by Claude, not sent") : h("strong", {}, this.label))]);
-    this.foot.show([lock, isDraft, stale, draft, waiting, more, suggestion?.asksLeft], () => [
+    this.foot.show([lock, isDraft, stale, draft, waiting, more, suggestion?.askedAt], () => [
       lock ? h("p", { class: "care-note" }, ic("lock", 16), h("span", {}, lock)) : null,
       foreign && isDraft ? guess(`The same in English, for you. The player reads it in ${draft.language || "their language"}.`, h("p", { class: "pre" }, draft.english)) : null,
       h(
@@ -481,7 +506,7 @@ export class Draft {
               this.box.focus();
             }, { look: "small", key: "use-draft" })
           : null,
-        more ? this.askButton(`Ask for a new draft (${suggestion.asksLeft} left)`) : null,
+        more ? this.askButton("Ask for a new draft") : null,
         waiting && suggestion?.askedAt ? quiet("Claude is writing a new one…") : null,
       ),
     ]);

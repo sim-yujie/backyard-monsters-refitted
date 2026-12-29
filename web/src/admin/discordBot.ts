@@ -33,7 +33,17 @@ export interface DiscordBotPanel {
     halt: "limit" | "setup" | "busy" | "discord" | null;
   } | null;
   waiting: { suggestions: number; tickets: number };
-  spent: { bot: number; all: number; limit: number };
+  spent: {
+    /** Tickets and suggestions. */
+    bot: number;
+    all: number;
+    limit: number;
+    /** Reports and suggestions together, and the most they may use. */
+    others: number;
+    othersLimit: number;
+    /** `share`: suggestions wait and tickets are still read; `limit`: neither is read. */
+    usedUp: "share" | "limit" | null;
+  };
 }
 
 /** A ticket that blocks a release while it is open; null when it is not critical. */
@@ -104,7 +114,7 @@ export const botWords = (bot: DiscordBotPanel): { level: "off" | "on" | "paused"
   if (live.state === "refused") {
     return { level: "paused", title: "The Discord bot has stopped", means: `${live.reason ?? "Discord refused it."} Then switch it off and on again.` };
   }
-  if (live.halt === "limit") {
+  if (bot.spent.usedUp === "limit") {
     return {
       level: "paused",
       title: "The Discord bot is waiting for next month",
@@ -116,6 +126,13 @@ export const botWords = (bot: DiscordBotPanel): { level: "off" | "on" | "paused"
   }
   if (live.state === "down") return { level: "paused", title: "The Discord bot is connecting again", means: `${live.reason ?? "The line dropped."} Nothing is lost: it catches up by itself.` };
   if (live.halt) return { level: "paused", title: "The Discord bot is waiting", means: `${live.halt === "discord" ? "Discord" : "Claude"} does not answer right now. It tries again by itself.` };
+  if (bot.spent.usedUp === "share") {
+    return {
+      level: "paused",
+      title: "The Discord bot reads only tickets until next month",
+      means: `This month's $${bot.spent.othersLimit} for reports and suggestions is used up. Tickets are still read. New suggestions are kept and read when the month starts.`,
+    };
+  }
   return {
     level: "on",
     title: "The Discord bot is on",
@@ -229,7 +246,7 @@ export class DiscordBotView {
 
   private status(bot: DiscordBotPanel): HTMLElement {
     const share = Math.min(100, (bot.spent.all / bot.spent.limit) * 100);
-    const fill = h("span", { class: `meter-fill meter-${share >= 100 || bot.live?.halt === "limit" ? "bad" : share >= 80 ? "warn" : "ok"}` });
+    const fill = h("span", { class: `meter-fill meter-${share >= 100 || bot.spent.usedUp === "limit" ? "bad" : share >= 80 ? "warn" : "ok"}` });
     fill.style.width = `${share}%`;
     const other = bot.spent.all - bot.spent.bot;
     const waiting = [
@@ -252,6 +269,7 @@ export class DiscordBotView {
             {},
             h("span", { class: "meter", attrs: { "aria-hidden": "true" } }, fill),
             other >= 0.005 ? `${dollars(bot.spent.bot)} this bot, ${dollars(other)} service account` : "All of it by this bot",
+            `. Reports and suggestions ${dollars(bot.spent.others)} of $${bot.spent.othersLimit}`,
           ),
         ),
         figure(

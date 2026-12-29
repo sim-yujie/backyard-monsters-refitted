@@ -368,3 +368,31 @@ describe("what touches players asks first", () => {
     expect(sent).toMatchObject([{ method: "POST", at: "/alliances/3/disband" }]);
   });
 });
+
+describe("the month's money in Automatic helpers", () => {
+  const spent = { bot: 2, all: 16.5, limit: 20, others: 15, othersLimit: 15 };
+  const live = { state: "connected", reason: null, problems: [], lastEventAt: null, lastReadAt: null, listing: false, halt: null };
+  const read = async (reached: "share" | "limit"): Promise<string> => {
+    answers["/discordbot"] = { bot: { on: true, notSetUp: null, live, waiting: { suggestions: 3, tickets: 0 }, spent: { ...spent, usedUp: reached } } };
+    answers["/serviceaccount"] = {
+      state: { mode: "on", modeChangedAt: null, setup: { claudeKey: true, serviceKey: true }, spend: { month: "2026-12", usedUsd: 16.5, limitUsd: 20, othersUsd: 15, othersLimitUsd: 15, reached }, lastCheckAt: null, lastCheckResult: "", waiting: 1, keyLastUsedAt: null, replies: [] },
+      waiting: [], suggested: [], log: { entries: [], nextBefore: null },
+    };
+    return (await open("#/more/helpers")).textContent!;
+  };
+
+  it("the $15 is used up: says that tickets are still read, on both", async () => {
+    const page = await read("share");
+    expect(page).toContain("Reads only tickets until next month");
+    expect(page.match(/This month's \$15 for reports and suggestions is used up/g)).toHaveLength(2);
+    expect(page.match(/tickets are still read/gi)).toHaveLength(2);
+    expect(page).toContain("$15.00 of $15 this month, used up");
+    expect(page).toContain("$1.50, and $5 a month is kept for them");
+  });
+
+  it("the $20 is used up: nothing is read", async () => {
+    const page = await read("limit");
+    expect(page.match(/This month's \$20 for Claude is used up/g)).toHaveLength(2);
+    expect(page).not.toMatch(/still read\b/);
+  });
+});

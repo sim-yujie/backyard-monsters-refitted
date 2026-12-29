@@ -7,7 +7,7 @@ import {
   type DiscordBotConfig,
 } from "../../config/DiscordBotConfig.js";
 import { logger } from "../../utils/logger.js";
-import { monthOf } from "../serviceAccount/budget.js";
+import { monthOf, nextMonth, type UsedUp } from "../serviceAccount/budget.js";
 import type { ClaudeClient, TriagePicture } from "../serviceAccount/claudeTriage.js";
 import { CATEGORY_NAMES } from "./tags.js";
 import { askClaude } from "../serviceAccount/askClaude.js";
@@ -24,7 +24,7 @@ import { checkCase } from "../cases/answer.js";
 import { keyOf } from "../cases/caseKey.js";
 import { prepareQuestion } from "../cases/question.js";
 import { joinCases } from "../cases/repeats.js";
-import { askNoMore, saveAnswer, ticketAsk } from "../cases/store.js";
+import { askLater, askNoMore, saveAnswer, ticketAsk } from "../cases/store.js";
 import type { Clock } from "../telegramBridge/outbox.js";
 import { allNotes, keyWords, notesFor, VERSIONS } from "./gameNotes.js";
 import * as critical from "./critical.js";
@@ -41,8 +41,10 @@ import { conversationOf, gameNamesGiven, hashOf, plainLine, postCleaner, postWor
  * a clock of its own. What waits is in the database, so a restart carries on
  * where the last server stopped.
  *
- * At the month's limit it stops, the owner is told once, and it goes on by
- * itself when the next month starts.
+ * Tickets and suggestions are never in one question. When the money for
+ * reports and suggestions is used up, only suggestions stop; tickets go on
+ * until the whole month's limit (`serviceAccount/budget.ts`). The owner is
+ * told once of each, and both go on by themselves when the next month starts.
  *
  * It also tells the owner of critical tickets, before anything else it does.
  */
@@ -57,7 +59,10 @@ const RETRY_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
 /** Longest one timer runs (JavaScript's own limit is 24 days). */
 const LONGEST_TIMER_MS = 20 * 24 * 3_600_000;
 
+/** Why nothing is read, tickets included. `limit`: the whole month's money. */
 export type Halt = "limit" | "setup" | "busy" | "discord";
+/** Why one reading stopped; `share` can only come from suggestions. */
+type Stop = Halt | "share";
 
 export interface ReaderDeps {
   readonly em: () => EntityManager;
@@ -67,11 +72,13 @@ export interface ReaderDeps {
   readonly config: DiscordBotConfig;
   readonly isTeam: (userId: string) => boolean;
   readonly picture: (file: DiscordAttachment) => Promise<TriagePicture | null>;
-  /** Tells the owner, once a month at most. */
-  readonly tellLimit: () => Promise<void>;
+  /** Tells the owner which money is used up, once a month at most for each. */
+  readonly tellLimit: (which: UsedUp) => Promise<void>;
   /** Tells the owner of these critical tickets in one message; false when it did not go out. */
   readonly tellCritical: (tickets: readonly critical.Untold[]) => Promise<boolean>;
   readonly onState: (halt: Halt | null, readAt: number | null) => void;
+  /** Suggestions wait until this moment; tickets go on. */
+  readonly onSuggestionsPaused: (until: number) => void;
 }
 
 const missing = (error: unknown): boolean => error instanceof DiscordError && error.status === 404;
@@ -131,6 +138,7 @@ export class Reader {
   private timer: unknown = null;
   private failures = 0;
   private haltedUntil = 0;
+  private suggestionsUntil = 0;
   private tellFailures = 0;
   private tellAfter = 0;
 
@@ -166,18 +174,20 @@ export class Reader {
 
   private async plan(): Promise<void> {
     if (this.stopped) return;
-    let due: number | null;
+    const due: number[] = [];
     let tell = false;
     try {
-      due = await store.nextDueAt(this.deps.em());
+      const { ticket, suggestion } = await store.nextDueAt(this.deps.em());
+      if (ticket !== null) due.push(ticket);
+      if (suggestion !== null) due.push(Math.max(suggestion, this.suggestionsUntil));
       tell = await critical.hasUntold(this.deps.em());
     } catch {
-      due = this.deps.clock.now() + RETRY_MS[0]!;
+      due.push(this.deps.clock.now() + RETRY_MS[0]!);
     }
     if (this.stopped || this.running) return;
     if (this.timer !== null) this.deps.clock.clearTimeout(this.timer);
     this.timer = null;
-    const times = [...(due === null ? [] : [Math.max(due, this.haltedUntil)]), ...(tell ? [this.tellAfter] : [])];
+    const times = [...due.map((at) => Math.max(at, this.haltedUntil)), ...(tell ? [this.tellAfter] : [])];
     if (times.length === 0) return;
     const { clock } = this.deps;
     const wait = Math.min(...times) - clock.now();
@@ -189,14 +199,16 @@ export class Reader {
 
   private halt(why: Halt): void {
     const now = this.deps.clock.now();
-    if (why === "limit") {
-      const day = new Date(now);
-      this.haltedUntil = Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 1);
-    } else {
+    if (why === "limit") this.haltedUntil = nextMonth(now);
+    else {
       this.haltedUntil = now + (why === "setup" ? RETRY_MS.at(-1)! : RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)]!);
       this.failures += 1;
     }
     this.deps.onState(why, null);
+  }
+
+  private async tellUsedUp(which: UsedUp): Promise<void> {
+    if (await store.claimLimitNotice(this.deps.em(), monthOf(this.deps.clock.now()), which)) await this.deps.tellLimit(which);
   }
 
   /** Sends what the owner has not been told yet; what does not go out is tried again later. */
@@ -221,13 +233,21 @@ export class Reader {
     for (;;) {
       if (this.stopped) return;
       const ticket = await store.nextDueTicket(em(), clock.now());
+      if (!ticket && clock.now() < this.suggestionsUntil) return;
       const halt = ticket ? await this.readTicket(ticket) : await this.readSuggestions();
       if (ticket) await this.tellCritical();
       if (halt === "nothing") return;
-      if (halt === "limit") {
+      if (!ticket && (halt === "share" || halt === "limit")) {
+        // Tickets may still have money, and find out by themselves when that is gone too.
+        this.suggestionsUntil = nextMonth(clock.now());
+        this.deps.onState(null, null);
+        this.deps.onSuggestionsPaused(this.suggestionsUntil);
+        await this.tellUsedUp(halt);
+        continue;
+      }
+      if (halt === "share" || halt === "limit") {
         this.halt("limit");
-        if (await store.claimLimitNotice(em(), monthOf(clock.now()))) await this.deps.tellLimit();
-        return;
+        return this.tellUsedUp("limit");
       }
       if (halt) return this.halt(halt);
       this.failures = 0;
@@ -236,7 +256,7 @@ export class Reader {
   }
 
   /** Reads one ticket. Answers why to stop, or null to go on. */
-  private async readTicket(ticket: store.DueTicket): Promise<Halt | null> {
+  private async readTicket(ticket: store.DueTicket): Promise<Stop | null> {
     const { em, rest, clock } = this.deps;
     let messages: DiscordMessage[];
     try {
@@ -287,14 +307,16 @@ export class Reader {
     if (!about) return null;
     const words = { lines: conversation.lines, earlierPictures: earlier, pictures, missingPictures: unseen.length - pictures.length, earlierDraft };
     if (this.stopped) return "busy";
-    let asked = await askClaude(em, claude, ticketRequest(words, about.question), ticketSchema, () => clock.now());
+    const put = (one: typeof words) => askClaude(em, claude, ticketRequest(one, about.question), ticketSchema, () => clock.now(), { usedFor: "tickets" });
+    let asked = await put(words);
     if (asked.kind === "unreadable" && asked.refused && pictures.length > 0) {
-      const without = { ...words, pictures: [], missingPictures: unseen.length };
-      asked = await askClaude(em, claude, ticketRequest(without, about.question), ticketSchema, () => clock.now());
+      asked = await put({ ...words, pictures: [], missingPictures: unseen.length });
     }
     if (asked.kind === "stop") {
       // It cannot be read again now, so what may hold a deleted message goes at once.
       if (ticket.wordsDeleted) await store.forgetTicketWords(em(), ticket.channelId);
+      // The owner pressed for it and waits: the page says why nothing comes.
+      if (again) await askLater(em(), about.subject.key, asked.stop === "share" ? "limit" : asked.stop, clock.now());
       return asked.stop;
     }
     if (asked.kind === "unreadable") {
@@ -325,7 +347,7 @@ export class Reader {
   }
 
   /** Reads the next few suggestions together. */
-  private async readSuggestions(): Promise<Halt | "nothing" | null> {
+  private async readSuggestions(): Promise<Stop | "nothing" | null> {
     const { em, rest, clock } = this.deps;
     const waiting = await store.waitingSuggestions(em(), clock.now(), SUGGESTIONS_PER_CALL);
     if (waiting.length === 0) return "nothing";
@@ -365,7 +387,7 @@ export class Reader {
       notes,
       backlog
     );
-    const asked = await askClaude(em, claude, request, suggestionsSchema, () => clock.now());
+    const asked = await askClaude(em, claude, request, suggestionsSchema, () => clock.now(), { usedFor: "discord" });
     if (asked.kind === "stop") return asked.stop;
     const answers = new Map(asked.kind === "answer" ? asked.answer.posts.map((answer) => [answer.post, answer]) : []);
     const lineOf = new Map<number, number>();

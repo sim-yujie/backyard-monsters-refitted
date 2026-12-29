@@ -236,8 +236,8 @@ export class SuggestionsView {
         ? "The Discord bot is not set up yet, so nothing is read."
         : !bot.on
           ? "The Discord bot is off, so new suggestions are not read and tags cannot be set."
-          : bot.live?.halt === "limit"
-            ? "This month's money for Claude is used up. New suggestions are read next month."
+          : bot.spent.usedUp !== null
+            ? `This month's $${bot.spent.usedUp === "limit" ? bot.spent.limit : bot.spent.othersLimit} for ${bot.spent.usedUp === "limit" ? "Claude" : "reports and suggestions"} is used up. New suggestions are read next month.`
             : bot.live?.state === "refused"
               ? "The Discord bot has stopped."
               : null;

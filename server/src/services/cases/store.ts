@@ -1,6 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { AUTO_ASKS_PER_PLAYER, CASE_CLAIM_MS, CASE_SETTLE_MS, OWNER_ASKS_PER_CASE } from "../../config/CaseConfig.js";
+import { AUTO_ASKS_PER_PLAYER, CASE_CLAIM_MS, CASE_SETTLE_MS } from "../../config/CaseConfig.js";
 import { MAX_REPORT_AGE_MS } from "../../config/ServiceAccountConfig.js";
 import { DESK_NOTICE } from "./notice.js";
 import type { CaseAnswer } from "./answer.js";
@@ -20,7 +20,6 @@ export interface CaseRow {
   readonly why: AskWhy;
   readonly dueAt: string | null;
   readonly askedAt: string | null;
-  readonly ownerAsks: number;
   readonly answer: CaseAnswer | null;
   readonly apart: boolean;
   readonly groupId: number | null;
@@ -38,11 +37,11 @@ export interface CaseRow {
 const iso = (raw: Date | string | null): string | null => (raw === null ? null : new Date(raw).toISOString());
 export const json = <T>(raw: unknown): T | null => (raw === null || raw === undefined ? null : ((typeof raw === "string" ? JSON.parse(raw) : raw) as T));
 
-const EMPTY: CaseRow = { state: "none", why: "", dueAt: null, askedAt: null, ownerAsks: 0, answer: null, apart: false, groupId: null, hand: null, finding: "" };
+const EMPTY: CaseRow = { state: "none", why: "", dueAt: null, askedAt: null, answer: null, apart: false, groupId: null, hand: null, finding: "" };
 
 export const readCase = async (em: EntityManager, key: string): Promise<CaseRow> => {
   const [row] = await em.execute<Record<string, any>[]>(
-    `SELECT ask_state, why, due_at, asked_at, owner_asks, answer, apart, group_id, hand_state, handed_at, hand_note, hand_result, hand_words, back_at, finding
+    `SELECT ask_state, why, due_at, asked_at, answer, apart, group_id, hand_state, handed_at, hand_note, hand_result, hand_words, back_at, finding
        FROM bym.desk_case WHERE case_key = ?`,
     [key]
   );
@@ -52,7 +51,6 @@ export const readCase = async (em: EntityManager, key: string): Promise<CaseRow>
     why: row.why,
     dueAt: iso(row.due_at),
     askedAt: iso(row.asked_at),
-    ownerAsks: Number(row.owner_asks),
     answer: json<CaseAnswer>(row.answer),
     apart: row.apart,
     groupId: row.group_id === null ? null : Number(row.group_id),
@@ -164,21 +162,25 @@ export const playersAsks = async (em: EntityManager, userid: number, now: number
 export const overPlayersShare = async (em: EntityManager, userid: number | null, now: number): Promise<boolean> =>
   userid !== null && (await playersAsks(em, userid, now)) >= AUTO_ASKS_PER_PLAYER;
 
-export type AskRefusal = "notFound" | "waiting" | "tooMany";
+export type AskRefusal = "notFound" | "waiting";
 
-/** The owner's "Ask Claude" or "New draft". A ticket is read again by the Discord bot, which the caller wakes. */
+/**
+ * The owner's "Ask Claude" or "New draft", as often as they like: only the
+ * month's money limits it. While an answer is being made a press asks for
+ * nothing more, so two presses are one question. A ticket is read again by
+ * the Discord bot, which the caller wakes.
+ */
 export const ownerAsks = (em: EntityManager, ref: CaseRef, now: number): Promise<AskRefusal | null> =>
   em.transactional(async (tx) => {
     if (!(await ensureCase(tx, ref))) return "notFound";
     const key = keyOf(ref);
-    const [row] = await tx.execute<{ owner_asks: number; ask_state: AskState; by_owner: boolean }[]>(
-      `SELECT owner_asks, ask_state, by_owner FROM bym.desk_case WHERE case_key = ? FOR UPDATE`,
+    const [row] = await tx.execute<{ ask_state: AskState; by_owner: boolean }[]>(
+      `SELECT ask_state, by_owner FROM bym.desk_case WHERE case_key = ? FOR UPDATE`,
       [key]
     );
     if (row!.ask_state === "waiting" && row!.by_owner) return "waiting";
-    if (Number(row!.owner_asks) >= OWNER_ASKS_PER_CASE) return "tooMany";
     await tx.execute(
-      `UPDATE bym.desk_case SET ask_state = 'waiting', why = '', due_at = ?, attempts = 0, owner_asks = owner_asks + 1, by_owner = true WHERE case_key = ?`,
+      `UPDATE bym.desk_case SET ask_state = 'waiting', why = '', due_at = ?, attempts = 0, by_owner = true WHERE case_key = ?`,
       [new Date(now), key]
     );
     if (ref.kind === "ticket") {

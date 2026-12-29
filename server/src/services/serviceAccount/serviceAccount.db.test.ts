@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
-import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
+import { MONTHLY_LIMIT_MICROS, OTHERS_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
 import { getBugReport, updateBugReportTicket } from "../admin/bugReportsAdmin.js";
 import { applyMaintenanceChange, loadMaintenance, MAINTENANCE_OFF, saveMaintenance } from "../admin/maintenance.js";
 import { SERVICE_ACCOUNT_ID, setMode, type Mode } from "./account.js";
@@ -107,15 +107,40 @@ describe.skipIf(!dbName)("the service account on a real database", () => {
       const id = await report();
       const each = Math.floor(MONTHLY_LIMIT_MICROS / 4);
       const got = await Promise.all(Array.from({ length: 9 }, () => reserveCall(em(), id, each, now)));
-      expect(got.filter((usageId) => usageId !== null)).toHaveLength(4);
+      // Reports stop at $15 of it.
+      expect(got.filter((usageId) => typeof usageId === "number")).toHaveLength(3);
+      expect(got.filter((usageId) => usageId === "share")).toHaveLength(6);
+      const tickets = await Promise.all(Array.from({ length: 5 }, () => reserveCall(em(), null, each, now, "tickets")));
+      expect(tickets.filter((usageId) => typeof usageId === "number")).toHaveLength(1);
+      expect(tickets.filter((usageId) => usageId === "limit")).toHaveLength(4);
       expect(await spentMicros(em(), now)).toBeLessThanOrEqual(MONTHLY_LIMIT_MICROS);
     });
 
     test("reached: shown on the dashboard, and the next month starts afresh", async () => {
       const id = await report();
-      await reserveCall(em(), id, MONTHLY_LIMIT_MICROS, now);
-      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 20, limitUsd: 20, reached: true });
+      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 0, othersUsd: 0, reached: null });
+      await reserveCall(em(), id, OTHERS_LIMIT_MICROS, now);
+      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 15, limitUsd: 20, othersUsd: 15, othersLimitUsd: 15, reached: "share" });
+      await reserveCall(em(), null, MONTHLY_LIMIT_MICROS - OTHERS_LIMIT_MICROS, now, "tickets");
+      expect((await serviceState(em(), now)).spend).toMatchObject({ usedUsd: 20, othersUsd: 15, reached: "limit" });
       expect(await spentMicros(em(), Date.parse("2031-06-01T00:00:00Z"))).toBe(0);
+    });
+
+    test("$5 is kept for tickets: the rest stops at $15 to the cent, tickets at $20", async () => {
+      const id = await report();
+      const reserve = (micros: number, usedFor: "reports" | "discord" | "tickets") => reserveCall(em(), usedFor === "reports" ? id : null, micros, now, usedFor);
+      expect(await reserve(10_000_000, "reports")).toBeNumber();
+      expect(await reserve(5_000_000, "discord")).toBeNumber();
+      for (const usedFor of ["reports", "discord"] as const) expect(await reserve(1, usedFor)).toBe("share");
+      expect(await reserve(5_000_000, "tickets")).toBeNumber();
+      for (const usedFor of ["reports", "discord", "tickets"] as const) expect(await reserve(1, usedFor)).toBe("limit");
+    });
+
+    test("tickets may use more than the $5; then the others get what is left of the $20", async () => {
+      expect(await reserveCall(em(), null, 12_000_000, now, "tickets")).toBeNumber();
+      expect(await reserveCall(em(), null, 8_000_001, now, "discord")).toBe("limit");
+      expect(await reserveCall(em(), null, 8_000_000, now, "discord")).toBeNumber();
+      expect(await reserveCall(em(), null, 1, now, "tickets")).toBe("limit");
     });
 
     test("keeps counting a report that is deleted", async () => {

@@ -42,9 +42,11 @@ Code: `server/src/services/cases/`, `controllers/admin/cases.ts`, `web/src/desk/
 - A draft that says something was done, promises something or holds a link is locked, by Claude's own word and by the words themselves. Send and Copy stay off until the repair is done or the text is changed. The server refuses it as well.
 - Players' words are material. A ticket that gives instructions can only change words the owner reads.
 
-A draft is put only in an empty or untouched reply box. The player's language is used, with the English beside it. A case is asked about again after a new message from the player or, for a game report, a repair; not after an edit. The owner can ask 3 more times.
+A draft is put only in an empty or untouched reply box. The player's language is used, with the English beside it. A case is asked about again after a new message from the player or, for a game report, a repair; not after an edit. The owner can ask as often as they like (owner, 29 Dec 2026); a press while an answer is being made asks for nothing more.
 
-**When there is no suggestion** the facts still show, with the reason: off, no key, the $20 is used up, or Claude did not answer.
+**The player's words in English** (`translationOf` in `answer.ts`, field `translation` of the kept answer). When the player wrote in another language, the same answer holds their first and newest messages in English. The page shows it under the original, in a dashed box that says it is Claude's. Cleaned of names, addresses and codes, asked for at 2,500 characters, kept to 3,000. It is only for the owner: not in the draft, not in a later question, not in the pack of a handed case. For a ticket it is the only copy of the player's words here, and it goes when they delete them on Discord. Nothing shows for English, without an answer, or for an answer from before. At most about $0.016 more for one question, and nothing noticeable when the player writes English.
+
+**When there is no suggestion** the facts still show, with the reason: off, no key, the money is used up, or Claude did not answer. A report says which money: the $15 for reports and suggestions (tickets are still read), or the whole $20 (`discord-bot.md`, "Money").
 
 **Repeats** (`repeats.ts`). The server groups first: the same error, or nearly the same words. Claude may add an ungrouped case to one of up to 6 it was shown. "Not the same" and "Same problem" are the owner's, and are never undone by either. From 5 players on, "many players" is offered as the reason to mark a case critical; the owner marks it. A reply goes to several game reports only when the owner ticks them, and a draft about a repair is refused for that.
 
