@@ -33,6 +33,9 @@ export interface DiscordBotPanel {
   spent: { bot: number; all: number; limit: number };
 }
 
+/** A ticket that blocks a release while it is open; null when it is not critical. */
+export type CriticalMark = "open" | "solved" | null;
+
 export type OtherKind = "ban_appeal" | "payment" | "account" | "player_report" | "question" | "other";
 
 export interface OtherTicket {
@@ -46,6 +49,8 @@ export interface OtherTicket {
   openedAt: string;
   changedAt: string | null;
   closedAt: string | null;
+  critical: CriticalMark;
+  finding: string;
 }
 
 export interface TicketPage {
@@ -81,6 +86,17 @@ export const discordLink = (url: string | null, words: Child, cls = "discord-lin
   url && /^https:\/\/discord\.com\/channels\/\d+\/\d+$/.test(url)
     ? h("a", { class: cls, attrs: { href: url, target: "_blank", rel: "noopener noreferrer" } }, words, h("span", { class: "sr-only" }, " (opens Discord)"))
     : h("span", { class: cls }, words);
+
+export const criticalChip = (critical: CriticalMark): HTMLElement | null =>
+  critical === "open"
+    ? h("span", { class: "chip chip-bad", attrs: { title: "Blocks the next release until it is solved" } }, "Critical")
+    : critical === "solved"
+      ? h("span", { class: "chip chip-quiet" }, "Critical, solved")
+      : null;
+
+/** What was found out about a ticket and the proposed fix: plain text, never markup. */
+export const findingBlock = (finding: string): HTMLElement | null =>
+  finding ? h("div", { class: "discord-finding" }, h("strong", {}, "Finding"), h("p", {}, finding)) : null;
 
 const dollars = (value: number): string => `$${value.toFixed(2)}`;
 
@@ -289,6 +305,7 @@ export class DiscordBotView {
       h(
         "div",
         { class: "discord-ticket-head" },
+        criticalChip(ticket.critical),
         h("span", { class: "chip discord-kind" }, ticket.kind ? KIND_WORDS[ticket.kind] : "Not read"),
         ticket.closedAt ? h("span", { class: "note" }, "Closed") : null,
         !ticket.sure && !ticket.failed ? h("span", { class: "chip chip-warn" }, "Not sure") : null,
@@ -298,6 +315,7 @@ export class DiscordBotView {
       ticket.failed
         ? h("p", { class: "note" }, "Claude gave no usable answer for its newest messages. Open it on Discord.")
         : h("p", { class: "note" }, ticket.summary),
+      findingBlock(ticket.finding),
     );
   }
 }

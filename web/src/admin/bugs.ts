@@ -13,7 +13,7 @@ import {
   type TicketChange,
   type TicketStatus,
 } from "./api";
-import { discordLink } from "./discordBot";
+import { criticalChip, discordLink, findingBlock } from "./discordBot";
 import { h, replace, type Child } from "./dom";
 import { ago, count, dateTime, statusWord } from "./format";
 import { icon } from "./icons";
@@ -178,6 +178,7 @@ export const bugRow = (report: BugReportSummary, open: (id: number) => void, cur
                 report.unreadReplies === 1 ? "New reply" : `${count(report.unreadReplies)} new replies`,
               )
             : null,
+          criticalChip(report.critical ?? null),
           report.source === "discord" ? h("span", { class: "chip discord-kind" }, "Discord") : null,
           report.discordNews ? h("span", { class: "chip chip-info" }, "New messages") : null,
           h("span", { class: "row-when" }, ago(report.createdAt)),
@@ -696,6 +697,7 @@ export class BugsView {
           .join(" · "),
       ),
       discord.pictures ? h("p", {}, h("strong", {}, "Its pictures show: "), discord.pictures) : null,
+      findingBlock(discord.finding ?? ""),
       discord.url
         ? h("p", {}, discordLink(discord.url, "Answer on Discord", "button discord-open"))
         : h("p", { class: "note" }, "The ticket was deleted on Discord. Only this short summary is kept."),

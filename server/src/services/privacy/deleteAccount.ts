@@ -278,6 +278,14 @@ const beforeDeleteSteps = (u: number): UpdateStep[] => [
     where: `author_id = (SELECT discord_id FROM bym."user" WHERE userid = ?)`,
     params: [u],
   },
+  {
+    label: "Discord tickets of theirs (account number and the finding removed)",
+    table: "discord_ticket",
+    set: `player_userid = NULL, finding = '', finding_at = NULL`,
+    setParams: [],
+    where: `player_userid = ?`,
+    params: [u],
+  },
 ];
 
 const updateSteps = (u: number, username: string): UpdateStep[] => [

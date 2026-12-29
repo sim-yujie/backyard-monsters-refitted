@@ -45,6 +45,8 @@ export interface BugReportSummary {
   readonly source: "game" | "discord";
   /** A Discord ticket with something new since the owner last opened this report. */
   readonly discordNews: boolean;
+  /** Its Discord ticket's critical mark; null when it has none or was found not to be critical. */
+  readonly critical: "open" | "solved" | null;
 }
 
 /** What a report from a Discord ticket has besides its words. */
@@ -57,6 +59,8 @@ export interface DiscordTicketDetail {
   readonly openedAt: string | null;
   readonly changedAt: string | null;
   readonly closedAt: string | null;
+  /** The lead's facts and proposed fix, plain text. */
+  readonly finding: string;
 }
 
 /** One change to a report's ticket, oldest first in {@link BugReportDetail.changes}. */
@@ -137,13 +141,15 @@ interface SummaryRow {
   unread_replies: number | string;
   source: string;
   discord_news: boolean;
+  critical: "open" | "solved" | null;
 }
 
 const SUMMARY_COLUMNS = `id, created_at, userid, username, message, game_version, screen, device,
   screenshot IS NOT NULL AS has_screenshot, picture IS NOT NULL AS has_picture, emailed_at,
   status, status_changed_at, owner_notes <> '' AS has_notes, mail_thread_id,
   ${UNREAD_REPLIES} AS unread_replies, source,
-  EXISTS (SELECT 1 FROM bym.discord_ticket d WHERE d.bug_report_id = bug_report.id AND d.changed_at > coalesce(d.seen_at, '-infinity')) AS discord_news`;
+  EXISTS (SELECT 1 FROM bym.discord_ticket d WHERE d.bug_report_id = bug_report.id AND d.changed_at > coalesce(d.seen_at, '-infinity')) AS discord_news,
+  (SELECT c.state FROM bym.discord_ticket_critical c WHERE c.bug_report_id = bug_report.id AND c.state <> 'not_critical' ORDER BY c.state LIMIT 1) AS critical`;
 
 const summaryOf = (row: SummaryRow): BugReportSummary => ({
   id: Number(row.id),
@@ -163,6 +169,7 @@ const summaryOf = (row: SummaryRow): BugReportSummary => ({
   unreadReplies: Number(row.unread_replies) || 0,
   source: row.source === "discord" ? "discord" : "game",
   discordNews: Boolean(row.discord_news),
+  critical: row.critical ?? null,
 });
 
 /** Reports newest first, a page at a time (at most 100), without their pictures. */
@@ -236,12 +243,13 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
       opened_at: Date | string;
       changed_at: Date | string | null;
       closed_at: Date | string | null;
+      finding: string;
     }[]
   >(
     markRead
       ? `UPDATE bym.discord_ticket SET seen_at = greatest(now(), changed_at) WHERE bug_report_id = ?
-         RETURNING channel_id, pictures, sure, opened_at, changed_at, closed_at`
-      : `SELECT channel_id, pictures, sure, opened_at, changed_at, closed_at FROM bym.discord_ticket WHERE bug_report_id = ?`,
+         RETURNING channel_id, pictures, sure, opened_at, changed_at, closed_at, finding`
+      : `SELECT channel_id, pictures, sure, opened_at, changed_at, closed_at, finding FROM bym.discord_ticket WHERE bug_report_id = ?`,
     [id]
   );
   const guildId = process.env.DISCORD_BOT_GUILD_ID?.trim();
@@ -252,6 +260,7 @@ const discordDetail = async (em: EntityManager, id: number, markRead: boolean): 
     openedAt: iso(row?.opened_at ?? null),
     changedAt: iso(row?.changed_at ?? null),
     closedAt: iso(row?.closed_at ?? null),
+    finding: row?.finding ?? "",
   };
 };
 

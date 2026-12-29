@@ -47,6 +47,8 @@ export interface SuggestionPost {
   postedAt: string;
   category: string;
   status: SuggestionStatus | null;
+  /** It has a tag like "Done" on Discord. */
+  done: boolean;
   archived: boolean;
   reactions: number;
   state: "waiting" | "read" | "failed";
@@ -58,6 +60,8 @@ export interface SuggestionLine {
   title: string;
   players: number;
   reactions: number;
+  /** The version that has it; `asked`: built after a player asked. */
+  inGame: { version: string; asked: boolean } | null;
   posts: SuggestionPost[];
 }
 
@@ -91,6 +95,8 @@ export interface SuggestionsOptions {
 
 const statusPill = (status: SuggestionStatus): HTMLElement =>
   h("span", { class: `pill idea-${status}` }, h("span", { class: "pill-dot" }), STATUS_WORDS[status]);
+
+const donePill = (): HTMLElement => h("span", { class: "pill idea-already_exists" }, h("span", { class: "pill-dot" }), "Done");
 
 /** Every different value once, in order. */
 const once = <T>(values: readonly T[]): T[] => [...new Set(values)];
@@ -298,7 +304,7 @@ export class SuggestionsView {
     const open = this.opened.has(line.key);
     const several = line.posts.length > 1;
     const newest = line.posts[0]!;
-    const untagged = line.posts.filter((post) => post.status === null);
+    const untagged = line.posts.filter((post) => post.status === null && !post.done);
     const statuses = once(line.posts.map((post) => post.status).filter((status) => status !== null));
     const listId = `idea-posts-${line.key}`;
     const votes = line.players + line.reactions;
@@ -319,10 +325,12 @@ export class SuggestionsView {
           "p",
           { class: "idea-meta" },
           ...statuses.map(statusPill),
+          line.posts.some((post) => post.done) ? donePill() : null,
           h(
             "span",
             {},
             [
+              line.inGame ? `${line.inGame.asked ? "Built in" : "In the game since"} beta ${line.inGame.version}` : null,
               once(line.posts.flatMap((post) => post.category.split(", ")).filter(Boolean)).join(", "),
               `${plural(line.players, "player")} asked`,
               line.reactions ? plural(line.reactions, "reaction") : null,
@@ -414,6 +422,7 @@ export class SuggestionsView {
           "p",
           { class: "idea-meta" },
           post.status ? statusPill(post.status) : null,
+          post.done ? donePill() : null,
           h("span", { attrs: { title: dateTime(post.postedAt) } }, [post.category, post.reactions ? plural(post.reactions, "reaction") : null, ago(post.postedAt, this.now())].filter(Boolean).join(" · ")),
         ),
       ),

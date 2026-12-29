@@ -482,7 +482,16 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     // A suggestion they posted on Discord stays, without their Discord id.
     await sql(`UPDATE bym."user" SET discord_id = '910000000000000077' WHERE username = 'zz_del_p'`);
     await sql(`INSERT INTO bym.discord_suggestion (thread_id, title, author_id, posted_at) VALUES ('zz_del', 'An idea', '910000000000000077', now())`);
+    // A Discord ticket of theirs stays, without their account and what was found out about it.
+    await sql(
+      `INSERT INTO bym.discord_ticket (channel_id, opened_at, player_userid, finding) SELECT 'zz_del', now(), userid, 'Their yard is empty.' FROM bym."user" WHERE username = 'zz_del_p'`
+    );
     await deleteAccount(orm.em, store.redis, await findAccount(orm.em, "zz_del_p"));
+    expect(await one(`DELETE FROM bym.discord_ticket WHERE channel_id = 'zz_del' RETURNING player_userid, finding, finding_at`)).toEqual({
+      player_userid: null,
+      finding: "",
+      finding_at: null,
+    });
     expect(await one(`DELETE FROM bym.discord_suggestion WHERE thread_id = 'zz_del' RETURNING author_id`)).toEqual({ author_id: null });
 
     const q = await findAccount(orm.em, "zz_del_q");

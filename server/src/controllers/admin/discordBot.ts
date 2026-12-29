@@ -16,6 +16,7 @@ import {
   type TagRefusal,
 } from "../../services/discordBot/dashboard.js";
 import { makeDiscordRest, type DiscordRest } from "../../services/discordBot/rest.js";
+import { refreshRecords } from "../../services/discordBot/records.js";
 import * as store from "../../services/discordBot/store.js";
 import { realClock } from "../../services/telegramBridge/outbox.js";
 import { logger } from "../../utils/logger.js";
@@ -120,7 +121,9 @@ export const mountAdminDiscordBotRoutes = (
   router.post(`${admin}/discordbot/suggestions/:id/apart`, apiVersion, adminOnly, async (ctx) => {
     const id = threadId(ctx);
     if (id === null) return;
-    if (!(await store.takeOutOfGroup(em(), id))) return refuse(ctx, Status.CONFLICT, "This post is already on its own.", "alone");
+    const lines = await store.takeOutOfGroup(em(), id);
+    if (!lines) return refuse(ctx, Status.CONFLICT, "This post is already on its own.", "alone");
+    await refreshRecords(em(), lines, true);
     ok(ctx, {});
   });
 

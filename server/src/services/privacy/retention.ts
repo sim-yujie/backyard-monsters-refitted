@@ -253,6 +253,16 @@ export const runRetentionCleanup = async (
     batchSize,
     pauseMs
   );
+  // A critical mark outlives its ticket; once settled it goes as late. An open one never does.
+  await deleteOldRows(
+    em,
+    "discord_ticket_critical",
+    "channel_id",
+    "CASE WHEN state <> 'open' THEN set_at END",
+    cutoff(now, config.bugReportDays),
+    batchSize,
+    pauseMs
+  );
   const friendRequests = await deleteOldRows(
     em,
     "friend_request",

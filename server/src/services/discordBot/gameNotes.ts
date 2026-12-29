@@ -1,4 +1,4 @@
-import { GAME_NOTES } from "./gameNotes.generated.js";
+import { GAME_NOTES, RELEASES } from "./gameNotes.generated.js";
 
 /**
  * What the game already has, for the "Already exists" suggestion: one short
@@ -41,6 +41,11 @@ export const notesOfRelease = (version: string, markdown: string): GameNote[] =>
 };
 
 export const VERSIONS: ReadonlySet<string> = new Set(GAME_NOTES.map(([version]) => version));
+
+const RELEASED: ReadonlyMap<string, Date> = new Map(RELEASES.map(([version, at]) => [version, new Date(at)]));
+
+/** When a version went live ("13.3"), or null for one this server does not know. */
+export const releasedAt = (version: string): Date | null => RELEASED.get(version) ?? null;
 
 const lineOf = ([version, section, text]: readonly [string, string, string]): string => `${version} | ${section} | ${text}`;
 

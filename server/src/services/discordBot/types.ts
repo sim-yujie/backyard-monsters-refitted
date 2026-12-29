@@ -31,7 +31,14 @@ export interface DiscordChannel {
   readonly flags?: number;
   readonly available_tags?: readonly DiscordTag[];
   readonly applied_tags?: readonly string[];
-  readonly thread_metadata?: { readonly archived?: boolean; readonly locked?: boolean; readonly archive_timestamp?: string };
+  readonly last_message_id?: string | null;
+  readonly thread_metadata?: {
+    readonly archived?: boolean;
+    readonly locked?: boolean;
+    readonly archive_timestamp?: string;
+    /** Minutes without a message after which Discord archives the thread by itself. */
+    readonly auto_archive_duration?: number;
+  };
 }
 
 export interface DiscordUser {

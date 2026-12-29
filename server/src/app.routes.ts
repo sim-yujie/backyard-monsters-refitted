@@ -568,9 +568,13 @@ mountAdminRoutes(router);
 
 /**  ────────────────────────────────────────────────
 * 📦 The service account's limited key (`controllers/service/routes.ts`): bug report tickets,
-* approved replies and maintenance, and nothing else. 404 to anyone without the key.
+* approved replies, maintenance and what the Discord bot found, and nothing else. 404 to anyone without the key.
 * ──────────────────────────────────────────────── */
-mountServiceRoutes(router, { em: () => postgres.em.fork(), limiter: serviceKeyLimiter });
+mountServiceRoutes(router, {
+  em: () => postgres.em.fork(),
+  limiter: serviceKeyLimiter,
+  redis: { send: (command, args) => redis.send(command, args) },
+});
 
 /**  ────────────────────────────────────────────────
 * 📦 The game's Reports window for moderators (`controllers/moderator/routes.ts`):
