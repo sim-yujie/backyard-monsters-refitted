@@ -39,6 +39,10 @@ import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
 import { mountAdminDeskRoutes } from "./desk.js";
 import { mountAdminCaseRoutes } from "./cases.js";
+import { mountAdminMoreRoutes } from "./more.js";
+import { heldSchedule } from "../../services/events/eventSchedule/scheduleCache.js";
+import { autoFundOn } from "../../services/serverFund/autoFund.js";
+import { serverFundConfig } from "../../config/ServerFundConfig.js";
 import { mountAdminRepairRoutes } from "./repairs.js";
 import { draftLock } from "../../services/cases/view.js";
 import { listRepairs } from "../../services/repairs/record.js";
@@ -299,6 +303,13 @@ export const mountAdminRoutes = (router: Router): void => {
   mountAdminCaseRoutes(router, admin, adminOnly, {
     em: () => postgres.em.fork(),
     wakeBot: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now())).catch(() => undefined)),
+  });
+
+  // The new dashboard's More menu and the record of everything done (`more.ts`).
+  mountAdminMoreRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    schedule: () => heldSchedule().doc,
+    autoFund: () => autoFundOn(serverFundConfig()),
   });
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
