@@ -138,7 +138,7 @@ export interface SuggestionList {
 }
 
 const STATUS_NAMES: Readonly<Record<SuggestionStatus, string>> = {
-  not_doing: "Not doing",
+  not_doing: "Not planned",
   already_exists: "Already exists",
   planned: "Planned",
   under_review: "Under review",

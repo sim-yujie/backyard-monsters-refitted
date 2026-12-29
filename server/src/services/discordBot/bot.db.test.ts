@@ -355,7 +355,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
 
     // An archived post is opened for it and archived again.
     expect(await applyStatusTag(em(), rest(), config, old, "not_doing")).toEqual({ ok: true });
-    expect(discord.channels.get(old)).toMatchObject({ applied_tags: [tagId("Monsters"), tagId("Not doing")], thread_metadata: { archived: true } });
+    expect(discord.channels.get(old)).toMatchObject({ applied_tags: [tagId("Monsters"), tagId("Not Planned")], thread_metadata: { archived: true } });
 
     const before = writes().length;
     expect(await applyStatusTag(em(), rest(), config, id, "not_doing")).toEqual({ ok: false, reason: "alreadyTagged" });
@@ -370,12 +370,12 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     const ids = ["ann", "bob"].map((by) => discord.post("Dark chat", by, { by, at: Date.now() - 3_600_000 }));
     start();
     await until(async () => (await read(ids[0]!)) && (await read(ids[1]!)));
-    discord.change(ids[0]!, { applied_tags: [tagId("Not doing")] });
+    discord.change(ids[0]!, { applied_tags: [tagId("Not Planned")] });
     await until(async () => (await listSuggestions(em(), GUILD, { filter: "not_doing" })).lines.length === 1);
     const [line] = (await listSuggestions(em(), GUILD)).lines;
     expect(line!.posts.find((post) => post.threadId === ids[1])!.suggested).toEqual({
       status: "not_doing",
-      reason: 'You gave the same idea the tag "Not doing".',
+      reason: 'You gave the same idea the tag "Not planned".',
       version: null,
     });
   });
@@ -700,7 +700,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     discord.channels.set(TICKETS, { id: TICKETS, type: 4 });
     redis.values.clear();
     const again = start();
-    await until(() => (status().problems ?? []).some((problem) => problem.includes('"Not doing"')));
+    await until(() => (status().problems ?? []).some((problem) => problem.includes('"Not planned"')));
     await again();
     redis.values.clear();
     discord.invited = false;

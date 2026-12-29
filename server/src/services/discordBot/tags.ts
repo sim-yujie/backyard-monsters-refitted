@@ -8,7 +8,7 @@ import type { DiscordTag } from "./types.js";
  */
 
 export const STATUS_TAGS: Readonly<Record<SuggestionStatus, string>> = {
-  not_doing: "Not doing",
+  not_doing: "Not planned",
   already_exists: "Already exists",
   planned: "Planned",
   under_review: "Under review",
@@ -18,6 +18,8 @@ export const CATEGORY_NAMES = { none: "none" } as const;
 
 const bare = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "");
 const BY_NAME = new Map(Object.entries(STATUS_TAGS).map(([status, name]) => [bare(name), status as SuggestionStatus]));
+// Another word for "Not planned".
+BY_NAME.set("notdoing", "not_doing");
 
 export const statusOfTag = (tag: DiscordTag): SuggestionStatus | null => BY_NAME.get(bare(tag.name)) ?? null;
 

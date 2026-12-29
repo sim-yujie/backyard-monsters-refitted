@@ -31,14 +31,15 @@ export const TICKETS = "900000000000000004";
 export const TICKET_THREADS = "900000000000000005";
 export const TOOL: DiscordUser = { id: "900000000000000006", username: "TicketTool", bot: true };
 export const TAGS: DiscordTag[] = [
-  { id: "900000000000000011", name: "Not doing" },
+  { id: "900000000000000011", name: "Not Planned" },
   { id: "900000000000000012", name: "✅ Already Exists" },
   { id: "900000000000000013", name: "planned" },
   { id: "900000000000000014", name: "Under Review" },
   { id: "900000000000000015", name: "Chat" },
   { id: "900000000000000016", name: "Monsters" },
 ];
-export const tagId = (name: string): string => TAGS.find((tag) => tag.name.toLowerCase().includes(name.toLowerCase()))!.id;
+const letters = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "");
+export const tagId = (name: string): string => (TAGS.find((tag) => letters(tag.name) === letters(name)) ?? TAGS.find((tag) => letters(tag.name).includes(letters(name))))!.id;
 
 export interface Call {
   readonly method: string;

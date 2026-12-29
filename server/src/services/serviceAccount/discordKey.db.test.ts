@@ -228,7 +228,7 @@ describe.skipIf(!dbName)("the lead's Discord commands", () => {
     expect(out).toContain("Built after a player asked: 1. From asking to release: typically 12 days (12 to 12)");
     expect(out).toContain("Already in the game when asked: 1");
     expect(out).toContain("Still open: 1");
-    expect((await run("built", "set", planner, "auto")).out).toContain("not doing");
+    expect((await run("built", "set", planner, "auto")).out).toContain("not planned");
     expect((await run("ideas", "--show", "all")).out).toContain("Dark chat");
     expect(await log()).toHaveLength(3);
   });

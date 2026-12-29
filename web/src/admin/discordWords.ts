@@ -28,6 +28,6 @@ export type SuggestionStatus = (typeof STATUSES)[number];
 export const STATUS_WORDS: Readonly<Record<SuggestionStatus, string>> = {
   under_review: "Under review",
   planned: "Planned",
-  not_doing: "Not doing",
+  not_doing: "Not planned",
   already_exists: "Already exists",
 };

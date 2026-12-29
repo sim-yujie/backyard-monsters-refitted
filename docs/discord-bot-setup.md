@@ -92,7 +92,7 @@ If something is wrong, the page says what:
 | Reading message content is not switched on | step 1, number 7, then Off and On |
 | Discord refused the bot's key | step 2, step 6, then a server restart |
 | The bot cannot see the suggestions channel | step 4 |
-| A status tag is missing | the tags must be called Not doing, Already exists, Planned and Under review |
+| A status tag is missing | the tags must be called Not planned, Already exists, Planned and Under review |
 
 A tag of your own called "Done" is fine. The bot counts those posts as in the game.
 
