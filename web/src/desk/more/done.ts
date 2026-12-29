@@ -92,7 +92,7 @@ export class DonePage extends Page<{ rows: readonly DoneRow[]; next: string | nu
     return h(
       "li",
       {},
-      h("p", {}, h("strong", {}, doneTitle(row)), row.userid === null ? null : ": ", row.userid === null ? null : link(playerHash(row.userid), row.username ?? `Number ${row.userid}`), row.until ? `, until ${when(row.until)}` : null),
+      h("p", {}, h("strong", {}, doneTitle(row)), row.userid === null ? null : ": ", row.userid === null ? null : link(playerHash(row.userid), row.username ?? `Number ${row.userid}`), row.until ? `, until ${when(row.until)}` : row.kind === "players" && row.action === "ban" ? ", for good" : null),
       row.text ? h("p", { class: "pre" }, row.text) : null,
       h("small", {}, `${new Date(row.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}${row.kind === "automatic" ? "" : `, by ${row.byName ?? (row.byId === null ? "the game" : `number ${row.byId}`)}`}`, row.reportId === null ? null : ", ", row.reportId === null ? null : link(caseHash(`report-${row.reportId}`), "open the report")),
     );

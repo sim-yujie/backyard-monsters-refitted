@@ -48,8 +48,13 @@ export const playerChoices = (record: PlayerModeration): Choice[] => {
       means: record.banned ? "The new end counts from now. They see your new reason when they try to sign in." : "They are signed out at once. When they try to sign in, they see your reason and when the ban ends.",
       danger: true,
       reason: "player",
+      // Mostly only the end changes: the reason they see now is offered again.
+      ...(record.banned && record.banReason ? { start: record.banReason } : {}),
       lengths: BAN_LENGTHS,
-      question: (length) => `Ban ${name} ${length === "For good" ? "for good" : `for ${length}`}${record.banned ? ", in place of the ban now" : ""}?`,
+      question: (length) => {
+        const asked = `Ban ${name} ${length === "For good" ? "for good" : `for ${length}${record.banned ? " from now" : ""}`}?`;
+        return record.banned ? `${asked} ${record.banUntil ? `The ban they have ends ${when(record.banUntil)}.` : "They are banned for good now."}` : asked;
+      },
       yes: record.banned ? "Yes, change it" : "Yes, ban",
     },
   ];
@@ -298,7 +303,7 @@ export class PlayerScreen implements Screen {
       h("p", { class: "links" }, link(`#/case/chat-${this.userid}`, "Chat reports"), link(`#/case/photo-${this.userid}`, "Photo reports")),
     ]);
     // The form is made again only when the steps that fit have changed.
-    const fits = `${record.gameTeam}-${record.banned}-${record.muteUntil !== null}`;
+    const fits = JSON.stringify([record.gameTeam, record.banned, record.banUntil, record.banReason, record.muteUntil !== null]);
     if (fits === this.formFor) return;
     this.formFor = fits;
     this.formBox.replaceChildren(
@@ -314,6 +319,8 @@ export class PlayerScreen implements Screen {
       ...(kind === "mute" ? { hours: length ?? 24 } : {}),
     });
     this.reading.record.value = player;
+    // Sent: the form made for the next step must not start with these words.
+    this.desk.drafts.delete(`player-${this.userid}:reason`);
     this.desk.say(`${actionWord(kind)}: ${player.username}`);
     this.draw();
   }
