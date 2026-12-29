@@ -3,7 +3,8 @@ import type { DiscordTag } from "./types.js";
 
 /**
  * The owner's status tags on #suggestions, found by name whatever the
- * capitals or signs around them. Every other tag is a category.
+ * capitals or signs around them. A tag like "Done" also says the game has it
+ * now, though the bot never sets one. Every other tag is a category.
  */
 
 export const STATUS_TAGS: Readonly<Record<SuggestionStatus, string>> = {
@@ -20,18 +21,22 @@ const BY_NAME = new Map(Object.entries(STATUS_TAGS).map(([status, name]) => [bar
 
 export const statusOfTag = (tag: DiscordTag): SuggestionStatus | null => BY_NAME.get(bare(tag.name)) ?? null;
 
-/** What a post's tags say: the owner's status, if it has one, and its categories. */
+const DONE = new Set(["done", "implemented", "completed", "complete", "finished", "added", "shipped", "released", "live", "ingame", "fixed"]);
+export const isDoneTag = (tag: DiscordTag): boolean => DONE.has(bare(tag.name));
+
+/** What a post's tags say: the owner's status, if it has one, whether it is marked done, and its categories. */
 export const readTags = (
   applied: readonly string[],
   available: readonly DiscordTag[]
-): { readonly status: SuggestionStatus | null; readonly category: string } => {
+): { readonly status: SuggestionStatus | null; readonly done: boolean; readonly category: string } => {
   const tags = applied.map((id) => available.find((tag) => tag.id === id)).filter((tag) => tag !== undefined);
   const statuses = tags.map(statusOfTag).filter((status) => status !== null);
   return {
     // With several, the most final one counts.
     status: (["already_exists", "not_doing", "planned", "under_review"] as const).find((status) => statuses.includes(status)) ?? null,
+    done: tags.some(isDoneTag),
     category: tags
-      .filter((tag) => statusOfTag(tag) === null)
+      .filter((tag) => statusOfTag(tag) === null && !isDoneTag(tag))
       .map((tag) => tag.name)
       .join(", "),
   };

@@ -7,8 +7,10 @@ import type { SendTelegram } from "../alerts/telegram.js";
 import type { ClaudeClient, TriagePicture } from "../serviceAccount/claudeTriage.js";
 import { realClock, type Clock } from "../telegramBridge/outbox.js";
 import { Gateway, type GatewaySocket } from "./gateway.js";
+import { criticalMessage } from "./critical.js";
 import { fetchPicture } from "./pictures.js";
 import { reactionsOf, Reader, type Halt } from "./reader.js";
+import { refreshAllRecords, refreshRecordOf } from "./records.js";
 import { DiscordError, makeDiscordRest, type DiscordRest, type RestFetch } from "./rest.js";
 import * as store from "./store.js";
 import { missingStatusTags, readTags } from "./tags.js";
@@ -89,12 +91,24 @@ export interface BotStatus {
   readonly lastReadAt: number | null;
   /** Going through the whole list now. */
   readonly listing: boolean;
+  /** Every open ticket was found since this server connected, so none is missing. */
+  readonly ticketsSeen: boolean;
   /** Why Claude is not being asked at the moment. */
   readonly halt: Halt | null;
 }
 
 const isClosedTicket = (channel: DiscordChannel): boolean =>
   channel.thread_metadata?.archived === true || channel.thread_metadata?.locked === true || /^(closed|archived?|transcripts?)\b/i.test(channel.name ?? "");
+
+/**
+ * Whether Discord archived a thread by itself because nobody wrote. A person
+ * who closes a post does it sooner than that; the bot is told only when.
+ */
+const wentQuiet = ({ id, last_message_id, thread_metadata: meta }: DiscordChannel): boolean => {
+  if (!meta?.archived || !meta.archive_timestamp || !meta.auto_archive_duration) return false;
+  const quietMs = new Date(meta.archive_timestamp).getTime() - idTime(last_message_id ?? id).getTime();
+  return quietMs >= meta.auto_archive_duration * 60_000 * 0.95;
+};
 
 const isForum = (type: number): boolean => type === ChannelType.Forum || type === ChannelType.Media;
 
@@ -119,6 +133,7 @@ export class Session {
     lastEventAt: null,
     lastReadAt: null,
     listing: false,
+    ticketsSeen: false,
     halt: null,
   };
 
@@ -144,6 +159,11 @@ export class Session {
           `This month's $20 for Claude is used up. The Discord bot and the bug report check go on by themselves next month; what comes in until then waits.${link ? `\n${link}` : ""}`
         );
       },
+      tellCritical: async (tickets) => {
+        const result = await deps.telegram(criticalMessage(tickets, config.guildId));
+        if (!result.sent) logger.warn(`Discord bot: the owner was not told of ${tickets.length} critical ticket(s): ${result.reason}`);
+        return result.sent;
+      },
       onState: (halt, readAt) => this.say({ halt, ...(readAt !== null && { lastReadAt: readAt }) }),
     });
     this.gateway = new Gateway({
@@ -154,6 +174,8 @@ export class Session {
       ...(deps.connect && { connect: deps.connect }),
       // For a server the bot is on, GUILD_CREATE follows with everything `sync` needs.
       onNewSession: (guildIds) => {
+        // What happened since the last line was lost: only the look through the list says what is there.
+        this.say({ ticketsSeen: false });
         if (!guildIds.includes(config.guildId)) this.say({ problems: ["The bot is not on your Discord server. Invite it, or check DISCORD_BOT_GUILD_ID."] });
       },
       onEvent: (type, data) => this.event(type, data),
@@ -201,6 +223,7 @@ export class Session {
     if (this.stopped) return;
     if (this.queued >= MAX_QUEUE) {
       this.overflowed = true;
+      this.say({ ticketsSeen: false });
       return;
     }
     this.queued += 1;
@@ -267,7 +290,7 @@ export class Session {
         this.ownerId = data.owner_id ?? this.ownerId;
         return true;
       case "GUILD_DELETE":
-        if (data.unavailable !== true) this.say({ problems: ["The bot is not on your Discord server any more. Invite it again."] });
+        if (data.unavailable !== true) this.say({ ticketsSeen: false, problems: ["The bot is not on your Discord server any more. Invite it again."] });
         return true;
       case "CHANNEL_CREATE":
       case "CHANNEL_UPDATE":
@@ -327,6 +350,7 @@ export class Session {
       this.posts.add(channel.id);
       this.enqueue("a suggestion", async () => {
         await this.savePost(channel);
+        await refreshRecordOf(this.deps.em(), channel.id);
         this.reader.wake();
       });
       return true;
@@ -390,7 +414,7 @@ export class Session {
   /* ── The whole list ─────────────────────────────────────────────── */
 
   private async savePost(thread: DiscordChannel): Promise<void> {
-    const { status, category } = readTags(thread.applied_tags ?? [], this.tags);
+    const { status, done, category } = readTags(thread.applied_tags ?? [], this.tags);
     await store.saveSuggestion(this.deps.em(), {
       threadId: thread.id,
       title: plainLine(thread.name ?? "", 100) || "No title",
@@ -398,7 +422,9 @@ export class Session {
       postedAt: idTime(thread.id),
       category: plainLine(category, 100),
       status,
+      done,
       archived: thread.thread_metadata?.archived === true,
+      quiet: wentQuiet(thread),
     });
   }
 
@@ -407,6 +433,7 @@ export class Session {
     try {
       const message = await this.rest.message(threadId, threadId);
       await store.saveReactions(this.deps.em(), threadId, reactionsOf(message));
+      await refreshRecordOf(this.deps.em(), threadId);
     } catch (error) {
       if (error instanceof DiscordError && error.status === 404) return store.forgetSuggestionWords(this.deps.em(), threadId);
       throw error;
@@ -420,8 +447,13 @@ export class Session {
   private async sync(channels: readonly DiscordChannel[], threads: readonly DiscordChannel[]): Promise<void> {
     this.say({ listing: true });
     try {
-      const problems = [...(await this.syncSuggestions(channels, threads)), ...(await this.syncTickets(channels, threads))];
+      // Tickets first: a release waits for them, and the suggestions can take long.
+      const ticketProblems = await this.syncTickets(channels, threads);
       if (this.stopped) return;
+      this.say({ ticketsSeen: ticketProblems.length === 0 });
+      const problems = [...(await this.syncSuggestions(channels, threads)), ...ticketProblems];
+      if (this.stopped) return;
+      await refreshAllRecords(this.deps.em());
       await store.markListed(this.deps.em(), this.clock.now());
       for (const problem of problems) logger.warn(`Discord bot: ${problem}`);
       this.say({ problems });
@@ -537,8 +569,18 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
   let stopped = false;
   let turn: Promise<void> = Promise.resolve();
 
+  /** The owner's dashboard reads the release check again (`chat/deskGateway.ts`). */
+  const tellDesk = (): Promise<unknown> => deps.em().execute(`SELECT pg_notify('bym_desk', 'tickets')`).catch(() => undefined);
+
+  let said = "";
   const publish = (status: BotStatus): void => {
-    deps.redis.send("SET", [STATUS_KEY, JSON.stringify(status), "PX", String(STATUS_TTL_MS)]).catch(() => undefined);
+    const now = JSON.stringify([status.state, status.problems, status.ticketsSeen, status.halt]);
+    const moved = now !== said;
+    said = now;
+    deps.redis
+      .send("SET", [STATUS_KEY, JSON.stringify(status), "PX", String(STATUS_TTL_MS)])
+      .then(() => (moved ? tellDesk() : undefined))
+      .catch(() => undefined);
   };
 
   const stepDown = async (release: boolean): Promise<void> => {
@@ -547,7 +589,10 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
     session = null;
     if (!release) return;
     const holder = await deps.redis.send("GET", [LEASE_KEY]).catch(() => null);
-    if (holder === me) await deps.redis.send("DEL", [LEASE_KEY, STATUS_KEY]).catch(() => null);
+    if (holder !== me) return;
+    await deps.redis.send("DEL", [LEASE_KEY, STATUS_KEY]).catch(() => null);
+    said = "";
+    await tellDesk();
   };
 
   /** The switch as last read; null when it must be read again. */

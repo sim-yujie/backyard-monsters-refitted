@@ -128,10 +128,11 @@ const REPORT_JOINS = `LEFT JOIN bym."user" ru ON ru.userid = r.reporter_id LEFT 
  */
 export const listPhotoCases = async (
   em: EntityManager,
-  options: { status: "open" | "closed"; offset?: number | undefined; limit?: number | undefined },
+  options: { status: "open" | "closed"; offset?: number | undefined; limit?: number | undefined; userid?: number | undefined },
 ): Promise<PhotoCaseList> => {
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
   const offset = Math.max(options.offset ?? 0, 0);
+  const userid = options.userid ?? null;
   const [{ n: open } = { n: 0 }] = await em.execute<{ n: number | string }[]>(
     `SELECT count(DISTINCT reported_id) AS n FROM bym.photo_report WHERE resolved_at IS NULL`,
   );
@@ -142,20 +143,20 @@ export const listPhotoCases = async (
       ? await em.execute<{ reported_id: number | string; resolved_at: null }[]>(
           `SELECT r.reported_id, NULL AS resolved_at
              FROM bym.photo_report r LEFT JOIN bym.player_profile p ON p.userid = r.reported_id
-            WHERE r.resolved_at IS NULL
+            WHERE r.resolved_at IS NULL AND (?::int IS NULL OR r.reported_id = ?::int)
             GROUP BY r.reported_id, p.photo_hidden
             ORDER BY coalesce(p.photo_hidden, false) DESC, max(r.created_at) DESC, r.reported_id
             LIMIT ? OFFSET ?`,
-          [limit + 1, offset],
+          [userid, userid, limit + 1, offset],
         )
       : await em.execute<{ reported_id: number | string; resolved_at: Date | string }[]>(
           `SELECT r.reported_id, r.resolved_at
              FROM bym.photo_report r
-            WHERE r.resolved_at IS NOT NULL
+            WHERE r.resolved_at IS NOT NULL AND (?::int IS NULL OR r.reported_id = ?::int)
             GROUP BY r.reported_id, r.resolved_at
             ORDER BY r.resolved_at DESC, r.reported_id
             LIMIT ? OFFSET ?`,
-          [limit + 1, offset],
+          [userid, userid, limit + 1, offset],
         );
   const page = keys.slice(0, limit);
   const ids = [...new Set(page.map((key) => Number(key.reported_id)))];

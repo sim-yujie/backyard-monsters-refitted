@@ -109,6 +109,8 @@ export interface BugReportSummary {
   source?: "game" | "discord";
   /** Its Discord ticket has something new since the owner last opened it. */
   discordNews?: boolean;
+  /** Its Discord ticket's critical mark. */
+  critical?: "open" | "solved" | null;
 }
 
 export interface TicketChange {
@@ -188,6 +190,8 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview" | "unr
     openedAt: string | null;
     changedAt: string | null;
     closedAt: string | null;
+    /** What was found out and the proposed fix, plain text. */
+    finding?: string;
   } | null;
   awards: ShinyAwardView[];
 }

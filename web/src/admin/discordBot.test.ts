@@ -26,6 +26,8 @@ const ticket = (over: Partial<OtherTicket> = {}): OtherTicket => ({
   openedAt: "2026-12-26T10:00:00Z",
   changedAt: null,
   closedAt: null,
+  critical: null,
+  finding: "",
   ...over,
 });
 
@@ -36,6 +38,7 @@ const post = (threadId: string, over: Partial<SuggestionPost> = {}): SuggestionP
   postedAt: "2026-12-26T10:00:00Z",
   category: "Yard",
   status: null,
+  done: false,
   archived: false,
   reactions: 2,
   state: "read",
@@ -43,7 +46,7 @@ const post = (threadId: string, over: Partial<SuggestionPost> = {}): SuggestionP
   ...over,
 });
 
-const line = (posts: SuggestionPost[]): SuggestionLine => ({ key: "k1", title: "Longer nights", players: posts.length, reactions: 4, posts });
+const line = (posts: SuggestionPost[]): SuggestionLine => ({ key: "k1", title: "Longer nights", players: posts.length, reactions: 4, inGame: null, posts });
 const page = (lines: SuggestionLine[], more = false): SuggestionPage => ({
   lines,
   counts: { open: 1, all: 5, under_review: 1, planned: 1, not_doing: 1, already_exists: 1 },
@@ -101,6 +104,19 @@ describe("the Discord bot's page", () => {
     expect(made.element.querySelectorAll("[data-ticket]")).toHaveLength(3);
   });
 
+  it("marks a critical ticket and shows what was found out, as plain text", async () => {
+    const { made } = await view(panel(), [
+      ticket({ critical: "open", finding: "Facts: <b>save</b> is empty.\nFix: give it back." }),
+      ticket({ channelId: "11", critical: "solved" }),
+      ticket({ channelId: "12" }),
+    ]);
+    const rows = [...made.element.querySelectorAll("[data-ticket]")];
+    expect(rows.map((row) => row.querySelector(".chip")!.textContent)).toEqual(["Critical", "Critical, solved", "Ban or mute"]);
+    expect(rows[0]!.querySelector(".discord-finding p")!.textContent).toBe("Facts: <b>save</b> is empty.\nFix: give it back.");
+    expect(rows[0]!.querySelector("b")).toBeNull();
+    expect(rows[2]!.querySelector(".discord-finding")).toBeNull();
+  });
+
   it("shows players' words as text and links only to Discord", async () => {
     const { made } = await view(panel(), [ticket({ title: "<img src=x onerror=alert(1)>", url: "javascript:alert(1)" })]);
     expect(made.element.querySelector("img")).toBeNull();
@@ -132,6 +148,16 @@ describe("the Suggestions page", () => {
     await settle();
     expect(calls.tag.mock.calls).toEqual([["1", "already_exists"], ["2", "already_exists"]]);
     expect(say).toHaveBeenCalledWith("2 posts tagged “Already exists” on Discord");
+  });
+
+  it("says which version has an idea, and leaves a post marked done alone", async () => {
+    const built = { ...line([post("1", { done: true, suggested: null })]), inGame: { version: "13.4", asked: true } };
+    const { made } = await view([built, { ...line([post("2", { status: "already_exists" })]), key: "k2", inGame: { version: "8", asked: false } }]);
+    const rows = made.element.querySelectorAll("[data-line]");
+    expect(rows[0]!.textContent).toContain("Built in beta 13.4");
+    expect(rows[0]!.textContent).toContain("Done");
+    expect(rows[0]!.querySelector("[data-tag]")).toBeNull();
+    expect(rows[1]!.textContent).toContain("In the game since beta 8");
   });
 
   it("offers the other tags on a press, and all four when the bot is not sure", async () => {

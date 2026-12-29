@@ -1,11 +1,14 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import type { DiscordBotConfig } from "../../config/DiscordBotConfig.js";
+import { discordBotSetup, type DiscordBotConfig } from "../../config/DiscordBotConfig.js";
 import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
+import { escapeLike } from "../friends/friendRules.js";
 import { spentMicros } from "../serviceAccount/budget.js";
 import { STATUS_KEY, type BotRedis, type BotStatus } from "./bot.js";
 import { SUGGESTION_STATUSES, type SuggestionStatus, type TicketKind } from "./claude.js";
+import { releaseCheck, type ReleaseCheck } from "./critical.js";
 import { DiscordError, type DiscordRest } from "./rest.js";
+import { refreshRecordOf, type Outcome } from "./records.js";
 import * as store from "./store.js";
 import { readTags, statusOfTag } from "./tags.js";
 import { channelLink } from "./types.js";
@@ -27,19 +30,22 @@ export interface BotPanel {
   readonly spent: { readonly bot: number; readonly all: number; readonly limit: number };
 }
 
+/** What the connected server last said, or null: none is connected, or Redis is away. */
+export const readLive = async (redis: BotRedis): Promise<BotStatus | null> => {
+  try {
+    const raw = await redis.send("GET", [STATUS_KEY]);
+    return typeof raw === "string" ? (JSON.parse(raw) as BotStatus) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const botPanel = async (em: EntityManager, redis: BotRedis, notSetUp: string | null, now: number): Promise<BotPanel> => {
   const { on } = await store.readBot(em);
   let live: BotPanel["live"] = null;
   if (on && notSetUp === null) {
-    try {
-      const raw = await redis.send("GET", [STATUS_KEY]);
-      if (typeof raw === "string") {
-        const status = JSON.parse(raw) as BotStatus;
-        live = { ...status, lastEventAt: iso(status.lastEventAt), lastReadAt: iso(status.lastReadAt) };
-      }
-    } catch {
-      // Redis being away only hides the live line.
-    }
+    const status = await readLive(redis);
+    if (status) live = { ...status, lastEventAt: iso(status.lastEventAt), lastReadAt: iso(status.lastReadAt) };
   }
   const [counts] = await em.execute<{ suggestions: string; tickets: string; bot: string | null }[]>(
     `SELECT (SELECT count(*) FROM bym.discord_suggestion WHERE state = 'waiting' AND words_hash IS NULL) AS suggestions,
@@ -56,9 +62,16 @@ export const botPanel = async (em: EntityManager, redis: BotRedis, notSetUp: str
   };
 };
 
+/** {@link releaseCheck} on this server as it is now. */
+export const releaseCheckNow = async (em: EntityManager, redis: BotRedis, guildId: string, now = Date.now()): Promise<ReleaseCheck> => {
+  const { config, off } = discordBotSetup();
+  const { on } = await store.readBot(em);
+  return releaseCheck(em, guildId, { off, on, readsTickets: (config?.ticketParentIds.size ?? 0) > 0, live: await readLive(redis) }, now);
+};
+
 /* ── Suggestions ────────────────────────────────────────────────────── */
 
-/** `open`: at least one post has no status tag yet. */
+/** `open`: at least one post has no status tag yet (nor one like "Done"). */
 export const SUGGESTION_FILTERS = ["open", "all", ...SUGGESTION_STATUSES] as const;
 export type SuggestionFilter = (typeof SUGGESTION_FILTERS)[number];
 export const isSuggestionFilter = (value: unknown): value is SuggestionFilter => (SUGGESTION_FILTERS as readonly unknown[]).includes(value);
@@ -71,6 +84,8 @@ export interface SuggestionPost {
   readonly category: string;
   /** The owner's tag on Discord. */
   readonly status: SuggestionStatus | null;
+  /** It has a tag like "Done" there. */
+  readonly done: boolean;
   readonly archived: boolean;
   readonly reactions: number;
   /** `waiting` with a summary: read before and looked at again. */
@@ -85,6 +100,8 @@ export interface SuggestionLine {
   /** Different players who asked. */
   readonly players: number;
   readonly reactions: number;
+  /** The version that has it: built after somebody asked, or there before. */
+  readonly inGame: { readonly version: string; readonly asked: boolean } | null;
   readonly posts: readonly SuggestionPost[];
 }
 
@@ -105,24 +122,37 @@ const PAGE = 50;
 
 /** One row per line of the list. A post not read yet, or taken off its line, is a line by itself. */
 const LINES = `SELECT coalesce('g' || group_id, 't' || thread_id) AS key, min(group_id) AS group_id, count(DISTINCT coalesce(author_id, thread_id)) AS players,
-    sum(reactions) AS reactions, max(posted_at) AS newest, bool_or(status IS NULL) AS open,
+    sum(reactions) AS reactions, max(posted_at) AS newest, bool_or(status IS NULL AND NOT marked_done) AS open,
     ${SUGGESTION_STATUSES.map((status) => `coalesce(bool_or(status = '${status}'), false) AS ${status}`).join(", ")}
   FROM bym.discord_suggestion WHERE state <> 'gone' GROUP BY 1`;
 
-/** The list, most asked for first, or newest first. */
+/** The list, most asked for first, or newest first; `key`: that line alone. */
 export const listSuggestions = async (
   em: EntityManager,
   guildId: string,
-  query: { filter?: SuggestionFilter; sort?: "wanted" | "newest"; offset?: number } = {}
+  query: { filter?: SuggestionFilter; sort?: "wanted" | "newest"; offset?: number; key?: string; q?: string } = {}
 ): Promise<SuggestionList> => {
   const filter = query.filter ?? "open";
   const [counts] = await em.execute<Record<string, string>[]>(
     `SELECT count(*) AS "all", ${["open", ...SUGGESTION_STATUSES].map((name) => `count(*) FILTER (WHERE l.${name}) AS ${name}`).join(", ")} FROM (${LINES}) l`
   );
+  const where = filter === "all" ? [] : [`l.${filter}`];
+  const params: unknown[] = [];
+  if (query.key !== undefined) {
+    where.push("l.key = ?");
+    params.push(query.key);
+  }
+  const words = query.q?.trim().slice(0, 100);
+  if (words) {
+    const like = `%${escapeLike(words)}%`;
+    where.push(`l.key IN (SELECT coalesce('g' || s.group_id, 't' || s.thread_id) FROM bym.discord_suggestion s
+      LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id WHERE s.title ILIKE ? OR s.summary ILIKE ? OR g.title ILIKE ?)`);
+    params.push(like, like, like);
+  }
   const rows = await em.execute<{ key: string; players: string; reactions: string }[]>(
-    `SELECT l.key, l.players, l.reactions FROM (${LINES}) l ${filter === "all" ? "" : `WHERE l.${filter}`}
+    `SELECT l.key, l.players, l.reactions FROM (${LINES}) l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY ${query.sort === "newest" ? "l.newest DESC" : "l.players + l.reactions DESC, l.newest DESC"}, l.key LIMIT ${PAGE + 1} OFFSET ?`,
-    [Math.max(0, Math.floor(query.offset ?? 0))]
+    [...params, Math.max(0, Math.floor(query.offset ?? 0))]
   );
   const page = rows.slice(0, PAGE);
   const posts = page.length
@@ -130,6 +160,9 @@ export const listSuggestions = async (
         {
           key: string;
           group_title: string | null;
+          outcome: Outcome | null;
+          built_version: string | null;
+          marked_done: boolean;
           thread_id: string;
           title: string;
           summary: string;
@@ -144,9 +177,10 @@ export const listSuggestions = async (
           version: string | null;
         }[]
       >(
-        `SELECT coalesce('g' || s.group_id, 't' || s.thread_id) AS key, g.title AS group_title, s.thread_id, s.title, s.summary, s.posted_at, s.category,
+        `SELECT coalesce('g' || s.group_id, 't' || s.thread_id) AS key, g.title AS group_title, r.outcome, r.version AS built_version, s.marked_done, s.thread_id, s.title, s.summary, s.posted_at, s.category,
                 s.status, s.archived, s.reactions, s.state, s.suggested_status, s.reason, s.version
            FROM bym.discord_suggestion s LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id
+                LEFT JOIN bym.discord_idea_record r ON r.group_id = s.group_id
           WHERE s.state <> 'gone' AND coalesce('g' || s.group_id, 't' || s.thread_id) IN (${page.map(() => "?").join(", ")})
           ORDER BY s.posted_at DESC`,
         page.map((row) => row.key)
@@ -156,11 +190,14 @@ export const listSuggestions = async (
     const own = posts.filter((post) => post.key === row.key);
     // The owner's word on one post of a line goes for the others too, before anything Claude thinks.
     const decided = own.find((post) => post.status !== null)?.status ?? null;
+    const done = own.some((post) => post.marked_done);
+    const { outcome = null, built_version: version = null } = own[0] ?? {};
     return {
       key: row.key,
       title: own[0]?.group_title ?? own[0]?.title ?? "",
       players: Number(row.players),
       reactions: Number(row.reactions),
+      inGame: version !== null && (outcome === "built" || outcome === "already_there") ? { version, asked: outcome === "built" } : null,
       posts: own.map((post) => ({
         threadId: post.thread_id,
         title: post.title,
@@ -168,14 +205,17 @@ export const listSuggestions = async (
         postedAt: iso(post.posted_at)!,
         category: post.category,
         status: post.status,
+        done: post.marked_done,
         archived: post.archived,
         reactions: Number(post.reactions),
         state: post.state,
         suggested:
-          post.status !== null || post.summary === ""
+          post.status !== null || post.marked_done || post.summary === ""
             ? null
             : decided
               ? { status: decided, reason: `You gave the same idea the tag "${STATUS_NAMES[decided]}".`, version: null }
+              : done
+                ? { status: "already_exists", reason: "You marked the same idea as done.", version: null }
               : { status: post.suggested_status, reason: post.reason, version: post.version },
       })),
     };
@@ -210,8 +250,8 @@ export const applyStatusTag = async (
     if (thread.parent_id !== config.suggestionsId) return refuse("notFound");
     const available = (await rest.channel(config.suggestionsId)).available_tags ?? [];
     const applied = thread.applied_tags ?? [];
-    const now = readTags(applied, available).status;
-    if (now !== null) {
+    const { status: now, done } = readTags(applied, available);
+    if (now !== null || done) {
       await store.saveOwnerStatus(em, threadId, now);
       return refuse("alreadyTagged");
     }
@@ -228,6 +268,7 @@ export const applyStatusTag = async (
     return refuse(error.status === 403 ? "noPermission" : "discord");
   }
   await store.saveOwnerStatus(em, threadId, status);
+  await refreshRecordOf(em, threadId);
   return { ok: true };
 };
 
@@ -245,10 +286,41 @@ export interface OtherTicket {
   readonly openedAt: string;
   readonly changedAt: string | null;
   readonly closedAt: string | null;
+  /** The critical mark; null when it has none or was found not to be critical. */
+  readonly critical: "open" | "solved" | null;
+  /** The lead's facts and proposed fix, plain text. */
+  readonly finding: string;
+  /** Whose ticket it is in the game, when that is certain. */
+  readonly player: { readonly userid: number; readonly username: string } | null;
+}
+
+export interface OtherTicketQuery {
+  readonly offset?: number;
+  /** Only this ticket. */
+  readonly id?: string;
+  /** Open or closed on Discord; both when left out. */
+  readonly state?: "open" | "closed";
+  /** Words in the title, the summary or the player's name. */
+  readonly q?: string;
+  readonly userid?: number;
 }
 
 /** Tickets that are no bug reports, open ones first, newest news first. */
-export const listOtherTickets = async (em: EntityManager, guildId: string, offset = 0): Promise<{ tickets: OtherTicket[]; more: boolean }> => {
+export const listOtherTickets = async (em: EntityManager, guildId: string, { offset = 0, id, state, q, userid }: OtherTicketQuery = {}): Promise<{ tickets: OtherTicket[]; more: boolean }> => {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const also = (condition: string, ...values: unknown[]): void => {
+    where.push(` AND ${condition}`);
+    params.push(...values);
+  };
+  if (id !== undefined) also("t.channel_id = ?", id);
+  if (state) also(`t.closed_at IS ${state === "open" ? "" : "NOT "}NULL`);
+  if (userid !== undefined) also("t.player_userid = ?", userid);
+  const words = q?.trim().slice(0, 100);
+  if (words) {
+    const like = `%${escapeLike(words)}%`;
+    also("(t.title ILIKE ? OR t.summary ILIKE ? OR u.username ILIKE ?)", like, like, like);
+  }
   const rows = await em.execute<
     {
       channel_id: string;
@@ -260,12 +332,18 @@ export const listOtherTickets = async (em: EntityManager, guildId: string, offse
       opened_at: Date | string;
       changed_at: Date | string | null;
       closed_at: Date | string | null;
+      critical: OtherTicket["critical"];
+      finding: string;
+      userid: number | null;
+      username: string | null;
     }[]
   >(
-    `SELECT channel_id, kind, title, summary, sure, failed, opened_at, changed_at, closed_at FROM bym.discord_ticket
-      WHERE (kind IS NOT NULL AND kind <> 'bug') OR (failed AND bug_report_id IS NULL)
-      ORDER BY closed_at IS NOT NULL, coalesce(changed_at, opened_at) DESC, channel_id LIMIT ${PAGE + 1} OFFSET ?`,
-    [Math.max(0, Math.floor(offset))]
+    `SELECT t.channel_id, t.kind, t.title, t.summary, t.sure, t.failed, t.opened_at, t.changed_at, t.closed_at, t.finding, u.userid, u.username,
+            (SELECT c.state FROM bym.discord_ticket_critical c WHERE c.channel_id = t.channel_id AND c.state <> 'not_critical') AS critical
+       FROM bym.discord_ticket t LEFT JOIN bym."user" u ON u.userid = t.player_userid
+      WHERE ((t.kind IS NOT NULL AND t.kind <> 'bug') OR (t.failed AND t.bug_report_id IS NULL))${where.join("")}
+      ORDER BY t.closed_at IS NOT NULL, coalesce(t.changed_at, t.opened_at) DESC, t.channel_id LIMIT ${PAGE + 1} OFFSET ?`,
+    [...params, Math.max(0, Math.floor(offset))]
   );
   return {
     tickets: rows.slice(0, PAGE).map((row) => ({
@@ -279,6 +357,9 @@ export const listOtherTickets = async (em: EntityManager, guildId: string, offse
       openedAt: iso(row.opened_at)!,
       changedAt: iso(row.changed_at),
       closedAt: iso(row.closed_at),
+      critical: row.critical,
+      finding: row.finding,
+      player: row.userid === null || row.username === null ? null : { userid: Number(row.userid), username: row.username },
     })),
     more: rows.length > PAGE,
   };

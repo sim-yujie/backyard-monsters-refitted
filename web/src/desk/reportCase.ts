@@ -1,0 +1,463 @@
+import { fetchReportImage, MAX_REPLY, replyToReport, TICKET_STATUSES, updateTicket, type SupportMessage, type TicketStatus } from "../admin/api";
+import { discordLink } from "../admin/discordWords";
+import { changeText } from "../admin/bugWords";
+import { h } from "../admin/dom";
+import { count, plural, statusWord } from "../admin/format";
+import { errorWords } from "../admin/shiny";
+import { fetchReport, type KnownPlayer, type ReportDetail } from "./calls";
+import { DiscordReply } from "./discordReply";
+import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
+import { ShinyForm } from "./forms";
+import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
+import { btn, errorBox, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
+
+/**
+ * One bug report: sent in the game, or from a Discord ticket. Reads itself
+ * again when something changed, without marking anything as read: what the
+ * player wrote meanwhile waits behind a button, so nothing jumps and nothing
+ * is missed.
+ */
+
+const NOTE_MAX = 4000;
+
+export class ReportCase implements Screen {
+  readonly title: string;
+  readonly element: HTMLElement;
+  private readonly key: string;
+  private readonly frame: CaseFrame;
+  private report: ReportDetail | null = null;
+  /** What the newest reading has and the page does not show yet. */
+  private waiting: ReportDetail | null = null;
+  private player: PlayerReading | null = null;
+  /** Whom the Repair card was made for; undefined before it was made. */
+  private playerFor: number | null | undefined;
+  private readonly message = new Region(h("div", { class: "thread" }));
+  private readonly news = new Region(h("div", { attrs: { "aria-live": "polite" } }));
+  private readonly facts = new FactList();
+  private readonly card = new Region(h("div", {}));
+  private readonly status = new Region(h("div", {}));
+  private readonly history = new Region(h("div", {}));
+  private readonly note: NoteBox;
+  private shiny: ShinyForm | null = null;
+  private reply: { element: HTMLElement; draw(report: ReportDetail): void } | null = null;
+  private readonly discord: DiscordReply;
+  private readonly reader = new Reader(() => this.read(true));
+
+  constructor(
+    private readonly desk: Desk,
+    private readonly id: number,
+  ) {
+    this.key = `report-${id}`;
+    this.title = `Report ${id}`;
+    this.frame = new CaseFrame(desk, this.key, [
+      ["said", "Message"],
+      ["know", "Facts"],
+      ["fix", "Repair"],
+      ["reply", "Reply"],
+    ]);
+    this.element = this.frame.element;
+    this.discord = new DiscordReply(desk, this.key, () => this.progress());
+    this.note = new NoteBox(desk, `${this.key}:note`, async (notes) => {
+      this.takeQuietly((await updateTicket(this.id, { notes })).report);
+      this.desk.say("Note saved");
+    });
+    void this.open();
+  }
+
+  /** The owner opens it: this reading marks the answers as read. */
+  private async open(): Promise<void> {
+    await this.read(false);
+    // A Discord ticket's "changed" mark says nothing when it is taken off (it would ask for itself).
+    if (this.report?.source === "discord") void this.desk.open.discord.refresh();
+  }
+
+  async refresh(topics: Topics): Promise<void> {
+    await Promise.all([touches(topics, "reports", "tickets", "shiny") ? this.reader.ask() : undefined, this.player?.refresh(topics)]);
+  }
+
+  casesChanged(): void {
+    this.frame.draw();
+  }
+
+  look(): number {
+    return this.player?.userid ?? 0;
+  }
+
+  step(by: number): void {
+    this.frame.step(by);
+  }
+
+  leave(): void {
+    this.frame.leave();
+  }
+
+  private async read(peek: boolean): Promise<void> {
+    try {
+      const { report } = await fetchReport(this.id, peek);
+      if (peek) this.takeQuietly(report);
+      else this.take(report);
+    } catch (err) {
+      if (!this.report) this.frame.fail(err, () => void this.open(), "This report was deleted, or the address is wrong.");
+    }
+  }
+
+  /** A reading the owner did not ask for: everything shows at once but the player's new words, which wait for a press. */
+  private takeQuietly(report: ReportDetail): void {
+    if (!this.report || !this.hasNews(report)) return this.take(report);
+    this.waiting = report;
+    this.take({ ...report, message: this.report.message, thread: this.report.thread }, true);
+  }
+
+  private hasNews(report: ReportDetail): boolean {
+    const known = new Set(this.report!.thread.map((message) => message.id));
+    return report.message !== this.report!.message || report.thread.some((message) => message.from === "player" && !known.has(message.id));
+  }
+
+  private async showNews(): Promise<void> {
+    await this.read(false);
+    const last = this.message.element.lastElementChild;
+    last?.scrollIntoView({ block: "nearest" });
+  }
+
+  private take(report: ReportDetail, held = false): void {
+    const first = this.report === null;
+    this.report = report;
+    if (!held) this.waiting = null;
+    if (first) this.build(report);
+    this.draw();
+  }
+
+  private who(): KnownPlayer | null {
+    const report = this.report!;
+    if (report.source === "discord") return report.discord?.player ?? null;
+    return report.userid === null || report.cannotReply === "noPlayer" ? null : { userid: report.userid, username: report.username ?? `#${report.userid}` };
+  }
+
+  private build(report: ReportDetail): void {
+    this.frame.ready();
+    this.frame.body("said").replaceChildren(this.message.element, this.news.element);
+    this.frame.body("know").replaceChildren(this.facts.element);
+    this.buildReply(report);
+    this.frame.side.replaceChildren(
+      this.card.element,
+      this.status.element,
+      h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "History"), this.history.element),
+      this.note.element,
+    );
+  }
+
+  private buildPlayer(): void {
+    const who = this.who();
+    if (this.playerFor === (who?.userid ?? null)) return;
+    this.playerFor = who?.userid ?? null;
+    if (!who) {
+      this.player = null;
+      this.shiny = null;
+      this.frame.body("fix").replaceChildren(quiet(this.report!.source === "discord" ? "It is not known which player in the game this is, so there is nothing to repair from here." : "There is no game account with this report, so there is nothing to repair from here."));
+      return;
+    }
+    this.desk.opened(who.userid, who.username);
+    const reading: PlayerReading = new PlayerReading(who.userid, () => {
+      if (this.player === reading) this.draw();
+    });
+    this.player = reading;
+    this.shiny = new ShinyForm(this.desk, who, {
+      ...(this.report!.source === "discord" ? {} : { bugReportId: this.id }),
+      onGiven: (updated) => (updated ? this.take(updated) : void this.reader.ask()),
+    });
+    this.frame.body("fix").replaceChildren(h("h3", { class: "h3" }, "Give Shiny"), this.shiny.element);
+    void reading.refresh("all");
+  }
+
+  private buildReply(report: ReportDetail): void {
+    if (report.source === "discord") {
+      this.frame.body("reply").replaceChildren(this.discord.element);
+      return;
+    }
+    if (report.cannotReply) {
+      const email = report.contactEmail;
+      this.frame.body("reply").replaceChildren(
+        report.cannotReply === "signedOut" ? quiet("Sent while signed out, so there is no game account to write to.") : quiet("The player's account is gone, so they cannot get messages."),
+        ...(email ? [hiddenEmail(email)] : []),
+      );
+      return;
+    }
+    this.reply = new GameReply(this.desk, this.key, report, async (text) => {
+      this.take((await replyToReport(this.id, text)).report);
+      this.desk.say("Reply sent");
+    });
+    this.frame.body("reply").replaceChildren(this.reply.element);
+  }
+
+  private draw(): void {
+    const report = this.report!;
+    const discord = report.discord ?? null;
+    this.buildPlayer();
+    const critical = report.critical === "open";
+    this.frame.showHead({
+      critical: critical ? "Critical: it blocks the next release" : null,
+      title: titleOf(report.message),
+      aside: "Status, note and history",
+      from: `${report.source === "discord" ? "Discord ticket" : "Report from the game"}, ${when(report.createdAt)}`,
+    });
+    const name = report.username ?? "The player";
+    this.message.show([report.message, report.thread, report.hasScreenshot, report.hasPicture, discord?.pictures, discord?.url], () => [
+      h(
+        "div",
+        { class: "msg" },
+        h("p", { class: "by" }, h("strong", {}, report.source === "discord" ? "Summed up by the Discord bot" : report.userid === null ? "A signed-out player" : name), " ", h("span", {}, time(report.createdAt))),
+        h("p", { class: "pre words" }, report.message),
+        discord?.pictures ? quiet(`Pictures in the ticket: ${discord.pictures}`) : null,
+        discord?.url ? h("p", { class: "links" }, discordLink(discord.url, "Read it on Discord")) : null,
+        report.hasScreenshot || report.hasPicture
+          ? h("div", { class: "row" }, report.hasScreenshot ? this.pictureButton("screenshot", "Screenshot of the game") : null, report.hasPicture ? this.pictureButton("picture", "The player's picture") : null)
+          : null,
+      ),
+      ...report.thread.map((message) => bubble(message, name)),
+    ]);
+    const newWords = this.waiting ? this.waiting.thread.filter((message) => message.from === "player" && !report.thread.some((known) => known.id === message.id)).length : 0;
+    this.news.show([this.waiting !== null, newWords], () =>
+      this.waiting ? [btn(newWords ? `${plural(newWords, "new message")}. Show ${newWords === 1 ? "it" : "them"}` : "The ticket changed. Show it", () => void this.showNews(), { look: "pill", key: "show-news" })] : [],
+    );
+    this.facts.show([...this.ownFacts(report), ...(this.player?.facts(this.key) ?? [])], this.player?.loading ?? false);
+    this.shiny?.setBalance(this.player?.page.value?.yard?.shiny ?? null);
+    const who = this.who();
+    this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
+    this.status.show([report.status, critical], () => [this.statusPick(report.status), critical ? h("p", { class: "care-note" }, "Setting it to Fixed does not lift the release block. Tell Claude when the problem is solved, and Claude lifts it.") : null]);
+    this.history.show([report.changes, report.awards], () => [
+      report.changes.length + report.awards.length
+        ? h(
+            "ul",
+            { class: "log" },
+            ...[
+              ...report.changes.map((change) => ({ at: change.at, words: changeText(change, report.userid) })),
+              ...report.awards.map((award) => ({ at: award.at, words: `${count(award.amount)} Shiny given: ${award.reason}` })),
+            ]
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .map((entry) => h("li", {}, h("small", {}, time(entry.at)), h("span", {}, entry.words))),
+          )
+        : quiet("Nothing done yet."),
+    ]);
+    this.note.take(report.ownerNotes);
+    this.reply?.draw(report);
+    if (report.source === "discord") this.discord.draw(discord?.url ?? null, discord?.closedAt ?? null);
+    this.progress();
+  }
+
+  private ownFacts(report: ReportDetail): Fact[] {
+    const facts: Fact[] = [];
+    if (report.discord?.finding) facts.push({ title: "What was found out", value: report.discord.finding, source: "Written by Claude after looking into it" });
+    if (report.discord && !report.discord.sure) facts.push({ title: "Not certain", value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
+    if (report.source === "game" && (report.device || report.browser || report.gameVersion)) {
+      facts.push({
+        title: "Device and version",
+        value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join(", "),
+        source: "Sent with the report",
+      });
+    }
+    if (report.errors.length) facts.push({ title: "Errors at that moment", value: report.errors.join("\n"), source: "Sent with the report" });
+    return facts;
+  }
+
+  private pictureButton(which: "screenshot" | "picture", words: string): HTMLElement {
+    const button = btn(words, () => {
+      button.disabled = true;
+      void fetchReportImage(this.id, which)
+        .then((src) => this.desk.picture(src, words))
+        .catch((err: unknown) => this.desk.say(errorWords(err)))
+        .finally(() => (button.disabled = false));
+    }, { look: "small", icon: "photo", key: `picture-${which}` });
+    return button;
+  }
+
+  private statusPick(status: TicketStatus): HTMLElement {
+    const pick = h(
+      "select",
+      { attrs: { id: "status", "data-key": "status" } },
+      ...TICKET_STATUSES.map((one) => h("option", { attrs: { value: one, ...(one === status ? { selected: "" } : {}) } }, statusWord(one))),
+    );
+    pick.addEventListener("change", () => void this.setStatus(pick.value as TicketStatus).then((done) => done || (pick.value = status)));
+    return h("label", { class: "status" }, "Status ", pick);
+  }
+
+  private async setStatus(status: TicketStatus): Promise<boolean> {
+    try {
+      this.takeQuietly((await updateTicket(this.id, { status })).report);
+      this.desk.say(`Set to ${statusWord(status)}`);
+      return true;
+    } catch (err) {
+      this.desk.say(`Not changed: ${errorWords(err)}`);
+      return false;
+    }
+  }
+
+  private progress(): void {
+    const report = this.report;
+    if (!report) return;
+    const answered = report.source === "discord" ? this.discord.copied : report.cannotReply !== null || report.thread.at(-1)?.from === "team";
+    const done = new Set<string>();
+    if (report.awards.length) done.add("fix");
+    if (answered && report.cannotReply !== "signedOut") done.add("reply");
+    const closed = report.status === "fixed" || report.status === "wontfix";
+    let next: Next;
+    if (this.waiting) next = { step: "said", small: "Next step", words: "Read the new message", go: "Go to the message" };
+    else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${statusWord(report.status)}` };
+    else if (!answered)
+      next = {
+        ...(report.discord?.finding && this.shiny && !report.awards.length ? { via: { step: "fix", words: "Read the facts, then repair", go: "Go to the repair" } } : {}),
+        step: "reply", small: "Next step", words: report.source === "discord" ? "Reply on Discord" : "Reply", go: "Go to the reply" };
+    else next = { step: null, small: "All steps done", words: "Close this case", act: { label: "Mark as fixed, next case", run: () => void this.close() } };
+    this.frame.set(done, next);
+  }
+
+  private async close(): Promise<void> {
+    if (await this.setStatus("fixed")) this.frame.step(1);
+  }
+}
+
+/** A signed-out player's email: masked until pressed. */
+const hiddenEmail = (email: string): HTMLElement => {
+  const line = h("p", {}, "They left an email. ", linkBtn("Show email", () => line.replaceChildren(h("a", { attrs: { href: `mailto:${email}` } }, email)), "show-email"));
+  return line;
+};
+
+const bubble = (message: SupportMessage, name: string): HTMLElement =>
+  h(
+    "div",
+    { class: `msg${message.from === "team" ? " me" : ""}` },
+    h("p", { class: "by" }, h("strong", {}, message.from === "team" ? "You, as The game team" : name), " ", h("span", {}, time(message.at))),
+    h("p", { class: "pre words" }, message.text),
+  );
+
+/** The answer in the game's mail. */
+class GameReply {
+  readonly element: HTMLElement;
+  private readonly box: HTMLTextAreaElement;
+  private readonly counter = h("span", { attrs: { id: "reply-count" } });
+  private readonly send: HTMLButtonElement;
+  private readonly problem = h("div", {});
+  private readonly sent = new Region(h("div", {}));
+  private busy = false;
+
+  constructor(desk: Desk, key: string, report: ReportDetail, run: (text: string) => Promise<void>) {
+    const name = report.username ?? "the player";
+    this.box = draftField(desk, `${key}:reply`, h("textarea", { attrs: { id: "reply", rows: "5", maxlength: String(MAX_REPLY), "aria-describedby": "reply-count reply-how" } }), "", () => this.sync());
+    this.send = btn("Send reply", () => {
+      const text = this.box.value.trim();
+      if (!text || this.busy) return;
+      this.busy = true;
+      this.sync();
+      this.problem.replaceChildren();
+      void run(text)
+        .then(() => {
+          this.box.value = "";
+          this.box.dispatchEvent(new Event("input"));
+        })
+        .catch((err: unknown) => this.problem.replaceChildren(errorBox(`Not sent, and your text is still here: ${errorWords(err)}`)))
+        .finally(() => {
+          this.busy = false;
+          this.sync();
+        });
+    }, { look: "primary" });
+    this.element = h(
+      "div",
+      { class: "composer" },
+      this.sent.element,
+      h("label", { attrs: { for: "reply" } }, h("strong", {}, `Your reply to ${name}`)),
+      this.box,
+      h("p", { class: "hint", attrs: { id: "reply-how" } }, "Goes to their mail in the game, from The game team. ", this.counter),
+      this.problem,
+      h("div", { class: "row" }, this.send),
+    );
+    this.sync();
+  }
+
+  draw(report: ReportDetail): void {
+    const last = report.thread.at(-1);
+    this.sent.show(last?.from === "team" ? last.at : null, () => (last?.from === "team" ? [quiet("You wrote last, ", time(last.at), ".")] : []));
+  }
+
+  private sync(): void {
+    this.counter.textContent = `${this.box.value.length} of ${MAX_REPLY}`;
+    this.box.readOnly = this.busy;
+    this.send.disabled = this.busy || this.box.value.trim() === "";
+    this.send.lastElementChild!.textContent = this.busy ? "Sending…" : "Send reply";
+  }
+}
+
+/** The owner's private note. One changed somewhere else never replaces what is being typed. */
+class NoteBox {
+  readonly element: HTMLElement;
+  private readonly box: HTMLTextAreaElement;
+  private readonly foot = new Region(h("div", {}));
+  private saved: string | null = null;
+  /** Saved elsewhere while words were typed here. */
+  private other: string | null = null;
+  private busy = false;
+
+  constructor(
+    private readonly desk: Desk,
+    private readonly key: string,
+    private readonly run: (notes: string) => Promise<void>,
+  ) {
+    this.box = h("textarea", { attrs: { id: "note", rows: "3", maxlength: String(NOTE_MAX), placeholder: "Only you see this" } });
+    this.box.addEventListener("input", () => this.typed());
+    this.element = h("div", { class: "note" }, h("label", { attrs: { for: "note" } }, "Your private note"), this.box, this.foot.element);
+  }
+
+  private get typing(): boolean {
+    return this.saved !== null && this.box.value !== this.saved;
+  }
+
+  private typed(): void {
+    if (this.typing) this.desk.drafts.set(this.key, this.box.value);
+    else this.desk.drafts.delete(this.key);
+    this.draw();
+  }
+
+  take(notes: string): void {
+    const first = this.saved === null;
+    if (first) {
+      this.box.value = this.desk.drafts.get(this.key) ?? notes;
+      this.saved = notes;
+    } else if (notes !== this.saved) {
+      if (this.typing && this.box.value !== notes) this.other = notes;
+      else this.box.value = notes;
+      this.saved = notes;
+    }
+    this.typed();
+  }
+
+  private draw(): void {
+    const { other } = this;
+    this.foot.show([this.typing, other, this.busy], () => [
+      other !== null && this.typing
+        ? h(
+            "div",
+            { class: "care-note" },
+            h("p", { class: "pre" }, h("strong", {}, "The note was changed somewhere else to: "), other || "(empty)"),
+            linkBtn("Use that one", () => {
+              this.box.value = other;
+              this.other = null;
+              this.typed();
+            }, "note-other"),
+          )
+        : null,
+      this.typing ? btn(this.busy ? "Saving…" : "Save note", () => void this.save(), { look: "small", key: "note-save", off: this.busy }) : null,
+    ]);
+  }
+
+  private async save(): Promise<void> {
+    this.busy = true;
+    this.draw();
+    try {
+      await this.run(this.box.value);
+      this.other = null;
+    } catch (err) {
+      this.desk.say(`Note not saved: ${errorWords(err)}`);
+    }
+    this.busy = false;
+    this.typed();
+  }
+}
+

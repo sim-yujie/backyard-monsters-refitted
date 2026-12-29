@@ -3,12 +3,15 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { KEEP_BUG_AFTER_TICKET_DELETED, SUGGESTION_SETTLE_MS, TICKET_MAX_WAIT_MS } from "../../config/DiscordBotConfig.js";
 import { UNTOUCHED } from "../serviceAccount/reportActions.js";
 import type { KnownIdea, SuggestionStatus, TicketAnswer, TicketKind } from "./claude.js";
+import { criticalReasonOf, forgetTitle, noteReading } from "./critical.js";
+import { keepRecordOf } from "./records.js";
 
 /**
  * What the bot keeps (`20270205_CreateDiscordBot`). Players' messages and
  * pictures are never stored: only a suggestion's title, Claude's short words,
  * counts and states, and the suggestion author's Discord id (to count
- * different players). What is deleted on Discord goes here too.
+ * different players). What is deleted on Discord goes here too, except a
+ * critical mark (`critical.ts`) and the one-line record of an idea (`records.ts`).
  */
 
 const iso = (raw: Date | string | null): string | null => (raw === null ? null : new Date(raw).toISOString());
@@ -51,18 +54,23 @@ export interface SuggestionFacts {
   readonly category: string;
   /** The owner's own tag, as it is on Discord. */
   readonly status: SuggestionStatus | null;
+  /** It has a tag like "Done". */
+  readonly done: boolean;
   readonly archived: boolean;
+  /** Archived by Discord itself because nobody wrote. */
+  readonly quiet: boolean;
 }
 
 /** Writes what Discord says about a post. A new one, or one with a new title, waits to be read. */
 export const saveSuggestion = async (em: EntityManager, facts: SuggestionFacts): Promise<void> => {
   await em.execute(
-    `INSERT INTO bym.discord_suggestion AS s (thread_id, title, author_id, posted_at, category, status, archived)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO bym.discord_suggestion AS s (thread_id, title, author_id, posted_at, category, status, marked_done, archived, went_quiet)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (thread_id) DO UPDATE SET
        state = CASE WHEN s.title <> EXCLUDED.title AND s.state = 'read' THEN 'waiting' ELSE s.state END,
-       title = CASE WHEN s.state = 'gone' THEN '' ELSE EXCLUDED.title END, category = EXCLUDED.category, status = EXCLUDED.status, archived = EXCLUDED.archived`,
-    [facts.threadId, facts.title, facts.authorId, facts.postedAt, facts.category, facts.status, facts.archived]
+       title = CASE WHEN s.state = 'gone' THEN '' ELSE EXCLUDED.title END, category = EXCLUDED.category, status = EXCLUDED.status,
+       marked_done = EXCLUDED.marked_done, archived = EXCLUDED.archived, went_quiet = EXCLUDED.went_quiet`,
+    [facts.threadId, facts.title, facts.authorId, facts.postedAt, facts.category, facts.status, facts.done, facts.archived, facts.quiet]
   );
 };
 
@@ -80,12 +88,14 @@ const dropEmptyGroups = (em: EntityManager) =>
 
 /** The thread is gone on Discord. */
 export const deleteSuggestion = async (em: EntityManager, threadId: string): Promise<void> => {
+  await keepRecordOf(em, threadId);
   await em.execute(`DELETE FROM bym.discord_suggestion WHERE thread_id = ?`, [threadId]);
   await dropEmptyGroups(em);
 };
 
-/** The opening post was deleted while its thread stays: nothing made from its words is kept. */
+/** The opening post was deleted while its thread stays: nothing made from its words is kept but the idea's record. */
 export const forgetSuggestionWords = async (em: EntityManager, threadId: string): Promise<void> => {
+  await keepRecordOf(em, threadId);
   await em.execute(
     `UPDATE bym.discord_suggestion SET state = 'gone', title = '', summary = '', reason = '', suggested_status = NULL, version = NULL,
             author_id = NULL, group_id = NULL, words_hash = NULL WHERE thread_id = ?`,
@@ -107,6 +117,8 @@ export interface WaitingSuggestion {
   readonly threadId: string;
   readonly title: string;
   readonly category: string;
+  /** The owner's tag says the game has it by now. */
+  readonly inGame: boolean;
   readonly authorId: string | null;
   readonly groupId: number | null;
   readonly wordsHash: string | null;
@@ -117,9 +129,10 @@ export interface WaitingSuggestion {
 export const waitingSuggestions = async (em: EntityManager, now: number, limit: number): Promise<WaitingSuggestion[]> =>
   (
     await em.execute<
-      { thread_id: string; title: string; category: string; author_id: string | null; group_id: string | null; words_hash: string | null; attempts: number }[]
+      { thread_id: string; title: string; category: string; in_game: boolean; author_id: string | null; group_id: string | null; words_hash: string | null; attempts: number }[]
     >(
-      `SELECT thread_id, title, category, author_id, group_id, words_hash, attempts FROM bym.discord_suggestion
+      `SELECT thread_id, title, category, marked_done OR coalesce(status = 'already_exists', false) AS in_game, author_id, group_id, words_hash, attempts
+         FROM bym.discord_suggestion
         WHERE state = 'waiting' AND posted_at <= ? ORDER BY attempts, posted_at DESC LIMIT ?`,
       [new Date(now - SUGGESTION_SETTLE_MS), limit]
     )
@@ -127,6 +140,7 @@ export const waitingSuggestions = async (em: EntityManager, now: number, limit: 
     threadId: row.thread_id,
     title: row.title,
     category: row.category,
+    inGame: row.in_game,
     authorId: row.author_id,
     groupId: row.group_id === null ? null : Number(row.group_id),
     wordsHash: row.words_hash,
@@ -209,21 +223,21 @@ export const saveReading = (em: EntityManager, reading: SuggestionReading, now: 
     return group;
   });
 
-/** The owner's click: this post is not the same idea. It gets its own line, for good. False when there is nothing to take apart. */
-export const takeOutOfGroup = (em: EntityManager, threadId: string): Promise<boolean> =>
+/** The owner's click: this post is not the same idea. It gets its own line, for good. Answers both lines, or null when there is nothing to take apart. */
+export const takeOutOfGroup = (em: EntityManager, threadId: string): Promise<[from: number, to: number] | null> =>
   em.transactional(async (tx) => {
-    const [row] = await tx.execute<{ title: string; posts: string }[]>(
-      `SELECT s.title, (SELECT count(*) FROM bym.discord_suggestion o WHERE o.group_id = s.group_id) AS posts
+    const [row] = await tx.execute<{ title: string; group_id: string; posts: string }[]>(
+      `SELECT s.title, s.group_id, (SELECT count(*) FROM bym.discord_suggestion o WHERE o.group_id = s.group_id) AS posts
          FROM bym.discord_suggestion s WHERE s.thread_id = ? AND s.group_id IS NOT NULL FOR UPDATE`,
       [threadId]
     );
-    if (!row || Number(row.posts) < 2) return false;
+    if (!row || Number(row.posts) < 2) return null;
     const [made] = await tx.execute<{ id: string }[]>(`INSERT INTO bym.discord_suggestion_group (title) VALUES (?) RETURNING id`, [
       // The player's own title: Claude's line for it is the one it was wrongly put under.
       row.title,
     ]);
     await tx.execute(`UPDATE bym.discord_suggestion SET group_id = ?, keep_apart = true WHERE thread_id = ?`, [made!.id, threadId]);
-    return true;
+    return [Number(row.group_id), Number(made!.id)];
   });
 
 export const saveOwnerStatus = async (em: EntityManager, threadId: string, status: SuggestionStatus | null): Promise<void> => {
@@ -343,6 +357,7 @@ export const saveTicketReading = (
   now: number
 ): Promise<void> =>
   em.transactional(async (tx) => {
+    const reason = criticalReasonOf(answer);
     const [row] = await tx.execute<{ bug_report_id: string | null }[]>(
       `SELECT bug_report_id FROM bym.discord_ticket WHERE channel_id = ? FOR UPDATE`,
       [ticket.channelId]
@@ -385,6 +400,7 @@ export const saveTicketReading = (
         ticket.channelId,
       ]
     );
+    await noteReading(tx, ticket.channelId, { reason, title: answer.title, report }, now);
   });
 
 /** Every word a player wrote in the ticket is deleted: so is what was made from them. The row stays while the channel does. */
@@ -397,12 +413,13 @@ export const forgetTicketWords = (em: EntityManager, channelId: string): Promise
     }
     await tx.execute(
       `UPDATE bym.discord_ticket SET kind = NULL, title = '', summary = '', pictures = '', pictures_read = '[]'::jsonb, words_hash = NULL,
-              bug_report_id = NULL, failed = false, words_deleted = false WHERE channel_id = ?`,
+              bug_report_id = NULL, failed = false, words_deleted = false, player_userid = NULL, finding = '', finding_at = NULL WHERE channel_id = ?`,
       [channelId]
     );
+    await forgetTitle(tx, channelId);
   });
 
-/** The ticket is gone on Discord ({@link KEEP_BUG_AFTER_TICKET_DELETED} says what stays of a bug). */
+/** The ticket is gone on Discord ({@link KEEP_BUG_AFTER_TICKET_DELETED} says what stays of a bug). A critical mark stays as it is. */
 export const deleteTicket = (em: EntityManager, channelId: string): Promise<void> =>
   em.transactional(async (tx) => {
     const [row] = await tx.execute<{ bug_report_id: string | null }[]>(`DELETE FROM bym.discord_ticket WHERE channel_id = ? RETURNING bug_report_id`, [channelId]);
@@ -418,4 +435,26 @@ export const gameNamesOf = async (em: EntityManager, discordIds: readonly string
     ids
   );
   return rows.map((row) => row.username);
+};
+
+/**
+ * The accounts a ticket's player may have: the one linked to their Discord
+ * account, and those with a name they gave as their own.
+ */
+export const accountsOf = async (
+  em: EntityManager,
+  discordId: string | null,
+  names: readonly string[]
+): Promise<{ readonly userid: number; readonly username: string }[]> => {
+  if (discordId === null && names.length === 0) return [];
+  const rows = await em.execute<{ userid: number; username: string }[]>(
+    `SELECT userid, username FROM bym."user" WHERE discord_id = ? ${names.length ? `OR lower(username) IN (${names.map(() => "lower(?)").join(", ")})` : ""} LIMIT 10`,
+    [discordId, ...names]
+  );
+  return rows.map((row) => ({ userid: Number(row.userid), username: row.username }));
+};
+
+/** Whose ticket it is; null when nothing or more than one account fits. */
+export const saveTicketPlayer = async (em: EntityManager, channelId: string, userid: number | null): Promise<void> => {
+  await em.execute(`UPDATE bym.discord_ticket SET player_userid = ? WHERE channel_id = ? AND player_userid IS DISTINCT FROM ?`, [userid, channelId, userid]);
 };

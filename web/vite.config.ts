@@ -175,6 +175,8 @@ export default defineConfig(({ mode }) => {
           credits: fileURLToPath(new URL("./credits.html", import.meta.url)),
           // The owner's dashboard (src/admin/), at /admin; linked from nowhere.
           admin: fileURLToPath(new URL("./admin.html", import.meta.url)),
+          // The new dashboard (src/desk/), at /desk, beside it until the owner swaps them.
+          desk: fileURLToPath(new URL("./desk.html", import.meta.url)),
         },
       },
     },

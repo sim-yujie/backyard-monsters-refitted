@@ -487,10 +487,19 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     // Their Radio Tower's settings and everything it still had to send go.
     await sql(`INSERT INTO bym.radio_tower (userid, kinds, daily) SELECT userid, '{mail}', 10 FROM bym."user" WHERE username = 'zz_del_p'`);
     await sql(`INSERT INTO bym.radio_alert (userid, kind, at, due_at, expires_at, detail) SELECT userid, 'mail', 1, 1, 1, '{"from":"zz_radio"}' FROM bym."user" WHERE username = 'zz_del_p'`);
+    // A Discord ticket of theirs stays, without their account and what was found out about it.
+    await sql(
+      `INSERT INTO bym.discord_ticket (channel_id, opened_at, player_userid, finding) SELECT 'zz_del', now(), userid, 'Their yard is empty.' FROM bym."user" WHERE username = 'zz_del_p'`
+    );
     const gone = await findAccount(orm.em, "zz_del_p");
     await deleteAccount(orm.em, store.redis, gone);
     for (const table of ["radio_tower", "radio_alert"]) expect(await countOf(`bym.${table} WHERE userid = ?`, [gone.userid])).toBe(0);
     expect(await one(`DELETE FROM bym.discord_link_reward WHERE discord_hash = 'zz_del' RETURNING userid, amount`)).toEqual({ userid: null, amount: 100 });
+    expect(await one(`DELETE FROM bym.discord_ticket WHERE channel_id = 'zz_del' RETURNING player_userid, finding, finding_at`)).toEqual({
+      player_userid: null,
+      finding: "",
+      finding_at: null,
+    });
     expect(await one(`DELETE FROM bym.discord_suggestion WHERE thread_id = 'zz_del' RETURNING author_id`)).toEqual({ author_id: null });
 
     const q = await findAccount(orm.em, "zz_del_q");

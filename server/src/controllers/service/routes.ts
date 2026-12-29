@@ -19,7 +19,9 @@ import { keyReply, keyTicket, markFixed, type KeyRefusal, type KeyResult } from 
 import { cleanNote } from "../../services/serviceAccount/rules.js";
 import { serviceKeyOnly } from "../../services/serviceAccount/serviceKey.js";
 import { changeServiceMaintenance } from "../../services/serviceAccount/serviceMaintenance.js";
+import type { BotRedis } from "../../services/discordBot/bot.js";
 import { maintenancePanel } from "../admin/maintenance.js";
+import { mountServiceDiscordRoutes } from "./discord.js";
 
 /**
  * Everything the limited key can do (docs/design/service-account.md); this
@@ -35,6 +37,8 @@ import { maintenancePanel } from "../admin/maintenance.js";
  * - `POST /bugreports/:id/fixed`: "fixed" and its reply, after a patch is live.
  * - `POST /maintenance { action, message?, backAt?, minutes? }`.
  *
+ * - `/discord/...`: what the Discord bot found, listed in `discord.ts`.
+ *
  * With the switch off only `GET /state` and turning maintenance off answer.
  * The version in the address is not checked: the release script has to turn
  * maintenance off on a server whose version it has just changed.
@@ -44,6 +48,8 @@ export interface ServiceRouteDeps {
   readonly em: () => EntityManager;
   /** Counts tries by address, before the key is looked at. */
   readonly limiter: Middleware;
+  /** Where the Discord bot says how it is. */
+  readonly redis: BotRedis;
 }
 
 const REFUSALS: Readonly<Record<KeyRefusal | "ownerMaintenance", string>> = {
@@ -61,7 +67,7 @@ const REFUSALS: Readonly<Record<KeyRefusal | "ownerMaintenance", string>> = {
   ownerMaintenance: "The owner turned maintenance on, so only the owner can change it.",
 };
 
-export const mountServiceRoutes = (router: Router, { em, limiter }: ServiceRouteDeps): void => {
+export const mountServiceRoutes = (router: Router, { em, limiter, redis }: ServiceRouteDeps): void => {
   const base = "/api/:apiVersion/service";
   const guard = [
     limiter,
@@ -182,4 +188,6 @@ export const mountServiceRoutes = (router: Router, { em, limiter }: ServiceRoute
     if (!result.ok) return refuse(ctx, Status.CONFLICT, REFUSALS[result.reason], result.reason);
     ok(ctx, { summary: result.summary, maintenance: maintenancePanel(now) });
   });
+
+  mountServiceDiscordRoutes(router, base, guard, { em, redis, ok, refuse, mayRead });
 };

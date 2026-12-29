@@ -5,7 +5,8 @@ An automatic helper for the live game. It has two parts:
 1. **The bug report check**: every 3 hours the game server sorts new bug
    reports with the Claude API.
 2. **The limited key**: lets the release script turn maintenance on and off,
-   and tell players that their report is fixed.
+   and tell players that their report is fixed; and gives the lead what the
+   Discord bot found.
 
 The owner sees both on the dashboard (Player support, Service account) and
 switches them there: **Off** (as it ships), **Suggest only**, **On**.
@@ -24,6 +25,8 @@ its replies and maintenance from "The game team". Code:
 | Check changes a report or replies | no | no | yes |
 | Key: read reports | no | yes | yes |
 | Key: status, note, reply, fixed | no | no | yes |
+| Key: read tickets, ideas and records; the release check | no | yes | yes |
+| Key: a ticket's critical state and finding, a record | no | no | yes |
 | Key: maintenance on | no | yes | yes |
 | Key: maintenance off, and the state | yes | yes | yes |
 
@@ -112,8 +115,19 @@ because that already sends reports.
 | `POST bugreports/:id/reply` | `{ reply: "looking" \| "info" \| "known" \| "idea" }` |
 | `POST bugreports/:id/fixed` | `{}`: status Fixed and the "fixed" reply together |
 | `POST maintenance` | `{ action: "on", message, backAt, minutes }` or `{ action: "off" }` |
+| `GET discord/release-check` | |
+| `GET discord/tickets?since=` | |
+| `POST discord/tickets/:id/critical` | `{ state: "open" \| "solved" \| "not_critical", reason?, note? }`; a note is needed to unblock |
+| `POST discord/tickets/:id/finding` | `{ finding }`: plain text for the owner, at most 1,500 characters |
+| `GET discord/ideas`, `GET discord/records`, `GET discord/records/summary` | |
+| `POST discord/records/:id` | `{ set: "in_game" \| "open" \| "not_doing" \| "auto", version?, on?, note? }` |
 
-Anything else, and any address with a wrong key, answers the plain 404. Report
+The key reaches nothing on Discord: it cannot set a tag (the owner does that on
+the dashboard), write to a player or switch the bot. A Discord ticket's answer
+is the only one with a player in it: their game name and account number, so the
+lead can find the yard. Each change is one transaction with its log line.
+
+Anything else, and any address with a wrong key, answers the plain 404. Bug report
 answers leave out the player's name, number and email. The server knows only
 the key's SHA-256, compares it in constant time, allows 60 requests a minute
 and never logs the key.
@@ -153,6 +167,27 @@ and set `approved: true`, in a commit that goes through a normal release.
 `knownIssues.ts` lists the problems the `known` reply may be used for. It is
 empty, so that reply is not used until a problem is added.
 
+## The lead's Discord commands
+
+`$SA` as in the next section. What the bot found: discord-bot.md.
+
+```bash
+$SA discord tickets --since 10h
+$SA discord critical <ticket id> open --reason many-players
+$SA discord critical <ticket id> solved --note "Fixed in 13.12."
+$SA discord finding <ticket id> --file <file>
+$SA discord ideas
+$SA discord built --show unclear
+$SA discord built set <record id> in-game --version 13.4
+$SA discord summary
+$SA discord check
+```
+
+`discord check` has its own exit codes: **0** no critical ticket is open,
+**3** at least one is (each is named), **4** it cannot be said: the server does
+not answer, the service account or the bot is off, not connected or not set up,
+or a ticket is not read yet. Take any other code as 4.
+
 ## In the release script
 
 The client needs only Bun, no packages. It reads the key from a file, never
@@ -182,7 +217,8 @@ account cannot use it: the server does not know the key yet.
 
 `triage.test.ts`, `client.test.ts` and `serviceRoutes.test.ts` need nothing.
 `serviceRoutes.test.ts` tries the key on every real route of the app.
-`serviceAccount.db.test.ts` needs `DASHBOARD_TEST_DB` (a throwaway database).
+`serviceAccount.db.test.ts` and `discordKey.db.test.ts` (the lead's commands, over
+HTTP) need `DASHBOARD_TEST_DB` (a throwaway database).
 All use a pretend Claude.
 
 ## Before Suggest only

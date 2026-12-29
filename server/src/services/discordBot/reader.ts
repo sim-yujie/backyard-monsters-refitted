@@ -22,10 +22,12 @@ import {
 } from "./claude.js";
 import type { Clock } from "../telegramBridge/outbox.js";
 import { allNotes, keyWords, notesFor, VERSIONS } from "./gameNotes.js";
+import * as critical from "./critical.js";
+import { refreshRecords } from "./records.js";
 import { DiscordError, type DiscordRest } from "./rest.js";
 import * as store from "./store.js";
 import type { DiscordAttachment, DiscordMessage } from "./types.js";
-import { conversationOf, hashOf, plainLine, postWords, type Post } from "./words.js";
+import { conversationOf, gameNamesGiven, hashOf, plainLine, postCleaner, postWords, type Post } from "./words.js";
 
 /**
  * Reads what waits, one thing at a time: tickets first, then suggestions.
@@ -36,6 +38,8 @@ import { conversationOf, hashOf, plainLine, postWords, type Post } from "./words
  *
  * At the month's limit it stops, the owner is told once, and it goes on by
  * itself when the next month starts.
+ *
+ * It also tells the owner of critical tickets, before anything else it does.
  */
 
 /** A backlog this big gets the whole list of release notes, which Claude keeps between questions. */
@@ -60,6 +64,8 @@ export interface ReaderDeps {
   readonly picture: (file: DiscordAttachment) => Promise<TriagePicture | null>;
   /** Tells the owner, once a month at most. */
   readonly tellLimit: () => Promise<void>;
+  /** Tells the owner of these critical tickets in one message; false when it did not go out. */
+  readonly tellCritical: (tickets: readonly critical.Untold[]) => Promise<boolean>;
   readonly onState: (halt: Halt | null, readAt: number | null) => void;
 }
 
@@ -120,6 +126,8 @@ export class Reader {
   private timer: unknown = null;
   private failures = 0;
   private haltedUntil = 0;
+  private tellFailures = 0;
+  private tellAfter = 0;
 
   constructor(private readonly deps: ReaderDeps) {}
 
@@ -154,17 +162,20 @@ export class Reader {
   private async plan(): Promise<void> {
     if (this.stopped) return;
     let due: number | null;
+    let tell = false;
     try {
       due = await store.nextDueAt(this.deps.em());
+      tell = await critical.hasUntold(this.deps.em());
     } catch {
       due = this.deps.clock.now() + RETRY_MS[0]!;
     }
     if (this.stopped || this.running) return;
     if (this.timer !== null) this.deps.clock.clearTimeout(this.timer);
     this.timer = null;
-    if (due === null) return;
+    const times = [...(due === null ? [] : [Math.max(due, this.haltedUntil)]), ...(tell ? [this.tellAfter] : [])];
+    if (times.length === 0) return;
     const { clock } = this.deps;
-    const wait = Math.max(due, this.haltedUntil) - clock.now();
+    const wait = Math.min(...times) - clock.now();
     this.timer = clock.setTimeout(() => {
       this.timer = null;
       this.wake();
@@ -183,13 +194,30 @@ export class Reader {
     this.deps.onState(why, null);
   }
 
+  /** Sends what the owner has not been told yet; what does not go out is tried again later. */
+  private async tellCritical(): Promise<void> {
+    const { clock, em } = this.deps;
+    if (clock.now() < this.tellAfter) return;
+    const { tickets, waitUntil } = await critical.takeUntold(em(), clock.now());
+    if (waitUntil !== null) this.tellAfter = waitUntil;
+    if (tickets.length === 0) return;
+    if (await this.deps.tellCritical(tickets)) {
+      this.tellFailures = 0;
+      return;
+    }
+    await critical.giveBack(em(), tickets);
+    this.tellAfter = clock.now() + RETRY_MS[Math.min(this.tellFailures++, RETRY_MS.length - 1)]!;
+  }
+
   private async run(): Promise<void> {
     const { clock, em } = this.deps;
+    await this.tellCritical();
     if (clock.now() < this.haltedUntil) return;
     for (;;) {
       if (this.stopped) return;
       const ticket = await store.nextDueTicket(em(), clock.now());
       const halt = ticket ? await this.readTicket(ticket) : await this.readSuggestions();
+      if (ticket) await this.tellCritical();
       if (halt === "nothing") return;
       if (halt === "limit") {
         this.halt("limit");
@@ -215,13 +243,17 @@ export class Reader {
       return null;
     }
     const authors = messages.flatMap((message) => [message.author, ...(message.mentions ?? [])]).filter((user) => user && !user.bot);
-    const names = await store.gameNamesOf(em(), authors.map((user) => user!.id));
+    const given = gameNamesGiven(messages, this.deps.isTeam);
+    const accounts = await store.accountsOf(em(), given.player, given.names);
+    const names = [...(await store.gameNamesOf(em(), authors.map((user) => user!.id))), ...accounts.map((account) => account.username)];
     const conversation = conversationOf(messages, this.deps.isTeam, names);
     if (conversation.lines.length === 0) {
       if (ticket.wordsHash !== null) await store.forgetTicketWords(em(), ticket.channelId);
       await store.settleTicket(em(), ticket);
       return null;
     }
+    // Only when it is certain. Discord gives the last 100 messages, so a name seen before may have left them: it stays.
+    if (accounts.length > 0 || ticket.wordsDeleted) await store.saveTicketPlayer(em(), ticket.channelId, accounts.length === 1 ? accounts[0]!.userid : null);
     if (conversation.hash === ticket.wordsHash) {
       await store.settleTicket(em(), ticket);
       return null;
@@ -267,6 +299,7 @@ export class Reader {
         summary: line(answer.summary, 500),
         pictures: line(answer.pictures, 400),
         sure: answer.sure,
+        critical: answer.critical,
       },
       conversation.hash,
       [...present],
@@ -283,7 +316,7 @@ export class Reader {
     // One that failed before goes by itself, so it cannot hold the others up.
     const batch = waiting[0]!.attempts > 0 ? waiting.slice(0, 1) : waiting.filter((post) => post.attempts === 0);
 
-    const posts: (store.WaitingSuggestion & Post & { hash: string })[] = [];
+    const posts: (store.WaitingSuggestion & Post & { hash: string; clean: (text: string) => string })[] = [];
     for (const entry of batch) {
       let message: DiscordMessage;
       try {
@@ -299,7 +332,7 @@ export class Reader {
       const words = postWords(entry.title, message, names);
       const hash = hashOf(words);
       if (hash === entry.wordsHash) await store.keepReading(em(), entry.threadId);
-      else posts.push({ ...entry, ...words, hash });
+      else posts.push({ ...entry, ...words, hash, clean: postCleaner(message, names) });
     }
     if (posts.length === 0) return null;
     const claude = this.deps.claude();
@@ -311,7 +344,7 @@ export class Reader {
     const own = new Set(posts.map((post) => post.groupId));
     const ideas = ideasFor((await store.knownIdeas(em())).filter((idea) => !own.has(idea.id)), posts);
     const request = suggestionsRequest(
-      posts.map((post) => ({ title: post.title, text: post.text, category: post.category || CATEGORY_NAMES.none })),
+      posts.map((post) => ({ title: post.title, text: post.text, category: post.category || CATEGORY_NAMES.none, inGame: post.inGame })),
       ideas,
       notes,
       backlog
@@ -323,7 +356,7 @@ export class Reader {
     const unanswered: string[] = [];
     for (const [index, post] of posts.entries()) {
       const answer = answers.get(index + 1);
-      const line = answer ? plainLine(answer.line, 160) : "";
+      const line = answer ? plainLine(answer.line, 160, post.clean) : "";
       if (!answer || !line) {
         unanswered.push(post.threadId);
         continue;
@@ -339,6 +372,7 @@ export class Reader {
       );
       if (saved !== null) lineOf.set(index + 1, saved);
     }
+    await refreshRecords(em(), [...new Set(lineOf.values())]);
     await store.countSuggestionTry(em(), unanswered, MAX_READINGS);
     return null;
   }

@@ -52,7 +52,7 @@ export const WATCH_PING_MS = 45_000;
 const FIRST_RETRY_MS = 2_000;
 const MAX_RETRY_MS = 30_000;
 
-const browserSocket = (url: string): WatchLinkSocket => {
+export const browserSocket = (url: string): WatchLinkSocket => {
   const ws = new WebSocket(url);
   const socket: WatchLinkSocket = { send: (d) => ws.send(d), close: () => ws.close(), onopen: null, onmessage: null, onclose: null };
   ws.onopen = () => socket.onopen?.();

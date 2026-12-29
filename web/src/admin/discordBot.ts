@@ -1,6 +1,7 @@
 import "./discordBot.css";
 import { adminGet, adminPost, type Envelope } from "./api";
-import { h, replace, type Child } from "./dom";
+import { discordLink, KIND_WORDS, type OtherKind } from "./discordWords";
+import { h, replace } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { figure } from "./sections";
 import { errorWords } from "./shiny";
@@ -13,6 +14,8 @@ import { errorWords } from "./shiny";
  *
  * Server: `controllers/admin/discordBot.ts`, docs/design/discord-bot.md.
  */
+
+export { discordLink, KIND_WORDS, type OtherKind };
 
 const ADDRESS = "/api/:apiVersion/admin/discordbot";
 
@@ -33,7 +36,9 @@ export interface DiscordBotPanel {
   spent: { bot: number; all: number; limit: number };
 }
 
-export type OtherKind = "ban_appeal" | "payment" | "account" | "player_report" | "question" | "other";
+/** A ticket that blocks a release while it is open; null when it is not critical. */
+export type CriticalMark = "open" | "solved" | null;
+
 
 export interface OtherTicket {
   channelId: string;
@@ -46,6 +51,8 @@ export interface OtherTicket {
   openedAt: string;
   changedAt: string | null;
   closedAt: string | null;
+  critical: CriticalMark;
+  finding: string;
 }
 
 export interface TicketPage {
@@ -67,20 +74,18 @@ const realCalls: DiscordBotCalls = {
   tickets: (offset) => adminGet(`${ADDRESS}/tickets`, { offset }),
 };
 
-export const KIND_WORDS: Readonly<Record<OtherKind, string>> = {
-  ban_appeal: "Ban or mute",
-  payment: "Payment",
-  account: "Account",
-  player_report: "About a player",
-  question: "Question",
-  other: "Other",
-};
 
-/** Only Discord's own address becomes a link. */
-export const discordLink = (url: string | null, words: Child, cls = "discord-link"): HTMLElement =>
-  url && /^https:\/\/discord\.com\/channels\/\d+\/\d+$/.test(url)
-    ? h("a", { class: cls, attrs: { href: url, target: "_blank", rel: "noopener noreferrer" } }, words, h("span", { class: "sr-only" }, " (opens Discord)"))
-    : h("span", { class: cls }, words);
+
+export const criticalChip = (critical: CriticalMark): HTMLElement | null =>
+  critical === "open"
+    ? h("span", { class: "chip chip-bad", attrs: { title: "Blocks the next release until it is solved" } }, "Critical")
+    : critical === "solved"
+      ? h("span", { class: "chip chip-quiet" }, "Critical, solved")
+      : null;
+
+/** What was found out about a ticket and the proposed fix: plain text, never markup. */
+export const findingBlock = (finding: string): HTMLElement | null =>
+  finding ? h("div", { class: "discord-finding" }, h("strong", {}, "Finding"), h("p", {}, finding)) : null;
 
 const dollars = (value: number): string => `$${value.toFixed(2)}`;
 
@@ -289,6 +294,7 @@ export class DiscordBotView {
       h(
         "div",
         { class: "discord-ticket-head" },
+        criticalChip(ticket.critical),
         h("span", { class: "chip discord-kind" }, ticket.kind ? KIND_WORDS[ticket.kind] : "Not read"),
         ticket.closedAt ? h("span", { class: "note" }, "Closed") : null,
         !ticket.sure && !ticket.failed ? h("span", { class: "chip chip-warn" }, "Not sure") : null,
@@ -298,6 +304,7 @@ export class DiscordBotView {
       ticket.failed
         ? h("p", { class: "note" }, "Claude gave no usable answer for its newest messages. Open it on Discord.")
         : h("p", { class: "note" }, ticket.summary),
+      findingBlock(ticket.finding),
     );
   }
 }
