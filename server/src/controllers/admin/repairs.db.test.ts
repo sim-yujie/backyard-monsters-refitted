@@ -18,13 +18,11 @@ mock.module("../../server.js", () => ({ postgres: {}, redis: {} }));
 const { mountAdminRepairRoutes } = await import("./repairs.js");
 const { makeAdminGuard } = await import("../../services/admin/adminGuard.js");
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
-const { REPAIR_LIMITS } = await import("../../config/RepairConfig.js");
 const { User } = await import("../../database/models/user.model.js");
 const { costOf } = await import("../../game-data/buildingCosts.js");
 const { runYardAction } = await import("../yard/yardAction.js");
 const { yardSpeedupAction } = await import("../yard/speedup.js");
 const { yardCancelUpgradeAction, yardUpgradeAction } = await import("../yard/upgrade.js");
-const { giveShiny } = await import("../../services/admin/shinyAwards.js");
 const { normaliseJsonBody } = await import("../../middleware/jsonBody.js");
 const { logger } = await import("../../utils/logger.js");
 
@@ -456,39 +454,21 @@ describe.skipIf(!dbName)("the owner's repairs on a real database", () => {
     expect(looked.body.preview.warnings[0]).toContain("The other 5,000 is not given");
     expect((await confirm(repair, { seen: looked.body.preview.seen })).status).toBe(200);
     expect(Number((await saveOf()).resources.r1)).toBe(cap);
-    // Only what arrived counts towards the day.
-    expect((await look()).body.today.r1).toBe(cap);
     expect(await preview({ kind: "resources", r1: 5 })).toMatchObject({ status: 409, body: { reason: "full" } });
   });
 
-  test("the limits of one repair and of a day hold, for three presses at once too", async () => {
-    const { once, day } = REPAIR_LIMITS.resource;
-    expect(await preview({ kind: "resources", r1: once + 1 })).toMatchObject({ status: 409, body: { reason: "overLimit" } });
-    const repair = { kind: "resources", r1: once };
-    const press = await seen(repair);
-    const three = await Promise.all([1, 2, 3].map(() => confirm(repair, { seen: press })));
-    expect(three.map(({ status }) => status).sort()).toEqual([200, 200, 409]);
-    expect(three.find(({ status }) => status === 409)!.body.reason).toBe("overDay");
-    expect(Number((await saveOf()).resources.r1)).toBe(1000 + day);
-    // Another resource has its own limit; a day later the first is open again.
-    expect((await preview({ kind: "resources", r2: once })).status).toBe(200);
-    await sql(`UPDATE bym.player_repair SET repaired_at = now() - interval '25 hours' WHERE userid = ?`, [PLAYER]);
-    expect((await preview({ kind: "resources", r1: 5 })).status).toBe(200);
+  test("no limit on how much or how often, and one look is good for one press", async () => {
+    const big = { kind: "resources", r2: 900_000_000 };
+    // Only the storage holds it back.
+    expect((await preview(big)).body.preview.warnings[0]).toContain("Storage is full");
+    const shiny = { kind: "shiny", amount: 250_000 };
+    const press = await seen(shiny);
+    const both = await Promise.all([confirm(shiny, { seen: press }), confirm(shiny, { seen: press })]);
+    expect(both.map(({ status }) => status)).toEqual([200, 200]);
+    expect(Number((await saveOf()).credits)).toBe(5000 + 500_000);
   });
 
-  test("Shiny has its limits, and a gift from the old dashboard counts too", async () => {
-    const { once, day } = REPAIR_LIMITS.shiny;
-    expect(await preview({ kind: "shiny", amount: once + 1 })).toMatchObject({ status: 409, body: { reason: "overLimit" } });
-    await giveShiny(orm.em.fork(), { userid: PLAYER, amount: day - 10, reason: "old", bugReportId: null, requestId: randomUUID() }, OWNER, nowSeconds());
-    expect(await preview({ kind: "shiny", amount: 11 })).toMatchObject({ status: 409, body: { reason: "overDay" } });
-    const ten = { kind: "shiny", amount: 10 };
-    const press = await seen(ten);
-    const both = await Promise.all([confirm(ten, { seen: press }), confirm(ten, { seen: press })]);
-    expect(both.map(({ status }) => status).sort()).toEqual([200, 409]);
-    expect(Number((await saveOf()).credits)).toBe(5000 + day);
-  });
-
-  test("monsters: only unlocked kinds, only what fits, and the limit", async () => {
+  test("monsters: only unlocked kinds, and only what fits", async () => {
     expect(await preview({ kind: "monsters", monsters: { C5: 1 } })).toMatchObject({ status: 409, body: { reason: "locked" } });
     expect(await preview({ kind: "monsters", monsters: { C999: 1 } })).toMatchObject({ status: 409, body: { reason: "locked" } });
     expect(await preview({ kind: "monsters", monsters: { IC1: 1 } })).toMatchObject({ status: 409, body: { reason: "badRequest" } });
@@ -500,8 +480,6 @@ describe.skipIf(!dbName)("the owner's repairs on a real database", () => {
     const repair = { kind: "monsters", monsters: { C1: room } };
     expect((await confirm(repair, { seen: await seen(repair) })).status).toBe(200);
     expect((await saveOf()).monsters).toMatchObject({ housed: { C1: room + 2 }, h: [], hcc: [] });
-    expect((await look()).body.today.space).toBe(room * space);
-    expect(await preview({ kind: "monsters", monsters: { C1: Math.ceil(REPAIR_LIMITS.monsterSpace.once / space) + 1 } })).toMatchObject({ status: 409, body: { reason: "overLimit" } });
   });
 
   /* ── Account help ────────────────────────────────────────────────── */

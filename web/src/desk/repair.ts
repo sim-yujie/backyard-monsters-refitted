@@ -460,7 +460,7 @@ export class RepairPanel {
 
     const sections = {
       shiny: h("div", { class: "form" }, boxes.get("shiny")!),
-      resources: h("div", { class: "form" }, h("div", { class: "opts" }, ...RESOURCES.map(([id]) => boxes.get(id)!))),
+      resources: h("div", { class: "form" }, h("div", { class: "amounts" }, ...RESOURCES.map(([id]) => boxes.get(id)!))),
       monsters: h("div", { class: "form" }, rows, h("div", { class: "row" }, more), monsterHint.element),
     };
     type What = keyof typeof sections;
@@ -512,15 +512,18 @@ export class RepairPanel {
       say(null);
       void confirm.look(repair, go).then(say);
     });
-    const left = (limit: { once: number; day: number }, today: number): number => Math.max(0, Math.min(limit.once, limit.day - today));
     return {
       fold: fold("give", "Give back what was lost", confirm.element, edit),
       confirm,
-      draw: ({ holds, limits, today }) => {
+      draw: ({ holds }) => {
         if (!holds) return edit.replaceChildren(quiet("This player has no yard."));
-        shinyHint.show([holds.shiny, today.shiny], () => [`Has ${count(holds.shiny)}. You can give ${count(left(limits.shiny, today.shiny))} now.`]);
-        for (const [id] of RESOURCES) hints.get(id)!.show([holds.resources, today[id]], () => [`Has ${count(holds.resources.held[id])} of ${count(holds.resources.cap)}. You can give ${count(left(limits.resource, today[id]))} now.`]);
-        monsterHint.show([today.space], () => [quiet(`At most ${count(left(limits.monsterSpace, today.space))} housing space now, and only what fits in the Housing. Only monsters the player has unlocked.`)]);
+        shinyHint.show([holds.shiny], () => [`Has ${count(holds.shiny)} now`]);
+        for (const [id] of RESOURCES) hints.get(id)!.show([holds.resources], () => {
+            const held = holds.resources.held[id];
+            const room = holds.resources.cap - held;
+            return [`Has ${count(held)}. ${room > 0 ? `Room for ${count(room)} more` : "The storage is full"}`];
+          });
+        monsterHint.show([], () => [quiet("Only what fits in the Housing, and only monsters the player has unlocked.")]);
         kinds = holds.monsters;
         const names = new Map(kinds.map((one) => [one.id, kindWords(one)]));
         for (const option of rows.querySelectorAll("option")) option.textContent = names.get(option.value) ?? option.textContent;

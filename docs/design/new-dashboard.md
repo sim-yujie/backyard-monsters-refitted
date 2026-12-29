@@ -47,7 +47,7 @@ For one player, by the owner, without anyone changing the database by hand. The 
 
 A job that is only running cannot be finished. Outposts: buildings only. Not covered, and said on the page: hatcheries, champions, siege weapons and mushrooms; nor a yard that does not load.
 
-**Limits**, all in `server/src/config/RepairConfig.ts`, for one repair and for any 24 hours for one player: 5 and 10 million of each resource, 2,500 and 5,000 Shiny, 1,080 and 2,160 housing space of monsters. Shiny given in the old dashboard counts. Resources and monsters only go to the main yard, and never above what fits.
+**No limits** on how much the owner gives (their decision, 29 Dec 2026): only the owner can press it, and the preview shows the new amounts first. Resources and monsters only go to the main yard, and never above what fits.
 
 **Account help.** Reset email (the player's own limit of 3 an hour), another email (ends every session, clears reset links, tells the old address; the record keeps both masked), sign out everywhere. Not for game team accounts.
 
@@ -63,7 +63,7 @@ Send objects as real JSON: the server turns nested fields into text before a rou
 | `GET /admin/release-check` | `{ check: { verdict: blocked, clear or unknown, critical, doubts, changesAt } }`, the same answer the release script gets |
 | `GET /admin/players/:id/page` | the player, days played (8 kept, UTC), yard basics, device of the last report, errors, Shiny given; the email masked; never an IP address |
 | `POST /admin/players/:id/email` | `{ email }`, only when asked for |
-| `GET /admin/players/:id/repairs` | what is stuck in each yard, what they hold, the limits and what is left of them, repairs done |
+| `GET /admin/players/:id/repairs` | what is stuck in each yard, what they hold, repairs done |
 | `POST /admin/players/:id/repairs/preview` | `{repair}` → `{ preview }`; writes nothing |
 | `POST /admin/players/:id/repairs` | `{repair, seen, requestId, reason, message, reportId?, ticketId?, checked?}` → `{ repair, already }`, or 409 with `reason` |
 | `GET /admin/repairs?report=` or `?ticket=` | the repairs made from one case |

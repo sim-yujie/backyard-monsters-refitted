@@ -1,7 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { z } from "zod";
 
-import { REPAIR_LIMITS } from "../../config/RepairConfig.js";
 import { runYardAction, type YardAnswer, type YardOutcome } from "../../controllers/yard/yardAction.js";
 import type { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
@@ -20,7 +19,7 @@ import { highestAcademyLevels, housingCapacity, housingExpansionActive, housingU
 import { yardRefusedErr } from "../yard/yardErrors.js";
 import { workerCount } from "../yardplanner/workers.js";
 import { yardKindOf, type ResourceAmounts } from "../yardplanner/costs.js";
-import { alreadyErr, checkPress, givenToday, recordRepair, repairByRequest, seenOf, type Given, type RepairPreview, type RepairPress, type RepairRecord } from "./record.js";
+import { alreadyErr, checkPress, recordRepair, repairByRequest, seenOf, type Given, type RepairPreview, type RepairPress, type RepairRecord } from "./record.js";
 import { findStuck, jobsNow, planStuck, type JobsNow, type StuckFix, type StuckProblem } from "./stuck.js";
 
 /**
@@ -97,14 +96,8 @@ const planStuckRepair = (save: Save, main: Save, repair: Extract<YardRepair, { k
   };
 };
 
-const planResources = async (tx: EntityManager, save: Save, asked: ResourceAmounts, now: number): Promise<Plan> => {
-  const today = await givenToday(tx, save.userid, now);
+const planResources = (save: Save, asked: ResourceAmounts): Plan => {
   const wanted = RESOURCES.filter(([key]) => asked[key] > 0);
-  for (const [key, name] of wanted) {
-    if (asked[key] > REPAIR_LIMITS.resource.once) throw yardRefusedErr("overLimit", `At most ${num(REPAIR_LIMITS.resource.once)} ${name} in one repair.`);
-    const left = Math.max(0, REPAIR_LIMITS.resource.day - today[key]);
-    if (asked[key] > left) throw yardRefusedErr("overDay", `This player can get ${num(left)} more ${name} today. The limit is ${num(REPAIR_LIMITS.resource.day)} in 24 hours.`);
-  }
   const { credited, overflow } = fitCredit(save, asked);
   if (wanted.every(([key]) => credited[key] <= 0)) throw yardRefusedErr("full", "The player's storage is full, so nothing would arrive.");
   const held = (key: string): number => Math.max(0, Number(save.resources?.[key]) || 0);
@@ -131,7 +124,7 @@ const planResources = async (tx: EntityManager, save: Save, asked: ResourceAmoun
 const unlocked = (save: Pick<Save, "lockerdata">, id: string): boolean =>
   isListed(id) && Number((save.lockerdata?.[id] as { t?: unknown } | undefined)?.t) === 2;
 
-const planMonsters = async (tx: EntityManager, save: Save, asked: Readonly<Record<string, number>>, now: number): Promise<Plan> => {
+const planMonsters = (save: Save, asked: Readonly<Record<string, number>>, now: number): Plan => {
   const wanted = Object.entries(asked).filter(([, count]) => count > 0).sort(([a], [b]) => a.localeCompare(b));
   const name = (id: string): string => monsterEntry(id)?.name ?? id;
   const locked = wanted.find(([id]) => !unlocked(save, id));
@@ -140,11 +133,6 @@ const planMonsters = async (tx: EntityManager, save: Save, asked: Readonly<Recor
   const levels = highestAcademyLevels([save.academy]);
   const housed = housedCounts(save.monsters);
   const space = housingUsedBy(Object.fromEntries(wanted), levels);
-  if (space > REPAIR_LIMITS.monsterSpace.once) {
-    throw yardRefusedErr("overLimit", `These take ${num(space)} housing space. At most ${num(REPAIR_LIMITS.monsterSpace.once)} in one repair.`);
-  }
-  const left = Math.max(0, REPAIR_LIMITS.monsterSpace.day - (await givenToday(tx, save.userid, now)).space);
-  if (space > left) throw yardRefusedErr("overDay", `These take ${num(space)} housing space. This player can get ${num(left)} more today.`);
   const used = housingUsedBy(housed, levels);
   const free = Math.max(0, housingCapacity(save, housingExpansionActive(save.storedata, now)) - used);
   if (space > free) throw yardRefusedErr("full", `These take ${num(space)} housing space and only ${num(free)} is free. Give fewer, or ask the player to make room.`);
@@ -222,8 +210,8 @@ const run = async (em: EntityManager, user: User, repair: YardRepair, press: Rep
           repair.kind === "stuck"
             ? planStuckRepair(save, main ?? save, repair, now)
             : repair.kind === "resources"
-              ? await planResources(tx, save, repair, now)
-              : await planMonsters(tx, save, repair.monsters, now);
+              ? planResources(save, repair)
+              : planMonsters(save, repair.monsters, now);
         preview = plan.preview;
         if (!press) throw yardRefusedErr("preview", "Only a look.");
         await checkPress(tx, press, plan.preview);

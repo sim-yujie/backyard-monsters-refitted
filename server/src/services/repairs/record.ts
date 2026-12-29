@@ -2,11 +2,10 @@ import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { createHash } from "node:crypto";
 
-import { DAY_SECONDS } from "../../config/RepairConfig.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
 import type { RepairChange } from "./stuck.js";
 
-/** `bym.player_repair`: what the owner repaired for a player, and the limits counted from it. */
+/** `bym.player_repair`: what the owner repaired for a player. */
 
 export type RepairKind = "stuck" | "resources" | "monsters" | "shiny" | "resetEmail" | "changeEmail" | "signOut";
 
@@ -26,7 +25,7 @@ export interface RepairPreview {
   readonly seen: string;
 }
 
-/** What was handed over, for the limits. */
+/** What was handed over, as numbers. */
 export interface Given {
   readonly r1?: number;
   readonly r2?: number;
@@ -170,30 +169,6 @@ export const listRepairs = async (em: EntityManager, by: { userid: number } | { 
   const [column, value] = "userid" in by ? ["userid", by.userid] : "reportId" in by ? ["bug_report_id", by.reportId] : ["ticket_id", by.ticketId];
   const rows = await em.execute<Record<string, any>[]>(`SELECT ${COLUMNS} FROM bym.player_repair WHERE ${column} = ? ORDER BY id DESC LIMIT ${limit}`, [value]);
   return rows.map(viewOf);
-};
-
-export interface GivenToday {
-  readonly r1: number;
-  readonly r2: number;
-  readonly r3: number;
-  readonly r4: number;
-  readonly space: number;
-  /** Every Shiny gift, from the old dashboard too. */
-  readonly shiny: number;
-}
-
-/** What the player was given in the 24 hours before `now`. Read under their main yard's lock when it decides. */
-export const givenToday = async (em: EntityManager, userid: number, now: number): Promise<GivenToday> => {
-  const since = now - DAY_SECONDS;
-  const sum = (key: string): string => `coalesce(sum((given->>'${key}')::bigint), 0) AS ${key}`;
-  const [row] = await em.execute<Record<string, string>[]>(
-    `SELECT ${["r1", "r2", "r3", "r4", "space"].map(sum).join(", ")},
-            (SELECT coalesce(sum(amount), 0) FROM bym.shiny_award WHERE userid = ? AND awarded_at > to_timestamp(?)) AS shiny
-       FROM bym.player_repair WHERE userid = ? AND repaired_at > to_timestamp(?)`,
-    [userid, since, userid, since]
-  );
-  const of = (key: string): number => Number(row?.[key] ?? 0);
-  return { r1: of("r1"), r2: of("r2"), r3: of("r3"), r4: of("r4"), space: of("space"), shiny: of("shiny") };
 };
 
 /** Whether an error is this press's own second copy, whose first copy got there before it. */

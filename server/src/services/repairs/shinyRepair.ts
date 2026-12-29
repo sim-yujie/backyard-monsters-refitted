@@ -1,24 +1,18 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { REPAIR_LIMITS } from "../../config/RepairConfig.js";
 import { giveShiny } from "../admin/shinyAwards.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
-import { checkPress, givenToday, recordRepair, repairByRequest, seenOf, type RepairPreview, type RepairPress, type RepairRecord } from "./record.js";
+import { checkPress, recordRepair, repairByRequest, seenOf, type RepairPreview, type RepairPress, type RepairRecord } from "./record.js";
 
 /**
  * Giving back lost Shiny: the dashboard's Shiny gift (`shinyAwards.ts`) with
- * the preview, the limits and the record of every other repair, in the gift's
- * own transaction. The limit per day is counted under the player's main yard
- * lock, which every gift takes, so two at once cannot both fit under it.
+ * the preview and the record of every other repair, in the gift's own
+ * transaction. The owner may give any amount (their decision, 29 Dec 2026).
  */
 
 const num = (value: number): string => value.toLocaleString("en-US");
 
-const plan = async (em: EntityManager, userid: number, credits: number, amount: number, now: number): Promise<RepairPreview> => {
-  const { once, day } = REPAIR_LIMITS.shiny;
-  if (amount > once) throw yardRefusedErr("overLimit", `At most ${num(once)} Shiny in one repair.`);
-  const left = Math.max(0, day - (await givenToday(em, userid, now)).shiny);
-  if (amount > left) throw yardRefusedErr("overDay", `This player can get ${num(left)} more Shiny today. The limit is ${num(day)} in 24 hours.`);
+const plan = (credits: number, amount: number): RepairPreview => {
   return {
     kind: "shiny",
     title: "Give back Shiny",
@@ -31,13 +25,13 @@ const plan = async (em: EntityManager, userid: number, credits: number, amount: 
   };
 };
 
-export const previewShiny = async (em: EntityManager, userid: number, amount: number, now: number): Promise<RepairPreview> => {
+export const previewShiny = async (em: EntityManager, userid: number, amount: number): Promise<RepairPreview> => {
   const [row] = await em.execute<{ credits: string | number }[]>(
     `SELECT s.credits FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid = ?`,
     [userid]
   );
   if (!row) throw yardRefusedErr("noMainYard", "This player has no yard yet.");
-  return plan(em, userid, Number(row.credits), amount, now);
+  return plan(Number(row.credits), amount);
 };
 
 export const confirmShiny = async (
@@ -59,7 +53,7 @@ export const confirmShiny = async (
     {
       message: press.message,
       underLock: async (tx, save) => {
-        preview = await plan(tx, player.userid, save.credits, amount, now);
+        preview = plan(Number(save.credits), amount);
         await checkPress(tx, press, preview);
       },
       alsoWrite: async (tx) => {
