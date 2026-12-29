@@ -17,8 +17,14 @@ import { caseHash, playerHash } from "./route";
 /** What the server already knows about a case, each fact with where it comes from. */
 
 export interface Fact {
+  /** Tells two facts with the same title apart. */
+  readonly id?: string;
   readonly title: string;
   readonly value: string;
+  /** The ones to read first. With at least one, the others are folded away. */
+  readonly main?: boolean;
+  /** Changes all the time, so a change gets no mark. */
+  readonly restless?: boolean;
   /** Drawn in place of `value`, which still says whether it changed. */
   readonly body?: () => Child;
   readonly source: string;
@@ -54,11 +60,13 @@ export class PlayerReading {
   readonly reports: Part<{ reports: BugReportSummary[]; more: boolean; tickets: Ticket[] }> = { value: null, failed: false };
   /** The answer to the first reading of `page` when it failed. */
   error: unknown = null;
-  private readonly readers: { topics: Parameters<typeof touches> extends [Topics, ...infer T] ? T : never; reader: Reader }[];
+  private readers: { topics: Parameters<typeof touches> extends [Topics, ...infer T] ? T : never; reader: Reader }[];
 
   constructor(
     readonly userid: number,
     private readonly changed: () => void,
+    /** A case whose facts the server gathers needs only the profile and the player's other cases. */
+    private readonly lean = false,
   ) {
     const reader = <T>(part: Part<T>, read: () => Promise<T>): Reader =>
       new Reader(async () => {
@@ -84,6 +92,7 @@ export class PlayerReading {
         }),
       },
     ];
+    if (lean) this.readers = [this.readers[0]!, this.readers[3]!];
   }
 
   async refresh(topics: Topics): Promise<void> {
@@ -91,7 +100,7 @@ export class PlayerReading {
   }
 
   get loading(): boolean {
-    return [this.page, this.attacks, this.record, this.reports].some((part) => part.value === null && !part.failed);
+    return (this.lean ? [this.page, this.reports] : [this.page, this.attacks, this.record, this.reports]).some((part) => part.value === null && !part.failed);
   }
 
   /** The facts a case shows about its player. `without`: the case itself, not listed as an earlier one. */
@@ -193,29 +202,48 @@ export class FactList {
   private readonly moved = new Set<string>();
   readonly element = this.region.element;
 
+  /** Shows the fact with this number: scrolls to it and marks it for a moment. */
+  point(n: number): void {
+    const item = this.element.querySelector<HTMLElement>(`ol.facts > li[value="${n}"]`);
+    if (!item) return;
+    const fold = item.closest("details");
+    if (fold) fold.open = true;
+    for (const other of this.element.querySelectorAll(".pointed")) other.classList.remove("pointed");
+    item.classList.add("pointed");
+    item.scrollIntoView({ block: "nearest" });
+    item.focus({ preventScroll: true });
+  }
+
   show(facts: readonly Fact[], loading: boolean): void {
-    for (const { title, value } of facts) {
-      const before = this.seen.get(title);
-      if (before !== undefined && before !== value) this.moved.add(title);
-      this.seen.set(title, value);
+    for (const { id, title, value, restless } of facts) {
+      const key = id ?? title;
+      const before = this.seen.get(key);
+      if (!restless && before !== undefined && before !== value) this.moved.add(key);
+      this.seen.set(key, value);
     }
-    this.region.show([facts, loading, [...this.moved]], () => [
-      h(
-        "ol",
-        { class: "facts" },
-        ...facts.map((fact, i) =>
-          h(
+    this.region.show([facts, loading, [...this.moved]], () => {
+      const numbered = facts.map((fact, i) => ({ fact, n: i + 1 }));
+      const first = numbered.filter(({ fact }) => fact.main || this.moved.has(fact.id ?? fact.title));
+      const rest = numbered.filter((one) => !first.includes(one));
+      const list = (some: typeof numbered): HTMLElement => h("ol", { class: "facts" }, ...some.map(({ fact, n }) => this.item(fact, n)));
+      return [
+        ...(facts.some((fact) => fact.main) && rest.length > 1
+          ? [list(first), h("details", { class: "do", attrs: { "data-key": "more-facts" } }, h("summary", {}, `${rest.length} more facts`), list(rest))]
+          : [list(numbered)]),
+        loading ? h("p", { class: "quiet", attrs: { role: "status" } }, "Reading more about the player…") : null,
+      ];
+    });
+  }
+
+  private item(fact: Fact, n: number): HTMLElement {
+    return h(
             "li",
-            { attrs: { value: String(i + 1), "data-key": `fact-${fact.title}` } },
+            { attrs: { value: String(n), "data-key": `fact-${fact.id ?? fact.title}`, tabindex: "-1" } },
             h("h3", {}, fact.title),
             fact.body ? fact.body() : h("p", { class: "pre" }, fact.value),
             fact.links?.length ? h("p", { class: "links" }, ...fact.links.map((one): Child => link(one.href, one.words))) : null,
-            h("small", {}, fact.source, this.moved.has(fact.title) ? h("b", { class: "changed" }, " Changed while you were here") : null),
-          ),
-        ),
-      ),
-      loading ? h("p", { class: "quiet", attrs: { role: "status" } }, "Reading more about the player…") : null,
-    ]);
+            h("small", {}, fact.source, this.moved.has(fact.id ?? fact.title) ? h("b", { class: "changed" }, " Changed while you were here") : null),
+    );
   }
 }
 
@@ -235,10 +263,10 @@ export const playerCard = (page: PlayerPageView | null, known: { userid: number;
             {},
             [
               page.yard ? `Level ${page.yard.level}` : "No yard",
-              `joined ${when(page.joinedAt)}`,
+              page.joinedAt ? `joined ${when(page.joinedAt)}` : null,
               lookName(page.look),
               page.device ? page.device.device : null,
-              `last here ${when(page.lastSeenAt)}`,
+              page.lastSeenAt ? `last here ${when(page.lastSeenAt)}` : null,
             ]
               .filter(Boolean)
               .join(", "),

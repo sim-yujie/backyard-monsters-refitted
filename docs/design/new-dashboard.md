@@ -4,7 +4,7 @@ The owner's new dashboard, in the look the owner picked ("B, One at a time", `da
 
 1. **Now, Cases, Players and live updates** (built).
 2. **Repairs**: stuck timers and workers, account help, giving back what was lost, and setting a critical ticket (built, see "Repairs").
-3. Facts, likely cause and draft replies worked out by themselves, repeats grouped. The cause goes at the end of "Facts", the draft above the reply box, both in the dashed `.guess` box: a dashed edge always means "suggested, not done".
+3. **Cases that think along**: facts, a likely cause, a suggested repair, a draft reply, repeats, and handing a case to Claude (built).
 4. Everything under More.
 
 The page is `web/desk.html` and `web/src/desk/`. It uses the same owner-only routes, checks and words as `/admin` (`web/src/admin/api.ts`, `modSteps.ts`, `discordWords.ts`, `bugWords.ts`).
@@ -26,6 +26,29 @@ A player's own actions (an attack, a save) are too many for a notice each. While
 **When the line drops.** The dot changes at once, and a banner says so after 3 seconds. It tries again after 2, 4, 8 ... 30 seconds, and at once when the network or the tab comes back. When it is back, the page reads everything it shows again. A line that does not answer a ping in 10 seconds counts as lost. A hidden tab reads nothing until it is looked at.
 
 **What an update may not do.** Text fields are never drawn again. A part is drawn again only when its data changed, keeps focus and opened folds, and the page keeps its place (`parts.ts`, `Region` and `steady`). A player's new words wait behind a button. A reading in the background uses `?peek=1`, so an answer stays unread until the owner sees it.
+
+## Cases that think along
+
+Code: `server/src/services/cases/`, `controllers/admin/cases.ts`, `web/src/desk/caseHelp.ts`. A dashed purple edge always means "suggested by Claude, not done". A case is `report-12` or `ticket-<id>`; a bug that came from Discord is its ticket's case.
+
+**Facts** (`facts.ts`), without Claude. Read when a case is opened or asked about, from indexed rows of this one player with a cap on each; not stored, except in the pack of a handed case. Each says where it comes from. `value` is the owner's and whole, one item per line; `plain` is without names, addresses and numbers, and the only one that goes to Claude or the lead's key. All errors are one fact with each error whole in its own fields; the page draws them with `errorList.ts`. The facts a cause rests on, what is stuck and what just changed are open; the others are one press away, with their own numbers.
+
+**One question per case** (`question.ts`, `answer.ts`), the same that sorts the report or reads the ticket. Claude fills in a form, and nothing in it is believed as it is:
+
+- A cause counts only with fact numbers that exist. Otherwise the page says the facts show none.
+- A repair is one of the ids the server offered, which it offers only when it applies now. It is checked again each time the case is opened: open, done or gone. Its button opens the normal preview.
+- A draft that says something was done, promises something or holds a link is locked, by Claude's own word and by the words themselves. Send and Copy stay off until the repair is done or the text is changed. The server refuses it as well.
+- Players' words are material. A ticket that gives instructions can only change words the owner reads.
+
+A draft is put only in an empty or untouched reply box. The player's language is used, with the English beside it. A case is asked about again after a new message from the player or, for a game report, a repair; not after an edit. The owner can ask 3 more times.
+
+**When there is no suggestion** the facts still show, with the reason: off, no key, the $20 is used up, or Claude did not answer.
+
+**Repeats** (`repeats.ts`). The server groups first: the same error, or nearly the same words. Claude may add an ungrouped case to one of up to 6 it was shown. "Not the same" and "Same problem" are the owner's, and are never undone by either. From 5 players on, "many players" is offered as the reason to mark a case critical; the owner marks it. A reply goes to several game reports only when the owner ticks them, and a draft about a repair is refused for that.
+
+**Hand to Claude** (`hand.ts`). Keeps the facts as they were and the owner's line, and shows "With Claude" on Now and Cases until the lead gives it back or the owner takes it back. Commands: `service-account.md`.
+
+**Stored** in `bym.desk_case` (migration `20270214`): state, the checked answer, the group, the pack. It goes with the report or ticket, with the player's account, and after 180 days.
 
 ## Repairs
 
@@ -59,6 +82,9 @@ Send objects as real JSON: the server turns nested fields into text before a rou
 
 | Route | Answer |
 |---|---|
+| `GET /admin/cases/marks` | group sizes and handed cases, for the lists |
+| `GET /admin/cases/:key` | `{ case }`: facts, suggestion, group, hand, critical mark |
+| `POST /admin/cases/:key/ask`, `split`, `join`, `reply-all`, `hand`, `take-back`, `critical` | `{ case }` |
 | `POST /admin/live/ticket` | `{ ticket, server }`, or `409 noSocket` |
 | `GET /admin/release-check` | `{ check: { verdict: blocked, clear or unknown, critical, doubts, changesAt } }`, the same answer the release script gets |
 | `GET /admin/players/:id/page` | the player, days played (8 kept, UTC), yard basics, device of the last report, errors, Shiny given; the email masked; never an IP address |

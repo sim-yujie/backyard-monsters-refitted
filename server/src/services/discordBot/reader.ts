@@ -10,8 +10,8 @@ import { logger } from "../../utils/logger.js";
 import { monthOf } from "../serviceAccount/budget.js";
 import type { ClaudeClient, TriagePicture } from "../serviceAccount/claudeTriage.js";
 import { CATEGORY_NAMES } from "./tags.js";
+import { askClaude } from "../serviceAccount/askClaude.js";
 import {
-  askClaude,
   suggestionsRequest,
   suggestionsSchema,
   ticketRequest,
@@ -20,6 +20,11 @@ import {
   type SuggestionsAnswer,
   type SuggestionStatus,
 } from "./claude.js";
+import { checkCase } from "../cases/answer.js";
+import { keyOf } from "../cases/caseKey.js";
+import { prepareQuestion } from "../cases/question.js";
+import { joinCases } from "../cases/repeats.js";
+import { askNoMore, saveAnswer, ticketAsk } from "../cases/store.js";
 import type { Clock } from "../telegramBridge/outbox.js";
 import { allNotes, keyWords, notesFor, VERSIONS } from "./gameNotes.js";
 import * as critical from "./critical.js";
@@ -249,12 +254,14 @@ export class Reader {
     const conversation = conversationOf(messages, this.deps.isTeam, names);
     if (conversation.lines.length === 0) {
       if (ticket.wordsHash !== null) await store.forgetTicketWords(em(), ticket.channelId);
+      else await askNoMore(em(), keyOf({ kind: "ticket", id: ticket.channelId }), "");
       await store.settleTicket(em(), ticket);
       return null;
     }
     // Only when it is certain. Discord gives the last 100 messages, so a name seen before may have left them: it stays.
     if (accounts.length > 0 || ticket.wordsDeleted) await store.saveTicketPlayer(em(), ticket.channelId, accounts.length === 1 ? accounts[0]!.userid : null);
-    if (conversation.hash === ticket.wordsHash) {
+    const { again, earlier: earlierDraft } = await ticketAsk(em(), ticket.channelId);
+    if (conversation.hash === ticket.wordsHash && !again) {
       await store.settleTicket(em(), ticket);
       return null;
     }
@@ -272,12 +279,18 @@ export class Reader {
       const picture = await this.deps.picture(file);
       if (picture) pictures.push(picture);
     }
-    const question = { lines: conversation.lines, earlierPictures: earlier, pictures, missingPictures: unseen.length - pictures.length };
+    const readAt = clock.now();
+    const ref = { kind: "ticket", id: ticket.channelId } as const;
+    // Discord's own copy of the words says more than the summary kept from the last reading.
+    const about = await prepareQuestion(em(), ref, readAt, conversation.lines.join("\n"), names);
+    // Deleted on Discord just now: its row is gone, and so is the question.
+    if (!about) return null;
+    const words = { lines: conversation.lines, earlierPictures: earlier, pictures, missingPictures: unseen.length - pictures.length, earlierDraft };
     if (this.stopped) return "busy";
-    let asked = await askClaude(em, claude, ticketRequest(question), ticketSchema, () => clock.now());
+    let asked = await askClaude(em, claude, ticketRequest(words, about.question), ticketSchema, () => clock.now());
     if (asked.kind === "unreadable" && asked.refused && pictures.length > 0) {
-      const without = { ...question, pictures: [], missingPictures: unseen.length };
-      asked = await askClaude(em, claude, ticketRequest(without), ticketSchema, () => clock.now());
+      const without = { ...words, pictures: [], missingPictures: unseen.length };
+      asked = await askClaude(em, claude, ticketRequest(without, about.question), ticketSchema, () => clock.now());
     }
     if (asked.kind === "stop") {
       // It cannot be read again now, so what may hold a deleted message goes at once.
@@ -286,6 +299,7 @@ export class Reader {
     }
     if (asked.kind === "unreadable") {
       await store.ticketTryFailed(em(), ticket, MAX_READINGS, clock.now() + RETRY_MS[1]!);
+      if (again && ticket.attempts + 1 >= MAX_READINGS) await askNoMore(em(), about.subject.key, "unreadable");
       return null;
     }
     const { answer } = asked;
@@ -305,6 +319,8 @@ export class Reader {
       [...present],
       clock.now()
     );
+    const { answer: checked, sameAs } = checkCase(answer, about.question, about.names);
+    if ((await saveAnswer(em(), ref, checked, readAt)) && sameAs !== null) await joinCases(em(), about.subject.key, sameAs, "claude");
     return null;
   }
 

@@ -1,16 +1,13 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import { MAX_REPORT_AGE_MS, REPLY_GAP_MS } from "../../config/ServiceAccountConfig.js";
 import { changeBugReportTicket, MAX_OWNER_NOTES, type TicketStatus } from "../admin/bugReportsAdmin.js";
 import { replyToReport } from "../admin/supportMail.js";
 import { holdMode, logAction, SERVICE_ACCOUNT_ID, type Actor } from "./account.js";
 import { canSend, REPLIES, type ReplyBook, type ReplyId } from "./replies.js";
-import { CATEGORY_WORDS, type Decision } from "./rules.js";
 
 /**
- * What the service account does to a bug report: the check's decision
- * ({@link applyDecision}) and the lead's commands with the key
- * ({@link keyTicket}, {@link keyReply}, {@link markFixed}).
+ * What the lead's commands with the key do to a bug report ({@link keyTicket},
+ * {@link keyReply}, {@link markFixed}).
  *
  * Each is one transaction that holds the switch and the report's row, so the
  * status, the note, the player's mail, the history and the log are all
@@ -37,33 +34,19 @@ const withNote = (notes: string, note: string, now: number): string => {
   return joined.length <= MAX_OWNER_NOTES ? joined : notes;
 };
 
-type Sent = "sent" | "already" | "recent" | "signedOut" | "noPlayer";
+type Sent = "sent" | "already" | "signedOut" | "noPlayer";
 
-/**
- * Sends one standard reply, once per report. The check also leaves a player
- * alone who had an automatic reply in the last day (`gap`).
- */
+/** Sends one standard reply, once per report. */
 const sendReply = async (
   tx: EntityManager,
   reportId: number,
   userid: number | null,
   id: ReplyId,
   book: ReplyBook,
-  now: number,
-  gap: boolean
+  now: number
 ): Promise<Sent> => {
   if (!canSend(book[id])) throw new Error(`Reply "${id}" is not approved`);
   if (userid === null) return "signedOut";
-  if (gap) {
-    // Two reports of one player handled at once would each miss the other's reply.
-    await tx.execute(`SELECT pg_advisory_xact_lock(hashtext('service_reply'), ?)`, [userid]);
-    const [recent] = await tx.execute<{ found: number }[]>(
-      `SELECT 1 AS found FROM bym.service_reply s JOIN bym.bug_report b ON b.id = s.bug_report_id
-        WHERE b.userid = ? AND s.sent_at > ? LIMIT 1`,
-      [userid, new Date(now - REPLY_GAP_MS)]
-    );
-    if (recent) return "recent";
-  }
   const [fresh] = await tx.execute<{ template: string }[]>(
     `INSERT INTO bym.service_reply (bug_report_id, template, sent_at) VALUES (?, ?, ?)
      ON CONFLICT DO NOTHING RETURNING template`,
@@ -78,7 +61,6 @@ const sendReply = async (
 
 const NOT_SENT: Readonly<Record<Exclude<Sent, "sent">, string>> = {
   already: "This reply was sent before, so it was not sent again.",
-  recent: "The player had an automatic reply in the last day, so none was sent.",
   signedOut: "The player was signed out, so there is nobody to reply to.",
   noPlayer: "The player's account is gone, so there is nobody to reply to.",
 };
@@ -100,99 +82,6 @@ const lockReport = async (tx: EntityManager, id: number): Promise<ReportRow | nu
     [id]
   );
   return row ? { ...row, userid: row.userid === null ? null : Number(row.userid) } : null;
-};
-
-/* ── The 3-hourly check ─────────────────────────────────────────────── */
-
-export type ApplyOutcome =
-  | "applied"
-  | "suggested"
-  | "flagged"
-  /** The owner got there first; nothing was done. */
-  | "skipped"
-  /** The switch is off, or the report was already handled; nothing was done. */
-  | "stopped";
-
-/** Carries out (or, on suggest only, records) what was decided for a claimed report. `replied`: a reply went out. */
-export const applyDecision = (
-  em: EntityManager,
-  id: number,
-  decided: Decision,
-  now: number,
-  book: ReplyBook = REPLIES
-): Promise<{ outcome: ApplyOutcome; replied: boolean }> =>
-  em.transactional(async (tx) => {
-    const done = (outcome: ApplyOutcome, replied = false) => ({ outcome, replied });
-    const mode = await holdMode(tx);
-    if (mode === "off") return done("stopped");
-    const report = await lockReport(tx, id);
-    const [claim] = await tx.execute<{ state: string }[]>(
-      `SELECT state FROM bym.service_triage WHERE bug_report_id = ? FOR UPDATE`,
-      [id]
-    );
-    if (!report || claim?.state !== "pending") return done("stopped");
-
-    const finish = async (state: "suggested" | "applied" | "flagged" | "skipped", decision: Decision | null, reason: string) => {
-      const acts = decision?.kind === "act" ? decision : null;
-      await tx.execute(
-        `UPDATE bym.service_triage SET state = ?, category = ?, status = ?, template = ?, reason = ?, note = ?, decided_at = ?
-          WHERE bug_report_id = ?`,
-        [state, decision?.category ?? null, acts?.status ?? null, acts?.reply ?? null, reason, decision?.note ?? "", new Date(now), id]
-      );
-    };
-    const log = (action: string, summary: string) => logAction(tx, { actor: "check", action, reportId: id, summary, now });
-
-    if (!report.untouched) {
-      await finish("skipped", null, "You had already dealt with it.");
-      await log("skipped", "Left alone: you had already dealt with it.");
-      return done("skipped");
-    }
-
-    // On suggest only the wording may still wait for approval; when on, such a report is the owner's.
-    const decision: Decision =
-      decided.kind === "act" && decided.reply && mode === "on" && !canSend(book[decided.reply])
-        ? { kind: "owner", category: decided.category, reason: `The reply "${book[decided.reply].name}" is not approved yet.`, note: decided.note }
-        : decided;
-
-    if (decision.kind === "owner") {
-      await finish("flagged", decision, decision.reason);
-      await log("flagged", `Left for you. ${decision.reason}`);
-      return done("flagged");
-    }
-
-    const kind = `Sorted as ${CATEGORY_WORDS[decision.category]}.`;
-    const status = decision.status === "working" ? "working" : null;
-    if (mode === "suggest") {
-      const would = [status ? 'set it to "Working"' : null, decision.reply ? `send "${book[decision.reply].name}"` : null].filter(Boolean).join(" and ");
-      await finish("suggested", decision, `Would ${would}.`);
-      await log("suggested", `${kind} Would ${would}. Nothing was changed.`);
-      return done("suggested");
-    }
-
-    const sent = decision.reply ? await sendReply(tx, id, report.userid, decision.reply, book, now, true) : null;
-    await changeBugReportTicket(
-      tx,
-      id,
-      { ...(status && { status }), notes: withNote(report.owner_notes, decision.note || kind, now) },
-      SERVICE_ACCOUNT_ID
-    );
-    const words = [status ? 'Set to "Working".' : null, sent && decision.reply ? replyWords(sent, book, decision.reply) : null].filter(Boolean).join(" ");
-    await finish("applied", decision, words);
-    await log("applied", `${kind} ${words}`);
-    return done("applied", sent === "sent");
-  });
-
-/** Reports the check may take now, oldest first: sent in the game (Discord's are read by the Discord bot), new since it was first switched on, recent, untouched and not taken. */
-export const waitingReports = async (em: EntityManager, firstOnAt: string, now: number, limit: number): Promise<number[]> => {
-  const rows = await em.execute<{ id: string }[]>(
-    `SELECT r.id FROM bym.bug_report r
-       LEFT JOIN bym.service_triage t ON t.bug_report_id = r.id
-      WHERE r.created_at >= ? AND r.created_at > ? AND r.source = 'game' AND ${UNTOUCHED}
-        AND (t.bug_report_id IS NULL OR (t.state = 'pending' AND t.claimed_until <= ?))
-      ORDER BY r.id LIMIT ?`,
-    [new Date(firstOnAt), new Date(now - MAX_REPORT_AGE_MS), new Date(now), limit]
-  );
-  return rows.map((row) => Number(row.id));
 };
 
 /* ── The lead's commands ────────────────────────────────────────────── */
@@ -272,7 +161,7 @@ export const keyReply = (
   command(em, id, "reply", now, async (tx, report) => {
     if (report.source === "discord") return refused("fromDiscord");
     if (!canSend(book[reply])) return refused("notApproved");
-    const sent = await sendReply(tx, id, report.userid, reply, book, now, false);
+    const sent = await sendReply(tx, id, report.userid, reply, book, now);
     if (sent === "sent") return { ok: true, summary: replyWords(sent, book, reply) };
     return refused(sent === "already" ? "alreadySent" : sent === "noPlayer" ? "noPlayer" : "signedOut");
   });
@@ -291,7 +180,7 @@ export const markFixed = (em: EntityManager, id: number, now: number, book: Repl
     }
     if (report.status === "wontfix") return refused("closed");
     if (!canSend(book.fixed)) return refused("notApproved");
-    const sent = await sendReply(tx, id, report.userid, "fixed", book, now, false);
+    const sent = await sendReply(tx, id, report.userid, "fixed", book, now);
     await changeBugReportTicket(tx, id, { status: "fixed" }, SERVICE_ACCOUNT_ID);
     return { ok: true, summary: `Set to "Fixed". ${replyWords(sent, book, "fixed")}` };
   });

@@ -2,8 +2,9 @@
 
 An automatic helper for the live game. It has two parts:
 
-1. **The bug report check**: every 3 hours the game server sorts new bug
-   reports with the Claude API.
+1. **The bug report check**: about a minute after a bug report comes in the
+   game server asks Claude for a likely cause, a repair and a draft reply
+   (new-dashboard.md, "Cases that think along"). It suggests; it never acts.
 2. **The limited key**: lets the release script turn maintenance on and off,
    and tell players that their report is fixed; and gives the lead what the
    Discord bot found.
@@ -22,7 +23,9 @@ its replies and maintenance from "The game team". Code:
 | | Off | Suggest only | On |
 |---|---|---|---|
 | Check reads new reports | no | yes | yes |
-| Check changes a report or replies | no | no | yes |
+| Check changes a report or replies | no | no | no |
+| Key: read the cases the owner handed over | no | yes | yes |
+| Key: a finding on such a case, giving it back | no | no | yes |
 | Key: read reports | no | yes | yes |
 | Key: status, note, reply, fixed | no | no | yes |
 | Key: read tickets, ideas and records; the release check | no | yes | yes |
@@ -41,30 +44,21 @@ Off is saved nothing more happens, even in a check that is half way.
 ## The check
 
 - It reads a report only if it came in after the service account was first
-  switched on, is at most 3 days old, and nobody touched it: status New, never
-  changed, no notes, no messages.
-- It may set **Working**, add a note, and send one approved standard reply.
-  It never sets Fixed or Won't fix and never sends the "fixed" reply.
-- These always stay New and wait for the owner, whatever Claude advises:
-  account (sign-in, ban, lost progress), purchases and Shiny, another player,
-  angry or abusive, other. The server decides this from the category
-  (`rules.ts`), not the prompt. So does anything Claude is not sure about, any
-  answer whose parts do not fit together, and any report that needs a reply the
-  owner has not approved.
-- A player gets at most one automatic reply in 24 hours. A signed-out report
-  gets none.
-- At most 20 reports and 10 replies in a check; the rest wait for the next.
-- What it suggested in Suggest only is never carried out later. Those reports
-  are the owner's to handle.
+  switched on, is at most 3 days old, and nobody has dealt with it.
+- It sorts the report and leaves a suggestion for the owner on `/desk`. It
+  changes no status, writes no note and sends no reply, in any switch position
+  (owner, 29 Dec 2026: nothing reaches a player without their press). Before,
+  On let it do all three.
+- A player's reports are asked about at most 6 times a day by themselves; the
+  owner can ask 3 more times per case (`config/CaseConfig.ts`).
+- New reports wake it. Nothing polls. What waits is in `bym.desk_case`, so a
+  restart loses nothing.
 
 Reports that came from a Discord ticket (`source = 'discord'`) are skipped by the
 check, and the key's `reply` and `fixed` refuse them (`fromDiscord`).
 
-Each report is handled once. It is claimed in `service_triage` for 15 minutes;
-a claim left by a crash lapses. Status, note, reply, log line and the "done"
-mark are saved in one transaction with the report's row locked, after checking
-again that the owner has not touched it. `service_reply` allows each reply once
-per report.
+Each question is claimed for 10 minutes and tried at most 3 times; a claim left
+by a crash lapses. `service_reply` allows the key each reply once per report.
 
 ## The $20 limit
 
@@ -72,8 +66,8 @@ One limit for this check and the Discord bot (`discord-bot.md`) together (owner,
 26 Dec 2026; $10 for the check alone before).
 
 Before each call the server reserves the most it could cost; if that would
-pass $20 for the calendar month (UTC), the call is not made and checks wait
-for the next month. After the call the reservation becomes the real cost.
+pass $20 for the calendar month (UTC), the call is not made and questions
+wait for the next month. After the call the reservation becomes the real cost.
 Retries count. A call that timed out keeps its whole reservation, because it
 may have been billed. With nothing new there is no call. Prices are in
 `server/src/config/ServiceAccountConfig.ts`: change them if the model or its
@@ -83,21 +77,24 @@ step 1).
 ## What leaves the server
 
 Sent to Anthropic, for each new report: the player's words, game version, the
-screen they were on, phone or computer, browser and system type, the last game
-errors, and whether there is a picture. The picture (the player's own, or
-else the screenshot) goes only when Claude cannot sort the report without it.
-A picture may show player names or chat.
+screen they were on, the last game errors, whether there is a picture, the
+messages with the team about it, and the facts the server gathered: device,
+stuck and running jobs, storage and Housing room, Shiny held and given,
+repairs, recent attacks (the other side only as "another player"), a chat
+pause or ban without its reason, and matching release notes. Also the first
+words of up to 6 other open cases, and the repairs that apply. The picture
+goes only when Claude cannot sort the report without it. A picture may show
+player names or chat.
 
 Never sent: email address, IP address (or its hash), player number, username,
-other reports, the owner's notes, earlier messages. Email addresses, IP
-addresses, login codes and the player's own username (of 3 letters or more) are
-blanked in the text first (`reportForClaude` in `claudeTriage.ts`). What a player types about somebody
-else can still be in their words.
+the owner's notes. Email addresses, IP addresses, login codes and the names of
+everyone the server knows is in the case are blanked in every text first. What
+a player types about somebody else can still be in their words.
 
 Report text is untrusted. Claude gets no tools and no secrets and can only fill
-in a fixed form (category, reply name, status, sure, a short note). So the
-worst a crafted report can do is pick a wrong approved reply, for its own
-sender. The model needs Anthropic's 30-day data retention.
+in a fixed form. The server checks every value: a fact or a repair counts only
+by a number the server gave out. So the worst a crafted report can do is
+suggest something wrong, which the owner reads first. The model needs Anthropic's 30-day data retention.
 
 **Privacy page:** `web/privacy.html` names Anthropic from patch 13.4 on
 (section 3). It must be live before the check is first switched to Suggest only,
@@ -115,6 +112,9 @@ because that already sends reports.
 | `POST bugreports/:id/reply` | `{ reply: "looking" \| "info" \| "known" \| "idea" }` |
 | `POST bugreports/:id/fixed` | `{}`: status Fixed and the "fixed" reply together |
 | `POST maintenance` | `{ action: "on", message, backAt, minutes }` or `{ action: "off" }` |
+| `GET cases`, `GET cases/:key` | the cases the owner handed over, with their facts |
+| `POST cases/:key/finding` | `{ finding }` |
+| `POST cases/:key/back` | `{ result: "fix_ready" \| "not_a_fault" \| "need_info" \| "other", note }` |
 | `GET discord/release-check` | |
 | `GET discord/tickets?since=` | |
 | `POST discord/tickets/:id/critical` | `{ state: "open" \| "solved" \| "not_critical", reason?, note? }`; a note is needed to unblock |
@@ -164,8 +164,21 @@ runs as normal.
 To change one, put the owner's newly approved words in `text` (at most 580 characters)
 and set `approved: true`, in a commit that goes through a normal release.
 
-`knownIssues.ts` lists the problems the `known` reply may be used for. It is
-empty, so that reply is not used until a problem is added.
+The `known` reply is used only by hand.
+
+## The lead's commands for handed cases
+
+Only cases the owner handed over can be read. The key still cannot repair,
+write its own words to a player or mark a report as critical.
+
+```bash
+$SA cases
+$SA cases show report-12
+$SA cases finding report-12 --file <file>      # or --text "...", or --clear
+$SA cases back report-12 --result fix-ready --note "Fixed, goes out with 13.13."
+```
+
+Results: `fix-ready`, `not-a-fault`, `need-info`, `other`.
 
 ## The lead's Discord commands
 

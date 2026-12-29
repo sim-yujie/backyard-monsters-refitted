@@ -4,13 +4,15 @@ import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
 import { count, plural, statusWord } from "../admin/format";
 import { errorWords } from "../admin/shiny";
+import { CaseHelp, Draft } from "./caseHelp";
+import { fetchCaseRepairs, fetchReport, replyToAll, type CaseView, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { errorList, reportErrors } from "./errorList";
-import { fetchCaseRepairs, fetchReport, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { DiscordReply } from "./discordReply";
-import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
+import { caseLinks, FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
-import { btn, errorBox, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
+import { btn, errorBox, link, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
 import { CriticalForm, RepairPanel, repairWords, type Group } from "./repair";
+import { caseHash } from "./route";
 
 /**
  * One bug report: sent in the game, or from a Discord ticket. Reads itself
@@ -35,6 +37,7 @@ export class ReportCase implements Screen {
   private readonly message = new Region(h("div", { class: "thread" }));
   private readonly news = new Region(h("div", { attrs: { "aria-live": "polite" } }));
   private readonly facts = new FactList();
+  private readonly others = new Region(h("div", {}));
   private readonly card = new Region(h("div", {}));
   private readonly status = new Region(h("div", {}));
   private readonly history = new Region(h("div", {}));
@@ -44,7 +47,8 @@ export class ReportCase implements Screen {
   private stuck = false;
   private repairs: RepairRecord[] = [];
   private readonly critical: CriticalForm;
-  private reply: { element: HTMLElement; draw(report: ReportDetail): void } | null = null;
+  private readonly help: CaseHelp;
+  private reply: GameReply | null = null;
   private readonly discord: DiscordReply;
   private readonly reader = new Reader(() => this.read(true));
 
@@ -61,12 +65,19 @@ export class ReportCase implements Screen {
       ["reply", "Reply"],
     ]);
     this.element = this.frame.element;
-    this.discord = new DiscordReply(desk, this.key, () => this.progress());
+    this.help = new CaseHelp(desk, this.key, {
+      facts: this.facts,
+      changed: () => {
+        if (this.report) this.draw();
+      },
+      start: (repair) => this.panel?.start(repair) ?? false,
+    });
+    this.discord = new DiscordReply(desk, this.key, () => this.progress(), (words) => this.help.askButton(words));
     this.note = new NoteBox(desk, `${this.key}:note`, async (notes) => {
       this.takeQuietly((await updateTicket(this.id, { notes })).report);
       this.desk.say("Note saved");
     });
-    this.critical = new CriticalForm(desk, this.key, () => this.report?.discord?.criticalId ?? null, () => void this.reader.ask());
+    this.critical = new CriticalForm(desk, this.key, () => void Promise.all([this.reader.ask(), this.help.ask()]));
     void this.open();
     void this.done.ask();
   }
@@ -87,7 +98,7 @@ export class ReportCase implements Screen {
   }
 
   async refresh(topics: Topics): Promise<void> {
-    await Promise.all([touches(topics, "reports", "tickets", "shiny") ? this.reader.ask() : undefined, touches(topics, "repairs") ? this.done.ask() : undefined, this.panel?.refresh(topics), this.player?.refresh(topics)]);
+    await Promise.all([touches(topics, "reports", "tickets", "shiny") ? this.reader.ask() : undefined, touches(topics, "repairs") ? this.done.ask() : undefined, touches(topics, "reports", "tickets", "repairs", "shiny", "moderation", "player") ? this.help.ask() : undefined, this.panel?.refresh(topics), this.player?.refresh(topics)]);
   }
 
   casesChanged(): void {
@@ -150,13 +161,14 @@ export class ReportCase implements Screen {
 
   private build(report: ReportDetail): void {
     this.frame.ready();
-    this.frame.body("said").replaceChildren(this.message.element, this.news.element);
-    this.frame.body("know").replaceChildren(this.facts.element);
+    this.frame.body("said").replaceChildren(this.message.element, this.news.element, this.help.repeats);
+    this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
     this.buildReply(report);
     this.frame.side.replaceChildren(
       this.card.element,
       this.status.element,
       this.critical.element,
+      this.help.mark.element,
       h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "History"), this.history.element),
       this.note.element,
     );
@@ -169,13 +181,13 @@ export class ReportCase implements Screen {
     if (!who) {
       this.player = null;
       this.panel = null;
-      this.frame.body("fix").replaceChildren(quiet(this.report!.source === "discord" ? "It is not known which player in the game this is, so there is nothing to repair from here." : "There is no game account with this report, so there is nothing to repair from here."));
+      this.frame.body("fix").replaceChildren(this.help.fix, this.help.hand, quiet(this.report!.source === "discord" ? "It is not known which player in the game this is, so there is nothing to repair from here." : "There is no game account with this report, so there is nothing to repair from here."));
       return;
     }
     this.desk.opened(who.userid, who.username);
     const reading: PlayerReading = new PlayerReading(who.userid, () => {
       if (this.player === reading) this.draw();
-    });
+    }, true);
     this.player = reading;
     this.panel = new RepairPanel(this.desk, who, {
       key: this.key,
@@ -188,7 +200,7 @@ export class ReportCase implements Screen {
         this.progress();
       },
     });
-    this.frame.body("fix").replaceChildren(this.panel.element);
+    this.frame.body("fix").replaceChildren(this.help.fix, this.panel.element, this.help.hand);
     void reading.refresh("all");
   }
 
@@ -211,9 +223,16 @@ export class ReportCase implements Screen {
       );
       return;
     }
-    this.reply = new GameReply(this.desk, this.key, report, async (text) => {
-      this.take((await replyToReport(this.id, text)).report);
-      this.desk.say("Reply sent");
+    this.reply = new GameReply(this.desk, this.key, report, (words) => this.help.askButton(words), async (text, others) => {
+      if (others.length === 0) {
+        this.take((await replyToReport(this.id, text)).report);
+        this.desk.say("Reply sent");
+        return;
+      }
+      const { sent, skipped, case: view } = await replyToAll(this.key, text, [this.id, ...others]);
+      this.help.take(view);
+      await this.read(true);
+      this.desk.say(`Sent to ${plural(sent.length, "player")}${skipped.length ? `. ${plural(skipped.length, "player")} had this text already or cannot get mail` : ""}`);
     });
     this.frame.body("reply").replaceChildren(this.reply.element);
   }
@@ -248,7 +267,9 @@ export class ReportCase implements Screen {
     this.news.show([this.waiting !== null, newWords], () =>
       this.waiting ? [btn(newWords ? `${plural(newWords, "new message")}. Show ${newWords === 1 ? "it" : "them"}` : "The ticket changed. Show it", () => void this.showNews(), { look: "pill", key: "show-news" })] : [],
     );
-    this.facts.show([...this.ownFacts(report), ...(this.player?.facts(this.key) ?? [])], this.player?.loading ?? false);
+    const gathered = this.help.facts();
+    this.facts.show(gathered ?? [...this.ownFacts(report), ...(this.player?.facts(this.key) ?? [])], gathered ? false : this.help.loading || (this.player?.loading ?? false));
+    this.showOthers(report, gathered !== null);
     const who = this.who();
     this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
     this.status.show([report.status], () => [this.statusPick(report.status)]);
@@ -270,9 +291,25 @@ export class ReportCase implements Screen {
         : quiet("Nothing done yet."),
     ]);
     this.note.take(report.ownerNotes);
-    this.reply?.draw(report);
+    const suggestion = this.help.view?.suggestion ?? null;
+    this.reply?.draw(report, this.help.view);
+    if (report.source === "discord") this.discord.take(suggestion);
     if (report.source === "discord") this.discord.draw(discord?.url ?? null, discord?.closedAt ?? null);
     this.progress();
+  }
+
+  /** Beside the numbered facts: what the lead found out about a ticket, and the player's other cases. */
+  private showOthers(report: ReportDetail, gathered: boolean): void {
+    const earlier = gathered ? this.player?.reports.value : null;
+    const links = earlier ? caseLinks(earlier).filter((one) => one.href !== caseHash(this.key)) : [];
+    const finding = gathered && !this.help.view?.finding ? report.discord?.finding : null;
+    this.others.show([links, earlier?.more, finding, gathered && report.discord?.sure === false], () => [
+      finding ? h("div", { class: "found" }, h("h3", {}, "What Claude found out"), h("p", { class: "pre" }, finding)) : null,
+      gathered && report.discord?.sure === false ? quiet("The bot was not sure what this ticket is about. Read it on Discord.") : null,
+      links.length
+        ? h("details", { class: "do", attrs: { "data-key": "earlier" } }, h("summary", {}, `${links.length}${earlier?.more ? "+" : ""} other ${links.length === 1 ? "case" : "cases"} of this player`), h("ul", { class: "reps" }, ...links.slice(0, 10).map((one) => h("li", {}, link(one.href, one.words), h("small", {}, when(one.at))))))
+        : null,
+    ]);
   }
 
   private ownFacts(report: ReportDetail): Fact[] {
@@ -282,7 +319,7 @@ export class ReportCase implements Screen {
     if (report.source === "game" && (report.device || report.browser || report.gameVersion)) {
       facts.push({
         title: "Device and version",
-        value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join(", "),
+        value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join("\n"),
         source: "Sent with the report",
       });
     }
@@ -323,6 +360,7 @@ export class ReportCase implements Screen {
   }
 
   private progress(): void {
+    this.panel?.foldFor(this.help.view?.suggestion.repair?.state === "open");
     const report = this.report;
     if (!report) return;
     const answered = report.source === "discord" ? this.discord.copied : report.cannotReply !== null || report.thread.at(-1)?.from === "team";
@@ -331,13 +369,16 @@ export class ReportCase implements Screen {
     if (repaired) done.add("fix");
     if (answered && report.cannotReply !== "signedOut") done.add("reply");
     const closed = report.status === "fixed" || report.status === "wontfix";
+    const handed = closed ? null : this.help.next(answered);
+    const suggested = this.help.view?.suggestion.repair?.state === "open";
     let next: Next;
     if (this.waiting) next = { step: "said", small: "Next step", words: "Read the new message", go: "Go to the message" };
     else if (closed && report.critical === "open") next = { step: null, small: "One thing left", words: "It still blocks the release", act: { label: "Is it solved?", run: () => this.critical.focus() } };
     else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${statusWord(report.status)}` };
+    else if (handed) next = handed;
     else if (!answered)
       next = {
-        ...(this.panel && !repaired && (this.stuck || report.discord?.finding) ? { via: { step: "fix", words: this.stuck ? "Something in the yard is stuck" : "Read the facts, then repair", go: "Go to the repair" } } : {}),
+        ...(this.panel && !repaired && (suggested || this.stuck || report.discord?.finding) ? { via: { step: "fix", words: suggested ? "Look at the suggested repair" : this.stuck ? "Something in the yard is stuck" : "Read the facts, then repair", go: "Go to the repair" } } : {}),
         step: "reply", small: "Next step", words: report.source === "discord" ? "Reply on Discord" : "Reply", go: "Go to the reply" };
     else next = { step: null, small: "All steps done", words: "Close this case", act: { label: "Mark as fixed, next case", run: () => void this.close() } };
     this.frame.set(done, next);
@@ -374,18 +415,24 @@ class GameReply {
   private readonly problem = h("div", {});
   private readonly sent = new Region(h("div", {}));
   private busy = false;
+  private readonly draft: Draft;
+  /** Other players with the same problem who get the same text: only those the owner ticks. */
+  private readonly alsoTo = new Set<number>();
+  private readonly also = new Region(h("div", {}));
 
-  constructor(desk: Desk, key: string, report: ReportDetail, run: (text: string) => Promise<void>) {
+  constructor(desk: Desk, key: string, report: ReportDetail, askButton: (words: string) => HTMLButtonElement, run: (text: string, others: readonly number[]) => Promise<void>) {
     const name = report.username ?? "the player";
     this.box = draftField(desk, `${key}:reply`, h("textarea", { attrs: { id: "reply", rows: "5", maxlength: String(MAX_REPLY), "aria-describedby": "reply-count reply-how" } }), "", () => this.sync());
     this.send = btn("Send reply", () => {
       const text = this.box.value.trim();
-      if (!text || this.busy) return;
+      if (!text || this.busy || this.draft.lock) return;
       this.busy = true;
       this.sync();
       this.problem.replaceChildren();
-      void run(text)
+      void run(text, [...this.alsoTo])
         .then(() => {
+          this.alsoTo.clear();
+          for (const tick of this.also.element.querySelectorAll<HTMLInputElement>("input")) tick.checked = false;
           this.box.value = "";
           this.box.dispatchEvent(new Event("input"));
         })
@@ -395,20 +442,50 @@ class GameReply {
           this.sync();
         });
     }, { look: "primary" });
+    this.draft = new Draft(this.box, `Your reply to ${name}`, askButton, () => this.sync());
     this.element = h(
       "div",
       { class: "composer" },
       this.sent.element,
-      h("label", { attrs: { for: "reply" } }, h("strong", {}, `Your reply to ${name}`)),
+      this.draft.head.element,
       this.box,
+      this.draft.foot.element,
       h("p", { class: "hint", attrs: { id: "reply-how" } }, "Goes to their mail in the game, from The game team. ", this.counter),
+      this.also.element,
       this.problem,
       h("div", { class: "row" }, this.send),
     );
     this.sync();
   }
 
-  draw(report: ReportDetail): void {
+  draw(report: ReportDetail, view: CaseView | null): void {
+    this.draft.take(view?.suggestion ?? null, report.thread.filter((message) => message.from === "team").at(-1)?.at ?? null);
+    const others = (view?.group ?? []).filter((member) => member.canWrite && member.open).map((member) => ({ id: Number(member.key.replace("report-", "")), name: member.username ?? "", line: member.line, answered: member.answered }));
+    for (const id of this.alsoTo) if (!others.some((one) => one.id === id)) this.alsoTo.delete(id);
+    this.also.show([others, this.draft.foreign], () =>
+      others.length
+        ? [
+            h(
+              "details",
+              { class: "do also", attrs: { "data-key": "also" } },
+              h("summary", {}, `Also send it to others with the same problem (${others.length})`),
+              h("p", { class: "hint" }, "Only those you tick get these words. A repair is always one player at a time."),
+              this.draft.foreign ? h("p", { class: "care-note" }, `This draft is in ${this.draft.foreign}. Tick only players who read that.`) : null,
+              ...others.map((one) => {
+                const tick = h("input", { attrs: { type: "checkbox", "data-key": `also-${one.id}` } });
+                tick.checked = this.alsoTo.has(one.id);
+                tick.addEventListener("change", () => {
+                  if (tick.checked) this.alsoTo.add(one.id);
+                  else this.alsoTo.delete(one.id);
+                  this.sync();
+                });
+                return h("label", { class: "tick" }, tick, h("span", {}, h("strong", {}, one.name), h("small", {}, `${one.line}${one.answered ? " (answered before)" : ""}`)));
+              }),
+            ),
+          ]
+        : [],
+    );
+    this.sync();
     const last = report.thread.at(-1);
     this.sent.show(last?.from === "team" ? last.at : null, () => (last?.from === "team" ? [quiet("You wrote last, ", time(last.at), ".")] : []));
   }
@@ -416,8 +493,8 @@ class GameReply {
   private sync(): void {
     this.counter.textContent = `${this.box.value.length} of ${MAX_REPLY}`;
     this.box.readOnly = this.busy;
-    this.send.disabled = this.busy || this.box.value.trim() === "";
-    this.send.lastElementChild!.textContent = this.busy ? "Sending…" : "Send reply";
+    this.send.disabled = this.busy || this.box.value.trim() === "" || this.draft.lock !== null;
+    this.send.lastElementChild!.textContent = this.busy ? "Sending…" : this.alsoTo.size ? `Send to ${this.alsoTo.size + 1} players` : "Send reply";
   }
 }
 

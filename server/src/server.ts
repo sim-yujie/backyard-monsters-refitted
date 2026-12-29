@@ -65,7 +65,8 @@ import { startDeskLook } from "./services/desk/deskLook.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startGiftList } from "./services/raids/christmasGiftList.js";
-import { startServiceAccount } from "./services/serviceAccount/triageJob.js";
+import { deskNotices } from "./services/desk/deskNotices.js";
+import { startCaseAsker } from "./services/cases/asker.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL, startDiscordBot } from "./services/discordBot/bot.js";
 import { listenTo } from "./services/discordBot/control.js";
 import { claudeApiKey } from "./config/ServiceAccountConfig.js";
@@ -367,17 +368,28 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
-  // The service account's 3-hourly bug report check (docs/design/service-account.md):
-  // never runs without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
-  sweeps.push(["service account", startServiceAccount(() => postgres.em.fork())]);
+  const claude = () => {
+    const key = claudeApiKey();
+    return key ? claudeClient(key) : null;
+  };
+  // Claude's suggestions for bug reports from the game (docs/design/new-dashboard.md):
+  // nothing is asked without ANTHROPIC_API_KEY or while the owner's dashboard switch is off.
+  sweeps.push([
+    "case helper",
+    startCaseAsker({
+      em: () => postgres.em.fork(),
+      claude,
+      listen: (heard) => {
+        const notices = deskNotices({ notice: heard, listening: () => heard(null), lost: () => undefined }, "Case notices");
+        return () => notices.stop();
+      },
+    }),
+  ]);
   // The Discord bot (docs/design/discord-bot.md): nothing runs without its settings or while its switch is off.
   const stopDiscordBot = startDiscordBot({
     em: () => postgres.em.fork(),
     redis: { send: (command, args) => redis.send(command, args) },
-    claude: () => {
-      const key = claudeApiKey();
-      return key ? claudeClient(key) : null;
-    },
+    claude,
     telegram: (text) => sendTelegram(text),
     onControl: (listener) => listenTo(process.env.REDIS_URL, DISCORD_BOT_CONTROL, listener),
   });

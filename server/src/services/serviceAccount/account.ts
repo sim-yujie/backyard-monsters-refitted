@@ -1,10 +1,13 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { DESK_NOTICE } from "../cases/notice.js";
+
 /**
  * The service account's own row (`bym.service_account`) and its log.
  *
- * **The switch.** `off` blocks the check and the limited key, `suggest` lets
- * the check read and propose only, `on` lets it act. Everything the account
+ * **The switch.** `off` blocks the questions about bug reports and the limited
+ * key, `suggest` lets Claude suggest and the key read, `on` lets the key write
+ * too. Claude never acts by itself, whatever the switch says. Everything the account
  * does reads the switch inside its own transaction and holds it
  * ({@link holdMode}) until it is done, so once the owner's change is saved
  * nothing more can happen under the old setting.
@@ -75,7 +78,7 @@ export const readAccount = async (em: EntityManager, lock: "" | "SHARE" | "UPDAT
 /** The switch, held as it is until the transaction ends. */
 export const holdMode = async (tx: EntityManager): Promise<Mode> => (await readAccount(tx, "SHARE")).mode;
 
-/** `check`: the 3-hourly check; `key`: a command sent with the limited key; `owner`: the dashboard. */
+/** `check`: Claude's suggestion for a report (`cases/asker.ts`); `key`: a command sent with the limited key; `owner`: the dashboard. */
 export type Actor = "check" | "key" | "owner";
 
 /** Adds a line to the dashboard's log. `summary` is plain words and never quotes a player. */
@@ -107,6 +110,8 @@ export const setMode = (em: EntityManager, mode: Mode, now: number): Promise<voi
       [mode, new Date(now), mode === "off" ? null : new Date(now)]
     );
     await logAction(tx, { actor: "owner", action: "mode", summary: MODE_WORDS[mode], now });
+    // Wakes the case helper on every server, and the open dashboards.
+    await tx.execute(DESK_NOTICE, ["reports"]);
   });
 
 export const touchKey = async (em: EntityManager, now: number): Promise<void> => {

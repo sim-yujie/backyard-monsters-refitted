@@ -3,7 +3,7 @@ import { plural } from "../admin/format";
 import { errorWords } from "../admin/shiny";
 import type { SuggestionFilter } from "../admin/suggestions";
 import { PAGES, pageViews, viewHash, viewLabel, type ViewId } from "../admin/views";
-import { REASON_WORDS, type CriticalTicket, type ReleaseCheck } from "./calls";
+import { REASON_WORDS, type CaseMark, type CriticalTicket, type ReleaseCheck } from "./calls";
 import {
   chatFeed,
   closedChatFeed,
@@ -29,7 +29,9 @@ const sentence = (words: string): string => words.charAt(0).toUpperCase() + word
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const ICONS: Readonly<Record<RowKind, Parameters<typeof ic>[0]>> = { game: "cases", discord: "cases", chat: "cases", photo: "photo", idea: "idea" };
 
-const rowItem = (row: CaseRow, kind: boolean): HTMLElement =>
+const HAND_WORDS = { with: "With Claude", back: "Back from Claude" } as const;
+
+const rowItem = (row: CaseRow, kind: boolean, mark?: CaseMark): HTMLElement =>
   h(
     "li",
     {},
@@ -38,7 +40,7 @@ const rowItem = (row: CaseRow, kind: boolean): HTMLElement =>
       { attrs: { href: caseHash(row.key), "data-key": row.key } },
       face(row.who, ICONS[row.kind], row.critical ? "crit" : ""),
       h("span", {}, h("strong", {}, row.title), h("small", {}, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
-      h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, h("small", {}, row.status), h("small", {}, when(row.at))),
+      h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, h("small", {}, row.status), h("small", {}, when(row.at))),
       ic("chev", 18),
     ),
   );
@@ -52,10 +54,10 @@ export const gate = (check: ReleaseCheck | null, error: string | null): HTMLElem
   let element: HTMLElement;
   if (check.verdict === "blocked") {
     const n = check.critical.length;
-    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical ticket is", "critical tickets are")} open. Open each one and set it to solved, or to not critical, to lift the block. You can still decide to release anyway.`);
-  } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical ticket is open.");
-  else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical ticket is known, but some may have been missed:");
-  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { attrs: { href: "/admin#discordbot", "data-key": "bot" } }, "Look at the Discord bot")));
+    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical case is", "critical cases are")} open. Open each one and set it to solved, or to not critical, to lift the block. You can still decide to release anyway.`);
+  } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical case is open.");
+  else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical case is known, but some may have been missed:");
+  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { class: "link", attrs: { href: "/admin#discordbot", "data-key": "bot" } }, "Look at the Discord bot")));
   return element;
 };
 
@@ -82,23 +84,31 @@ export class NowScreen implements Screen {
       return;
     }
     const criticals = release?.critical ?? [];
-    const rest = open.rows().filter((row) => !row.critical);
+    const handed = open.handed();
+    const isHanded = new Set(handed.map((row) => row.key));
+    const rest = open.rows().filter((row) => !row.critical && !isHanded.has(row.key));
+    const [back, away] = [handed.filter((row) => open.marks.get(row.key)?.hand === "back" && !row.critical), handed.filter((row) => open.marks.get(row.key)?.hand === "with" && !row.critical)];
     const failed = [...waiting, ideas].filter((feed) => feed.state === "failed");
     const total = countWords(waiting);
     const more = waiting.some((feed) => feed.more);
     const suggestions = ideas.total ?? ideas.rows.length;
-    this.region.show([release, releaseError, rest, failed.length, total, suggestions, new Date().toDateString()], () => [
+    this.region.show([release, releaseError, rest, handed, [...open.marks.values()], failed.length, total, suggestions, new Date().toDateString()], () => [
       h(
         "h1",
         {},
-        criticals.length ? `${NUMBER[criticals.length] ?? criticals.length} ${criticals.length === 1 ? "thing needs" : "things need"} you now.` : failed.length ? "Some lists could not be read." : rest.length ? "Nothing is urgent." : "Nothing is waiting.",
+        criticals.length ? `${NUMBER[criticals.length] ?? criticals.length} ${criticals.length === 1 ? "thing needs" : "things need"} you now.` : failed.length ? "Some lists could not be read." : rest.length || back.length ? "Nothing is urgent." : "Nothing is waiting.",
       ),
       failed.length ? errorBox(`${plural(failed.length, "list")} could not be read, so something may be missing here.`, () => void open.refresh("all")) : null,
       gate(release, releaseError),
       criticals.length ? h("ol", { class: "crits" }, ...criticals.map((ticket, i) => this.critical(ticket, i === 0))) : null,
+      back.length ? h("h2", {}, "Back from Claude") : null,
+      back.length ? h("ul", { class: "wait" }, ...back.map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       rest.length ? h("h2", {}, more ? `${rest.length}+ can wait` : `${rest.length} can wait`) : null,
-      rest.length ? h("ul", { class: "wait" }, ...rest.slice(0, 12).map((row) => rowItem(row, true))) : null,
+      rest.length ? h("ul", { class: "wait" }, ...rest.slice(0, 12).map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       rest.length > 12 || more ? h("p", { class: "pad" }, link("#/cases", `See all cases (${total})`)) : null,
+      away.length ? h("h2", {}, "With Claude") : null,
+      away.length ? h("ul", { class: "wait" }, ...away.slice(0, 6).map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
+      away.length > 6 ? h("p", { class: "pad" }, link(casesHash("claude"), `See all ${away.length}`)) : null,
       suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "has" : "have"} no tag yet`)) : null,
       h("p", { class: "today" }, "Server health, cheat checks and the service account's questions are not here yet: ", h("a", { attrs: { href: "/admin", "data-key": "old" } }, "the old dashboard"), " has them."),
     ]);
@@ -106,12 +116,14 @@ export class NowScreen implements Screen {
 
   private critical(ticket: CriticalTicket, first: boolean): HTMLElement {
     const key = ticket.bugReportId === null ? `ticket-${ticket.id}` : `report-${ticket.bugReportId}`;
+    const { open } = this.desk;
     const reason = ticket.critical?.reason;
+    const mark = open.marks.get(key);
     return h(
       "li",
       {},
       face(ticket.player?.username ?? null, "warn", "big"),
-      h("div", {}, h("p", {}, h("strong", {}, ticket.title || "A critical ticket")), h("small", {}, [reason ? sentence(REASON_WORDS[reason]) : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null].filter(Boolean).join(", "))),
+      h("div", {}, h("p", {}, h("strong", {}, open.criticals().find((row) => row.key === key)?.title ?? ticket.title)), h("small", {}, [reason ? sentence(REASON_WORDS[reason]) : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null, mark?.hand ? HAND_WORDS[mark.hand] : null, mark && mark.players > 1 ? `${mark.players} players` : null].filter(Boolean).join(", "))),
       ticket.gone && ticket.bugReportId === null
         ? null
         : h("a", { class: `btn${first ? " primary" : ""}`, attrs: { href: caseHash(key), "data-key": `crit-${ticket.id}`, "aria-label": `${first ? "Start here" : "Open"}: ${ticket.title}` } }, first ? "Start here" : "Open"),
@@ -126,6 +138,7 @@ const SHOWS = [
   ["discord", "Discord"],
   ["chat", "Chat"],
   ["photos", "Photos"],
+  ["claude", "With Claude"],
   ["ideas", "Suggestions"],
   ["closed", "Closed"],
 ] as const;
@@ -228,7 +241,7 @@ export class CasesScreen implements Screen {
       const chat = q ? chatFeed(changed) : open.chat;
       const photos = q ? photoFeed("open", changed) : open.photos;
       this.own = q !== undefined;
-      const sets: Record<Exclude<Show, "closed" | "ideas">, Feed[]> = { open: [game, ...discord, chat, photos], critical: discord, game: [game], discord, chat: [chat], photos: [photos] };
+      const sets: Record<Exclude<Show, "closed" | "ideas">, Feed[]> = { open: [game, ...discord, chat, photos], critical: [game, ...discord], claude: [], game: [game], discord, chat: [chat], photos: [photos] };
       feeds = sets[this.show];
     }
     this.feeds = feeds;
@@ -244,6 +257,7 @@ export class CasesScreen implements Screen {
     const rows = this.feeds.flatMap((feed) => feed.rows).filter(found);
     if (this.show === "ideas") return rows;
     if (this.show === "critical") return open.criticals().filter((row) => !q || `${row.title} ${row.words} ${row.who ?? ""}`.toLowerCase().includes(q));
+    if (this.show === "claude") return open.handed().filter((row) => !q || `${row.title} ${row.words}`.toLowerCase().includes(q));
     if (this.show === "open" && !q) return open.rows();
     return sortRows(rows);
   }
@@ -262,10 +276,11 @@ export class CasesScreen implements Screen {
     const rows = this.rows();
     const more = !critical && this.feeds.some((feed) => feed.more);
     const partly = this.q !== "" && this.feeds.some((feed) => feed.more && feed.rows.some((row) => row.kind === "chat" || row.kind === "photo"));
-    this.list.show([rows, loading, failed.length, more, partly, new Date().toDateString()], () => [
+    const { marks } = this.desk.open;
+    this.list.show([rows, [...marks.values()], loading, failed.length, more, partly, new Date().toDateString()], () => [
       failed.length ? errorBox(`${failed.length === 1 ? "A list" : `${failed.length} lists`} could not be read: ${errorWords(failed[0])}`, () => void (this.own ? this.refresh("all") : this.desk.open.refresh("all"))) : null,
-      rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord"))) : null,
-      loading ? skeleton() : rows.length === 0 && !failed.length ? h("p", { class: "quiet pad" }, this.q ? `Nothing here has “${this.q}”.` : critical ? "No critical ticket is open." : "Nothing here.") : null,
+      rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord" || this.show === "claude", marks.get(row.key)))) : null,
+      loading ? skeleton() : rows.length === 0 && !failed.length ? h("p", { class: "quiet pad" }, this.q ? `Nothing here has “${this.q}”.` : critical ? "No critical case is open." : this.show === "claude" ? "No case is with Claude." : "Nothing here.") : null,
       partly ? quiet("Chat and photo reports are searched only among those loaded so far.") : null,
       more ? h("p", { class: "pad" }, btn("Show more", () => void Promise.all(this.feeds.filter((feed) => feed.more).map((feed) => feed.showMore())), { key: "more" })) : null,
     ]);

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
 import { call, Wrong, type ClientDeps } from "./clientCall.js";
+import { CASES_USAGE, runCases } from "./clientCases.js";
 import { DISCORD_USAGE, runDiscord } from "./clientDiscord.js";
 import { hashKey } from "./serviceKey.js";
 
@@ -21,6 +22,7 @@ export const USAGE = `Service account client. Commands:
   maintenance off
   fixed <report id> [<report id> ...]
                               set reports to Fixed and tell their players (only after the patch is live)
+${CASES_USAGE}
 ${DISCORD_USAGE}
 
 Settings (environment):
@@ -115,6 +117,10 @@ const run = async (args: string[], deps: ClientDeps): Promise<number> => {
   }
   if (command === "discord") {
     const code = await runDiscord(rest, deps);
+    if (code !== null) return code;
+  }
+  if (command === "cases") {
+    const code = await runCases(rest, deps);
     if (code !== null) return code;
   }
   throw new Wrong(USAGE, 2);

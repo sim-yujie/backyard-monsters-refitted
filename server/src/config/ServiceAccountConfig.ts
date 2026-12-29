@@ -41,15 +41,5 @@ export const CACHE_READ_MICROS_PER_TOKEN = 0.2;
  */
 export const MONTHLY_LIMIT_MICROS = 20_000_000;
 
-/** How often new reports are checked. */
-export const CHECK_EVERY_MS = 3 * 3_600_000;
-
-/** At most this many reports read, and replies sent, in one check; the rest wait for the next. */
-export const REPORTS_PER_CHECK = 20;
-export const REPLIES_PER_CHECK = 10;
-
-/** A report older than this is left to the owner, so switching on again after a pause never writes to a backlog. */
+/** A report older than this is left to the owner's press, so switching on again after a pause never asks about a backlog. */
 export const MAX_REPORT_AGE_MS = 3 * 24 * 3_600_000;
-
-/** A player gets at most one automatic reply in this time, however many reports they send. */
-export const REPLY_GAP_MS = 24 * 3_600_000;

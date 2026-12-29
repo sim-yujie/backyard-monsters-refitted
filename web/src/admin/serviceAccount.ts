@@ -1,7 +1,7 @@
 import "./serviceAccount.css";
 import { adminGet, adminPost, type Envelope } from "./api";
 import { h, replace } from "./dom";
-import { ago, dateTime, plural } from "./format";
+import { ago, dateTime } from "./format";
 import { figure, statusList, statusRow } from "./sections";
 import { errorWords } from "./shiny";
 
@@ -28,7 +28,8 @@ export interface ServiceState {
   spend: { month: string; usedUsd: number; limitUsd: number; reached: boolean };
   lastCheckAt: string | null;
   lastCheckResult: string;
-  nextCheckAt: string | null;
+  /** Reports that wait for Claude. */
+  waiting: number;
   keyLastUsedAt: string | null;
   replies: { id: string; name: string; text: string; approved: boolean }[];
 }
@@ -87,20 +88,20 @@ const MODES: readonly { mode: ServiceMode; label: string; title: string; means: 
     mode: "suggest",
     label: "Suggest only",
     title: "The service account only suggests",
-    means: "It reads new bug reports and shows here what it would do. Reports are not changed and players get no replies.",
+    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Claude Code can read cases and run the maintenance countdown for a release, and changes nothing else.",
     done: "Service account only suggests now",
   },
   {
     mode: "on",
     label: "On",
     title: "The service account is on",
-    means: "It sorts new bug reports, adds a note and sends the replies you approved. Anything it is unsure about waits for you.",
+    means: "It reads new bug reports and suggests a cause, a repair and a reply on the new dashboard. Nothing is sent or changed by itself. Claude Code can also write what it found on a case, and use a standard reply you approved.",
     done: "Service account is on",
   },
 ];
 
 const ACTORS: Readonly<Record<ServiceLogEntry["actor"], string>> = {
-  check: "3-hour check",
+  check: "Claude's check",
   key: "Release script",
   owner: "You",
 };
@@ -110,23 +111,12 @@ const dollars = (value: number): string => `$${value.toFixed(2)}`;
 /** The most reports a list shows before "Show all". */
 const SHORT_LIST = 5;
 
-/** "In 2 h 10 min", "In 5 min", "Within a minute". */
-export const inTime = (iso: string, now: number): string => {
-  const minutes = Math.ceil((Date.parse(iso) - now) / 60_000);
-  if (minutes <= 1) return "Within a minute";
-  if (minutes < 60) return `In ${minutes} min`;
-  return `In ${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
-};
-
 /** Log lines that stand out: the switch, the limit and maintenance. */
 const LOUD: ReadonlySet<string> = new Set(["mode", "limit", "error", "maintenance-on", "maintenance-off"]);
 
 /** What stops it from working, in the owner's words; empty when nothing does. */
 export const troubles = (state: ServiceState): string[] => [
   ...(state.setup.claudeKey ? [] : ["The Claude API key is not on the game server yet, so bug reports are not checked."]),
-  ...(state.mode === "on" && state.replies.some((reply) => !reply.approved)
-    ? [`${plural(state.replies.filter((reply) => !reply.approved).length, "reply is", "replies are")} not approved yet (see Standard replies below). Reports that need one wait for you.`]
-    : []),
 ];
 
 export interface ServiceAccountOptions {
@@ -174,7 +164,7 @@ export class ServiceAccountView {
     // Off is never asked about: it has to be quick.
     if (mode === "on") {
       const ask = this.options.confirm ?? ((words: string) => window.confirm(words));
-      if (!ask("Switch the service account on? It will change new bug reports and send players the replies you approved.")) return;
+      if (!ask("Switch the service account on? Claude Code can then write what it found on a case, change a report's status and send a standard reply you approved.")) return;
     }
     this.busy = true;
     this.render();
@@ -299,11 +289,9 @@ export class ServiceAccountView {
           state.lastCheckResult || undefined,
         ),
         figure(
-          "Next check",
-          !state.nextCheckAt ? "None" : reached ? "Next month" : inTime(state.nextCheckAt, this.now()),
-          !state.nextCheckAt
-            ? state.mode === "off" ? "Switched off" : "No Claude API key"
-            : reached ? "Limit reached" : "Every 3 hours",
+          "Waiting for Claude",
+          String(state.waiting),
+          state.mode === "off" ? "Switched off" : !state.setup.claudeKey ? "No Claude API key" : reached ? "Goes on next month, the limit is reached" : "Asked about a minute after they come in",
         ),
         figure("Replies approved", `${approved} of ${state.replies.length}`),
       ),

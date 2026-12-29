@@ -51,9 +51,6 @@ export const REPLY_IDS = Object.keys(REPLIES) as ReplyId[];
 export const isReplyId = (value: unknown): value is ReplyId =>
   typeof value === "string" && (REPLY_IDS as string[]).includes(value);
 
-/** The replies the 3-hourly check may choose: never "fixed", which only follows a live patch. */
-export const CHECK_REPLY_IDS = ["looking", "info", "known", "idea"] as const satisfies readonly ReplyId[];
-
 /** Whether a reply may go to a player: approved, really written, and short enough for the mail. */
 export const canSend = (reply: Reply): boolean =>
   reply.approved && reply.text.trim() !== "" && reply.text.length <= REPLY_MAX && !/placeholder/i.test(reply.text);

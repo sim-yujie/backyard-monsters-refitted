@@ -217,5 +217,70 @@ export const confirmRepair = (
   body: { repair: Repair; seen: string; requestId: string; reason: string; message: string | null; reportId?: number; ticketId?: string; checked?: boolean },
 ): Promise<Envelope<{ repair: RepairRecord; already: boolean }>> => adminPost(`${ADMIN}/players/${userid}/repairs`, body);
 export const fetchCaseRepairs = (query: { report: number } | { ticket: string }): Promise<Envelope<{ repairs: RepairRecord[] }>> => adminGet(`${ADMIN}/repairs`, query);
-export const setCritical = (ticketId: string, state: "solved" | "not_critical", note: string): Promise<ApiEnvelope> =>
-  adminPost(`${ADMIN}/discordbot/tickets/${ticketId}/critical`, { state, note });
+
+/* ── Cases that think along (server `controllers/admin/cases.ts`) ───── */
+
+export interface ServerFact {
+  id: string;
+  label: string;
+  value: string;
+  source: string;
+  at: string | null;
+  /** The errors as they were recorded, whole. `others`: how many other players had it. */
+  errors?: { message: string; place: string; screen: string; gameVersion: string; lastSeen: string | null; others: number }[];
+}
+export interface CaseSuggestion {
+  state: "none" | "waiting" | "done" | "failed";
+  /** Why there is no suggestion, in words. */
+  why: string | null;
+  askedAt: string | null;
+  asksLeft: number;
+  canAsk: boolean;
+  /** `n`: the fact's number on the page; null when it is gone since. */
+  cause: { text: string; sure: "likely" | "possible"; facts: { n: number | null; changed: boolean }[] } | null;
+  check: string;
+  repair: { kind: Repair["kind"]; baseid: string | null; problem: string | null; fix: StuckFix | null; words: string; why: string; state: "open" | "done" | "gone" } | null;
+  /** `lock`: why it cannot go out unchanged. */
+  draft: { text: string; english: string; language: string; lock: string | null } | null;
+}
+export interface GroupMember {
+  key: string;
+  page: string;
+  userid: number | null;
+  username: string | null;
+  line: string;
+  at: string;
+  open: boolean;
+  answered: boolean;
+  by: "server" | "claude" | "owner";
+  canWrite: boolean;
+}
+export type HandResult = "fix_ready" | "not_a_fault" | "need_info" | "other";
+export interface CaseView {
+  key: string;
+  facts: ServerFact[];
+  suggestion: CaseSuggestion;
+  group: GroupMember[];
+  players: number;
+  many: boolean;
+  maybe: { key: string; page: string; line: string }[];
+  hand: { state: "with" | "back"; at: string; note: string; result: HandResult | null; words: string; backAt: string | null } | null;
+  finding: string;
+  critical: { state: "open" | "solved" | "not_critical"; reason: string | null; note: string } | null;
+}
+export interface CaseMark {
+  key: string;
+  hand: "with" | "back" | null;
+  players: number;
+  handed: { title: string; who: string | null; at: string } | null;
+}
+type CaseAnswer = Promise<Envelope<{ case: CaseView }>>;
+
+export const fetchCase = (key: string): CaseAnswer => adminGet(`${ADMIN}/cases/${key}`);
+export const fetchCaseMarks = (): Promise<Envelope<{ marks: CaseMark[] }>> => adminGet(`${ADMIN}/cases/marks`);
+/** `what`: the press; each answers with the case as it is then. */
+export const pressCase = (key: string, what: "ask" | "split" | "take-back" | "hand" | "join", body: { note?: string; other?: string } = {}): CaseAnswer => adminPost(`${ADMIN}/cases/${key}/${what}`, body);
+export const replyToAll = (key: string, message: string, to: readonly number[]): Promise<Envelope<{ case: CaseView; sent: number[]; skipped: number[] }>> =>
+  adminPost(`${ADMIN}/cases/${key}/reply-all`, { message, to });
+export const setCritical = (key: string, state: "open" | "solved" | "not_critical", note: string, reason?: CriticalReason): Promise<ApiEnvelope> =>
+  adminPost(`${ADMIN}/cases/${key}/critical`, { state, note, ...(reason ? { reason } : {}) });

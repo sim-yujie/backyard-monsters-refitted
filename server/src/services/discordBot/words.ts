@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { cleanerFor } from "../serviceAccount/claudeTriage.js";
+import { cleanerFor } from "../serviceAccount/cleaner.js";
 import type { DiscordAttachment, DiscordMessage, DiscordUser } from "./types.js";
 
 /**

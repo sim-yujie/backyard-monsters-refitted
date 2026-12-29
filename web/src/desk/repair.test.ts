@@ -9,6 +9,7 @@ import { CriticalForm, RepairPanel } from "./repair";
 
 interface Sent {
   path: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the page sent, read by the test
   body: Record<string, any>;
 }
 let sent: Sent[] = [];
@@ -66,6 +67,7 @@ beforeEach(() => {
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const { pathname } = new URL(url, "http://localhost");
       if ((init.method ?? "GET") === "GET") return Response.json(view);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- whatever the page sent, read by the test
       const call = { path: pathname, body: JSON.parse(init.body as string) as Record<string, any> };
       sent.push(call);
       const answer = answers.shift()?.(call) ?? { error: 0 };
@@ -187,7 +189,7 @@ describe("the repair panel", () => {
 describe("a critical ticket", () => {
   it("is set only with a note, by a press", async () => {
     const done = vi.fn();
-    const form = new CriticalForm(desk, "report-7", () => "995000000000001", done);
+    const form = new CriticalForm(desk, "report-7", done);
     document.body.replaceChildren(form.element);
     form.show(true, true);
     expect(text()).toContain("still blocks the next release");
@@ -196,7 +198,7 @@ describe("a critical ticket", () => {
     expect(text()).toContain("Write a short note first.");
     type("textarea", "Gave it back");
     await press("It is solved");
-    expect(sent).toEqual([{ path: expect.stringMatching(/tickets\/995000000000001\/critical$/), body: { state: "solved", note: "Gave it back" } }]);
+    expect(sent).toEqual([{ path: expect.stringMatching(/cases\/report-7\/critical$/), body: { state: "solved", note: "Gave it back" } }]);
     expect(done).toHaveBeenCalledOnce();
   });
 });

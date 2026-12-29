@@ -40,7 +40,10 @@ import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
 import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
 import { mountAdminDeskRoutes } from "./desk.js";
+import { mountAdminCaseRoutes } from "./cases.js";
 import { mountAdminRepairRoutes } from "./repairs.js";
+import { draftLock } from "../../services/cases/view.js";
+import { listRepairs } from "../../services/repairs/record.js";
 import { mayEmailReset } from "../../middleware/rateLimiters.js";
 import { clearAllLoginFailures } from "../../services/auth/loginBackoff.js";
 import { newResetToken, sendEmailChanged, sendResetLink } from "../../services/auth/resetEmail.js";
@@ -300,6 +303,12 @@ export const mountAdminRoutes = (router: Router): void => {
   // "Connect Discord": its switch and figures (owner, 27 Dec 2026, `discordLink.ts`).
   mountAdminDiscordLinkRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
+  // The new dashboard's cases: facts, Claude's suggestion, repeats, handing over (`cases.ts`).
+  mountAdminCaseRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    wakeBot: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now())).catch(() => undefined)),
+  });
+
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
@@ -418,6 +427,9 @@ export const mountAdminRoutes = (router: Router): void => {
     const text = parseTeamText(body.message);
     if (!text.ok) return refuse(ctx, Status.BAD_REQUEST, text.message, "badReply");
     const em = postgres.em.fork();
+    // Claude's own draft, unchanged, while it says something that is not so yet.
+    const locked = await draftLock(em, { kind: "report", id }, text.text, await listRepairs(em, { reportId: id }));
+    if (locked) return refuse(ctx, Status.CONFLICT, locked, "draftLocked");
     const outcome = await replyToReport(em, id, text.text, ctx.authUser.userid, getCurrentDateTime());
     if (outcome === "notFound") return refuse(ctx, Status.NOT_FOUND, "There is no such bug report.", "notFound");
     if (outcome !== "sent") return refuse(ctx, Status.CONFLICT, NO_REPLY_WORDS[outcome], outcome);

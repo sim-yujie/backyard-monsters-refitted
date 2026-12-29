@@ -104,4 +104,34 @@ describe("the command-line client", () => {
     chmodSync(file, 0o644);
     expect((await run(["maintenance", "status"], [], { SERVICE_ACCOUNT_KEY_FILE: file })).out).toContain("chmod 600");
   });
+
+  test("cases: the list, one with its numbered facts, a finding, and giving it back", async () => {
+    const one = {
+      key: "report-12",
+      status: "in progress",
+      handedAt: "2031-05-10T12:00:00.000Z",
+      note: "Look at the timer",
+      finding: "",
+      pack: {
+        words: "My tower is stuck",
+        facts: [{ label: "Stuck", value: "Main yard, Sniper Tower", source: "The yard now", at: null }],
+        cause: { text: "The timer is wrong.", sure: "likely", facts: [1] },
+        check: "",
+        repairs: ["Suggested: Set it going (not done)"],
+        alike: ["report-13"],
+        players: 2,
+      },
+    };
+    expect((await run(["cases"], [{ body: { cases: [one] } }])).out).toContain("report-12  since 2031-05-10 12:00 UTC, 2 players");
+    expect((await run(["cases"], [{ body: { cases: [] } }])).out).toContain("nothing over");
+    const shown = await run(["cases", "show", "report-12"], [{ body: { case: one } }]);
+    expect(shown.sent[0]!.url).toEndWith("/service/cases/report-12");
+    for (const words of ["1. Stuck: Main yard, Sniper Tower  [The yard now]", "Claude's guess (likely): The timer is wrong. Based on fact 1.", "The owner says: Look at the timer"]) expect(shown.out).toContain(words);
+    const back = await run(["cases", "back", "report-12", "--result", "fix-ready", "--note", "In 13.13"], [{ body: { summary: "Given back." } }]);
+    expect(back.sent[0]).toMatchObject({ method: "POST", body: { result: "fix_ready", note: "In 13.13" } });
+    expect((await run(["cases", "finding", "report-12", "--text", "Saved twice"], [{ body: { summary: "Kept." } }])).sent[0]!.body).toEqual({ finding: "Saved twice" });
+    for (const args of [["cases", "show", "../state"], ["cases", "back", "report-12", "--result", "fixed", "--note", "x"], ["cases", "back", "report-12", "--result", "other"], ["cases", "reply", "report-12"]]) {
+      expect(await run(args)).toMatchObject({ code: 2, sent: [] });
+    }
+  });
 });

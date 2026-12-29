@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { KEEP_BUG_AFTER_TICKET_DELETED, SUGGESTION_SETTLE_MS, TICKET_MAX_WAIT_MS } from "../../config/DiscordBotConfig.js";
 import { UNTOUCHED } from "../serviceAccount/reportActions.js";
-import type { KnownIdea, SuggestionStatus, TicketAnswer, TicketKind } from "./claude.js";
+import type { KnownIdea, SuggestionStatus, TicketReading, TicketKind } from "./claude.js";
 import { criticalReasonOf, forgetTitle, noteReading } from "./critical.js";
 import { keepRecordOf } from "./records.js";
 
@@ -351,7 +351,7 @@ const dropUntouchedReport = async (tx: EntityManager, id: number): Promise<boole
 export const saveTicketReading = (
   em: EntityManager,
   ticket: DueTicket,
-  answer: TicketAnswer,
+  answer: TicketReading,
   wordsHash: string,
   picturesRead: readonly string[],
   now: number
@@ -417,6 +417,11 @@ export const forgetTicketWords = (em: EntityManager, channelId: string): Promise
       [channelId]
     );
     await forgetTitle(tx, channelId);
+    // What Claude and the lead made of those words goes too; that it was handed over stays.
+    await tx.execute(
+      `UPDATE bym.desk_case SET ask_state = 'none', why = '', due_at = NULL, by_owner = false, answer = NULL, group_id = NULL, hand_facts = NULL, hand_note = '', hand_words = '' WHERE ticket_id = ?`,
+      [channelId]
+    );
   });
 
 /** The ticket is gone on Discord ({@link KEEP_BUG_AFTER_TICKET_DELETED} says what stays of a bug). A critical mark stays as it is. */

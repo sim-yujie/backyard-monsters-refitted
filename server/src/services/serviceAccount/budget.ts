@@ -54,3 +54,7 @@ export const settleCall = async (
     [outcome, actual?.micros ?? null, actual?.input ?? null, actual?.output ?? null, id]
   );
 };
+
+/** Below this much left, no call fits any more: a plain report reserves about $0.20. */
+const TOO_LITTLE_MICROS = 250_000;
+export const budgetReached = async (em: EntityManager, now: number, spent?: number): Promise<boolean> => MONTHLY_LIMIT_MICROS - (spent ?? (await spentMicros(em, now))) < TOO_LITTLE_MICROS;
