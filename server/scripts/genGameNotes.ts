@@ -29,7 +29,9 @@ const files = readdirSync(releases)
   .map((file) => ({ file, version: /^v2\.0\.0-beta\.([\d.]+)\.md$/.exec(file)?.[1] }))
   .filter((entry): entry is { file: string; version: string } => entry.version !== undefined)
   .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));
-const rows = files.flatMap(({ file, version }) => notesOfRelease(version, readFileSync(join(releases, file), "utf8")));
+const linesOf = (fixes: boolean) => files.flatMap(({ file, version }) => notesOfRelease(version, readFileSync(join(releases, file), "utf8"), fixes));
+const rows = linesOf(false);
+const fixes = linesOf(true);
 
 writeFileSync(
   target,
@@ -38,10 +40,15 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
 ${rows.map((row) => `  ${JSON.stringify([row.version, row.section, row.text])},`).join("\n")}
 ];
 
+/** What each release put right, for the dashboard's cases (services/cases). */
+export const GAME_FIXES: readonly (readonly [version: string, section: string, text: string])[] = [
+${fixes.map((row) => `  ${JSON.stringify([row.version, row.section, row.text])},`).join("\n")}
+];
+
 /** Every release and when it was tagged (UTC). */
 export const RELEASES: readonly (readonly [version: string, at: string])[] = [
 ${files.map(({ version }) => `  ${JSON.stringify([version, releasedAt(version)])},`).join("\n")}
 ];
 `
 );
-console.log(`${rows.length} lines from ${new Set(rows.map((row) => row.version)).size} releases`);
+console.log(`${rows.length} lines and ${fixes.length} fixes from ${new Set(rows.map((row) => row.version)).size} releases`);

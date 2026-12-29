@@ -213,6 +213,11 @@ export class Session {
     return this.status;
   }
 
+  /** Looks for what waits to be read. */
+  look(): void {
+    this.reader.wake();
+  }
+
   private say(change: Partial<BotStatus>): void {
     this.status = { ...this.status, ...change };
     if (!this.stopped) this.publish(this.status);
@@ -597,6 +602,8 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
 
   /** The switch as last read; null when it must be read again. */
   let on: boolean | null = null;
+  /** The owner did something on the dashboard: what waits may be due now. */
+  let pressed = false;
 
   /** Brings this server to where the switch and the lease say it should be. */
   const tick = async (): Promise<void> => {
@@ -610,6 +617,7 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
         if ((await deps.redis.send("GET", [LEASE_KEY])) === me) {
           await deps.redis.send("PEXPIRE", [LEASE_KEY, String(LEASE_MS)]);
           publish(session.current());
+          if (pressed) session.look();
         } else {
           logger.warn("Discord bot: lease lost; stopping here");
           await stepDown(false);
@@ -619,6 +627,7 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
         session = new Session(config, rest, clock, deps, publish);
         session.start();
       }
+      pressed = false;
     } catch (error) {
       logger.warn(`Discord bot: ${error}`);
     }
@@ -632,6 +641,7 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
 
   const stopControl = deps.onControl(() => {
     on = null;
+    pressed = true;
     check();
   });
   check();

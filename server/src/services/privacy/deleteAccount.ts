@@ -279,6 +279,15 @@ const beforeDeleteSteps = (u: number): UpdateStep[] => [
     where: `author_id = (SELECT discord_id FROM bym."user" WHERE userid = ?)`,
     params: [u],
   },
+  // Before the ticket forgets whose it is. A report's case goes with the report.
+  {
+    label: "what was worked out about their Discord tickets",
+    table: "desk_case",
+    set: `ask_state = 'none', why = '', due_at = NULL, answer = NULL, hand_note = '', hand_facts = NULL, hand_words = '', finding = ''`,
+    setParams: [],
+    where: `ticket_id IN (SELECT channel_id FROM bym.discord_ticket WHERE player_userid = ?)`,
+    params: [u],
+  },
   {
     label: "Discord tickets of theirs (account number and the finding removed)",
     table: "discord_ticket",

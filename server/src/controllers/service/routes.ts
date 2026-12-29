@@ -21,6 +21,7 @@ import { serviceKeyOnly } from "../../services/serviceAccount/serviceKey.js";
 import { changeServiceMaintenance } from "../../services/serviceAccount/serviceMaintenance.js";
 import type { BotRedis } from "../../services/discordBot/bot.js";
 import { maintenancePanel } from "../admin/maintenance.js";
+import { mountServiceCaseRoutes } from "./cases.js";
 import { mountServiceDiscordRoutes } from "./discord.js";
 
 /**
@@ -38,6 +39,7 @@ import { mountServiceDiscordRoutes } from "./discord.js";
  * - `POST /maintenance { action, message?, backAt?, minutes? }`.
  *
  * - `/discord/...`: what the Discord bot found, listed in `discord.ts`.
+ * - `/cases/...`: what the owner handed over, listed in `cases.ts`.
  *
  * With the switch off only `GET /state` and turning maintenance off answer.
  * The version in the address is not checked: the release script has to turn
@@ -189,5 +191,6 @@ export const mountServiceRoutes = (router: Router, { em, limiter, redis }: Servi
     ok(ctx, { summary: result.summary, maintenance: maintenancePanel(now) });
   });
 
+  mountServiceCaseRoutes(router, base, guard, { em, ok, refuse, mayRead });
   mountServiceDiscordRoutes(router, base, guard, { em, redis, ok, refuse, mayRead });
 };

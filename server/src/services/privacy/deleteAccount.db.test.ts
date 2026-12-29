@@ -497,6 +497,12 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     await sql(
       `INSERT INTO bym.discord_ticket (channel_id, opened_at, player_userid, finding) SELECT 'zz_del', now(), userid, 'Their yard is empty.' FROM bym."user" WHERE username = 'zz_del_p'`
     );
+    // What was worked out about that ticket, and about a report of theirs.
+    await sql(`INSERT INTO bym.desk_case (case_key, ticket_id, answer, hand_state, handed_at, hand_facts) VALUES ('ticket-zz_del', 'zz_del', '{"draft":{}}', 'with', now(), '{}')`);
+    const [{ id: reportId }] = (await sql(
+      `INSERT INTO bym.bug_report (userid, message, game_version, screen, device) SELECT userid, 'help', '13', 'yard', 'phone' FROM bym."user" WHERE username = 'zz_del_p' RETURNING id`
+    )) as [{ id: string }];
+    await sql(`INSERT INTO bym.desk_case (case_key, bug_report_id, answer) VALUES (?, ?, '{}')`, [`report-${reportId}`, reportId]);
     await deleteAccount(orm.em, store.redis, await findAccount(orm.em, "zz_del_p"));
     expect(await one(`DELETE FROM bym.discord_ticket WHERE channel_id = 'zz_del' RETURNING player_userid, finding, finding_at`)).toEqual({
       player_userid: null,
@@ -504,6 +510,8 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       finding_at: null,
     });
     expect(await one(`DELETE FROM bym.discord_suggestion WHERE thread_id = 'zz_del' RETURNING author_id`)).toEqual({ author_id: null });
+
+    expect(await countOf(`bym.desk_case WHERE case_key IN ('ticket-zz_del', ?)`, [`report-${reportId}`])).toBe(0);
 
     const q = await findAccount(orm.em, "zz_del_q");
     const plan = await planAccountDeletion(orm.em, store.redis, q);

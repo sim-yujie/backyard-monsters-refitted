@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { CRITICAL_ALERTS_PER_HOUR, TICKET_OVERDUE_MS } from "../../config/DiscordBotConfig.js";
 import type { BotStatus } from "./bot.js";
-import type { TicketAnswer, TicketKind } from "./claude.js";
+import type { TicketReading, TicketKind } from "./claude.js";
 import { channelLink } from "./types.js";
 import { cleaner, plainLine } from "./words.js";
 
@@ -10,7 +10,8 @@ import { cleaner, plainLine } from "./words.js";
  * Critical tickets (owner, 29 Dec 2026): lost progress or Shiny, a player who
  * cannot sign in or play, a bug that can be used to cheat, or many players
  * with the same problem. The bot marks the first three from a ticket's words;
- * the last cannot be seen in one ticket, so only the lead sets it.
+ * the last cannot be seen in one ticket, so only the owner or the lead sets
+ * it. They can mark a report from the game too: its id here is `report-12`.
  *
  * An open one blocks a release until the lead sets it to solved or not
  * critical. Nothing on Discord does that: the mark has its own row, which
@@ -37,7 +38,7 @@ const FITS: Readonly<Record<Exclude<CriticalReason, "many_players">, readonly Ti
   cheat_bug: ["bug", "player_report"],
 };
 
-export const criticalReasonOf = ({ kind, critical }: Pick<TicketAnswer, "kind" | "critical">): CriticalReason | null =>
+export const criticalReasonOf = ({ kind, critical }: Pick<TicketReading, "kind" | "critical">): CriticalReason | null =>
   critical !== "no" && FITS[critical].includes(kind) ? critical : null;
 
 const iso = (raw: Date | string | null): string | null => (raw === null ? null : new Date(raw).toISOString());
@@ -126,13 +127,14 @@ export interface CriticalMark {
   readonly state: CriticalState;
   readonly reason: CriticalReason | null;
   readonly note: string;
-  readonly markedBy: "bot" | "lead";
+  readonly markedBy: "bot" | "lead" | "owner";
   readonly markedAt: string;
   readonly setAt: string | null;
 }
 
 export interface LeadTicket {
   readonly id: string;
+  /** "" for a report from the game (its id is `report-12`), which the owner or the lead can mark too. */
   readonly url: string;
   /** Null: not read. */
   readonly kind: TicketKind | null;
@@ -175,12 +177,12 @@ interface TicketRow {
   state: CriticalState | null;
   reason: CriticalReason | null;
   note: string;
-  marked_by: "bot" | "lead";
+  marked_by: "bot" | "lead" | "owner";
   marked_at: Date | string;
   set_at: Date | string | null;
 }
 
-const COLUMNS = `coalesce(t.channel_id, c.channel_id) AS id, t.channel_id IS NULL AS gone, t.kind, coalesce(nullif(t.title, ''), c.title) AS title,
+const COLUMNS = `coalesce(t.channel_id, c.channel_id) AS id, t.channel_id IS NULL AND (c.channel_id NOT LIKE 'report-%' OR c.bug_report_id IS NULL) AS gone, t.kind, coalesce(nullif(t.title, ''), c.title) AS title,
   t.summary, t.pictures, t.sure, t.failed, t.due_at, t.opened_at, t.changed_at, t.closed_at, coalesce(t.bug_report_id, c.bug_report_id) AS bug_report_id,
   t.finding, u.userid, u.username, c.state, c.reason, c.note, c.marked_by, c.marked_at, c.set_at`;
 const TICKETS = `bym.discord_ticket t LEFT JOIN bym.discord_ticket_critical c ON c.channel_id = t.channel_id LEFT JOIN bym."user" u ON u.userid = t.player_userid`;
@@ -188,7 +190,7 @@ const MARKS = `bym.discord_ticket_critical c LEFT JOIN bym.discord_ticket t ON t
 
 const ticketOf = (row: TicketRow, guildId: string): LeadTicket => ({
   id: row.id,
-  url: channelLink(guildId, row.id),
+  url: row.id.startsWith("report-") ? "" : channelLink(guildId, row.id),
   kind: row.kind,
   title: row.title ?? "",
   summary: row.summary ?? "",
@@ -246,10 +248,16 @@ export const setCritical = async (
   tx: EntityManager,
   channelId: string,
   change: { state: CriticalState; reason?: CriticalReason; note?: string },
-  now: number
+  now: number,
+  by: "lead" | "owner" = "lead"
 ): Promise<TicketRefusal | null> => {
   const [mark] = await tx.execute<{ reason: CriticalReason | null }[]>(`SELECT reason FROM bym.discord_ticket_critical WHERE channel_id = ? FOR UPDATE`, [channelId]);
-  const [ticket] = await tx.execute<{ title: string; bug_report_id: string | null }[]>(`SELECT title, bug_report_id FROM bym.discord_ticket WHERE channel_id = ?`, [channelId]);
+  // A report from the game has no title of its own, and none of its player's words are kept here.
+  const [, report] = /^report-(\d+)$/.exec(channelId) ?? [];
+  const [ticket] = await tx.execute<{ title: string; bug_report_id: string | null }[]>(
+    report ? `SELECT 'Bug report ' || id AS title, id AS bug_report_id FROM bym.bug_report WHERE id = ? AND source = 'game'` : `SELECT title, bug_report_id FROM bym.discord_ticket WHERE channel_id = ?`,
+    [report ?? channelId]
+  );
   if (!mark && !ticket) return "notFound";
   if (!mark && change.state === "solved") return "notMarked";
   if (change.state === "open" && !change.reason && !mark?.reason) return "needsReason";
@@ -259,9 +267,9 @@ export const setCritical = async (
   const at = new Date(now);
   await tx.execute(
     `INSERT INTO bym.discord_ticket_critical AS c (channel_id, state, reason, title, note, marked_by, marked_at, set_at, bug_report_id)
-     VALUES (?, ?, ?, ?, ?, 'lead', ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (channel_id) DO UPDATE SET state = EXCLUDED.state, reason = coalesce(EXCLUDED.reason, c.reason), note = EXCLUDED.note, set_at = EXCLUDED.set_at`,
-    [channelId, change.state, change.reason ?? null, ticket?.title ?? "", note, at, at, ticket?.bug_report_id ?? null]
+    [channelId, change.state, change.reason ?? null, ticket?.title ?? "", note, by, at, at, ticket?.bug_report_id ?? null]
   );
   return null;
 };
