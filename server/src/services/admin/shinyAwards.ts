@@ -5,6 +5,7 @@ import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { logger } from "../../utils/logger.js";
 import { escapeLike } from "../friends/friendRules.js";
+import { ownerPictures, type OwnerPicture } from "./ownerPicture.js";
 import { REPORT_SUBJECT, TEAM_MESSAGE, TEAM_NOTICE, writeTeamMessage } from "./supportMail.js";
 
 /**
@@ -262,6 +263,8 @@ export interface PlayerMatch {
   readonly lastSeenAt: string | null;
   /** The Style the player's game last sent (`modern`/`classic`), null before beta 6 or on other clients. */
   readonly look: string | null;
+  /** What the game shows for them; a reported or hidden photo is left out. */
+  readonly picture: OwnerPicture;
 }
 
 /** Search results a query gives at most. */
@@ -353,9 +356,11 @@ export const searchPlayers = async (em: EntityManager, query: string): Promise<P
       `%${escapeLike(exact)}%`,
     ]
   );
+  const pictures = await ownerPictures(em, rows.map((row) => Number(row.userid)));
   return rows.map((row) => ({
     userid: Number(row.userid),
     username: row.username,
+    picture: pictures.get(Number(row.userid)) ?? { pic: null, photo: null },
     formerName: row.former_name ?? null,
     bot: row.bot === true,
     lastSeenAt: row.last_seen_at === null ? null : new Date(row.last_seen_at).toISOString(),

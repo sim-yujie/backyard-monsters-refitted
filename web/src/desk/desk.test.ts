@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import { boot, type DeskApp } from "./app";
-import { gate } from "./places";
+import { gate, plainDoubt } from "./places";
 import { readRoute } from "./route";
 
 /** The new dashboard as the owner uses it: what a change from the server may and may not do to the page. */
@@ -43,7 +43,7 @@ const answer = (call: Call): unknown => {
   if (at === "/players/42/page") {
     return {
       player: {
-        userid: 42, username: "Maze", bot: false, gameTeam: false, joinedAt: null, lastSeenAt: null, look: null, country: null, alliance: null, discordTag: null, emailMasked: "m•••@e•••.com",
+        userid: 42, username: "Maze", picture: { pic: "/avatars/owl.webp", photo: null }, bot: false, gameTeam: false, joinedAt: null, lastSeenAt: null, look: null, country: null, alliance: null, discordTag: null, emailMasked: "m•••@e•••.com",
         device: null, visits: [], yard: null, errors: [], shinyGiven: [],
       },
     };
@@ -200,6 +200,39 @@ describe("the new dashboard", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: SESSION_STORAGE_KEY }));
     expect(document.body.textContent).toContain("Not found");
     expect(document.body.textContent).not.toContain("Maze");
+  });
+
+  it("shows the kind's own icon in a list, says nothing of a report that only waits, and the player's picture on the case", async () => {
+    await start("#/cases?show=game");
+    const row = document.querySelector(".wait li")!;
+    expect(row.querySelector("img")!.getAttribute("src")).toContain("/ui/icons/mail-64.webp");
+    expect(row.querySelector(".end")!.textContent).not.toMatch(/New|Waiting|Open/);
+    app!.live.stop();
+    app!.open.stop();
+    await start("#/case/report-7");
+    expect(document.querySelector(".pcard img.face")!.getAttribute("src")).toContain("/avatars/owl.webp");
+    expect([...document.querySelectorAll(".status option")].map((one) => one.textContent)).toEqual(["Waiting", "Working on it", "Fixed", "Won't fix"]);
+  });
+
+  it("puts the player and the status under the heading where there is no room beside the case", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await start("#/case/report-7");
+    expect(document.querySelector(".chead")!.nextElementSibling!.querySelector(".status select")).not.toBeNull();
+    expect(document.querySelector(".side .status")).toBeNull();
+    expect(document.querySelector(".side #note")).not.toBeNull();
+  });
+
+  it("says itself which colours it uses when it follows the device, and saves no choice", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("dark"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await start("");
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(localStorage.getItem("bymr-admin-theme")).toBeNull();
+  });
+
+  it("names no server setting outside More > helpers", () => {
+    expect(plainDoubt("The Discord bot is off: not set up (DISCORD_BOT_TOKEN is empty).")).toBe("The Discord bot is off: not set up.");
+    expect(plainDoubt("The Discord bot is off: ANTHROPIC_API_KEY is empty.")).toBe("The Discord bot is off: a setting on the server is missing or wrong.");
+    expect(plainDoubt("The bot could not read 2 tickets.")).toBe("The bot could not read 2 tickets.");
   });
 
   it("says so when it cannot tell whether a release is safe", () => {

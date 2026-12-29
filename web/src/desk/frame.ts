@@ -1,6 +1,7 @@
 import { isNotFound } from "../admin/api";
 import { h, type Child } from "../admin/dom";
 import { errorWords } from "../admin/shiny";
+import type { PlayerPic } from "./calls";
 import type { CaseRow, OpenCases } from "./feeds";
 import type { Topic } from "./live";
 import { btn, errorBox, ic, link, linkBtn, reasonOf, Region, skeleton } from "./parts";
@@ -18,8 +19,8 @@ export interface Desk {
   readonly drafts: Map<string, string>;
   /** Shows a picture large. */
   picture(src: string, alt: string): void;
-  /** Remembers a player as opened lately. */
-  opened(userid: number, username: string): void;
+  /** Remembers a player as opened lately, with their picture once it is known. */
+  opened(userid: number, username: string, picture?: PlayerPic): void;
 }
 
 /** One place of the dashboard while it is on screen. */
@@ -66,7 +67,12 @@ export interface Next {
 /** The page of a case: its steps on the left, the cards, the side, and the bar with the one next step. */
 export class CaseFrame {
   readonly element: HTMLElement;
-  readonly side = h("aside", { class: "side", attrs: { "aria-label": "About this case" } });
+  /** Who it is about and its status: at the top beside the case, or right under its heading where there is no room beside it. */
+  readonly who = h("div", { class: "who" });
+  /** What else is beside the case, or below it: the note, the history... */
+  readonly side = h("div", { class: "side-more" });
+  private readonly aside = h("aside", { class: "side", attrs: { "aria-label": "About this case" } });
+  private readonly wide = window.matchMedia?.("(min-width: 1200px)");
   private readonly head = new Region(h("header", { class: "chead" }));
   private readonly bar = new Region(h("div", { class: "in" }));
   private readonly bodies = new Map<string, HTMLElement>();
@@ -89,7 +95,7 @@ export class CaseFrame {
       "nav",
       { class: "steps", attrs: { "aria-label": "Steps of this case" } },
       ...steps.map(([id, title]) => {
-        const button = h("button", { attrs: { type: "button", "data-key": `step-${id}` }, onClick: () => this.jump(id) }, h("i", {}), h("span", {}, title), h("em", { attrs: { hidden: "" } }, "Next"));
+        const button = h("button", { attrs: { type: "button", "data-key": `step-${id}` }, onClick: () => this.jump(id) }, h("i", {}), h("span", {}, title));
         this.buttons.set(id, button);
         return button;
       }),
@@ -106,7 +112,10 @@ export class CaseFrame {
       this.cards.set(id, card);
       return card;
     });
-    this.main = h("main", { class: "case" }, nav, h("div", { class: "col" }, this.head.element, this.notice, ...cards), this.side);
+    this.main = h("main", { class: "case" }, nav, h("div", { class: "col" }, this.head.element, this.notice, ...cards), this.aside);
+    this.aside.append(this.side);
+    this.placeWho();
+    this.wide?.addEventListener?.("change", this.placeWho);
     this.element = h("div", {}, this.main, h("footer", { class: "bar", attrs: { "aria-label": "Next step" } }, this.bar.element));
     window.addEventListener("scroll", this.onScroll, { passive: true });
     this.draw();
@@ -114,19 +123,28 @@ export class CaseFrame {
 
   leave(): void {
     window.removeEventListener("scroll", this.onScroll);
+    this.wide?.removeEventListener?.("change", this.placeWho);
   }
+
+  private readonly placeWho = (): void => {
+    if (this.wide?.matches ?? true) this.aside.prepend(this.who);
+    else this.head.element.after(this.who);
+  };
 
   body(id: string): HTMLElement {
     return this.bodies.get(id)!;
   }
 
-  /** `aside`: what is beside the case; on a narrow screen it is below, so a button leads there. */
-  showHead(row: { critical: string | null; title: string; from: string; aside?: string }): void {
+  /** What else is beside the case is below it on a narrow screen: this leads there, and is hidden on a wide one. */
+  sideLink(words: string): HTMLElement {
+    return h("span", { class: "to-side" }, linkBtn(words, () => this.side.scrollIntoView({ block: "start" }), "to-side"));
+  }
+
+  showHead(row: { critical: string | null; title: string; from: string }): void {
     this.head.show(row, () => [
       row.critical === null ? null : h("p", {}, h("span", { class: "mark crit" }, ic("warn", 14), row.critical)),
       h("h1", {}, row.title),
       h("p", { class: "quiet" }, row.from),
-      row.aside ? h("p", { class: "to-side" }, linkBtn(row.aside, () => this.side.scrollIntoView({ block: "start" }), "to-side")) : null,
     ]);
   }
 
@@ -203,9 +221,7 @@ export class CaseFrame {
       if (id === this.here) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
       button.querySelector("i")!.replaceChildren(done ? ic("ok", 14) : String(i + 1));
-      button.querySelector("em")!.hidden = step !== id || id === this.here;
       const card = this.cards.get(id)!;
-      card.classList.toggle("is-next", step === id);
       card.querySelector<HTMLElement>(".ok")!.hidden = !done;
     });
     const rows = this.list();
@@ -221,7 +237,7 @@ export class CaseFrame {
         found >= 0 ? h("span", {}, h("span", { class: "word" }, place), `${found + 1} of ${rows.length}`) : h("span", { class: "word" }, "Not in the open list"),
       ),
       h("p", {}, h("small", {}, small), h("strong", {}, words)),
-      btn(step === null ? "Next case" : h("span", {}, "Later", h("span", { class: "word" }, ", next case")), () => this.step(1), { look: "plain", key: "bar-next" }),
+      btn(step === null ? "Next case" : h("span", {}, h("span", { class: "word" }, "Later, "), h("span", { class: "next" }, "next case")), () => this.step(1), { look: "plain", key: "bar-next" }),
       press,
     ]);
   }

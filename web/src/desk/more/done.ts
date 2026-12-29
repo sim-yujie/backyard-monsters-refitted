@@ -1,7 +1,8 @@
 import { h, type Child } from "../../admin/dom";
-import { count, statusWord } from "../../admin/format";
+import { count } from "../../admin/format";
 import { actionWord } from "../../admin/moderation";
 import { errorWords } from "../../admin/shiny";
+import { deskStatus } from "../feeds";
 import { fetchDone, type DoneKind, type DoneRow } from "../calls";
 import type { Desk } from "../frame";
 import type { Topic } from "../live";
@@ -34,7 +35,7 @@ export const doneTitle = (row: DoneRow): string => {
     case "shiny":
       return `${count(row.amount ?? 0)} Shiny given`;
     case "reports":
-      return STEP[row.action] ?? `Report: ${statusWord(row.action as Parameters<typeof statusWord>[0]).toLowerCase()}`;
+      return STEP[row.action] ?? `Report: ${deskStatus(row.action as Parameters<typeof deskStatus>[0]).toLowerCase()}`;
     case "alliances":
       return STEP[row.action] ?? "Alliance";
     case "events":
