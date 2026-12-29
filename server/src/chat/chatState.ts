@@ -18,6 +18,8 @@ export interface SocketData {
   live?: import("./liveGateway.js").LiveSocket;
   /** Set once the socket signed in as a dashboard's player watch (`watchGateway.ts`). */
   watch?: import("./watchGateway.js").WatchSocket;
+  /** Set once the socket signed in as the new dashboard's live line (`deskGateway.ts`). */
+  desk?: import("./deskGateway.js").DeskSocket;
 }
 
 /**

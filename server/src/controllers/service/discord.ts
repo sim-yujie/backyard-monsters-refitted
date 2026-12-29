@@ -2,7 +2,6 @@ import type Router from "@koa/router";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { Context, Middleware } from "koa";
 
-import { discordBotSetup } from "../../config/DiscordBotConfig.js";
 import { Status } from "../../enums/StatusCodes.js";
 import type { BotRedis } from "../../services/discordBot/bot.js";
 import {
@@ -12,7 +11,6 @@ import {
   MAX_FINDING,
   openCritical,
   REASON_WORDS,
-  releaseCheck,
   setCritical,
   setFinding,
   ticketsSince,
@@ -20,9 +18,8 @@ import {
   type CriticalState,
   type TicketRefusal,
 } from "../../services/discordBot/critical.js";
-import { isSuggestionFilter, listSuggestions, readLive } from "../../services/discordBot/dashboard.js";
+import { isSuggestionFilter, listSuggestions, releaseCheckNow } from "../../services/discordBot/dashboard.js";
 import { isOutcome, listRecords, setRecord, summariseRecords, type RecordChange, type RecordRefusal } from "../../services/discordBot/records.js";
-import { readBot } from "../../services/discordBot/store.js";
 import { holdMode, logAction } from "../../services/serviceAccount/account.js";
 
 /**
@@ -112,10 +109,7 @@ export const mountServiceDiscordRoutes = (router: Router, service: string, guard
 
   router.get(`${base}/release-check`, ...guard, async (ctx) => {
     if (!(await mayRead(ctx))) return;
-    const { config, off } = discordBotSetup();
-    const { on } = await readBot(em());
-    const bot = { off, on, readsTickets: (config?.ticketParentIds.size ?? 0) > 0, live: await readLive(redis) };
-    ok(ctx, { check: await releaseCheck(em(), guildId(), bot, Date.now()) });
+    ok(ctx, { check: await releaseCheckNow(em(), redis, guildId()) });
   });
 
   router.get(`${base}/tickets`, ...guard, async (ctx) => {

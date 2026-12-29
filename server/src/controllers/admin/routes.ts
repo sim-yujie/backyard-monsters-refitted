@@ -37,6 +37,7 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
+import { mountAdminDeskRoutes } from "./desk.js";
 import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
@@ -239,6 +240,13 @@ export const mountAdminRoutes = (router: Router): void => {
     ok(ctx, { admin: true, userid: ctx.authUser.userid, username: ctx.authUser.username });
   });
 
+  // The new dashboard's own routes: its live line, Now and a player's page (`desk.ts`).
+  mountAdminDeskRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    redis: { send: (command, args) => redis.send(command, args) },
+    socketHost: () => process.env.CHAT_WS_HOST || null,
+  });
+
   // Weekend events' old panel, on the events schedule since 30 Nov 2026 (`weekend.ts`).
   mountAdminWeekendRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
@@ -321,6 +329,8 @@ export const mountAdminRoutes = (router: Router): void => {
       before: intOf(ctx.query.before),
       limit: intOf(ctx.query.limit),
       filter,
+      q: typeof ctx.query.q === "string" ? ctx.query.q : undefined,
+      userid: intOf(ctx.query.userid),
     });
     ok(ctx, { ...page });
   });
@@ -328,7 +338,8 @@ export const mountAdminRoutes = (router: Router): void => {
   router.get(`${admin}/bugreports/:id`, apiVersion, adminOnly, async (ctx) => {
     const id = reportId(ctx);
     if (id === null) return;
-    const report = await getBugReport(postgres.em.fork(), id);
+    // `peek`: the new dashboard reading again by itself. What the owner has not looked at stays unread.
+    const report = await getBugReport(postgres.em.fork(), id, ctx.query.peek !== "1");
     if (!report) return refuse(ctx, Status.NOT_FOUND, "There is no such bug report.", "notFound");
     ok(ctx, { report });
   });

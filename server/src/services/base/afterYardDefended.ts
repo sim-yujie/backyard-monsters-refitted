@@ -5,6 +5,7 @@ import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { isBot } from "../bots/isBot.js";
 import { noticeYardAttack, type ResourceAmounts } from "../maproom/v2/outpostNotices.js";
+import { noteLooked } from "../desk/deskLook.js";
 import { noteWatchedAttack } from "../watch/watchFeed.js";
 
 export interface YardDefence {
@@ -48,6 +49,7 @@ export const afterYardDefended = async (em: EntityManager, defence: YardDefence)
   if (!yard.saveuserid || yard.saveuserid === attacker.userid) return;
   // A watched player's feed shows the attack (player watch, `watchFeed.ts`): one Map lookup otherwise.
   noteWatchedAttack(yard.saveuserid, attacker.username, defence.now * 1000);
+  noteLooked(yard.saveuserid);
 
   if (!(await isBot(yard.saveuserid, em))) await noticeYardAttack(em, defence);
 };

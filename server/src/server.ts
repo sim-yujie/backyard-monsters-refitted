@@ -38,6 +38,7 @@ import { closeConnectionsWhileStopping, keepCaddyConnections, stopGracefullyOnSi
 import { dispose as disposeLogs } from "@logtape/logtape";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { startSightNotices } from "./services/maproom/sight/sightNotices.js";
+import { stopDeskNotices } from "./chat/deskGateway.js";
 import { publishMailNudge } from "./chat/chatControl.js";
 import { setMailNudge } from "./services/mail/mailNudge.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
@@ -57,6 +58,7 @@ import { flushMouseCounts, startMouseCounts } from "./services/watch/mouseCounts
 import { pageSorter } from "./services/watch/noNote.js";
 import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
+import { startDeskLook } from "./services/desk/deskLook.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { setQuestFactsReader, sqlQuestFacts } from "./services/quests/facts.js";
 import { startGiftList } from "./services/raids/christmasGiftList.js";
@@ -326,6 +328,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     secret: process.env.SECRET_KEY ?? "",
   });
   sweeps.push(["player watch", startWatchState(() => postgres.em.fork(), process.env.REDIS_URL)]);
+  // Which player's page is open on the new dashboard (`services/desk/deskLook.ts`).
+  sweeps.push(["dashboard look", startDeskLook(process.env.REDIS_URL, (channel, message) => redis.publish(channel, message))]);
 
   // The owner's dashboard (`docs/design/admin-dashboard-api.md`): who played
   // and what they did each UTC day, kept in Redis for 8 days; the server's
@@ -488,6 +492,7 @@ Server running on: ${BASE_URL}:${PORT}
       ["yard clock comparison", () => stopClockWatch?.()],
       ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
       ["sight notices", () => sightNotices?.stop()],
+      ["dashboard notices", () => stopDeskNotices()],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],
       ["log files", () => disposeLogs()],

@@ -298,6 +298,8 @@ export interface ReleaseCheck {
   readonly doubts: readonly string[];
   /** Tickets nobody has judged: Claude could not read them. */
   readonly unread: readonly { readonly id: string; readonly url: string }[];
+  /** When the answer changes by itself, because a ticket will have waited too long to be read; null: it does not. */
+  readonly changesAt: string | null;
 }
 
 /** Why the bot may not know of every ticket, or null. */
@@ -327,6 +329,10 @@ export const releaseCheck = async (
   const unread = pending.filter((row) => row.failed);
   const waiting = pending.filter((row) => !row.failed);
   const late = waiting.filter((row) => row.first_due_at !== null && new Date(row.first_due_at).getTime() < now - TICKET_OVERDUE_MS);
+  const nextLate = waiting
+    .filter((row) => !late.includes(row) && row.first_due_at !== null)
+    .map((row) => new Date(row.first_due_at!).getTime() + TICKET_OVERDUE_MS)
+    .sort((a, b) => a - b)[0];
   const line = lineDoubt(bot.off, bot.on, bot.readsTickets, bot.live);
   const stuck = bot.live?.halt ? waiting.length : late.length;
   // One read before and heard from again was judged once; one never read may be anything.
@@ -342,5 +348,6 @@ export const releaseCheck = async (
     critical,
     doubts,
     unread: unread.map((row) => ({ id: row.channel_id, url: channelLink(guildId, row.channel_id) })),
+    changesAt: nextLate === undefined ? null : new Date(nextLate + 1000).toISOString(),
   };
 };

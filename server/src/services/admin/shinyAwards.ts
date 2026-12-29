@@ -201,20 +201,22 @@ export const giveShiny = async (
   }
 };
 
-/** Awards newest first, a page at a time (at most 100). */
+/** Awards newest first, a page at a time (at most 100); of one player with `userid`. */
 export const listShinyAwards = async (
   em: EntityManager,
-  query: { before?: number; limit?: number } = {}
+  query: { before?: number; limit?: number; userid?: number } = {}
 ): Promise<{ awards: ShinyAwardView[]; nextBefore: number | null; total: { awards: number; shiny: number } }> => {
   const limit = Math.min(100, Math.max(1, Math.floor(query.limit ?? 50) || 50));
   const before = query.before !== undefined && Number.isSafeInteger(query.before) ? query.before : null;
+  const userid = query.userid ?? null;
   const rows = await em.execute<AwardRow[]>(
-    `SELECT ${AWARD_COLUMNS} FROM bym.shiny_award ${before === null ? "" : "WHERE id < ?"}
+    `SELECT ${AWARD_COLUMNS} FROM bym.shiny_award WHERE (?::bigint IS NULL OR id < ?::bigint) AND (?::int IS NULL OR userid = ?::int)
       ORDER BY id DESC LIMIT ${limit + 1}`,
-    before === null ? [] : [before]
+    [before, before, userid, userid]
   );
   const [sum] = await em.execute<{ awards: string | number; shiny: string | number | null }[]>(
-    `SELECT count(*) AS awards, sum(amount) AS shiny FROM bym.shiny_award`
+    `SELECT count(*) AS awards, sum(amount) AS shiny FROM bym.shiny_award WHERE (?::int IS NULL OR userid = ?::int)`,
+    [userid, userid]
   );
   const awards = rows.slice(0, limit).map(viewOf);
   return {

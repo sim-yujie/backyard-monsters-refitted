@@ -5,6 +5,7 @@ import { observeMouseClick, type MouseCheckDeps, type PressInput } from "../serv
 import { noteMousePress, type CountedNote } from "../services/watch/mouseCounts.js";
 import { pageSorter, writeNoteOf, type NoNoteKind, type WriteNote } from "../services/watch/noNote.js";
 import { logNoPress, type LogLine } from "../services/watch/noPressLog.js";
+import { noteLooked } from "../services/desk/deskLook.js";
 import { noteWatchedAction, noteWatchedMap } from "../services/watch/watchFeed.js";
 import { MAP_TIMELINE_ROUTES, mapLineOf, type MapLine } from "../services/watch/watchMap.js";
 import { mouseCheckOn, watchIdOf } from "../services/watch/watchState.js";
@@ -92,6 +93,8 @@ export const playerWatchTracker =
       // Every real action is a write (POST), and the game notes every write it sends.
       const note: WriteNote | "" =
         ctx.method !== "POST" ? "" : ctx.querystring.includes(`${PRESS_PARAM}=`) ? writeNoteOf(ctx.query[PRESS_PARAM]) : "none";
+      // Their page is open on the owner's dashboard: it reads them again.
+      if (ctx.method === "POST" && answeredOk(ctx)) noteLooked(userid);
       const watched = hooks.watched(userid);
       if (note === "" && !watched) return;
       const build = note === "n" || note === "none" ? pageBuildOf(ctx.query[PAGE_BUILD_PARAM]) : null;

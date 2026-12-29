@@ -1,10 +1,12 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
-import type { DiscordBotConfig } from "../../config/DiscordBotConfig.js";
+import { discordBotSetup, type DiscordBotConfig } from "../../config/DiscordBotConfig.js";
 import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
+import { escapeLike } from "../friends/friendRules.js";
 import { spentMicros } from "../serviceAccount/budget.js";
 import { STATUS_KEY, type BotRedis, type BotStatus } from "./bot.js";
 import { SUGGESTION_STATUSES, type SuggestionStatus, type TicketKind } from "./claude.js";
+import { releaseCheck, type ReleaseCheck } from "./critical.js";
 import { DiscordError, type DiscordRest } from "./rest.js";
 import { refreshRecordOf, type Outcome } from "./records.js";
 import * as store from "./store.js";
@@ -58,6 +60,13 @@ export const botPanel = async (em: EntityManager, redis: BotRedis, notSetUp: str
     waiting: { suggestions: Number(counts?.suggestions ?? 0), tickets: Number(counts?.tickets ?? 0) },
     spent: { bot: Number(counts?.bot ?? 0) / 1e6, all: (await spentMicros(em, now)) / 1e6, limit: MONTHLY_LIMIT_MICROS / 1e6 },
   };
+};
+
+/** {@link releaseCheck} on this server as it is now. */
+export const releaseCheckNow = async (em: EntityManager, redis: BotRedis, guildId: string, now = Date.now()): Promise<ReleaseCheck> => {
+  const { config, off } = discordBotSetup();
+  const { on } = await store.readBot(em);
+  return releaseCheck(em, guildId, { off, on, readsTickets: (config?.ticketParentIds.size ?? 0) > 0, live: await readLive(redis) }, now);
 };
 
 /* ── Suggestions ────────────────────────────────────────────────────── */
@@ -117,20 +126,33 @@ const LINES = `SELECT coalesce('g' || group_id, 't' || thread_id) AS key, min(gr
     ${SUGGESTION_STATUSES.map((status) => `coalesce(bool_or(status = '${status}'), false) AS ${status}`).join(", ")}
   FROM bym.discord_suggestion WHERE state <> 'gone' GROUP BY 1`;
 
-/** The list, most asked for first, or newest first. */
+/** The list, most asked for first, or newest first; `key`: that line alone. */
 export const listSuggestions = async (
   em: EntityManager,
   guildId: string,
-  query: { filter?: SuggestionFilter; sort?: "wanted" | "newest"; offset?: number } = {}
+  query: { filter?: SuggestionFilter; sort?: "wanted" | "newest"; offset?: number; key?: string; q?: string } = {}
 ): Promise<SuggestionList> => {
   const filter = query.filter ?? "open";
   const [counts] = await em.execute<Record<string, string>[]>(
     `SELECT count(*) AS "all", ${["open", ...SUGGESTION_STATUSES].map((name) => `count(*) FILTER (WHERE l.${name}) AS ${name}`).join(", ")} FROM (${LINES}) l`
   );
+  const where = filter === "all" ? [] : [`l.${filter}`];
+  const params: unknown[] = [];
+  if (query.key !== undefined) {
+    where.push("l.key = ?");
+    params.push(query.key);
+  }
+  const words = query.q?.trim().slice(0, 100);
+  if (words) {
+    const like = `%${escapeLike(words)}%`;
+    where.push(`l.key IN (SELECT coalesce('g' || s.group_id, 't' || s.thread_id) FROM bym.discord_suggestion s
+      LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id WHERE s.title ILIKE ? OR s.summary ILIKE ? OR g.title ILIKE ?)`);
+    params.push(like, like, like);
+  }
   const rows = await em.execute<{ key: string; players: string; reactions: string }[]>(
-    `SELECT l.key, l.players, l.reactions FROM (${LINES}) l ${filter === "all" ? "" : `WHERE l.${filter}`}
+    `SELECT l.key, l.players, l.reactions FROM (${LINES}) l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
       ORDER BY ${query.sort === "newest" ? "l.newest DESC" : "l.players + l.reactions DESC, l.newest DESC"}, l.key LIMIT ${PAGE + 1} OFFSET ?`,
-    [Math.max(0, Math.floor(query.offset ?? 0))]
+    [...params, Math.max(0, Math.floor(query.offset ?? 0))]
   );
   const page = rows.slice(0, PAGE);
   const posts = page.length
@@ -268,10 +290,37 @@ export interface OtherTicket {
   readonly critical: "open" | "solved" | null;
   /** The lead's facts and proposed fix, plain text. */
   readonly finding: string;
+  /** Whose ticket it is in the game, when that is certain. */
+  readonly player: { readonly userid: number; readonly username: string } | null;
+}
+
+export interface OtherTicketQuery {
+  readonly offset?: number;
+  /** Only this ticket. */
+  readonly id?: string;
+  /** Open or closed on Discord; both when left out. */
+  readonly state?: "open" | "closed";
+  /** Words in the title, the summary or the player's name. */
+  readonly q?: string;
+  readonly userid?: number;
 }
 
 /** Tickets that are no bug reports, open ones first, newest news first. */
-export const listOtherTickets = async (em: EntityManager, guildId: string, offset = 0): Promise<{ tickets: OtherTicket[]; more: boolean }> => {
+export const listOtherTickets = async (em: EntityManager, guildId: string, { offset = 0, id, state, q, userid }: OtherTicketQuery = {}): Promise<{ tickets: OtherTicket[]; more: boolean }> => {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const also = (condition: string, ...values: unknown[]): void => {
+    where.push(` AND ${condition}`);
+    params.push(...values);
+  };
+  if (id !== undefined) also("t.channel_id = ?", id);
+  if (state) also(`t.closed_at IS ${state === "open" ? "" : "NOT "}NULL`);
+  if (userid !== undefined) also("t.player_userid = ?", userid);
+  const words = q?.trim().slice(0, 100);
+  if (words) {
+    const like = `%${escapeLike(words)}%`;
+    also("(t.title ILIKE ? OR t.summary ILIKE ? OR u.username ILIKE ?)", like, like, like);
+  }
   const rows = await em.execute<
     {
       channel_id: string;
@@ -285,14 +334,16 @@ export const listOtherTickets = async (em: EntityManager, guildId: string, offse
       closed_at: Date | string | null;
       critical: OtherTicket["critical"];
       finding: string;
+      userid: number | null;
+      username: string | null;
     }[]
   >(
-    `SELECT channel_id, kind, title, summary, sure, failed, opened_at, changed_at, closed_at, finding,
+    `SELECT t.channel_id, t.kind, t.title, t.summary, t.sure, t.failed, t.opened_at, t.changed_at, t.closed_at, t.finding, u.userid, u.username,
             (SELECT c.state FROM bym.discord_ticket_critical c WHERE c.channel_id = t.channel_id AND c.state <> 'not_critical') AS critical
-       FROM bym.discord_ticket t
-      WHERE (kind IS NOT NULL AND kind <> 'bug') OR (failed AND bug_report_id IS NULL)
-      ORDER BY closed_at IS NOT NULL, coalesce(changed_at, opened_at) DESC, channel_id LIMIT ${PAGE + 1} OFFSET ?`,
-    [Math.max(0, Math.floor(offset))]
+       FROM bym.discord_ticket t LEFT JOIN bym."user" u ON u.userid = t.player_userid
+      WHERE ((t.kind IS NOT NULL AND t.kind <> 'bug') OR (t.failed AND t.bug_report_id IS NULL))${where.join("")}
+      ORDER BY t.closed_at IS NOT NULL, coalesce(t.changed_at, t.opened_at) DESC, t.channel_id LIMIT ${PAGE + 1} OFFSET ?`,
+    [...params, Math.max(0, Math.floor(offset))]
   );
   return {
     tickets: rows.slice(0, PAGE).map((row) => ({
@@ -308,6 +359,7 @@ export const listOtherTickets = async (em: EntityManager, guildId: string, offse
       closedAt: iso(row.closed_at),
       critical: row.critical,
       finding: row.finding,
+      player: row.userid === null || row.username === null ? null : { userid: Number(row.userid), username: row.username },
     })),
     more: rows.length > PAGE,
   };

@@ -569,8 +569,18 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
   let stopped = false;
   let turn: Promise<void> = Promise.resolve();
 
+  /** The owner's dashboard reads the release check again (`chat/deskGateway.ts`). */
+  const tellDesk = (): Promise<unknown> => deps.em().execute(`SELECT pg_notify('bym_desk', 'tickets')`).catch(() => undefined);
+
+  let said = "";
   const publish = (status: BotStatus): void => {
-    deps.redis.send("SET", [STATUS_KEY, JSON.stringify(status), "PX", String(STATUS_TTL_MS)]).catch(() => undefined);
+    const now = JSON.stringify([status.state, status.problems, status.ticketsSeen, status.halt]);
+    const moved = now !== said;
+    said = now;
+    deps.redis
+      .send("SET", [STATUS_KEY, JSON.stringify(status), "PX", String(STATUS_TTL_MS)])
+      .then(() => (moved ? tellDesk() : undefined))
+      .catch(() => undefined);
   };
 
   const stepDown = async (release: boolean): Promise<void> => {
@@ -579,7 +589,10 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
     session = null;
     if (!release) return;
     const holder = await deps.redis.send("GET", [LEASE_KEY]).catch(() => null);
-    if (holder === me) await deps.redis.send("DEL", [LEASE_KEY, STATUS_KEY]).catch(() => null);
+    if (holder !== me) return;
+    await deps.redis.send("DEL", [LEASE_KEY, STATUS_KEY]).catch(() => null);
+    said = "";
+    await tellDesk();
   };
 
   /** The switch as last read; null when it must be read again. */

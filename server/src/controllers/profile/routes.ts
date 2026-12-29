@@ -282,6 +282,7 @@ export const mountProfileRoutes = (router: Router, deps: ProfileRouteDeps): void
         status: ctx.query.status === "closed" ? "closed" : "open",
         offset: intOf(ctx.query.offset),
         limit: intOf(ctx.query.limit),
+        userid: intOf(ctx.query.userid),
       })),
     });
   });

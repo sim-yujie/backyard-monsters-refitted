@@ -29,11 +29,11 @@ import { parseBridgeSwitch } from "./telegramBridge.js";
  *
  * - `GET  /admin/discordbot`: the switch, the connection, what waits, the spend.
  * - `POST /admin/discordbot { on }`: the off switch, on every server at once.
- * - `GET  /admin/discordbot/suggestions?filter=&sort=&offset=`: the ideas, 50 a page.
+ * - `GET  /admin/discordbot/suggestions?filter=&sort=&offset=&key=&q=`: the ideas, 50 a page.
  * - `POST /admin/discordbot/suggestions/:id/tag { status }`: puts that status
  *   tag on the post on Discord: the bot's only write there.
  * - `POST /admin/discordbot/suggestions/:id/apart`: this post is another idea.
- * - `GET  /admin/discordbot/tickets?offset=`: tickets that are no bugs.
+ * - `GET  /admin/discordbot/tickets?offset=&id=&state=&q=&userid=`: tickets that are no bugs.
  *
  * Owner-only, like every dashboard route (`adminOnly`).
  */
@@ -78,6 +78,7 @@ export const mountAdminDiscordBotRoutes = (
     const value = Number(ctx.query.offset);
     return Number.isSafeInteger(value) && value > 0 && value < 1_000_000 ? value : 0;
   };
+  const words = (ctx: Context): string | undefined => (typeof ctx.query.q === "string" && ctx.query.q.trim() ? ctx.query.q : undefined);
   const threadId = (ctx: Context): string | null => {
     if (/^\d{1,21}$/.test(ctx.params.id ?? "")) return ctx.params.id;
     refuse(ctx, Status.NOT_FOUND, TAG_WORDS.notFound, "notFound");
@@ -101,6 +102,8 @@ export const mountAdminDiscordBotRoutes = (
       filter: isSuggestionFilter(ctx.query.filter) ? ctx.query.filter : "open",
       sort: ctx.query.sort === "newest" ? "newest" : "wanted",
       offset: offset(ctx),
+      key: typeof ctx.query.key === "string" && /^[gt]\d{1,21}$/.test(ctx.query.key) ? ctx.query.key : undefined,
+      q: words(ctx),
     });
     ok(ctx, { ...list });
   });
@@ -128,6 +131,12 @@ export const mountAdminDiscordBotRoutes = (
   });
 
   router.get(`${admin}/discordbot/tickets`, apiVersion, adminOnly, async (ctx) => {
-    ok(ctx, { ...(await listOtherTickets(em(), guildId(), offset(ctx))) });
+    ok(ctx, { ...(await listOtherTickets(em(), guildId(), {
+        offset: offset(ctx),
+        id: typeof ctx.query.id === "string" ? ctx.query.id : undefined,
+        state: ctx.query.state === "open" || ctx.query.state === "closed" ? ctx.query.state : undefined,
+        q: words(ctx),
+        userid: /^\d{1,9}$/.test(String(ctx.query.userid)) ? Number(ctx.query.userid) : undefined,
+      })) });
   });
 };
