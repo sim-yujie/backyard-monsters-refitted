@@ -315,7 +315,7 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 .fold[open] { padding-bottom: 18px; }
 .fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: space-between; list-style: none; }
 .fold > summary::-webkit-details-marker { display: none; }
-.fold > summary::after { content: "Show"; color: var(--link); text-decoration: underline; }
+.fold > summary::after { content: "Show"; flex: none; margin-left: 12px; color: var(--link); text-decoration: underline; }
 .fold[open] > summary::after { content: "Hide"; }
 .fold h2 { font-size: 19px; margin: 0; }
 .do { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }

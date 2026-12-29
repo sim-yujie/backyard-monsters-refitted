@@ -86,5 +86,5 @@ export const checksPart = (desk: Desk, userid: number, name: string): HTMLElemen
     ),
     lazy("Picture checks they answered", (region) => loadReplays(userid, region)),
     lazy("Saves the server refused", (region) => loadTries(userid, region)),
-    h("p", { class: "links" }, link(moreHash("lines", "", { player: userid }), "What they said in chat"), link(moreHash("suspicious"), "Suspicious play")),
+    h("p", { class: "links" }, link(moreHash("lines", "", { player: userid }), "What they said in chat"), link(moreHash("modmail", "", { player: userid }), "Mail from moderators"), link(moreHash("suspicious"), "Suspicious play")),
   );

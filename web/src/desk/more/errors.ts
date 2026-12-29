@@ -1,11 +1,13 @@
-import { bucketCount, fetchErrors, type BucketTotals, type ErrorBucket, type ErrorGroup, type ErrorSource } from "../../admin/api";
+import { bucketCount, fetchErrors, fetchOverview, type BucketTotals, type ErrorBucket, type ErrorGroup, type ErrorSource } from "../../admin/api";
 import { h, type Child } from "../../admin/dom";
 import { count, plural } from "../../admin/format";
+import { chartCard, series, total } from "../../admin/sections";
+import { errorWords } from "../../admin/shiny";
 import { groupErrors } from "../errorList";
 import type { Desk } from "../frame";
-import { btn, link, quiet, Region, when } from "../parts";
+import { btn, errorBox, link, quiet, Region, when } from "../parts";
 import { moreHash, playerHash } from "../route";
-import { Page, segments } from "./page";
+import { fold, Page, segments } from "./page";
 
 /** The errors of every player's game and of the server: one kind to an item, in plain words, the exact text folded away. */
 
@@ -70,12 +72,30 @@ export class ErrorsPage extends Page<Reading> {
     this.bucket = LISTS.find(([id]) => id === show)?.[0] ?? "action";
   }
 
+  private readonly days = new Region(h("div", { class: "charts" }));
+
   protected fetch(): Promise<Reading> {
     return fetchErrors(this.source, this.sort, this.bucket).then(({ groups, buckets }) => ({ groups, buckets: buckets ?? null }));
   }
 
   protected parts(): Child[] {
-    return [this.lists.element, this.tools.element, this.list.element];
+    const days = fold("Errors each day", "days", this.days.element);
+    // Every day's count of every error, "not ours" too: read only when asked for.
+    days.addEventListener("toggle", () => days.open && void this.showDays());
+    return [this.lists.element, this.tools.element, this.list.element, days];
+  }
+
+  private async showDays(): Promise<void> {
+    try {
+      const { days } = await fetchOverview(30);
+      const each = (title: string, unit: string, pick: (day: (typeof days)[number]) => number | null): HTMLElement => {
+        const points = series(days, pick);
+        return chartCard(title, `${count(total(points) ?? 0)} in 30 days`, points, { kind: "bar", unit });
+      };
+      this.days.show(days, () => [quiet("Every error is counted here, also the ones that are not ours."), each("In browsers", "errors", (day) => day.browserErrors), each("On the server", "errors", (day) => day.serverErrors)]);
+    } catch (err) {
+      this.days.show(errorWords(err), () => [errorBox(`Not read: ${errorWords(err)}`, () => void this.showDays())]);
+    }
   }
 
   protected draw({ groups, buckets }: Reading): void {
@@ -94,7 +114,7 @@ export class ErrorsPage extends Page<Reading> {
     this.tools.show([this.source, this.sort], () => [
       segments("Where", "err-source", SOURCES, this.source, (value) => choose(() => (this.source = value))),
       segments("Order", "err-sort", [["last", "Newest first"], ["count", "Most often first"]], this.sort, (value) => choose(() => (this.sort = value))),
-      btn("Read again", () => void this.again(), { key: "again", look: "small" }),
+      btn("Check again", () => void this.again(), { key: "again", look: "small" }),
     ]);
     this.list.show([groups, this.most], () => [
       groups.length ? h("ul", { class: "errs onpage" }, ...groups.slice(0, this.most).map(item)) : h("p", { class: "quiet pad" }, none),

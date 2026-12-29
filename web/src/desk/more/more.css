@@ -95,6 +95,7 @@
 .problems h3 { display: flex; gap: 8px; font-size: 1.05em; }
 .problems h3 .ic { margin-top: 3px; color: var(--warntext); }
 .problems .is-bad h3 .ic { color: var(--crittext); }
+.problems summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--link); }
 .problems .cmd { background: var(--panel); }
 .allgood { display: flex; gap: 8px; align-items: center; font-weight: 700; }
 .allgood .ic { color: var(--goodtext); }
@@ -202,6 +203,7 @@ thead th { position: sticky; top: 0; background: var(--panel); border-top: 0; }
 @media (max-width: 599px) {
   .page { padding-top: 8px; }
   .rows > li > :first-child { flex-basis: 150px; }
+  .page .filters { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding: 0; }
   .page.wide:has(.sidebyside) { width: calc(100% - 24px); }
   .pairs > div { grid-template-columns: 1fr; gap: 0; }
   .figs { grid-template-columns: 1fr 1fr; }

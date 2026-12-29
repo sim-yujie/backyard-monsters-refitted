@@ -189,7 +189,7 @@ export const healthRows = (report: AdminHealthReport, now = Date.now()): HTMLEle
       : state("warn", "Backups", "Not known", small("The machine has not reported them.")),
     host
       ? state(host.stale ? "bad" : "ok", "The machine", host.stale ? "Stopped reporting" : "Reporting", small(host.stale ? `Last heard ${when(host.generatedAt, now)}.` : `${bytes(host.memory.availableBytes)} of ${bytes(host.memory.totalBytes)} memory free.`))
-      : state("bad", "The machine", "Not reporting", small("Without its report this page cannot see the disk, the backups or the server's parts.")),
+      : state("bad", "The machine", "Not reporting", small("Without its report this page cannot see the backups, the whole disk or the server's parts.")),
     state(report.telegram ? "ok" : "warn", "Alerts to your phone", report.telegram ? "On" : "Off", small(report.telegram ? null : "Problems only show here.")),
   ];
 };
@@ -207,8 +207,10 @@ export const problemList = (items: readonly TopItem[], desk: Desk): HTMLElement 
         h("p", {}, item.detail),
         item.steps.length
           ? h(
-              "ol",
-              { class: "effects" },
+              "details",
+              { attrs: { "data-key": `do-${item.title}` } },
+              h("summary", {}, "What to do"),
+              h("ol", { class: "effects" },
               ...item.steps.map((step) =>
                 h(
                   "li",
@@ -218,7 +220,7 @@ export const problemList = (items: readonly TopItem[], desk: Desk): HTMLElement 
                     ? h("div", { class: "cmd" }, h("code", {}, step.command), btn("Copy", () => void copyText(step.command!).then((ok) => desk.say(ok ? "Copied." : "This browser did not let the page copy.")), { look: "small", attrs: { "aria-label": `Copy: ${step.command}` } }))
                     : null,
                 ),
-              ),
+              )),
             )
           : null,
         item.section === "errors" ? h("p", {}, link(moreHash("errors"), "Open the errors")) : null,

@@ -1,11 +1,11 @@
 import { fetchChatLog, type ChatLogEntry } from "../../admin/api";
 import { h, type Child } from "../../admin/dom";
-import { roomLabel } from "../../admin/moderation";
+import { isPrivateMessage, roomLabel } from "../../admin/moderation";
 import type { Desk } from "../frame";
 import { btn, link, quiet, Region, time } from "../parts";
 import { moreHash, playerHash } from "../route";
 import { field, Page } from "./page";
-import { localTime } from "./times";
+import { localInput, localTime } from "./times";
 
 /** What was said in the game's chat, by words, player, room and time. */
 
@@ -30,6 +30,14 @@ export class LinesPage extends Page<Reading> {
     super(desk, { id: "lines", topics: [], lede: "Every line, as it was typed. A player's name must be whole; words can be a part." });
     this.words.value = query.get("q") ?? "";
     this.player.value = query.get("player") ?? "";
+    const room = query.get("room");
+    if (room) {
+      // A country's or an alliance's room, reached from one of its lines.
+      if (![...this.room.options].some((one) => one.value === room)) this.room.append(h("option", { attrs: { value: room } }, roomLabel(room)));
+      this.room.value = room;
+    }
+    const until = Number(query.get("until"));
+    if (until) this.until.value = localInput(until);
   }
 
   private query(): Parameters<typeof fetchChatLog>[0] {
@@ -59,7 +67,7 @@ export class LinesPage extends Page<Reading> {
       event.preventDefault();
       this.older = [];
       this.olderNext = undefined;
-      history.replaceState(null, "", moreHash("lines", "", { q: this.words.value.trim(), player: this.player.value.trim() }));
+      history.replaceState(null, "", moreHash("lines", "", { q: this.words.value.trim(), player: this.player.value.trim(), room: this.room.value, until: localTime(this.until.value) ?? undefined }));
       void this.again();
     });
     return [form, this.region.element];
@@ -69,7 +77,7 @@ export class LinesPage extends Page<Reading> {
     const all = [...lines, ...this.older].sort((a, b) => b.id - a.id);
     const more = this.olderNext === undefined ? next : this.olderNext;
     this.region.show([all, more, new Date().toDateString()], () => [
-      all.length ? h("ul", { class: "step card log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null))) : quiet("No line fits."),
+      all.length ? h("ul", { class: "step card log said" }, ...all.map((line) => h("li", {}, h("small", {}, link(playerHash(line.userid), line.username ?? `Number ${line.userid}`), `, ${roomLabel(line.channel)}, `, time(line.at)), h("p", { class: "pre words" }, line.message), line.shown !== line.message ? h("small", {}, `Players saw: ${line.shown}`) : null, line.flagged ? h("small", { class: "need" }, "Caught by the word filter") : null, isPrivateMessage(line.channel) ? null : h("small", {}, link(moreHash("lines", "", { room: line.channel, until: Date.parse(line.at) + 3 * 60_000 }), "The room at that time"))))) : quiet("No line fits."),
       more !== null
         ? h("p", { class: "pad" }, btn("Show older", () => void this.showOlder(more), { key: "older" }))
         : null,

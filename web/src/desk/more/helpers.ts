@@ -72,6 +72,8 @@ interface Helper {
 export class HelpersPage extends Page<Reading> {
   private readonly list = new Region(h("div", {}));
   private readonly asks = new Asks();
+  /** What runs comes first, as it was on opening: a card does not jump away when its switch is pressed. */
+  private order: readonly HelperKey[] | null = null;
 
   constructor(
     desk: Desk,
@@ -106,7 +108,7 @@ export class HelpersPage extends Page<Reading> {
         question: `Turn ${name} ${on ? "off" : "on"}?`,
         lines: on ? turned.off : turned.on,
         yes: on ? "Yes, turn off" : "Yes, turn on",
-        look: on ? "" : "primary",
+        look: "",
         run: async () => {
           await set(!on);
           this.desk.say(`${name} is ${on ? "off" : "on"}.`);
@@ -167,7 +169,7 @@ export class HelpersPage extends Page<Reading> {
         question: mode === "off" ? "Turn the service account off?" : mode === "suggest" ? "Let the service account only suggest?" : "Turn the service account on?",
         lines: [MODE_WORDS[mode].means],
         yes: mode === "off" ? "Yes, turn off" : mode === "suggest" ? "Yes, only suggest" : "Yes, turn on",
-        look: mode === "on" ? "primary" : "",
+        look: "",
         run: async () => {
           await changeService(mode);
           this.desk.say(`Service account: ${MODE_WORDS[mode].name.toLowerCase()}.`);
@@ -210,7 +212,7 @@ export class HelpersPage extends Page<Reading> {
       state: !panel.configured ? "care" : !panel.on ? "off" : problem ? "care" : "on",
       word: !panel.configured ? "Not set up" : panel.on ? "On" : "Off",
       means: "Sends every line of global chat to your Telegram, and posts what you answer there as the game team.",
-      more: [quiet(bridgeState(panel)), problem ? h("p", { class: "need" }, `Last problem${problem.at ? `, ${when(problem.at)}` : ""}: ${problem.reason}`) : null],
+      more: [panel.configured ? quiet(bridgeState(panel)) : quiet(`Not set up on this server${panel.off && panel.off !== "not set up" ? `: ${panel.off}` : ""}. The switch does nothing until it is.`), problem ? h("p", { class: "need" }, `Last problem${problem.at ? `, ${when(problem.at)}` : ""}: ${problem.reason}`) : null],
       questions: [
         this.flip("telegramBridge", panel.on, { off: ["Chat lines stop coming to your Telegram.", "What you write to it there is not posted in the game."], on: ["Every line of global chat comes to your Telegram.", "What you write to it there is posted in the game as the game team."] }, changeTelegramBridge),
       ],
@@ -238,8 +240,12 @@ export class HelpersPage extends Page<Reading> {
   }
 
   protected draw(reading: Reading): void {
+    const helpers = this.helpers(reading);
+    this.order ??= [...helpers].sort((a, b) => Number(b.state === "on") - Number(a.state === "on")).map((one) => one.key);
+    const order = this.order;
+    helpers.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     this.list.show(reading, () =>
-      this.helpers(reading).map(({ key, state, word, means, more = [], questions }) =>
+      helpers.map(({ key, state, word, means, more = [], questions }) =>
         h(
           "section",
           { class: `step card helper is-${state}`, attrs: { "data-at": key } },

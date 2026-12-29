@@ -20,7 +20,7 @@ export const allianceChoices = (report: Pick<AllianceReport, "alliance_id" | "na
     dismiss,
     { id: "rename", label: "Take the name away", means: `It becomes “#Alliance ${report.alliance_id}”. Its leader is asked to pick another name.`, reason: null, question: () => `Take the name ${name} away?`, yes: "Yes, take it away" },
     { id: "clearad", label: "Empty the advert", means: "The words under the name go. The leader can write new ones.", reason: null, question: () => `Empty the advert of ${name}?`, yes: "Yes, empty it" },
-    { id: "disband", label: "Disband the alliance", means: `All ${plural(report.member_count, "member")} lose it and its bonuses at once. They can join another without waiting. It cannot be brought back.`, danger: true, reason: null, question: () => `Disband ${name} for good? ${plural(report.member_count, "member")} will be without an alliance.`, yes: "Yes, disband it" },
+    { id: "disband", label: "Disband the alliance", means: `${report.member_count === 1 ? "Its 1 member loses" : `All ${report.member_count} members lose`} it and its bonuses at once. They can join another without waiting. It cannot be brought back.`, danger: true, reason: null, question: () => `Disband ${name} for good? ${plural(report.member_count, "member")} will be without an alliance.`, yes: "Yes, disband it" },
   ];
 };
 

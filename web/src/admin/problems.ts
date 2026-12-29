@@ -66,7 +66,7 @@ const explain = (key: string, report: AdminHealthReport): Explained | null => {
       return {
         title: "The machine has stopped reporting its health",
         detail:
-          "The game may be fine, but this page cannot see disk space, backups or the server's parts until it reports again.",
+          "The game may be fine, but this page cannot see the whole disk, backups or the server's parts until it reports again.",
         steps: [
           {
             text: "Switch the machine's health report back on:",

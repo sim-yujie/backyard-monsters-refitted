@@ -126,7 +126,7 @@ export class AnnouncementEditor extends Page<Reading> {
   private readonly notes = new Region(h("div", {}));
   private readonly save: Ask;
   private readonly plain = new Region(h("div", {}));
-  private readonly foot = h("div", {});
+  private readonly foot = h("div", { class: "form" });
   private problem: string | null = null;
   private busy = false;
   private started = false;

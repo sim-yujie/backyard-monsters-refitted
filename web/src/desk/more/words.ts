@@ -32,7 +32,7 @@ class AddWord {
   private readonly problem = h("p", { class: "need", attrs: { role: "alert", hidden: "" } });
 
   constructor(desk: Desk, kind: WatchKind, label: string, done: () => Promise<void>) {
-    const add = btn("Add", null, { look: "primary", submit: true });
+    const add = btn("Add", null, { submit: true });
     this.input.id = `add-${kind}`;
     this.element = h("form", { class: "addrow", attrs: { novalidate: "" } }, h("label", { class: "field" }, h("span", {}, label), this.input), add, this.problem);
     const say = (words: string | null): void => {

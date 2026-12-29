@@ -9,8 +9,10 @@ import { card, fold, goToSetting, Page } from "./page";
 
 /** Everything the game runs by date: what is on now, what comes, what is not planned, and the weekend boosts. */
 
-/** Later runs are folded away. */
+/** The next weeks are open; the weekends after them are folded away sooner than the events the owner planned. */
 const NEAR_DAYS = 84;
+const NEAR_WEEKEND_DAYS = 14;
+const isNear = (run: RunView, now: number): boolean => run.startsAt < now + (run.kind === "weekend" ? NEAR_WEEKEND_DAYS : NEAR_DAYS) * DAY;
 
 export const boostName = (schedule: ScheduleView, id: string | null | undefined): string => schedule.weekend.boosts.find((one) => one.id === id)?.name ?? String(id ?? "");
 
@@ -69,8 +71,8 @@ export class EventsPage extends Page<ScheduleView> {
 
   protected draw(schedule: ScheduleView): void {
     const { running, upcoming, ended, notScheduled, now, source } = schedule;
-    const near = upcoming.filter((run) => run.startsAt < now + NEAR_DAYS * DAY);
-    const later = upcoming.filter((run) => run.startsAt >= now + NEAR_DAYS * DAY);
+    const near = upcoming.filter((run) => isNear(run, now));
+    const later = upcoming.filter((run) => !isNear(run, now));
     const all = [...running, ...upcoming];
     const row = (run: RunView): HTMLElement => this.row(run, schedule, all);
     this.region.show([running, upcoming, ended, notScheduled, schedule.weekend, source, fmt.dayY(now)], () => [
@@ -91,7 +93,7 @@ export class EventsPage extends Page<ScheduleView> {
         "section",
         { class: "step card" },
         h("h2", {}, "Coming up"),
-        ...(near.length ? groupUpcoming(near, now).flatMap(([label, runs]) => [h("h3", {}, label), h("ul", { class: "wait" }, ...runs.map(row))]) : [quiet("Nothing is planned in the next 12 weeks.")]),
+        ...(near.length ? groupUpcoming(near, now).flatMap(([label, runs]) => [h("h3", {}, label), h("ul", { class: "wait" }, ...runs.map(row))]) : [quiet("Nothing is planned for the next weeks.")]),
         later.length ? h("details", { attrs: { "data-key": "later" } }, h("summary", {}, `${plural(later.length, "later run")}`), h("ul", { class: "wait" }, ...later.map(row))) : null,
       ),
       this.weekend(schedule),

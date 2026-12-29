@@ -41,18 +41,17 @@ export const playerChoices = (record: PlayerModeration): Choice[] => {
           question: (length) => `Pause ${name}'s chat for ${length}?`,
           yes: "Yes, pause",
         },
-    record.banned
-      ? { id: "unban", label: "Lift the ban", means: "They can sign in again.", ...note, question: () => `Lift the ban of ${name}?`, yes: "Yes, lift it" }
-      : {
-          id: "ban",
-          label: "Ban",
-          means: "They are signed out at once. When they try to sign in, they see your reason and when the ban ends.",
-          danger: true,
-          reason: "player",
-          lengths: BAN_LENGTHS,
-          question: (length) => `Ban ${name} ${length === "For good" ? "for good" : `for ${length}`}?`,
-          yes: "Yes, ban",
-        },
+    ...(record.banned ? [{ id: "unban", label: "Lift the ban", means: "They can sign in again.", ...note, question: () => `Lift the ban of ${name}?`, yes: "Yes, lift it" }] : []),
+    {
+      id: "ban",
+      label: record.banned ? "Change the ban" : "Ban",
+      means: record.banned ? "The new end counts from now. They see your new reason when they try to sign in." : "They are signed out at once. When they try to sign in, they see your reason and when the ban ends.",
+      danger: true,
+      reason: "player",
+      lengths: BAN_LENGTHS,
+      question: (length) => `Ban ${name} ${length === "For good" ? "for good" : `for ${length}`}${record.banned ? ", in place of the ban now" : ""}?`,
+      yes: record.banned ? "Yes, change it" : "Yes, ban",
+    },
   ];
 };
 
@@ -291,7 +290,7 @@ export class PlayerScreen implements Screen {
             { class: "log" },
             ...record.log.map((entry) => {
               const until = untilWords(entry);
-              return h("li", {}, h("small", {}, time(entry.at), entry.byName ? `, ${entry.byName}` : null), h("strong", {}, actionWord(entry.action)), h("span", {}, `${until ? ` ${until}` : ""}${entry.reason ? ` ${entry.reason}` : ""}`));
+              return h("li", {}, h("small", {}, time(entry.at), entry.byName ? `, ${entry.byName}` : null), h("strong", {}, actionWord(entry.action)), until ? ` ${until}` : null, entry.reason ? h("p", {}, entry.reason) : null);
             }),
           )
         : quiet("Never warned, paused or banned."),
