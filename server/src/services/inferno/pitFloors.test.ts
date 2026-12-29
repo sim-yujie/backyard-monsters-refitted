@@ -6,24 +6,18 @@ import { gauntletYards } from "../../game-data/tribes/inferno/gauntlet/index.js"
 import { closeWallGaps } from "./wallGaps.js";
 
 /**
- * Moloch's Pit floors 1-10 (Gauntlet yards 401-410), made from real player
- * Inferno yards (`scripts/importPitFloors.ts`, owner 13 Dec 2026).
+ * Moloch's Pit floors (Gauntlet yards from 401), made by the yard maker
+ * (`scripts/pit/maker`, owner 29 Dec 2026). All its rules, and the battles that
+ * keep the floors in order, are tested there.
  */
 
 type Building = { X: number; Y: number; t: number; l?: number };
 
-const TOWERS = [21, 129, 130, 132];
-
 const buildingsOf = (n: number): Building[] =>
   Object.values((gauntletYards[n]!.yard as { buildingdata: Record<string, Building> }).buildingdata);
 
-const towerLevels = (n: number): number =>
-  buildingsOf(n)
-    .filter((b) => TOWERS.includes(b.t))
-    .reduce((sum, b) => sum + (b.l ?? 1), 0);
-
 describe("the pit's floors", () => {
-  const floors = Array.from({ length: PIT_FLOORS_OPEN }, (_, i) => i + 1);
+  const floors = Object.keys(gauntletYards).map(Number);
 
   test.each(floors)("floor %i has one Under Hall and no two buildings on the same ground", (n) => {
     const buildings = buildingsOf(n);
@@ -40,10 +34,8 @@ describe("the pit's floors", () => {
     expect(overlaps).toBe(0);
   });
 
-  test("get tougher floor by floor, floor 10 the toughest", () => {
-    const levels = floors.map(towerLevels);
-    for (let i = 1; i < levels.length; i++) expect(levels[i]!).toBeGreaterThanOrEqual(levels[i - 1]!);
-    expect(Math.max(...levels.slice(0, -1))).toBeLessThan(levels.at(-1)!);
+  test("every open floor has its yard", () => {
+    for (let n = 1; n <= PIT_FLOORS_OPEN; n++) expect(floors).toContain(n);
   });
 
   test.each(floors)("floor %i has no wall gaps left (owner: close wall gaps)", (n) => {
