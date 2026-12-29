@@ -196,6 +196,23 @@ describe("a ban", () => {
     expect(client.channels.size).toBe(0);
   });
 
+  test("signing a player out everywhere closes their chat, and nobody else's", () => {
+    const [mine, theirs] = [fakeClient(PLAYER), fakeClient(PLAYER + 1)];
+    for (const { client } of [mine, theirs]) {
+      clients.set(client.userId, client);
+      joinChannel(client, GLOBAL, { type: ChannelType.Global });
+    }
+
+    applyModeration({ type: ChatControlType.SignedOut, userId: PLAYER });
+
+    expect(mine.closed()).toBe(true);
+    expect(mine.client.channels.size).toBe(0);
+    expect(clients.has(PLAYER)).toBe(false);
+    expect(theirs.closed()).toBe(false);
+    expect(clients.has(PLAYER + 1)).toBe(true);
+    clients.delete(PLAYER + 1);
+  });
+
   test("a warning nudges the player's game to show it", () => {
     const { client, sent } = fakeClient(PLAYER);
     clients.set(PLAYER, client);

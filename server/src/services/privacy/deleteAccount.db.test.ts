@@ -96,6 +96,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     const users = await ids();
     const list = users.length ? users.join(",") : "0";
     await sql(`DELETE FROM bym.message WHERE userid IN (${list}) OR targetid IN (${list})`);
+    await sql(`DELETE FROM bym.player_repair WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.player_profile WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.photo_report WHERE reporter_id IN (${list}) OR reported_id IN (${list})`);
     await sql(`DELETE FROM bym.thread WHERE userid IN (${list}) OR targetid IN (${list})`);
@@ -377,6 +378,13 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
   test("deleting removes their rows and keys and keeps others' history without their name", async () => {
     const { p, q, r, allianceId, pq, qr, pr, notice } = await world();
     const account = await findAccount(orm.em, "zz_del_p");
+    // A repair of P, and one of Q that P pressed.
+    for (const [userid, by] of [[p, q], [q, p]])
+      await sql(
+        `INSERT INTO bym.player_repair (request_id, userid, username, kind, title, reason, changes, given, repaired_by, repaired_at)
+         VALUES (?, ?, 'zz_del', 'shiny', 'Give back Shiny', 'lost', '[]', '{}', ?, now())`,
+        [randomUUID(), userid, by]
+      );
 
     const done = await deleteAccount(orm.em, store.redis, account);
     expect(done.rows["account (login and email)"]).toBe(1);
@@ -385,6 +393,9 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     expect(await countOf(`bym."user" WHERE userid = ?`, [p])).toBe(0);
     expect(await countOf(`bym.save WHERE userid = ?`, [p])).toBe(0);
     expect(await countOf(`bym.world_map_cell WHERE uid = ?`, [p])).toBe(0);
+    // The repairs of their account go; one they made for another player stays, without their number.
+    expect(await countOf(`bym.player_repair WHERE userid = ?`, [p])).toBe(0);
+    expect(await sql(`SELECT repaired_by FROM bym.player_repair WHERE userid = ?`, [q])).toEqual([{ repaired_by: null }]);
     // Mail no one else will read: R had blocked P, and the game's notice.
     expect(await countOf(`bym.thread WHERE threadid IN (?, ?)`, [pr, notice])).toBe(0);
     expect(await countOf(`bym.message WHERE threadid IN (?, ?)`, [pr, notice])).toBe(0);
