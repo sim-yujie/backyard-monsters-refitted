@@ -98,7 +98,7 @@ describe("the repair panel", () => {
     await press("Set it going");
     expect(sent).toEqual([{ path: expect.stringMatching(/players\/42\/repairs\/preview$/), body: { repair: { kind: "stuck", problem: "building:5:tooLong", fix: "restart" } } }]);
     // The player is told of a stuck job only when the owner wants it.
-    expect(document.querySelector<HTMLInputElement>("input[id^=send-]")!.checked).toBe(false);
+    expect(document.querySelector<HTMLInputElement>("input[id^=repair-send-]")!.checked).toBe(false);
   });
 
   it("shows the change, wants a reason, then sends exactly what was shown", async () => {
@@ -111,11 +111,14 @@ describe("the repair panel", () => {
     await press("Yes, give it back");
     expect(confirms()).toEqual([]);
     expect(text()).toContain("Say why");
-    type("input[id^=why-]", "Lost in the update");
-    type("textarea[id^=tell-]", "My own words");
+    type("input[id^=repair-why-]", "Lost in the update");
+    type("textarea[id^=repair-tell-]", "My own words");
     await press("Yes, give it back");
     expect(confirms().map(({ body }) => body)).toEqual([{ repair: { kind: "shiny", amount: 50 }, seen: "a".repeat(32), requestId: expect.any(String), reason: "Lost in the update", message: "My own words", reportId: 7 }]);
-    expect(text()).toContain("Done: ");
+    expect(text()).toContain("Done for Maze: Give back Shiny.");
+    // Emptied, so the same amount is not given again by accident.
+    expect(document.querySelector<HTMLInputElement>("input[id^=give-shiny]")!.value).toBe("");
+    expect([...desk.drafts.values()].join("")).toBe("");
   });
 
   it("when something changed: nothing was done, the new look is shown, and it needs another press", async () => {
@@ -123,7 +126,7 @@ describe("the repair panel", () => {
     type("input[id^=give-shiny]", "50");
     answers = [() => ({ preview: preview() }), () => refusal("changed", { preview: preview({ seen: "b".repeat(32), changes: [{ label: "Shiny", before: "900", after: "950 (+50)" }] }) }), () => ({ repair: record(), already: false })];
     await press("See what will change");
-    type("input[id^=why-]", "Lost");
+    type("input[id^=repair-why-]", "Lost");
     await press("Yes, give it back");
     expect(text()).toContain("Something changed since you looked, and nothing was done");
     expect(text()).toContain("950 (+50)");
@@ -138,7 +141,7 @@ describe("the repair panel", () => {
     type("input[id^=give-shiny]", "50");
     answers = [() => ({ preview: preview() }), () => "offline", () => ({ repair: record(), already: true })];
     await press("See what will change");
-    type("input[id^=why-]", "Lost");
+    type("input[id^=repair-why-]", "Lost");
     await press("Yes, give it back");
     expect(text()).toContain("not certain that this was done");
     await press("Yes, give it back");
@@ -154,11 +157,11 @@ describe("the repair panel", () => {
     document.querySelector<HTMLButtonElement>("[data-key=account-look]")!.click();
     await settle();
     expect(text()).toContain("New email: new@example.com");
-    type("input[id^=why-]", "Lost their mailbox");
+    type("input[id^=repair-why-]", "Lost their mailbox");
     await press("Yes, change the email");
     expect(confirms()).toEqual([]);
     expect(text()).toContain("Tick that you checked");
-    const tick = document.querySelector<HTMLInputElement>("input[id^=check-]")!;
+    const tick = document.querySelector<HTMLInputElement>("input[id^=repair-check-]")!;
     tick.checked = true;
     tick.dispatchEvent(new Event("change"));
     await press("Yes, change the email");

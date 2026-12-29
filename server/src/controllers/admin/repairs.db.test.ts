@@ -25,6 +25,7 @@ const { runYardAction } = await import("../yard/yardAction.js");
 const { yardSpeedupAction } = await import("../yard/speedup.js");
 const { yardCancelUpgradeAction, yardUpgradeAction } = await import("../yard/upgrade.js");
 const { giveShiny } = await import("../../services/admin/shinyAwards.js");
+const { normaliseJsonBody } = await import("../../middleware/jsonBody.js");
 const { logger } = await import("../../utils/logger.js");
 
 const dbName = process.env.DASHBOARD_TEST_DB;
@@ -90,7 +91,7 @@ const mounted = (em: () => any, userid: number | null = OWNER) => {
 
 const callOn = async (router: Router, method: string, path: string, id: string | number, body?: unknown, query: object = {}) => {
   const layer = router.stack.find((one) => one.methods.includes(method) && one.path === path)!;
-  const ctx = { params: { id: String(id), apiVersion: "v1.7.10-beta" }, query, headers: {}, request: { body }, method, path, set: () => undefined } as any;
+  const ctx = { params: { id: String(id), apiVersion: "v1.7.10-beta" }, query, headers: {}, request: { body: normaliseJsonBody(body) }, method, path, set: () => undefined } as any;
   const run = async (i: number): Promise<void> => void (await layer.stack[i]?.(ctx, () => run(i + 1)));
   await run(1); // the first is the address's version check
   return ctx as { status: number; body: any };

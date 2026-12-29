@@ -132,7 +132,15 @@ export const mountAdminRepairRoutes = (router: Router, admin: string, adminOnly:
   };
   const bodyOf = (ctx: Context): Record<string, unknown> => (ctx.request.body ?? {}) as Record<string, unknown>;
   const repairFrom = (ctx: Context, user: User): Repair => {
-    const repair = parse(RepairSchema, bodyOf(ctx).repair);
+    // A field holding an object reaches a controller as JSON text (`middleware/jsonBody.ts`).
+    const { repair: sent } = bodyOf(ctx);
+    let raw = sent;
+    try {
+      if (typeof sent === "string") raw = JSON.parse(sent);
+    } catch {
+      throw new Refused("badRequest", "That request could not be read.");
+    }
+    const repair = parse(RepairSchema, raw);
     if (isAccount(repair) && isGameTeam(user.userid)) throw new Refused("gameTeam", "This is a game team account. Its sign-in is not changed from here.");
     return repair;
   };

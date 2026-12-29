@@ -72,6 +72,8 @@ export const repairList = (repairs: readonly RepairRecord[]): Child =>
     ? h("ul", { class: "log" }, ...repairs.map((repair) => h("li", {}, h("small", {}, time(repair.at)), h("span", {}, repairWords(repair)))))
     : quiet("Nothing was repaired yet.");
 
+const kindWords = (one: { name: string; housed: number }): string => `${one.name} (has ${count(one.housed)})`;
+
 const whole = (raw: string): number | null => {
   const text = raw.replace(/[\s,]/g, "");
   return text === "" ? 0 : /^\d{1,9}$/.test(text) ? Number(text) : null;
@@ -95,13 +97,14 @@ class Confirm {
   private check: HTMLInputElement | null = null;
 
   constructor(
-    private readonly desk: Desk,
     private readonly player: { readonly userid: number; readonly username: string },
     private readonly from: CaseLink,
     /** What the owner fills in, hidden while they are asked to confirm. */
     private readonly edit: HTMLElement,
     private readonly facts: () => PlayerPageView | null,
     private readonly done: () => void,
+    /** Empties what the owner filled in, so the same thing is not given again by accident. */
+    private readonly cleared: () => void = () => undefined,
   ) {}
 
   get open(): boolean {
@@ -134,17 +137,17 @@ class Confirm {
       this.problem = null;
       this.draw();
     };
-    this.reason = h("input", { attrs: { id: `why-${n}`, type: "text", maxlength: String(REASON_MAX), autocomplete: "off", placeholder: "For example: lost in the update of 28 Dec" } });
+    this.reason = h("input", { attrs: { id: `repair-why-${n}`, type: "text", maxlength: String(REASON_MAX), autocomplete: "off", placeholder: "For example: lost in the update of 28 Dec" } });
     this.reason.addEventListener("input", changed);
     this.message = null;
     this.send = null;
     let messageBox: HTMLElement | null = null;
     if (preview.message !== null) {
-      this.message = h("textarea", { attrs: { id: `tell-${n}`, rows: "3", maxlength: String(MAX_REPLY) } });
+      this.message = h("textarea", { attrs: { id: `repair-tell-${n}`, rows: "3", maxlength: String(MAX_REPLY) } });
       this.message.value = preview.message;
       // The words the server suggests follow the amounts; words the owner changed are left alone.
       this.message.addEventListener("input", changed);
-      this.send = h("input", { attrs: { type: "checkbox", id: `send-${n}` } });
+      this.send = h("input", { attrs: { type: "checkbox", id: `repair-send-${n}` } });
       this.send.checked = preview.kind !== "stuck";
       const field = h("label", { class: "field", attrs: { for: this.message.id } }, h("span", {}, "The message, ", h("small", {}, "from The game team")), this.message);
       field.hidden = !this.send.checked;
@@ -157,7 +160,7 @@ class Confirm {
     this.check = null;
     let checkBox: HTMLElement | null = null;
     if (preview.kind === "changeEmail") {
-      this.check = h("input", { attrs: { type: "checkbox", id: `check-${n}` } });
+      this.check = h("input", { attrs: { type: "checkbox", id: `repair-check-${n}` } });
       this.check.addEventListener("change", changed);
       checkBox = h(
         "div",
@@ -213,9 +216,10 @@ class Confirm {
       this.result.replaceChildren(
         record.delivery === "failed"
           ? errorBox(repair.kind === "resetEmail" ? "The email could not be sent. Try again in a few minutes." : "The email is changed, but the old address could not be told.")
-          : doneBox(h("strong", {}, "Done: "), `${record.title.toLowerCase()} for ${this.player.username}. `, afterWords(repair, message !== null)),
+          : doneBox(h("strong", {}, `Done for ${this.player.username}: ${record.title}. `), afterWords(repair, message !== null)),
       );
-      this.desk.say(record.delivery === "failed" ? "The email could not be sent" : `Done: ${record.title.toLowerCase()}`);
+      this.result.scrollIntoView({ block: "nearest" });
+      this.cleared();
       this.done();
     } catch (err) {
       const body = err instanceof ApiError ? (err.body as { preview?: RepairPreview } | null | undefined) : null;
@@ -359,8 +363,8 @@ export class RepairPanel {
     this.element.replaceChildren(...order.map((group) => this.parts[group].fold));
   }
 
-  private confirmFor(edit: HTMLElement): Confirm {
-    return new Confirm(this.desk, this.player, this.options.from ?? {}, edit, this.options.facts, () => void this.reader.ask());
+  private confirmFor(edit: HTMLElement, cleared?: () => void): Confirm {
+    return new Confirm(this.player, this.options.from ?? {}, edit, this.options.facts, () => void this.reader.ask(), cleared);
   }
 
   /* ── Something is stuck ───────────────────────────────────────────── */
@@ -447,7 +451,7 @@ export class RepairPanel {
     const rows = h("div", { class: "form" });
     const monsterHint = new Region(h("div", {}));
     const addRow = (): void => {
-      const pick = h("select", { attrs: { "aria-label": "Monster" } }, ...kinds.map((one) => h("option", { attrs: { value: one.id } }, `${one.name} (has ${count(one.housed)})`)));
+      const pick = h("select", { attrs: { "aria-label": "Monster" } }, ...kinds.map((one) => h("option", { attrs: { value: one.id } }, kindWords(one))));
       const many = h("input", { attrs: { type: "text", inputmode: "numeric", autocomplete: "off", "aria-label": "How many" } });
       many.addEventListener("input", () => say(null));
       rows.append(h("div", { class: "two" }, h("label", { class: "field" }, "Monster", pick), h("label", { class: "field" }, "How many", many)));
@@ -476,7 +480,12 @@ export class RepairPanel {
       h("div", { class: "row" }, go, h("small", {}, "Nothing happens until you confirm.")),
     );
     show(what);
-    const confirm = this.confirmFor(edit);
+    const confirm = this.confirmFor(edit, () => {
+      for (const input of edit.querySelectorAll<HTMLInputElement>("input[type=text]")) {
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+      }
+    });
     const repairOf = (): Repair | string => {
       if (what === "shiny") {
         const amount = whole(shiny.value);
@@ -512,8 +521,10 @@ export class RepairPanel {
         shinyHint.show([holds.shiny, today.shiny], () => [`Has ${count(holds.shiny)}. You can give ${count(left(limits.shiny, today.shiny))} now.`]);
         for (const [id] of RESOURCES) hints.get(id)!.show([holds.resources, today[id]], () => [`Has ${count(holds.resources.held[id])} of ${count(holds.resources.cap)}. You can give ${count(left(limits.resource, today[id]))} now.`]);
         monsterHint.show([today.space], () => [quiet(`At most ${count(left(limits.monsterSpace, today.space))} housing space now, and only what fits in the Housing. Only monsters the player has unlocked.`)]);
-        if (rows.childElementCount) return;
         kinds = holds.monsters;
+        const names = new Map(kinds.map((one) => [one.id, kindWords(one)]));
+        for (const option of rows.querySelectorAll("option")) option.textContent = names.get(option.value) ?? option.textContent;
+        if (rows.childElementCount) return;
         addRow();
       },
     };
@@ -548,7 +559,7 @@ export class RepairPanel {
       h("div", { class: "row" }, go, h("small", {}, "Nothing happens until you confirm.")),
     );
     show(kind);
-    const confirm = this.confirmFor(edit);
+    const confirm = this.confirmFor(edit, () => (email.value = ""));
     edit.addEventListener("submit", (event) => {
       event.preventDefault();
       if (kind === "changeEmail" && !email.value.trim()) return say("Type the new email.");
