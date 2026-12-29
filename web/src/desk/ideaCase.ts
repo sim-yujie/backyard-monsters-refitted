@@ -72,7 +72,7 @@ export class IdeaCase implements Screen {
         this.frame.body("said").replaceChildren(this.posts.element);
         this.frame.body("know").replaceChildren(this.facts.element);
         this.frame.body("fix").replaceChildren(this.result, this.decide.element);
-        this.frame.side.replaceChildren(quiet("The tag shows on Discord, where players see it. Nothing else reaches them from here."));
+        this.frame.side.replaceChildren(quiet("Only the tag reaches players from here. Answer in the post on Discord."));
       }
       this.line = line;
       this.bot = bot;
@@ -159,6 +159,7 @@ export class IdeaCase implements Screen {
           return h("label", {}, radio, h("span", {}, STATUS_WORDS[status]));
         }),
       ),
+      h("p", { class: "tag-note" }, "The tag shows on Discord, where players see it."),
       off ? h("p", { class: "care-note" }, "The Discord bot is off or not set up, so it cannot put tags on posts.") : null,
       this.confirming && pick
         ? h(
@@ -178,7 +179,7 @@ export class IdeaCase implements Screen {
         : h(
             "div",
             { class: "row" },
-            btn(`Put the tag on ${posts}`, () => {
+            btn(pick ? `Tag ${posts} “${STATUS_WORDS[pick]}”…` : "Pick a tag first", () => {
               this.confirming = true;
               this.draw();
               this.decide.element.querySelector<HTMLElement>('[data-key="tag-yes"]')?.focus();

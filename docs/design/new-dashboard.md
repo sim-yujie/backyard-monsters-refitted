@@ -16,7 +16,7 @@ The page is `web/desk.html` and `web/src/desk/`. It uses the same owner-only rou
 ## Live updates
 
 1. Something changes in the database, from any process. A trigger (migration `20270212_AddDashboardNotices`) says one word on `bym_desk` with `pg_notify`: `reports`, `tickets`, `suggestions`, `chat`, `photos`, `moderation` or `shiny`. Postgres sends it only when the change is committed, and the same word once per transaction.
-2. Every chat process with a dashboard open listens (`utils/pgNotices.ts`) and passes the words on (`chat/deskGateway.ts`), at most a few times a second. No player data is in a notice.
+2. Every chat process with a dashboard open listens (`utils/pgNotices.ts`) and passes the words on (`chat/deskGateway.ts`), gathered over 120 ms. No player data is in a notice.
 3. The page reads the parts it shows again, by the normal routes, one reading at a time and at most once a second.
 
 A player's own actions (an attack, a save) are too many for a notice each. While a player page is open the page says whose it is, the game processes note actions of that one player only (`services/desk/deskLook.ts`, Redis `desk:look` and `desk:looked`), and the topic is `player`. So the cost follows changes and open pages, not the number of players.

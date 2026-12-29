@@ -31,7 +31,7 @@ export const playerChoices = (record: PlayerModeration): Choice[] => {
       : {
           id: "mute",
           label: "Pause chat",
-          means: "They can read chat but not write in it until it ends. They see your reason.",
+          means: "They can read chat but not write in it until it ends. They see your reason in a pop-up and in their mail.",
           reason: "player",
           lengths: MUTE_LENGTHS,
           length: 24,
@@ -52,6 +52,9 @@ export const playerChoices = (record: PlayerModeration): Choice[] => {
         },
   ];
 };
+
+/** Attacks shown before "Show older attacks". */
+const NEWEST = 6;
 
 class Fold {
   readonly body = h("div", {}, skeleton());
@@ -170,12 +173,12 @@ export class PlayerScreen implements Screen {
       const log = attacks.value;
       // Once older ones are shown below, the newest reach down to them, so no attack falls between the two.
       const cut = this.cut;
-      const newest = cut ? log.attacks.filter((row) => row.time >= cut.time) : log.attacks.slice(0, 20);
+      const newest = cut ? log.attacks.filter((row) => row.time >= cut.time) : log.attacks.slice(0, NEWEST);
       this.regions.attacks.show([newest, log.summary], () => [
         log.attacks.length ? quiet(`${plural(log.summary.made, "attack")} made, ${count(log.summary.received)} received.`) : quiet("No attacks in the last 7 days."),
         log.attacks.length ? h("ul", { class: "atk" }, ...newest.map(attackItem)) : null,
       ]);
-      this.drawOlder(log.attacks.length > 20 || log.next !== null, log.attacks[19] ?? null, log.retentionDays);
+      this.drawOlder(log.attacks.length > NEWEST || log.next !== null, log.attacks[NEWEST - 1] ?? null, log.retentionDays);
     } else if (attacks.failed) this.regions.attacks.show("failed", () => [quiet("Could not be read.")]);
     if (record.value) this.drawRecord(record.value);
     else if (record.failed) this.regions.log.show("failed", () => [quiet("Could not be read.")]);
@@ -238,7 +241,7 @@ export class PlayerScreen implements Screen {
     ]);
   }
 
-  /** Attacks older than the twenty newest: read only when asked, and never moved by news. */
+  /** Attacks older than the newest: read only when asked, and never moved by news. */
   private drawOlder(has: boolean, from: AttackRow | null, days: number): void {
     if (this.olderRows.length || !has || !from) return;
     const button = linkBtn("Show older attacks", () => void this.moreAttacks(from, days), "older");
@@ -286,7 +289,7 @@ export class PlayerScreen implements Screen {
     if (fits === this.formFor) return;
     this.formFor = fits;
     this.formBox.replaceChildren(
-      ...(record.gameTeam ? [quiet("A game team account cannot be warned, paused or banned.")] : [new DecisionForm(this.desk, `player-${this.userid}`, "Do something", playerChoices(record), (decision) => this.moderate(decision)).element]),
+      ...(record.gameTeam ? [quiet("A game team account cannot be warned, paused or banned.")] : [h("details", { class: "do", attrs: this.desk.drafts.get(`player-${this.userid}:reason`) ? { open: "" } : {} }, h("summary", {}, `Warn, pause or ban ${record.username}`), new DecisionForm(this.desk, `player-${this.userid}`, "What should happen?", playerChoices(record), (decision) => this.moderate(decision)).element)]),
     );
   }
 
@@ -310,9 +313,9 @@ const visitsView = (player: PlayerPageView): Child[] => {
     h(
       "ul",
       { class: "days" },
-      ...player.visits.map(({ day, played: here }, i) => h("li", { class: here ? "on" : "" }, h("i", { attrs: { "aria-hidden": "true" } }, here ? ic("ok", 16) : null), h("span", { class: "sr" }, here ? "Played" : "Not here"), h("small", {}, i === player.visits!.length - 1 ? "Today" : shortDay(day)))),
+      ...player.visits.map(({ day, played: here }, i) => h("li", { class: here ? "on" : "" }, h("i", { attrs: { "aria-hidden": "true" } }, null), h("span", { class: "sr" }, here ? "Played" : "Not here"), h("small", {}, i === player.visits!.length - 1 ? "Today" : shortDay(day)))),
     ),
-    quiet(`Played on ${played} of the last ${player.visits.length} days. Last here ${when(player.lastSeenAt)}. Days are UTC days, and older ones are not kept.`),
+    quiet(`Played on ${played} of the last ${player.visits.length} days. Last here ${when(player.lastSeenAt)}. Older days are not kept. A day starts at midnight UTC, ${when(`${player.visits.at(-1)!.day}T00:00:00Z`).slice(-5)} here.`),
   ];
 };
 

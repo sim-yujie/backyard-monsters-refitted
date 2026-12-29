@@ -1,4 +1,4 @@
-import { KIND_WORDS } from "../admin/discordWords";
+import { discordLink, KIND_WORDS } from "../admin/discordWords";
 import { h } from "../admin/dom";
 import { fetchTickets, type Ticket } from "./calls";
 import { DiscordReply } from "./discordReply";
@@ -67,7 +67,7 @@ export class TicketCase implements Screen {
         this.frame.body("said").replaceChildren(this.message.element);
         this.frame.body("know").replaceChildren(this.facts.element);
         this.frame.body("reply").replaceChildren(this.reply.element);
-        this.frame.side.replaceChildren(this.card.element);
+        this.frame.side.replaceChildren(this.card.element, quiet("This ticket has no status here: close it on Discord, and it leaves the list by itself."));
       }
       this.ticket = ticket;
       const who = ticket.player ?? null;
@@ -93,7 +93,7 @@ export class TicketCase implements Screen {
       title: ticket.title || "A ticket the bot could not read",
       from: `Discord ticket, ${ticket.kind ? KIND_WORDS[ticket.kind].toLowerCase() : "not read"}, ${when(ticket.openedAt)}`,
     });
-    this.message.show([ticket.summary, ticket.failed, at], () => [
+    this.message.show([ticket.summary, ticket.failed, at, ticket.url], () => [
       h(
         "div",
         { class: "msg" },
@@ -101,6 +101,7 @@ export class TicketCase implements Screen {
         ticket.failed ? h("p", {}, "The bot could not read the newest messages. Open the ticket on Discord.") : h("p", { class: "pre words" }, ticket.summary),
       ),
       quiet("The player's own words are on Discord only."),
+      h("p", { class: "links" }, discordLink(ticket.url, "Read it on Discord")),
     ]);
     const facts: Fact[] = [];
     if (ticket.finding) facts.push({ title: "What was found out", value: ticket.finding, source: "Written by Claude after looking into it" });

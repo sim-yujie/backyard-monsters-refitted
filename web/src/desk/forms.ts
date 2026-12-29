@@ -129,7 +129,7 @@ export class ShinyForm {
     this.foot.show([this.stage, this.problem, amount], (): Child[] => [
       this.problem ? h("p", { class: "need", attrs: { role: "alert" } }, this.problem) : null,
       this.stage === "edit"
-        ? h("div", { class: "row" }, btn("Give Shiny", null, { submit: true, key: "shiny-ask" }))
+        ? h("div", { class: "row" }, btn(`Give Shiny to ${this.player.username}`, null, { submit: true, key: "shiny-ask" }))
         : h(
             "div",
             { class: "confirm", attrs: { role: "group", "aria-label": "Confirm" } },
@@ -308,9 +308,9 @@ export class DecisionForm {
     this.foot.show([choice?.id, words, this.stage, this.problem], (): Child[] => [
       this.problem ? h("p", { class: "need", attrs: { role: "alert" } }, this.problem) : null,
       !choice
-        ? null
+        ? h("div", { class: "row" }, btn("Pick one first", null, { off: true }), h("small", {}, "Nothing happens until you confirm."))
         : this.stage === "edit"
-          ? h("div", { class: "row" }, btn(choice.label, null, { submit: true, look: choice.danger ? "danger" : "primary", key: "decide-ask" }))
+          ? h("div", { class: "row" }, btn(`${choice.label}…`, null, { submit: true, look: choice.danger ? "danger" : "primary", key: "decide-ask" }))
           : h(
               "div",
               { class: "confirm", attrs: { role: "group", "aria-label": "Confirm" } },

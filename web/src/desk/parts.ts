@@ -88,8 +88,8 @@ export const skeleton = (): HTMLElement =>
 export const critMark = (words = "Critical"): HTMLElement => h("span", { class: "mark crit" }, ic("warn", 14), words);
 
 /** A round letter where a player has no picture here. */
-export const face = (name: string | null, icon: IconName, big = false): HTMLElement =>
-  h("span", { class: `face${big ? " big" : ""}${name ? "" : " idea"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
+export const face = (name: string | null, icon: IconName, look = ""): HTMLElement =>
+  h("span", { class: `face ${look}${name ? "" : " idea"}`, attrs: { "aria-hidden": "true" } }, name ? ([...name][0] ?? "?").toUpperCase() : ic(icon));
 
 /** The server's word for why it refused, or null. */
 export const reasonOf = (err: unknown): string | null => {

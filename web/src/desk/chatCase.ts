@@ -16,6 +16,7 @@ import { closesWords, mergeEvidence, outcomeWords, reportedByWords, rowWords, sc
 import { plural } from "../admin/format";
 import { BAN_LENGTHS, DEFAULT_WARNING, isPrivateMessage, roomLabel } from "../admin/moderation";
 import { doneWords, RESTRICT_LENGTHS } from "../admin/queue";
+import { playerHash } from "./route";
 import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { DecisionForm, type Choice, type Decision } from "./forms";
 import { CaseFrame, touches, type Desk, type Screen, type Topics } from "./frame";
@@ -51,13 +52,13 @@ export const chatChoices = (name: string): Choice[] => [
   { id: "warn", label: "Warn", means: "They see your reason in a pop-up in the game and in their mail.", reason: "player", start: DEFAULT_WARNING, question: () => `Warn ${name}?`, yes: "Yes, warn" },
   {
     id: "mute",
-    label: "Restrict chat",
+    label: "Pause chat",
     means: "They can read chat but not write in it until it ends. They see your reason in a pop-up and in their mail.",
     reason: "player",
     lengths: RESTRICT_LENGTHS,
     length: 24,
-    question: (length) => `Restrict ${name}'s chat for ${length}?`,
-    yes: "Yes, restrict",
+    question: (length) => `Pause ${name}'s chat for ${length}?`,
+    yes: "Yes, pause",
   },
   {
     id: "ban",
@@ -186,7 +187,7 @@ export class ChatCase implements Screen {
       this.waiting ? [btn(more > 0 ? `${plural(more, "new line")}. Show ${more === 1 ? "it" : "them"}` : "Something new was reported. Show it", () => this.show(this.waiting!), { look: "pill", key: "show-news" })] : [],
     );
     const facts: Fact[] = row
-      ? [{ title: "Reported by", value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter" }]
+      ? [{ title: "Reported by", value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter", links: (chatCase?.reporters ?? []).slice(0, 8).map((one) => ({ href: playerHash(one.userid), words: `Open ${one.username ?? `#${one.userid}`}` })) }]
       : [];
     this.facts.show([...facts, ...this.player.facts(this.key)], this.player.loading);
     if (row && !row.gameTeam) {
@@ -196,7 +197,7 @@ export class ChatCase implements Screen {
       }
     } else {
       this.form = null;
-      this.formBox.replaceChildren(...(row?.gameTeam ? [quiet("A game team account cannot be warned, restricted or banned.")] : []));
+      this.formBox.replaceChildren(...(row?.gameTeam ? [quiet("A game team account cannot be warned, paused or banned.")] : []));
     }
     this.scope.show([row && !row.gameTeam ? scopeOf(row) : null], () => (row && !row.gameTeam ? [quiet(`${scopeWords(scopeOf(row))}.`)] : []));
     this.card.show([this.name, this.player.page.value], () => playerCard(this.player.page.value, { userid: this.userid, username: this.name }));
@@ -233,7 +234,7 @@ export class ChatCase implements Screen {
           `Closed ${closesWords({ messages: 0, reports: closed.reports, filterOnly: closed.filterOnlyLines })}.`,
           player ? " Something newer came in and stays open." : null,
           thanks ? h("br") : null,
-          thanks ? link(`/admin#moderation?filter=closed&player=${this.userid}`, "Thank the reporters with Shiny, on today's dashboard") : null,
+          thanks ? link(`/admin#moderation?filter=closed&player=${this.userid}`, "Thank the reporters with Shiny, on the old dashboard") : null,
         ),
       );
       this.desk.say(doneWords(name, body));

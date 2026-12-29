@@ -1,4 +1,5 @@
 import { fetchReportImage, MAX_REPLY, replyToReport, TICKET_STATUSES, updateTicket, type SupportMessage, type TicketStatus } from "../admin/api";
+import { discordLink } from "../admin/discordWords";
 import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
 import { count, plural, statusWord } from "../admin/format";
@@ -196,16 +197,18 @@ export class ReportCase implements Screen {
     this.frame.showHead({
       critical: critical ? "Critical: it blocks the next release" : null,
       title: titleOf(report.message),
+      aside: "Status, note and history",
       from: `${report.source === "discord" ? "Discord ticket" : "Report from the game"}, ${when(report.createdAt)}`,
     });
     const name = report.username ?? "The player";
-    this.message.show([report.message, report.thread, report.hasScreenshot, report.hasPicture, discord?.pictures], () => [
+    this.message.show([report.message, report.thread, report.hasScreenshot, report.hasPicture, discord?.pictures, discord?.url], () => [
       h(
         "div",
         { class: "msg" },
         h("p", { class: "by" }, h("strong", {}, report.source === "discord" ? "Summed up by the Discord bot" : report.userid === null ? "A signed-out player" : name), " ", h("span", {}, time(report.createdAt))),
         h("p", { class: "pre words" }, report.message),
         discord?.pictures ? quiet(`Pictures in the ticket: ${discord.pictures}`) : null,
+        discord?.url ? h("p", { class: "links" }, discordLink(discord.url, "Read it on Discord")) : null,
         report.hasScreenshot || report.hasPicture
           ? h("div", { class: "row" }, report.hasScreenshot ? this.pictureButton("screenshot", "Screenshot of the game") : null, report.hasPicture ? this.pictureButton("picture", "The player's picture") : null)
           : null,
@@ -220,7 +223,7 @@ export class ReportCase implements Screen {
     this.shiny?.setBalance(this.player?.page.value?.yard?.shiny ?? null);
     const who = this.who();
     this.card.show([who, this.player?.page.value], () => (who ? playerCard(this.player?.page.value ?? null, who) : [quiet(report.source === "discord" ? "It is not known which player this is." : "No game account.")]));
-    this.status.show([report.status, critical], () => [this.statusPick(report.status), critical ? h("p", { class: "care-note" }, "Setting it to Fixed does not lift the release block. Claude lifts it when the problem is solved.") : null]);
+    this.status.show([report.status, critical], () => [this.statusPick(report.status), critical ? h("p", { class: "care-note" }, "Setting it to Fixed does not lift the release block. Tell Claude when the problem is solved, and Claude lifts it.") : null]);
     this.history.show([report.changes, report.awards], () => [
       report.changes.length + report.awards.length
         ? h(
@@ -299,7 +302,10 @@ export class ReportCase implements Screen {
     let next: Next;
     if (this.waiting) next = { step: "said", small: "Next step", words: "Read the new message", go: "Go to the message" };
     else if (closed) next = { step: null, small: "All steps done", words: `Closed: ${statusWord(report.status)}` };
-    else if (!answered) next = { step: "reply", small: "Next step", words: report.source === "discord" ? "Reply on Discord" : "Reply", go: "Go to the reply" };
+    else if (!answered)
+      next = {
+        ...(report.discord?.finding && this.shiny && !report.awards.length ? { via: { step: "fix", words: "Read the facts, then repair", go: "Go to the repair" } } : {}),
+        step: "reply", small: "Next step", words: report.source === "discord" ? "Reply on Discord" : "Reply", go: "Go to the reply" };
     else next = { step: null, small: "All steps done", words: "Close this case", act: { label: "Mark as fixed, next case", run: () => void this.close() } };
     this.frame.set(done, next);
   }

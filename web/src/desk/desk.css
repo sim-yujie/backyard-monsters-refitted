@@ -68,10 +68,10 @@ main:focus, h2:focus { outline: 0; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 8px 20px; border: 1px solid var(--line2); border-radius: 22px; background: var(--panel); text-decoration: none; line-height: 1.2; }
 .btn:hover:not(:disabled) { border-color: var(--ink2); }
-.btn:disabled { opacity: 0.55; }
-.btn.primary { background: var(--act); border-color: var(--act); color: var(--actink); }
+.btn:disabled { opacity: 1; background: var(--chip); color: var(--ink2); border-color: var(--line); }
+.btn.primary:not(:disabled) { background: var(--act); border-color: var(--act); color: var(--actink); }
 .btn.primary:hover:not(:disabled) { background: var(--act2); }
-.btn.danger { background: var(--crit); border-color: var(--crit); color: var(--critink); }
+.btn.danger:not(:disabled) { background: var(--crit); border-color: var(--crit); color: var(--critink); }
 .btn.plain { background: none; border-color: transparent; color: var(--ink2); padding-inline: 10px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
 .btn.small { min-height: 36px; padding: 4px 14px; font-size: 0.93em; }
 .btn.pill { margin-top: 12px; border: 0; background: var(--act); color: var(--actink); }
@@ -132,6 +132,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .case .col { width: 100%; }
 .case.is-failed { display: block; max-width: 700px; }
 .case.is-failed .steps, .case.is-failed .side, .case.is-failed .step { display: none; }
+.to-side { display: none; }
 .steps { position: sticky; top: 94px; align-self: start; margin-top: 34px; display: grid; gap: 2px; }
 .steps button { display: flex; gap: 9px; align-items: center; border: 0; background: none; text-align: left; padding: 9px 6px; min-height: 44px; color: var(--ink2); position: relative; }
 .steps i { font-style: normal; font-weight: 800; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 2px solid var(--line2); flex: none; z-index: 1; }
@@ -240,6 +241,8 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 .wait a > span:not(.face, .end) { flex: 1; min-width: 0; }
 .wait a:hover strong { text-decoration: underline; }
 .wait span small { display: block; }
+.wait a > .ic { color: var(--ink2); }
+.wait .face.crit { background: var(--crit); color: var(--critink); }
 .wait .end { flex: none; text-align: right; }
 .today { margin-top: 20px; color: var(--ink2); }
 .pad { padding: 16px 0; }
@@ -250,6 +253,7 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 .filters a { display: inline-flex; align-items: center; text-decoration: none; min-height: 36px; padding: 0 12px; border-radius: 18px; }
 .filters a:hover:not([aria-current]) { background: var(--panel); }
 .filters [aria-current] { background: var(--act); color: var(--actink); font-weight: 700; }
+.filters b { margin-left: 6px; }
 .filters.sub { margin-top: -6px; font-size: 0.93em; }
 .filters.sub [aria-current] { background: var(--ink); color: var(--bg); }
 .lede { color: var(--ink2); margin: 4px 0 18px; }
@@ -269,6 +273,10 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
 .fold > summary::after { content: "Show"; color: var(--link); text-decoration: underline; }
 .fold[open] > summary::after { content: "Hide"; }
 .fold h2 { font-size: 19px; margin: 0; }
+.do { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
+.do > summary { cursor: pointer; font-weight: 800; min-height: 44px; align-content: center; }
+.do .decide { border: 0; margin: 0; padding: 4px 0 0; }
+.tag-note { margin-top: 10px; }
 .fold .decide { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
 .days { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; text-align: center; margin-bottom: 8px; }
 .days i { display: grid; place-items: center; width: 32px; height: 32px; margin: 0 auto 4px; border-radius: 50%; border: 2px solid var(--line2); }
@@ -308,14 +316,15 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
   .steps { position: sticky; top: 0; margin: 0; display: flex; background: var(--bg); padding: 6px 8px; z-index: 9; gap: 4px; }
   .steps button { flex: 1 1 auto; justify-content: center; font-size: 13.5px; gap: 4px; padding: 0 7px 0 4px; background: var(--panel); border-radius: 22px; }
   .steps button::after { display: none; }
+  .to-side .link { display: inline-flex; }
   .steps i { width: 22px; height: 22px; font-size: 13px; }
   .steps em { padding: 0 5px; font-size: 12.5px; }
   .step { scroll-margin-top: 66px; }
   .case { display: block; padding: 0; }
   .case .col { width: calc(100% - 24px); }
   .side { padding: 20px 14px; }
-  .btn.small, .link, .links > *, .filters a, .seg span, .side summary, .evidence summary, .fold > summary, .pname, .brief .today a, .pad a, .reps a, .atk a { min-height: 44px; }
-  .link, .pname, .today a, .pad a, .reps a, .atk a { display: inline-flex; align-items: center; min-width: 44px; }
+  .btn.small, .link, .links > *, .filters a, .seg span, .side summary, .evidence summary, .fold > summary, .pname, .brief .today a, .pad a, .reps a, .atk a, .gate a { min-height: 44px; }
+  .link, .pname, .today a, .pad a, .reps a, .atk a, .gate a { display: inline-flex; align-items: center; min-width: 44px; }
   .side summary { align-content: center; }
   .alarm { top: 8px; }
   .place { padding-bottom: 90px; }
@@ -330,7 +339,9 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
   .nav { order: 5; flex: 0 0 100%; gap: 0; border-top: 1px solid var(--line); }
   .nav a { flex: 1; justify-content: center; border-radius: 0; padding: 0 4px; min-height: 46px; border-bottom: 4px solid transparent; }
   .nav a[aria-current] { background: none; color: var(--ink); border-bottom-color: var(--act); }
-  .bar .pos { display: none; }
+  .bar .pos { min-width: 0; margin-left: -10px; }
+  .bar .pos .word { display: none; }
+  .to-side { display: block; }
 }
 /* A phone on its side: one row, so the page keeps the height. */
 @media (min-width: 640px) and (max-width: 899px) and (max-height: 500px) {
@@ -339,6 +350,7 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
   .top .search { flex: 0 1 200px; }
   .search kbd { display: none; }
   .brief { padding-top: 18px; }
+  .steps { position: static; }
   .case .col { padding-top: 14px; }
 }
 @media (max-width: 599px) {
@@ -356,9 +368,10 @@ footer.bar { position: fixed; inset: auto 0 0; background: var(--panel); border-
   .two, .opts, .tags { grid-template-columns: 1fr; }
   .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -12px; padding: 3px 12px; }
   .filters a { flex: none; }
-  .bar p small { display: none; }
-  .bar p { font-size: 14.5px; }
-  .bar .btn.plain { font-size: 14.5px; padding-inline: 2px; max-width: 6.2em; }
+  .bar p, .bar .word { display: none; }
+  .bar .pos, .bar .btn { white-space: nowrap; }
+  .bar .in { justify-content: space-between; }
+  .bar .btn.plain { font-size: 14.5px; padding-inline: 8px; min-width: 48px; }
   .bar .btn.primary { font-size: 15.5px; padding-inline: 14px; }
   .res { grid-template-columns: 1fr 1fr; }
   .atk li { grid-template-columns: 22px 1fr; }

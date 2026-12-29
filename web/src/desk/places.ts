@@ -36,9 +36,10 @@ const rowItem = (row: CaseRow, kind: boolean): HTMLElement =>
     h(
       "a",
       { attrs: { href: caseHash(row.key), "data-key": row.key } },
-      face(row.who, ICONS[row.kind]),
+      face(row.who, ICONS[row.kind], row.critical ? "crit" : ""),
       h("span", {}, h("strong", {}, row.title), h("small", {}, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
       h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, h("small", {}, row.status), h("small", {}, when(row.at))),
+      ic("chev", 18),
     ),
   );
 
@@ -51,10 +52,10 @@ export const gate = (check: ReleaseCheck | null, error: string | null): HTMLElem
   let element: HTMLElement;
   if (check.verdict === "blocked") {
     const n = check.critical.length;
-    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical ticket is", "critical tickets are")} open. Claude lifts the block when the problem is solved. You can still decide to release anyway.`);
+    element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical ticket is", "critical tickets are")} open. Tell Claude when they are solved, and Claude lifts the block. You can still decide to release anyway.`);
   } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical ticket is open.");
   else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical ticket is known, but some may have been missed:");
-  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts);
+  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { attrs: { href: "/admin#discordbot", "data-key": "bot" } }, "Look at the Discord bot")));
   return element;
 };
 
@@ -99,7 +100,7 @@ export class NowScreen implements Screen {
       rest.length ? h("ul", { class: "wait" }, ...rest.slice(0, 12).map((row) => rowItem(row, true))) : null,
       rest.length > 12 || more ? h("p", { class: "pad" }, link("#/cases", `See all cases (${total})`)) : null,
       suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "has" : "have"} no tag yet`)) : null,
-      h("p", { class: "today" }, "Server health, cheat checks and the service account's questions are not here yet: ", h("a", { attrs: { href: "/admin", "data-key": "old" } }, "today's dashboard"), " has them."),
+      h("p", { class: "today" }, "Server health, cheat checks and the service account's questions are not here yet: ", h("a", { attrs: { href: "/admin", "data-key": "old" } }, "the old dashboard"), " has them."),
     ]);
   }
 
@@ -109,7 +110,7 @@ export class NowScreen implements Screen {
     return h(
       "li",
       {},
-      face(ticket.player?.username ?? null, "warn", true),
+      face(ticket.player?.username ?? null, "warn", "big"),
       h("div", {}, h("p", {}, h("strong", {}, ticket.title || "A critical ticket")), h("small", {}, [reason ? sentence(REASON_WORDS[reason]) : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null].filter(Boolean).join(", "))),
       ticket.gone && ticket.bugReportId === null
         ? null
@@ -164,7 +165,7 @@ export class CasesScreen implements Screen {
     this.show = SHOWS.find(([id]) => id === name)?.[0] ?? "open";
     this.ideas = IDEA_FILTERS.find(([id]) => id === idea)?.[0] ?? "open";
     this.q = q;
-    this.input = h("input", { attrs: { id: "case-search", type: "search", autocomplete: "off", placeholder: "Words, a name or a report number", "aria-label": "Search in the cases" } });
+    this.input = h("input", { attrs: { id: "case-search", type: "search", autocomplete: "off", placeholder: "Search these cases", "aria-label": "Search in the cases" } });
     this.input.value = q;
     this.input.addEventListener("input", () => {
       window.clearTimeout(this.timer);
@@ -248,8 +249,9 @@ export class CasesScreen implements Screen {
   }
 
   private draw(): void {
-    this.filters.show([this.show, this.ideas, this.q], () => [
-      h("nav", { class: "filters", attrs: { "aria-label": "Which cases" } }, ...SHOWS.map(([id, words]) => h("a", { attrs: { href: casesHash(id, this.q), "data-key": `show-${id}`, ...(id === this.show ? { "aria-current": "true" } : {}) } }, words))),
+    const ideas = this.desk.open.ideas.total ?? this.desk.open.ideas.rows.length;
+    this.filters.show([this.show, this.ideas, this.q, ideas], () => [
+      h("nav", { class: "filters", attrs: { "aria-label": "Which cases" } }, ...SHOWS.map(([id, words]) => h("a", { attrs: { href: casesHash(id, this.q), "data-key": `show-${id}`, ...(id === this.show ? { "aria-current": "true" } : {}) } }, words, id === "ideas" && ideas ? h("b", {}, String(ideas)) : null))),
       this.show === "ideas"
         ? h("nav", { class: "filters sub", attrs: { "aria-label": "Which suggestions" } }, ...IDEA_FILTERS.map(([id, words]) => h("a", { attrs: { href: casesHash(id === "open" ? "ideas" : `ideas.${id}`, this.q), "data-key": `idea-${id}`, ...(id === this.ideas ? { "aria-current": "true" } : {}) } }, words)))
         : null,
@@ -260,14 +262,12 @@ export class CasesScreen implements Screen {
     const rows = this.rows();
     const more = !critical && this.feeds.some((feed) => feed.more);
     const partly = this.q !== "" && this.feeds.some((feed) => feed.more && feed.rows.some((row) => row.kind === "chat" || row.kind === "photo"));
-    const ideas = this.show === "open" && !this.q ? (this.desk.open.ideas.total ?? this.desk.open.ideas.rows.length) : 0;
-    this.list.show([rows, loading, failed.length, more, partly, ideas, new Date().toDateString()], () => [
+    this.list.show([rows, loading, failed.length, more, partly, new Date().toDateString()], () => [
       failed.length ? errorBox(`${failed.length === 1 ? "A list" : `${failed.length} lists`} could not be read: ${errorWords(failed[0])}`, () => void (this.own ? this.refresh("all") : this.desk.open.refresh("all"))) : null,
       rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord"))) : null,
       loading ? skeleton() : rows.length === 0 && !failed.length ? h("p", { class: "quiet pad" }, this.q ? `Nothing here has “${this.q}”.` : critical ? "No critical ticket is open." : "Nothing here.") : null,
       partly ? quiet("Chat and photo reports are searched only among those loaded so far.") : null,
       more ? h("p", { class: "pad" }, btn("Show more", () => void Promise.all(this.feeds.filter((feed) => feed.more).map((feed) => feed.showMore())), { key: "more" })) : null,
-      ideas > 0 ? h("p", { class: "pad" }, link(casesHash("ideas"), `${plural(ideas, "suggestion")} without a tag`)) : null,
     ]);
   }
 }
@@ -307,7 +307,7 @@ export class MoreScreen implements Screen {
       "main",
       { class: "col tool wide" },
       h("header", { class: "pagehead" }, h("h1", {}, "More")),
-      h("p", { class: "lede" }, "These open on today's dashboard until they are rebuilt here."),
+      h("p", { class: "lede" }, "These open on the old dashboard until they are rebuilt here."),
       h(
         "div",
         { class: "moregrid" },

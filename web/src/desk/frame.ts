@@ -3,7 +3,7 @@ import { h, type Child } from "../admin/dom";
 import { errorWords } from "../admin/shiny";
 import type { CaseRow, OpenCases } from "./feeds";
 import type { Topic } from "./live";
-import { btn, errorBox, ic, link, reasonOf, Region, skeleton } from "./parts";
+import { btn, errorBox, ic, link, linkBtn, reasonOf, Region, skeleton } from "./parts";
 import { caseHash } from "./route";
 
 export type Topics = ReadonlySet<Topic> | "all";
@@ -55,6 +55,8 @@ export interface Next {
   readonly words: string;
   /** The words on the button that goes there. */
   readonly go?: string;
+  /** A step to stop at on the way, while the owner is still above it. */
+  readonly via?: { readonly step: string; readonly words: string; readonly go: string };
   /** Instead of going to a step: the last press. */
   readonly act?: { readonly label: string; readonly run: () => void; readonly off?: boolean };
 }
@@ -116,11 +118,13 @@ export class CaseFrame {
     return this.bodies.get(id)!;
   }
 
-  showHead(row: { critical: string | null; title: string; from: string }): void {
+  /** `aside`: what is beside the case; on a narrow screen it is below, so a button leads there. */
+  showHead(row: { critical: string | null; title: string; from: string; aside?: string }): void {
     this.head.show(row, () => [
       row.critical === null ? null : h("p", {}, h("span", { class: "mark crit" }, ic("warn", 14), row.critical)),
       h("h1", {}, row.title),
       h("p", { class: "quiet" }, row.from),
+      row.aside ? h("p", { class: "to-side" }, linkBtn(row.aside, () => this.side.scrollIntoView({ block: "start" }), "to-side")) : null,
     ]);
   }
 
@@ -185,6 +189,10 @@ export class CaseFrame {
   };
 
   draw(): void {
+    const order = this.steps.map(([id]) => id);
+    const via = this.next.via && order.indexOf(this.here) < order.indexOf(this.next.via.step) ? this.next.via : null;
+    const { small, act } = this.next;
+    const { step, words, go } = { ...this.next, ...via };
     this.steps.forEach(([id], i) => {
       const button = this.buttons.get(id)!;
       const done = this.done.has(id);
@@ -193,26 +201,25 @@ export class CaseFrame {
       if (id === this.here) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
       button.querySelector("i")!.replaceChildren(done ? ic("ok", 14) : String(i + 1));
-      button.querySelector("em")!.hidden = this.next.step !== id || id === this.here;
+      button.querySelector("em")!.hidden = step !== id || id === this.here;
       const card = this.cards.get(id)!;
-      card.classList.toggle("is-next", this.next.step === id);
+      card.classList.toggle("is-next", step === id);
       card.querySelector<HTMLElement>(".ok")!.hidden = !done;
     });
     const rows = this.list();
     const found = rows.findIndex((row) => row.key === this.key);
     if (found >= 0) this.at = found;
-    const { step, small, words, go, act } = this.next;
     const press = act ? btn(act.label, act.run, { look: "primary", key: "bar-act", off: act.off ?? false }) : step && go && step !== this.here ? btn(go, () => this.jump(step), { look: "primary", key: "bar-go" }) : null;
-    const place = found >= 0 ? `${this.key.startsWith("idea-") ? "Suggestion" : "Case"} ${found + 1} of ${rows.length}` : "Not in the open list";
-    this.bar.show([place, rows.length, small, words, go, step === this.here, act?.label, act?.off, step], (): Child[] => [
+    const place = found >= 0 ? `${this.key.startsWith("idea-") ? "Suggestion" : "Case"} ` : null;
+    this.bar.show([place, found, rows.length, small, words, go, step === this.here, act?.label, act?.off, step], (): Child[] => [
       h(
         "span",
         { class: "pos" },
         h("button", { class: "iconbtn", attrs: { type: "button", "aria-label": "Previous case", "data-key": "bar-prev" }, onClick: () => this.step(-1) }, ic("back", 18)),
-        place,
+        found >= 0 ? h("span", {}, h("span", { class: "word" }, place), `${found + 1} of ${rows.length}`) : h("span", { class: "word" }, "Not in the open list"),
       ),
       h("p", {}, h("small", {}, small), h("strong", {}, words)),
-      btn(step === null ? "Next case" : "Later, next case", () => this.step(1), { look: "plain", key: "bar-next" }),
+      btn(step === null ? "Next case" : h("span", {}, "Later", h("span", { class: "word" }, ", next case")), () => this.step(1), { look: "plain", key: "bar-next" }),
       press,
     ]);
   }
