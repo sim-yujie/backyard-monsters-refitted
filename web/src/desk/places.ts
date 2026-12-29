@@ -40,7 +40,7 @@ const rowItem = (row: CaseRow, kind: boolean, mark?: CaseMark): HTMLElement =>
       "a",
       { attrs: { href: caseHash(row.key), "data-key": row.key } },
       face(row.who, ICONS[row.kind], row.critical ? "crit" : ""),
-      h("span", {}, h("strong", {}, row.title), h("small", {}, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
+      h("span", {}, h("strong", {}, row.title), h("small", {}, row.photo ? h("span", { class: "has-photo" }, ic("photo", 15), "Photo. ") : null, kind ? `${KIND_LABEL[row.kind]}. ` : "", row.words)),
       h("span", { class: "end" }, row.critical ? critMark() : row.news ? h("span", { class: "mark high" }, row.news) : null, mark?.hand ? h("span", { class: `mark ${mark.hand}` }, HAND_WORDS[mark.hand]) : null, mark && mark.players > 1 ? h("small", {}, `${mark.players} players`) : null, h("small", {}, row.status), h("small", {}, when(row.at))),
       ic("chev", 18),
     ),
@@ -115,7 +115,7 @@ export class NowScreen implements Screen {
       away.length ? h("h2", {}, "With Claude") : null,
       away.length ? h("ul", { class: "wait" }, ...away.slice(0, 6).map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       away.length > 6 ? h("p", { class: "pad" }, link(casesHash("claude"), `See all ${away.length}`)) : null,
-      suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "has" : "have"} no tag yet`)) : null,
+      suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "waits" : "wait"} for your answer`)) : null,
     ]);
   }
 
@@ -151,7 +151,7 @@ const SHOWS = [
 type Show = (typeof SHOWS)[number][0];
 
 const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
-  ["open", "To decide"],
+  ["open", "Needs your answer"],
   ["under_review", "Under review"],
   ["planned", "Planned"],
   ["not_doing", "Not planned"],

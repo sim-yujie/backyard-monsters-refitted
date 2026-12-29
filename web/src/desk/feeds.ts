@@ -31,6 +31,8 @@ export interface CaseRow {
   readonly status: string;
   /** Something the owner has not opened. */
   readonly news: string | null;
+  /** The player sent a picture with it. */
+  readonly photo?: boolean;
 }
 
 export const KIND_LABEL: Readonly<Record<RowKind, string>> = { game: "In-game report", discord: "Discord ticket", chat: "Chat", photo: "Photo", alliance: "Alliance", idea: "Suggestion" };
@@ -46,7 +48,8 @@ export const reportRow = (report: BugReportSummary): CaseRow => {
     words: discord ? ["Bug", report.username].filter(Boolean).join(", ") : report.userid === null ? "Sent while signed out" : (report.username ?? `#${report.userid}`),
     at: report.createdAt,
     status: statusWord(report.status),
-    news: report.unreadReplies > 0 ? "New answer" : report.discordNews ? "Changed" : null,
+    news: report.unreadReplies > 0 ? "Player answered" : report.discordNews ? "New on Discord" : null,
+    photo: report.hasPicture,
   };
 };
 
@@ -56,7 +59,7 @@ export const ticketRow = (ticket: Ticket): CaseRow => ({
   critical: ticket.critical === "open",
   title: ticket.title || "A ticket the bot could not read",
   who: ticket.player?.username ?? null,
-  words: [ticket.kind ? KIND_WORDS[ticket.kind] : "Not read", ticket.player?.username].filter(Boolean).join(", "),
+  words: [ticket.kind ? KIND_WORDS[ticket.kind] : "The bot has not read it", ticket.player?.username].filter(Boolean).join(", "),
   at: ticket.changedAt ?? ticket.openedAt,
   status: ticket.closedAt ? "Closed" : "Open",
   news: null,
@@ -70,7 +73,7 @@ export const chatRow = (player: InboxPlayer): CaseRow => ({
   who: player.username ?? `#${player.userid}`,
   words: `${player.username ?? `#${player.userid}`}. ${rowWords(player)}`,
   at: player.latestAt,
-  status: "To decide",
+  status: "Needs your answer",
   news: null,
 });
 
@@ -96,7 +99,7 @@ export const photoRow = (view: PhotoCaseView): CaseRow => ({
   who: view.username ?? `#${view.userid}`,
   words: `Reported by ${plural(view.reporters.length, "player")}${view.hidden && !view.closed ? ", hidden for now" : ""}`,
   at: view.closed?.at ?? view.lastReportAt ?? "",
-  status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : "To decide",
+  status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : "Needs your answer",
   news: null,
 });
 
@@ -108,7 +111,7 @@ export const allianceRow = (report: AllianceReport): CaseRow => ({
   who: null,
   words: `Reported by ${plural(report.reports, "player")}${report.reasons[0] ? `: ${titleOf(report.reasons[0], 60)}` : ""}`,
   at: report.last_at,
-  status: "To decide",
+  status: "Needs your answer",
   news: null,
 });
 
@@ -122,7 +125,7 @@ export const ideaRow = (line: SuggestionLine): CaseRow => {
     who: null,
     words: `${plural(line.players, "player")} asked${line.reactions ? `, ${plural(line.reactions, "reaction")}` : ""}`,
     at: line.posts[0]?.postedAt ?? "",
-    status: status ? STATUS_WORDS[status] : line.posts.some((post) => post.done) ? "Done" : "To decide",
+    status: status ? STATUS_WORDS[status] : line.posts.some((post) => post.done) ? "Done" : "Needs your answer",
     news: null,
   };
 };
