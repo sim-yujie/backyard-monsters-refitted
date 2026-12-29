@@ -3,7 +3,7 @@ import { changeBotCheckSwitches, fetchBotCheckSwitches, type BotCheckSwitchPanel
 import { botWords, type DiscordBotPanel } from "../../admin/discordBot";
 import { h, type Child } from "../../admin/dom";
 import { count, plural } from "../../admin/format";
-import { troubles, type ServiceMode, type ServicePage } from "../../admin/serviceAccount";
+import { pausedWords, troubles, type ServiceMode, type ServicePage } from "../../admin/serviceAccount";
 import { errorWords } from "../../admin/shiny";
 import { bridgeState, changeTelegramBridge, fetchTelegramBridge, type TelegramBridgePanel } from "../../admin/telegramBridge";
 import { fetchWatches, setMouseCheck, type MouseCheckState } from "../../admin/watch";
@@ -136,8 +136,10 @@ export class HelpersPage extends Page<Reading> {
       more: [
         problems.length ? h("ul", { class: "effects need" }, ...problems.map((words) => h("li", {}, words))) : null,
         pairs(
-          ["Claude", spentWords(bot.spent.all, bot.spent.limit)],
-          ["Of that, this bot", dollars(bot.spent.bot)],
+          ["Claude, everything", spentWords(bot.spent.all, bot.spent.limit)],
+          ["Reports and suggestions", spentWords(bot.spent.others, bot.spent.othersLimit)],
+          ["Discord tickets", `${dollars(bot.spent.all - bot.spent.others)}, and $${bot.spent.limit - bot.spent.othersLimit} a month is kept for them`],
+          ["Of it all, this bot", dollars(bot.spent.bot)],
           ["Still to read", waiting.length ? waiting.join(", ") : "Nothing"],
           ["Last heard Discord", bot.live?.lastEventAt ? when(bot.live.lastEventAt) : "Not since it started"],
           ["Last read something", bot.live?.lastReadAt ? when(bot.live.lastReadAt) : "Not since it started"],
@@ -161,7 +163,7 @@ export class HelpersPage extends Page<Reading> {
     if (typeof page === "string") return unknown("serviceAccount", page);
     const { state } = page;
     const problems = troubles(state);
-    const paused = state.mode !== "off" && state.spend.reached;
+    const paused = state.mode !== "off" && state.spend.reached !== null;
     const to = (mode: ServiceMode): [string, Question] => [
       `serviceAccount-${mode}`,
       {
@@ -182,11 +184,12 @@ export class HelpersPage extends Page<Reading> {
       key: "serviceAccount",
       state: state.mode === "off" ? "off" : paused || problems.length ? "care" : "on",
       word: paused ? "Waiting for next month" : MODE_WORDS[state.mode].name,
-      means: paused ? `This month's $${state.spend.limitUsd} for Claude is used up. New reports get no suggestion until next month.` : MODE_WORDS[state.mode].means,
+      means: paused ? pausedWords(state) : MODE_WORDS[state.mode].means,
       more: [
         problems.length ? h("ul", { class: "effects need" }, ...problems.map((words) => h("li", {}, words))) : null,
         pairs(
-          ["Claude", spentWords(state.spend.usedUsd, state.spend.limitUsd)],
+          ["Claude, everything", spentWords(state.spend.usedUsd, state.spend.limitUsd)],
+          ["Reports and suggestions", spentWords(state.spend.othersUsd, state.spend.othersLimitUsd)],
           ["Last check", state.lastCheckAt ? `${when(state.lastCheckAt)}${state.lastCheckResult ? `: ${state.lastCheckResult}` : ""}` : "None yet"],
           ["Reports waiting for Claude", count(state.waiting)],
           ["Claude Code last used its key", state.keyLastUsedAt ? when(state.keyLastUsedAt) : "Never"],

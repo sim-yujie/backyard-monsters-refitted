@@ -27,6 +27,7 @@ const answer = (extra: Partial<Answer> = {}): Answer => ({
   repair: "none",
   repair_why: "",
   language: "English",
+  player_english: "",
   draft: "Thanks for the report.",
   draft_english: "Thanks for the report.",
   draft_says: "nothing_done",

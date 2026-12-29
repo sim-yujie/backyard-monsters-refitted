@@ -132,7 +132,8 @@ else cannot be recognised and stays.
 
 Kept in the database: ids, dates, counts, titles, tags, Claude's short text,
 and for a ticket the player's account number and the lead's finding.
-Messages and pictures are not kept. A suggestion goes when its thread is
+Messages and pictures are not kept, except Claude's English of a ticket in
+another language, which goes when the player deletes the words. A suggestion goes when its thread is
 deleted, all but its record; tickets after 180 days, like bug reports. When a ticket is deleted its
 row, link and picture notes go; a critical mark stays. **A bug keeps its short summary**, because
 ticket tools delete tickets on closing and open bugs would vanish
@@ -143,8 +144,25 @@ from their tickets.
 ## Money
 
 $20 a month together with the bug report check. The most a call can cost is
-reserved before it is sent and corrected after. At the limit it stops, keeps
-everything waiting, tells the owner once on Telegram and goes on next month.
+reserved before it is sent and corrected after (`serviceAccount/budget.ts`).
+
+**$5 of it is kept for tickets** (owner, 29 Dec 2026), so a critical one is still
+spotted late in the month:
+
+| Call | Refused when |
+|---|---|
+| Report from the game, suggestion | the two together would pass $15, or everything $20 |
+| Ticket | everything would pass $20 |
+
+- At $15 suggestions and reports wait for next month. Tickets go on, and the
+  release check still knows about them.
+- At $20 tickets wait too, and the release check says "cannot tell" as soon as
+  one waits.
+- The owner is told once a month of each on Telegram, when the bot meets it.
+- A question never holds tickets and suggestions together.
+- `service_usage.used_for` is `reports`, `discord` (suggestions) or `tickets`.
+  Rows from before migration `20270216` say `discord` for tickets as well and
+  count toward the $15.
 
 Estimates, not measurements: tokens counted from the length of the questions, at
 $4 per million in, $20 per million out, $0.20 per million read from cache.
@@ -154,6 +172,7 @@ $4 per million in, $20 per million out, $0.20 per million read from cache.
 | Old suggestions, 8 at a time | notes about 25,000, cached | about $0.013 a post |
 | One new suggestion | 5,000 to 7,000 in, 700 out | up to $0.045 |
 | One reading of a ticket, with facts, cause and draft | 4,500 to 6,500 in, 1,400 out | up to $0.055 |
+| The player's words in English, only for another language | 150 in, up to 750 out | up to $0.016 more |
 | One bug report from the game, the same | 2,500 to 3,500 in, 1,200 out | up to $0.04 |
 | One picture | at most 4,784 in | at most $0.019 |
 
@@ -167,7 +186,7 @@ The records add no question.
 
 The volumes are assumptions; the real ones are unknown until it runs.
 
-| Daily players | Game reports a day | Tickets a day | Suggestions a day | Claude a month | $20 lasts |
+| Daily players | Game reports a day | Tickets a day | Suggestions a day | Claude a month | $20 would last |
 |---|---|---|---|---|---|
 | 400 | 4 | 3 | 2 | about $16 | the month |
 | 4,000 | 40 | 30 | 20 | about $160 | about 4 days |

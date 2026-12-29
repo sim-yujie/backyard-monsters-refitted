@@ -11,7 +11,7 @@ const panel = (over: Partial<DiscordBotPanel> = {}): DiscordBotPanel => ({
   notSetUp: null,
   live: { state: "connected", reason: null, problems: [], lastEventAt: null, lastReadAt: null, listing: false, halt: null },
   waiting: { suggestions: 0, tickets: 0 },
-  spent: { bot: 1, all: 3.5, limit: 20 },
+  spent: { bot: 1, all: 3.5, limit: 20, others: 3, othersLimit: 15, usedUp: null },
   ...over,
 });
 
@@ -85,7 +85,11 @@ describe("the Discord bot's page", () => {
   it("says in words what stops it", () => {
     const live = panel().live!;
     expect(botWords(panel({ notSetUp: "the bot key is missing" })).means).toContain("the bot key is missing");
-    expect(botWords(panel({ live: { ...live, halt: "limit" } })).title).toContain("next month");
+    const spent = panel().spent;
+    expect(botWords(panel({ spent: { ...spent, usedUp: "limit" } }))).toMatchObject({ title: "The Discord bot is waiting for next month", means: expect.stringContaining("$20") });
+    const share = botWords(panel({ spent: { ...spent, usedUp: "share" } }));
+    expect(share).toMatchObject({ level: "paused", title: "The Discord bot reads only tickets until next month" });
+    expect(share.means).toContain("$15 for reports and suggestions is used up. Tickets are still read.");
     expect(botWords(panel({ live: { ...live, halt: "setup" } })).title).toBe("Claude refuses the bot");
     expect(botWords(panel({ live: { ...live, state: "refused", reason: "The bot key is wrong." } })).means).toContain("The bot key is wrong.");
     expect(botWords(panel({ live: { ...live, state: "down" } })).means).toContain("Nothing is lost");

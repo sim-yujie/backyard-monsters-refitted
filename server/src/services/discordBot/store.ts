@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { KEEP_BUG_AFTER_TICKET_DELETED, SUGGESTION_SETTLE_MS, TICKET_MAX_WAIT_MS } from "../../config/DiscordBotConfig.js";
+import type { UsedUp } from "../serviceAccount/budget.js";
 import { UNTOUCHED } from "../serviceAccount/reportActions.js";
 import type { KnownIdea, SuggestionStatus, TicketReading, TicketKind } from "./claude.js";
 import { criticalReasonOf, forgetTitle, noteReading } from "./critical.js";
@@ -8,9 +9,10 @@ import { keepRecordOf } from "./records.js";
 
 /**
  * What the bot keeps (`20270205_CreateDiscordBot`). Players' messages and
- * pictures are never stored: only a suggestion's title, Claude's short words,
- * counts and states, and the suggestion author's Discord id (to count
- * different players). What is deleted on Discord goes here too, except a
+ * pictures are never stored as they are: only a suggestion's title, Claude's
+ * short words, its English of a ticket in another language (`cases/answer.ts`,
+ * gone with the words it is made of), counts and states, and the suggestion
+ * author's Discord id (to count different players). What is deleted on Discord goes here too, except a
  * critical mark (`critical.ts`) and the one-line record of an idea (`records.ts`).
  */
 
@@ -41,8 +43,10 @@ export const markListed = async (em: EntityManager, now: number): Promise<void> 
 };
 
 /** True for the first caller of a month: the one that tells the owner. */
-export const claimLimitNotice = async (em: EntityManager, month: string): Promise<boolean> =>
-  (await em.execute<unknown[]>(`UPDATE bym.discord_bot SET limit_told_month = ? WHERE limit_told_month <> ? RETURNING id`, [month, month])).length > 0;
+export const claimLimitNotice = async (em: EntityManager, month: string, which: UsedUp): Promise<boolean> => {
+  const column = which === "share" ? "share_told_month" : "limit_told_month";
+  return (await em.execute<unknown[]>(`UPDATE bym.discord_bot SET ${column} = ? WHERE ${column} <> ? RETURNING id`, [month, month])).length > 0;
+};
 
 /* ── Suggestions ────────────────────────────────────────────────────── */
 
@@ -316,15 +320,16 @@ export const nextDueTicket = async (em: EntityManager, now: number): Promise<Due
     : null;
 };
 
-/** The next moment something is due, or null while nothing waits. */
-export const nextDueAt = async (em: EntityManager): Promise<number | null> => {
+/** The next moment a ticket and a suggestion are due; null while none waits. */
+export const nextDueAt = async (em: EntityManager): Promise<{ ticket: number | null; suggestion: number | null }> => {
   const [row] = await em.execute<{ ticket: Date | string | null; post: Date | string | null }[]>(
     `SELECT (SELECT min(due_at) FROM bym.discord_ticket) AS ticket,
             (SELECT min(posted_at) FROM bym.discord_suggestion WHERE state = 'waiting') AS post`
   );
-  const times = [row?.ticket ? new Date(row.ticket).getTime() : null, row?.post ? new Date(row.post).getTime() + SUGGESTION_SETTLE_MS : null];
-  const known = times.filter((time): time is number => time !== null);
-  return known.length ? Math.min(...known) : null;
+  return {
+    ticket: row?.ticket ? new Date(row.ticket).getTime() : null,
+    suggestion: row?.post ? new Date(row.post).getTime() + SUGGESTION_SETTLE_MS : null,
+  };
 };
 
 /** SQL: no longer due, unless a player wrote while it was being read. */

@@ -9,7 +9,7 @@ import type { Desk } from "./frame";
 /** What Claude suggests about a case: shown as a suggestion, never done or sent by itself. */
 
 const suggestion = (more: Partial<CaseSuggestion> = {}): CaseSuggestion => ({
-  state: "done", why: null, askedAt: "2026-12-29T08:00:00.000Z", asksLeft: 3, canAsk: true,
+  state: "done", why: null, askedAt: "2026-12-29T08:00:00.000Z", canAsk: true, translation: null,
   cause: { text: "The <b>timer</b> is wrong.", sure: "likely", facts: [{ n: 2, changed: false }] },
   check: "", repair: { kind: "stuck", baseid: null, problem: "building:5:tooLong", fix: "restart", words: "Set it going", why: "It never ends.", state: "open" },
   draft: { text: "Wir haben den Turm repariert.", english: "We repaired the tower.", language: "German", lock: "Do the repair first, or change the text." }, ...more,
@@ -35,7 +35,7 @@ const start = vi.fn(() => true);
 const open = async () => {
   const facts = new FactList();
   const help: CaseHelp = new CaseHelp(desk, "report-7", { facts, changed: () => facts.show(help?.facts() ?? [], false), start });
-  document.body.replaceChildren(help.cause, facts.element, help.repeats, help.fix, help.hand, help.mark.element);
+  document.body.replaceChildren(help.translation, help.cause, facts.element, help.repeats, help.fix, help.hand, help.mark.element);
   await settle();
   return help;
 };
@@ -183,5 +183,34 @@ describe("the draft in the reply box", () => {
     again.draft.take(suggestion(), "2026-12-29T09:00:00.000Z");
     expect(again.box.value).toBe("");
     expect(button("Use Claude's earlier draft")).toBeDefined();
+  });
+});
+
+describe("the player's words in English", () => {
+  const spanish = { text: "My tower is <b>stuck</b>.\n\nIt still is.", language: "Spanish" };
+
+  it("is shown as Claude's translation, as plain text, and says it is never sent", async () => {
+    view = base({ suggestion: suggestion({ translation: spanish }) });
+    const help = await open();
+    help.showTranslation("2026-12-29T07:00:00.000Z");
+    const shown = help.translation.textContent!;
+    expect(shown).toContain("In English, translated by Claude from Spanish");
+    expect(shown).toContain(spanish.text);
+    expect(shown).toContain("never sent to the player");
+    expect(shown).not.toContain("not in it yet");
+    expect(help.translation.querySelector("b")).toBeNull();
+    help.showTranslation("2026-12-29T09:00:00.000Z");
+    expect(help.translation.textContent).toContain("The newest message is not in it yet.");
+  });
+
+  it("nothing extra without one: English, not asked, or an answer from before", async () => {
+    const help = await open();
+    help.showTranslation(null);
+    expect(help.translation.childElementCount).toBe(0);
+    const { translation: _none, ...before } = suggestion();
+    view = base({ suggestion: before as CaseSuggestion });
+    await help.ask();
+    help.showTranslation(null);
+    expect(help.translation.childElementCount).toBe(0);
   });
 });

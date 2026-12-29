@@ -1,9 +1,9 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { discordBotSetup, type DiscordBotConfig } from "../../config/DiscordBotConfig.js";
-import { MONTHLY_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
+import { MONTHLY_LIMIT_MICROS, OTHERS_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
 import { escapeLike } from "../friends/friendRules.js";
-import { spentMicros } from "../serviceAccount/budget.js";
+import { monthOf, readSpent, usedUp, type UsedUp } from "../serviceAccount/budget.js";
 import { STATUS_KEY, type BotRedis, type BotStatus } from "./bot.js";
 import { SUGGESTION_STATUSES, type SuggestionStatus, type TicketKind } from "./claude.js";
 import { releaseCheck, type ReleaseCheck } from "./critical.js";
@@ -24,10 +24,21 @@ export interface BotPanel {
   /** Why it cannot run on this server, or null. */
   readonly notSetUp: string | null;
   /** Null while no server is connected. */
-  readonly live: (Omit<BotStatus, "lastEventAt" | "lastReadAt"> & { readonly lastEventAt: string | null; readonly lastReadAt: string | null }) | null;
+  readonly live: (Omit<BotStatus, "lastEventAt" | "lastReadAt" | "suggestionsPausedUntil"> & { readonly lastEventAt: string | null; readonly lastReadAt: string | null }) | null;
   readonly waiting: { readonly suggestions: number; readonly tickets: number };
-  /** Dollars this month (UTC): the bot's own, and everything under the shared limit. */
-  readonly spent: { readonly bot: number; readonly all: number; readonly limit: number };
+  /** Dollars this month (UTC). */
+  readonly spent: {
+    /** The bot's own: tickets and suggestions. */
+    readonly bot: number;
+    /** Everything under the shared limit. */
+    readonly all: number;
+    readonly limit: number;
+    /** Reports and suggestions together, and the most they may use. */
+    readonly others: number;
+    readonly othersLimit: number;
+    /** `share`: suggestions wait for next month and tickets are still read; `limit`: neither is read. */
+    readonly usedUp: UsedUp | null;
+  };
 }
 
 /** What the connected server last said, or null: none is connected, or Redis is away. */
@@ -42,23 +53,38 @@ export const readLive = async (redis: BotRedis): Promise<BotStatus | null> => {
 
 export const botPanel = async (em: EntityManager, redis: BotRedis, notSetUp: string | null, now: number): Promise<BotPanel> => {
   const { on } = await store.readBot(em);
+  const spent = await readSpent(em, now);
+  let up = usedUp(spent);
   let live: BotPanel["live"] = null;
   if (on && notSetUp === null) {
     const status = await readLive(redis);
-    if (status) live = { ...status, lastEventAt: iso(status.lastEventAt), lastReadAt: iso(status.lastReadAt) };
+    if (status) {
+      const { suggestionsPausedUntil, ...rest } = status;
+      live = { ...rest, lastEventAt: iso(status.lastEventAt), lastReadAt: iso(status.lastReadAt) };
+      // A question can cost more than the last cents, so the bot may have stopped a little earlier.
+      if (status.halt === "limit") up = "limit";
+      else if ((suggestionsPausedUntil ?? 0) > now) up ??= "share";
+    }
   }
   const [counts] = await em.execute<{ suggestions: string; tickets: string; bot: string | null }[]>(
     `SELECT (SELECT count(*) FROM bym.discord_suggestion WHERE state = 'waiting' AND words_hash IS NULL) AS suggestions,
             (SELECT count(*) FROM bym.discord_ticket WHERE due_at IS NOT NULL) AS tickets,
-            (SELECT sum(coalesce(actual_micros, reserved_micros)) FROM bym.service_usage WHERE month = ? AND used_for = 'discord') AS bot`,
-    [new Date(now).toISOString().slice(0, 7)]
+            (SELECT sum(coalesce(actual_micros, reserved_micros)) FROM bym.service_usage WHERE month = ? AND used_for IN ('discord', 'tickets')) AS bot`,
+    [monthOf(now)]
   );
   return {
     on,
     notSetUp,
     live,
     waiting: { suggestions: Number(counts?.suggestions ?? 0), tickets: Number(counts?.tickets ?? 0) },
-    spent: { bot: Number(counts?.bot ?? 0) / 1e6, all: (await spentMicros(em, now)) / 1e6, limit: MONTHLY_LIMIT_MICROS / 1e6 },
+    spent: {
+      bot: Number(counts?.bot ?? 0) / 1e6,
+      all: spent.all / 1e6,
+      limit: MONTHLY_LIMIT_MICROS / 1e6,
+      others: spent.others / 1e6,
+      othersLimit: OTHERS_LIMIT_MICROS / 1e6,
+      usedUp: up,
+    },
   };
 };
 

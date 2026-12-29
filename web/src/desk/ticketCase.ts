@@ -84,7 +84,7 @@ export class TicketCase implements Screen {
       }
       if (!this.ticket) {
         this.frame.ready();
-        this.frame.body("said").replaceChildren(this.message.element, this.help.repeats);
+        this.frame.body("said").replaceChildren(this.message.element, this.help.translation, this.help.repeats);
         this.frame.body("know").replaceChildren(this.help.cause, h("h3", { class: "h3" }, "What we know"), this.facts.element, this.others.element);
         this.frame.body("reply").replaceChildren(this.reply.element);
         this.frame.body("fix").replaceChildren(this.help.fix, this.help.hand, quiet("It is not known which player in the game this is, so there is nothing to repair from here."));
@@ -132,9 +132,10 @@ export class TicketCase implements Screen {
         h("p", { class: "by" }, h("strong", {}, "Summed up by the Discord bot"), " ", h("span", {}, time(at))),
         ticket.failed ? h("p", {}, "The bot could not read the newest messages. Open the ticket on Discord.") : h("p", { class: "pre words" }, ticket.summary),
       ),
-      quiet("The player's own words are on Discord only."),
+      quiet("The player's original words are on Discord only."),
       h("p", { class: "links" }, discordLink(ticket.url, "Read it on Discord")),
     ]);
+    this.help.showTranslation(null);
     const facts: Fact[] = [];
     if (ticket.finding) facts.push({ title: "What was found out", value: ticket.finding, source: "Written by Claude after looking into it" });
     if (!ticket.sure && !ticket.failed) facts.push({ title: "Not certain", value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });

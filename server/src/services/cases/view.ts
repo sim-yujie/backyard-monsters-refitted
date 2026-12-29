@@ -1,13 +1,12 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { isAdminUser } from "../../config/AdminConfig.js";
-import { OWNER_ASKS_PER_CASE } from "../../config/CaseConfig.js";
 import { claudeApiKey } from "../../config/ServiceAccountConfig.js";
 import { discordBotSetup } from "../../config/DiscordBotConfig.js";
 import { REASON_WORDS, type CriticalReason, type CriticalState } from "../discordBot/critical.js";
 import { readBot } from "../discordBot/store.js";
 import { readAccount } from "../serviceAccount/account.js";
-import { budgetReached } from "../serviceAccount/budget.js";
+import { nearestLimit, readSpent, USED_UP_WORDS, usedUp } from "../serviceAccount/budget.js";
 import type { RepairKind } from "../repairs/record.js";
 import type { StuckFix } from "../repairs/stuck.js";
 import { factHash, type CaseAnswer, type LockReason } from "./answer.js";
@@ -37,14 +36,14 @@ export interface SuggestionView {
   /** Why there is no suggestion, or no newer one; plain words, null when there is nothing to say. */
   readonly why: string | null;
   readonly askedAt: string | null;
-  /** How often the owner can still ask. */
-  readonly asksLeft: number;
   readonly canAsk: boolean;
   /** `n`: the fact's number on the page, null when it is gone since. */
   readonly cause: { readonly text: string; readonly sure: "likely" | "possible"; readonly facts: readonly { readonly n: number | null; readonly changed: boolean }[] } | null;
   readonly check: string;
   readonly repair: SuggestedRepairView | null;
   readonly draft: { readonly text: string; readonly english: string; readonly language: string; readonly lock: string | null } | null;
+  /** The player's words in English, when they wrote in another language. */
+  readonly translation: { readonly text: string; readonly language: string } | null;
 }
 
 export interface CaseView {
@@ -97,32 +96,33 @@ export const claudeAway = async (em: EntityManager, ref: CaseRef, now: number): 
     if (discordBotSetup().off !== null) return "The Discord bot is not set up on this server.";
     if (!(await readBot(em)).on) return "The Discord bot is switched off.";
   }
-  if (await budgetReached(em, now)) return "This month's $20 for Claude is used up. It goes on by itself next month.";
-  return null;
+  const up = usedUp(await readSpent(em, now));
+  return up === "limit" || (up === "share" && ref.kind === "report") ? USED_UP_WORDS[up] : null;
 };
 
-const WHY_WORDS: Readonly<Record<CaseRow["why"], string | null>> = {
+const WHY_WORDS: Readonly<Record<Exclude<CaseRow["why"], "limit">, string | null>> = {
   "": null,
-  limit: "This month's $20 for Claude is used up. It goes on by itself next month.",
   setup: "Claude refused the key or the account. Check the credit in the Claude Console.",
   busy: "Claude could not be reached. It is tried again by itself.",
   unreadable: "Claude gave no answer that can be used.",
   many: "This player sent many reports today, so Claude is only asked when you press.",
 };
 
-const suggestionOf = (row: CaseRow, facts: readonly CaseFact[], options: readonly RepairOption[], repairs: CaseFacts["repairs"], away: string | null): SuggestionView => {
+/** Why this case was not asked about. A refused question can cost more than the last cents, before {@link usedUp} says so. */
+const whyWords = async (em: EntityManager, ref: CaseRef, why: CaseRow["why"], now: number): Promise<string | null> =>
+  why === "limit" ? USED_UP_WORDS[ref.kind === "ticket" ? "limit" : nearestLimit(await readSpent(em, now))] : WHY_WORDS[why];
+
+const suggestionOf = (row: CaseRow, facts: readonly CaseFact[], options: readonly RepairOption[], repairs: CaseFacts["repairs"], away: string | null, why: string | null): SuggestionView => {
   const { answer, askedAt } = row;
-  const asksLeft = Math.max(0, OWNER_ASKS_PER_CASE - row.ownerAsks);
   const seen = answer !== null && askedAt !== null;
   const option = answer?.repair ? optionFor(answer.repair, options) : null;
   const done = answer?.repair && askedAt ? doneSince(answer.repair, repairs, askedAt) : false;
   const lock = seen ? lockNow(answer, askedAt, repairs) : null;
   return {
     state: row.state,
-    why: row.state === "done" ? null : (away ?? WHY_WORDS[row.why] ?? (row.state === "none" ? "Claude has not been asked about this one." : null)),
+    why: row.state === "done" ? null : (away ?? why ?? (row.state === "none" ? "Claude has not been asked about this one." : null)),
     askedAt,
-    asksLeft,
-    canAsk: away === null && asksLeft > 0,
+    canAsk: away === null,
     cause: answer?.cause
       ? {
           text: answer.cause.text,
@@ -147,6 +147,7 @@ const suggestionOf = (row: CaseRow, facts: readonly CaseFact[], options: readonl
         }
       : null,
     draft: answer?.draft ? { text: answer.draft.text, english: answer.draft.english, language: answer.draft.language, lock: lock && LOCK_WORDS[lock] } : null,
+    translation: answer?.translation ?? null,
   };
 };
 
@@ -176,7 +177,7 @@ export const caseView = async (em: EntityManager, ref: CaseRef, now: number): Pr
       key: subject.key,
       facts: found.facts.map(({ plain: _plain, ...fact }) => fact),
       plain: new Map(found.facts.map((fact) => [fact.id, fact.plain])),
-      suggestion: suggestionOf(row, found.facts, options, found.repairs, await claudeAway(em, ref, now)),
+      suggestion: suggestionOf(row, found.facts, options, found.repairs, await claudeAway(em, ref, now), await whyWords(em, ref, row.why, now)),
       group,
       players: playersIn(own, group),
       many: group.length > 0 && playersIn(own, group, now - MANY_BACK_MS) >= MANY_PLAYERS,

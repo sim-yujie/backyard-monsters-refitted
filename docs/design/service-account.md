@@ -66,8 +66,9 @@ One limit for this check and the Discord bot (`discord-bot.md`) together (owner,
 26 Dec 2026; $10 for the check alone before).
 
 Before each call the server reserves the most it could cost; if that would
-pass $20 for the calendar month (UTC), the call is not made and questions
-wait for the next month. After the call the reservation becomes the real cost.
+pass $20 for the calendar month (UTC), or $15 for reports and suggestions
+together (the other $5 is kept for Discord tickets, `discord-bot.md` "Money"),
+the call is not made and questions wait for the next month. After the call the reservation becomes the real cost.
 Retries count. A call that timed out keeps its whole reservation, because it
 may have been billed. With nothing new there is no call. Prices are in
 `server/src/config/ServiceAccountConfig.ts`: change them if the model or its

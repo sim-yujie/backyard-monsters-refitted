@@ -2,8 +2,10 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { dashboardLink } from "../../config/AlertConfig.js";
 import { discordBotSetup, TICKET_QUIET_MS, type DiscordBotConfig, type DiscordBotSetup } from "../../config/DiscordBotConfig.js";
+import { MONTHLY_LIMIT_MICROS, OTHERS_LIMIT_MICROS } from "../../config/ServiceAccountConfig.js";
 import { logger } from "../../utils/logger.js";
 import type { SendTelegram } from "../alerts/telegram.js";
+import type { UsedUp } from "../serviceAccount/budget.js";
 import type { ClaudeClient, TriagePicture } from "../serviceAccount/claudeTriage.js";
 import { realClock, type Clock } from "../telegramBridge/outbox.js";
 import { Gateway, type GatewaySocket } from "./gateway.js";
@@ -93,8 +95,10 @@ export interface BotStatus {
   readonly listing: boolean;
   /** Every open ticket was found since this server connected, so none is missing. */
   readonly ticketsSeen: boolean;
-  /** Why Claude is not being asked at the moment. */
+  /** Why Claude is not being asked at the moment, about tickets either. */
   readonly halt: Halt | null;
+  /** Unix milliseconds: until then no suggestion is read, because their money is used up. Tickets are. */
+  readonly suggestionsPausedUntil: number | null;
 }
 
 const isClosedTicket = (channel: DiscordChannel): boolean =>
@@ -111,6 +115,12 @@ const wentQuiet = ({ id, last_message_id, thread_metadata: meta }: DiscordChanne
 };
 
 const isForum = (type: number): boolean => type === ChannelType.Forum || type === ChannelType.Media;
+
+/** Telegram's words when money is used up. */
+const LIMIT_MESSAGES: Readonly<Record<UsedUp, string>> = {
+  limit: `This month's $${MONTHLY_LIMIT_MICROS / 1e6} for Claude is used up. Nothing is read until next month, Discord tickets included; what comes in until then waits.`,
+  share: `This month's $${OTHERS_LIMIT_MICROS / 1e6} for reports and suggestions is used up. New ones wait until next month. Discord tickets are still read, with what is left of the $${MONTHLY_LIMIT_MICROS / 1e6}.`,
+};
 
 /** One stretch of being the connected server: from getting the lease to losing it. */
 export class Session {
@@ -135,6 +145,7 @@ export class Session {
     listing: false,
     ticketsSeen: false,
     halt: null,
+    suggestionsPausedUntil: null,
   };
 
   constructor(
@@ -153,10 +164,10 @@ export class Session {
       config,
       isTeam: (id) => id === this.ownerId || config.teamIds.has(id),
       picture: deps.picture ?? ((file) => fetchPicture(file, { anyHost })),
-      tellLimit: async () => {
+      tellLimit: async (which) => {
         const link = dashboardLink("suggestions");
         await deps.telegram(
-          `This month's $20 for Claude is used up. The Discord bot and the bug report check go on by themselves next month; what comes in until then waits.${link ? `\n${link}` : ""}`
+          `${LIMIT_MESSAGES[which]}${link ? `\n${link}` : ""}`
         );
       },
       tellCritical: async (tickets) => {
@@ -165,6 +176,7 @@ export class Session {
         return result.sent;
       },
       onState: (halt, readAt) => this.say({ halt, ...(readAt !== null && { lastReadAt: readAt }) }),
+      onSuggestionsPaused: (until) => this.say({ suggestionsPausedUntil: until }),
     });
     this.gateway = new Gateway({
       token: config.token,
@@ -579,7 +591,7 @@ export const startDiscordBot = (deps: BotDeps): (() => Promise<void>) | null => 
 
   let said = "";
   const publish = (status: BotStatus): void => {
-    const now = JSON.stringify([status.state, status.problems, status.ticketsSeen, status.halt]);
+    const now = JSON.stringify([status.state, status.problems, status.ticketsSeen, status.halt, status.suggestionsPausedUntil]);
     const moved = now !== said;
     said = now;
     deps.redis
