@@ -19,10 +19,11 @@ let owner = true;
 let message = "";
 let status = "new";
 let thread: object[] = [];
+let hasPicture = false;
 let app: DeskApp | null = null;
 
 const summary = () => ({
-  id: 7, createdAt: "2026-12-28T08:00:00Z", userid: 42, username: "Maze", preview: message, gameVersion: "", screen: "", device: "", hasScreenshot: false, hasPicture: false,
+  id: 7, createdAt: "2026-12-28T08:00:00Z", userid: 42, username: "Maze", preview: message, gameVersion: "", screen: "", device: "", hasScreenshot: false, hasPicture,
   emailed: false, status, statusChangedAt: null, hasNotes: false, unreadReplies: 0, source: "game", discordNews: false, critical: null,
 });
 const detail = () => ({
@@ -37,6 +38,7 @@ const answer = (call: Call): unknown => {
   if (at === "/release-check") return { check: { verdict: "clear", critical: [], doubts: [], changesAt: null } };
   if (at === "/bugreports") return { reports: call.query.get("source") === "discord" || (call.query.get("filter") === "waiting" && status === "fixed") ? [] : [summary()], nextBefore: null };
   if (at === "/bugreports/7") return { report: detail() };
+  if (at === "/bugreports/7/picture") return new Response("jpg");
   if (at === "/live/ticket") return Response.json({ reason: "noSocket" }, { status: 409 });
   if (at === "/players/42/page") {
     return {
@@ -54,6 +56,7 @@ beforeEach(() => {
   owner = true;
   status = "new";
   thread = [];
+  hasPicture = false;
   message = "It <img src=x onerror=alert(1)> stopped";
   document.body.replaceChildren();
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: "owner-token", userId: 9 }));
@@ -112,6 +115,35 @@ describe("the new dashboard", () => {
     await start("#/case/report-7");
     expect(document.body.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it("shows a report's picture without a press, loads it once, and opens it large on a press", async () => {
+    hasPicture = true;
+    URL.createObjectURL = () => "blob:shot";
+    URL.revokeObjectURL = () => undefined;
+    HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+      this.open = false;
+    };
+    await start("#/case/report-7");
+    const shown = document.querySelector<HTMLImageElement>(".thread img")!;
+    expect(shown.src).toBe("blob:shot");
+    status = "working";
+    thread = [{ id: "m1", from: "owner", text: "Thank you", at: "2026-12-28T09:00:00Z", unread: false }];
+    await change("reports");
+    expect(document.querySelector(".thread img")).toBe(shown);
+    expect(calls.filter((call) => call.path.endsWith("/bugreports/7/picture"))).toHaveLength(1);
+    shown.click();
+    const large = document.querySelector<HTMLDialogElement>("#pic")!;
+    expect(large.open).toBe(true);
+    // Another page never opens under a large picture, and the picture in the case stays good for the next press.
+    const forgotten = vi.spyOn(URL, "revokeObjectURL");
+    location.hash = "#/cases";
+    await settle();
+    expect(large.open).toBe(false);
+    expect(forgotten).toHaveBeenCalledTimes(1);
   });
 
   it("keeps typed words, focus and caret when a change arrives, and holds the player's new words behind a button", async () => {

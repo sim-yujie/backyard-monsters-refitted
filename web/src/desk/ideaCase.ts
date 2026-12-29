@@ -9,6 +9,14 @@ import { FactList, type Fact } from "./facts";
 import { CaseFrame, touches, type Desk, type Screen, type Topics } from "./frame";
 import { btn, doneBox, errorBox, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
 
+/** What each tag tells the players, in the owner's words. */
+const STATUS_HINTS: Readonly<Record<SuggestionStatus, string>> = {
+  under_review: "You are still thinking about it",
+  planned: "You want to build it",
+  not_doing: "You will not build it",
+  already_exists: "It is in the game now",
+};
+
 /**
  * One idea from #suggestions with every post that asks for it. The bot only
  * suggests a tag; the owner's press puts it on the posts that have none.
@@ -72,7 +80,7 @@ export class IdeaCase implements Screen {
         this.frame.body("said").replaceChildren(this.posts.element);
         this.frame.body("know").replaceChildren(this.facts.element);
         this.frame.body("fix").replaceChildren(this.result, this.decide.element);
-        this.frame.side.replaceChildren(quiet("Only the tag reaches players from here. Answer in the post on Discord."));
+        this.frame.side.replaceChildren(quiet("Players see only the tag you pick here. To write to them, open the post on Discord."));
       }
       this.line = line;
       this.bot = bot;
@@ -96,7 +104,7 @@ export class IdeaCase implements Screen {
     const facts: Fact[] = [
       { title: "How many want it", value: `${plural(line.players, "player")} asked${line.reactions ? `, and ${plural(line.reactions, "reaction")}` : ""}`, source: "#suggestions on Discord" },
       ...(line.inGame ? [{ title: "In the game", value: `${line.inGame.asked ? "Built in" : "Since"} beta ${line.inGame.version}`, source: "The record of what was built" }] : []),
-      ...(statuses.length ? [{ title: "Tag now", value: statuses.map((status) => STATUS_WORDS[status]).join(", "), source: "Discord" }] : []),
+      ...(statuses.length ? [{ title: "Tag on Discord", value: statuses.map((status) => STATUS_WORDS[status]).join(", "), source: "Discord" }] : []),
     ];
     this.facts.show(facts, false);
     const pick = this.picked ?? suggested?.status ?? null;
@@ -104,7 +112,7 @@ export class IdeaCase implements Screen {
     this.decide.show([untagged.length, suggested, pick, this.confirming, this.busy, off, statuses, untagged.every((post) => post.state === "failed")], () => this.decision(untagged, suggested, pick, off, statuses));
     this.frame.set(
       new Set(untagged.length ? [] : ["fix"]),
-      untagged.length ? { step: "fix", small: "Next step", words: "Pick the tag", go: "Go to your decision" } : { step: null, small: "All done", words: statuses.length ? `Tagged “${STATUS_WORDS[statuses[0]!]}”` : "Marked as done on Discord" },
+      untagged.length ? { step: "fix", small: "Next step", words: "Answer this idea", go: "Go to your decision" } : { step: null, small: "All done", words: statuses.length ? `Marked as “${STATUS_WORDS[statuses[0]!]}”` : "Marked as done on Discord" },
     );
   }
 
@@ -139,15 +147,15 @@ export class IdeaCase implements Screen {
         ? h(
             "div",
             { class: "guess" },
-            h("p", { class: "tag" }, "The bot suggests, not done"),
-            h("p", { class: "big" }, suggested.status ? `Tag it “${STATUS_WORDS[suggested.status]}”` : "It is not sure"),
+            h("p", { class: "tag" }, "The bot’s suggestion. Nothing has changed yet."),
+            h("p", { class: "big" }, suggested.status ? STATUS_WORDS[suggested.status] : "It is not sure"),
             h("p", {}, suggested.reason, suggested.version ? ` (beta ${suggested.version})` : null),
           )
         : quiet(untagged.every((post) => post.state === "failed") ? "The bot could not read this one." : "The bot has not read it yet."),
       h(
         "fieldset",
         { class: "tags", attrs: this.busy ? { disabled: "" } : {} },
-        h("legend", {}, "Which tag should players see on Discord?"),
+        h("legend", {}, "What do you want to tell players?", h("small", {}, "They see your answer as a tag on their Discord post.")),
         ...STATUSES.map((status) => {
           const radio = h("input", { attrs: { type: "radio", name: "tag", value: status, "data-key": `tag-${status}` } });
           radio.checked = status === pick;
@@ -156,20 +164,19 @@ export class IdeaCase implements Screen {
             this.confirming = false;
             this.draw();
           });
-          return h("label", {}, radio, h("span", {}, STATUS_WORDS[status]));
+          return h("label", {}, radio, h("span", {}, STATUS_WORDS[status], h("small", {}, STATUS_HINTS[status])));
         }),
       ),
-      h("p", { class: "tag-note" }, "The tag shows on Discord, where players see it."),
       off ? h("p", { class: "care-note" }, "The Discord bot is off or not set up, so it cannot put tags on posts.") : null,
       this.confirming && pick
         ? h(
             "div",
             { class: "confirm", attrs: { role: "group", "aria-label": "Confirm" } },
-            h("p", {}, h("strong", {}, `Put “${STATUS_WORDS[pick]}” on ${posts}?`), " Players see it on Discord."),
+            h("p", {}, h("strong", {}, `Mark ${posts} as “${STATUS_WORDS[pick]}”?`), " Players see it on Discord."),
             h(
               "div",
               { class: "row" },
-              btn(this.busy ? "Tagging…" : "Yes, tag", () => void this.tag(untagged, pick), { look: "primary", key: "tag-yes", off: this.busy }),
+              btn(this.busy ? "Marking…" : `Yes, mark ${untagged.length === 1 ? "it" : "them"}`, () => void this.tag(untagged, pick), { look: "primary", key: "tag-yes", off: this.busy }),
               btn("Go back", () => {
                 this.confirming = false;
                 this.draw();
@@ -179,7 +186,7 @@ export class IdeaCase implements Screen {
         : h(
             "div",
             { class: "row" },
-            btn(pick ? `Tag ${posts} “${STATUS_WORDS[pick]}”…` : "Pick a tag first", () => {
+            btn(pick ? `Mark ${posts} as “${STATUS_WORDS[pick]}”…` : "Pick an answer first", () => {
               this.confirming = true;
               this.draw();
               this.decide.element.querySelector<HTMLElement>('[data-key="tag-yes"]')?.focus();
@@ -198,10 +205,10 @@ export class IdeaCase implements Screen {
         await tagPost(post.threadId, status);
         done += 1;
       }
-      this.result.replaceChildren(doneBox(h("strong", {}, `Tagged “${STATUS_WORDS[status]}” on Discord`)));
-      this.desk.say(`Tagged “${STATUS_WORDS[status]}”`);
+      this.result.replaceChildren(doneBox(h("strong", {}, `Marked as “${STATUS_WORDS[status]}” on Discord`)));
+      this.desk.say(`Marked as “${STATUS_WORDS[status]}”`);
     } catch (err) {
-      this.result.replaceChildren(errorBox(`${done ? `${plural(done, "post")} tagged, then it stopped` : "Not tagged"}: ${errorWords(err)}`));
+      this.result.replaceChildren(errorBox(`${done ? `${plural(done, "post")} marked, then it stopped` : "Not marked"}: ${errorWords(err)}`));
     }
     this.busy = false;
     this.confirming = false;
