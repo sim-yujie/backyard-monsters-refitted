@@ -1,6 +1,7 @@
 import "./discordBot.css";
 import { adminGet, adminPost, type Envelope } from "./api";
 import { discordLink, fetchDiscordBot, type DiscordBotPanel } from "./discordBot";
+import { STATUSES, STATUS_WORDS, type SuggestionStatus } from "./discordWords";
 import { h, replace } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { icon } from "./icons";
@@ -19,18 +20,10 @@ import { errorWords } from "./shiny";
 
 const ADDRESS = "/api/:apiVersion/admin/discordbot/suggestions";
 
-export const STATUSES = ["under_review", "planned", "not_doing", "already_exists"] as const;
-export type SuggestionStatus = (typeof STATUSES)[number];
+export { STATUSES, STATUS_WORDS, type SuggestionStatus };
 export type SuggestionFilter = "open" | "all" | SuggestionStatus;
 export type SuggestionSort = "wanted" | "newest";
 
-/** The tags as the owner named them on Discord. */
-export const STATUS_WORDS: Readonly<Record<SuggestionStatus, string>> = {
-  under_review: "Under review",
-  planned: "Planned",
-  not_doing: "Not doing",
-  already_exists: "Already exists",
-};
 
 const FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["open", "To decide"],

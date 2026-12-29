@@ -1,6 +1,7 @@
 import "./discordBot.css";
 import { adminGet, adminPost, type Envelope } from "./api";
-import { h, replace, type Child } from "./dom";
+import { discordLink, KIND_WORDS, type OtherKind } from "./discordWords";
+import { h, replace } from "./dom";
 import { ago, count, dateTime, plural } from "./format";
 import { figure } from "./sections";
 import { errorWords } from "./shiny";
@@ -13,6 +14,8 @@ import { errorWords } from "./shiny";
  *
  * Server: `controllers/admin/discordBot.ts`, docs/design/discord-bot.md.
  */
+
+export { discordLink, KIND_WORDS, type OtherKind };
 
 const ADDRESS = "/api/:apiVersion/admin/discordbot";
 
@@ -36,7 +39,6 @@ export interface DiscordBotPanel {
 /** A ticket that blocks a release while it is open; null when it is not critical. */
 export type CriticalMark = "open" | "solved" | null;
 
-export type OtherKind = "ban_appeal" | "payment" | "account" | "player_report" | "question" | "other";
 
 export interface OtherTicket {
   channelId: string;
@@ -72,20 +74,7 @@ const realCalls: DiscordBotCalls = {
   tickets: (offset) => adminGet(`${ADDRESS}/tickets`, { offset }),
 };
 
-export const KIND_WORDS: Readonly<Record<OtherKind, string>> = {
-  ban_appeal: "Ban or mute",
-  payment: "Payment",
-  account: "Account",
-  player_report: "About a player",
-  question: "Question",
-  other: "Other",
-};
 
-/** Only Discord's own address becomes a link. */
-export const discordLink = (url: string | null, words: Child, cls = "discord-link"): HTMLElement =>
-  url && /^https:\/\/discord\.com\/channels\/\d+\/\d+$/.test(url)
-    ? h("a", { class: cls, attrs: { href: url, target: "_blank", rel: "noopener noreferrer" } }, words, h("span", { class: "sr-only" }, " (opens Discord)"))
-    : h("span", { class: cls }, words);
 
 export const criticalChip = (critical: CriticalMark): HTMLElement | null =>
   critical === "open"

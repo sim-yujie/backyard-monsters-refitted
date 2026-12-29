@@ -47,6 +47,7 @@ import {
   type ErrorReading,
   type Level,
 } from "./sections";
+import { showNotFound } from "./notFound";
 import { QueueView } from "./queue";
 import { ServerFundView } from "./serverFund";
 import { ShinyView } from "./shiny";
@@ -151,21 +152,7 @@ export const sectionLevels = (
   return levels;
 };
 
-/** The plain page anyone but the owner gets. */
-export const showNotFound = (): void => {
-  document.title = "Not found";
-  document.body.className = "notfound-body";
-  replace(
-    document.body,
-    h(
-      "main",
-      { class: "notfound" },
-      h("h1", {}, "Not found"),
-      h("p", {}, "There is nothing at this address."),
-      h("a", { attrs: { href: "/" } }, "Go to the game"),
-    ),
-  );
-};
+export { showNotFound };
 
 const skeleton = (lines = 3) =>
   h(
@@ -597,6 +584,8 @@ class Dashboard {
           { class: "side" },
           h("div", { class: "brand" }, h("strong", {}, "BYMR dashboard"), h("p", {}, "Backyard Monsters Revamped")),
           this.nav,
+          // The new dashboard, built beside this one until all of it is done (`src/desk/`).
+          h("a", { class: "nav-link", attrs: { href: "/desk" } }, icon("arrow", 20), h("span", { class: "nav-label" }, "Try the new dashboard")),
         ),
         h(
           "div",

@@ -1,0 +1,323 @@
+import {
+  fetchClosed,
+  fetchInbox,
+  type BugReportSummary,
+  type ClosedDecision,
+  type InboxPlayer,
+  type PhotoCaseView,
+} from "../admin/api";
+import { KIND_WORDS, STATUS_WORDS } from "../admin/discordWords";
+import { outcomeWords, rowWords } from "../admin/evidence";
+import { plural, statusWord } from "../admin/format";
+import type { SuggestionFilter, SuggestionLine, SuggestionSort } from "../admin/suggestions";
+import { fetchIdeas, fetchPhotos, fetchReleaseCheck, fetchReports, fetchTickets, type ReleaseCheck, type ReportQuery, type Ticket } from "./calls";
+import type { Topic } from "./live";
+import { Reader, titleOf } from "./parts";
+
+/** The lists of cases: each place asks the server as today's pages do, and all become one kind of row. */
+
+export type RowKind = "game" | "discord" | "chat" | "photo" | "idea";
+
+export interface CaseRow {
+  /** Its address: `report-12`, `ticket-9`, `chat-5`, `photo-5`, `idea-g3`. */
+  readonly key: string;
+  readonly kind: RowKind;
+  readonly critical: boolean;
+  readonly title: string;
+  readonly who: string | null;
+  readonly words: string;
+  /** What it should be sorted by and shown with. */
+  readonly at: string;
+  readonly status: string;
+  /** Something the owner has not opened. */
+  readonly news: string | null;
+}
+
+export const KIND_LABEL: Readonly<Record<RowKind, string>> = { game: "In-game report", discord: "Discord ticket", chat: "Chat", photo: "Photo", idea: "Suggestion" };
+
+export const reportRow = (report: BugReportSummary): CaseRow => {
+  const discord = report.source === "discord";
+  return {
+    key: `report-${report.id}`,
+    kind: discord ? "discord" : "game",
+    critical: report.critical === "open",
+    title: titleOf(report.preview),
+    who: discord ? null : report.username,
+    words: discord ? "Bug, from a Discord ticket" : report.userid === null ? "Sent while signed out" : (report.username ?? `#${report.userid}`),
+    at: report.createdAt,
+    status: statusWord(report.status),
+    news: report.unreadReplies > 0 ? "New answer" : report.discordNews ? "Changed" : null,
+  };
+};
+
+export const ticketRow = (ticket: Ticket): CaseRow => ({
+  key: `ticket-${ticket.channelId}`,
+  kind: "discord",
+  critical: ticket.critical === "open",
+  title: ticket.title || "A ticket the bot could not read",
+  who: ticket.player?.username ?? null,
+  words: [ticket.kind ? KIND_WORDS[ticket.kind] : "Not read", ticket.player?.username].filter(Boolean).join(", "),
+  at: ticket.changedAt ?? ticket.openedAt,
+  status: ticket.closedAt ? "Closed" : "Open",
+  news: null,
+});
+
+export const chatRow = (player: InboxPlayer): CaseRow => ({
+  key: `chat-${player.userid}`,
+  kind: "chat",
+  critical: false,
+  title: player.preview ? titleOf(player.preview.text) : "Reported chat",
+  who: player.username ?? `#${player.userid}`,
+  words: `${player.username ?? `#${player.userid}`}. ${rowWords(player)}`,
+  at: player.latestAt,
+  status: "To decide",
+  news: null,
+});
+
+const closedChatRow = (closed: ClosedDecision): CaseRow => ({
+  key: `chat-${closed.userid}`,
+  kind: "chat",
+  critical: false,
+  title: closed.preview ? titleOf(closed.preview.text) : "Reported chat",
+  who: closed.username ?? `#${closed.userid}`,
+  words: closed.username ?? `#${closed.userid}`,
+  at: closed.closedAt,
+  status: outcomeWords(closed),
+  news: null,
+});
+
+const PHOTO_OUTCOME = { kept: "Kept", removed: "Removed", blocked: "Blocked", replaced: "Replaced" } as const;
+
+export const photoRow = (view: PhotoCaseView): CaseRow => ({
+  key: `photo-${view.userid}`,
+  kind: "photo",
+  critical: false,
+  title: `Photo of ${view.username ?? `#${view.userid}`}`,
+  who: view.username ?? `#${view.userid}`,
+  words: `Reported by ${plural(view.reporters.length, "player")}${view.hidden && !view.closed ? ", hidden for now" : ""}`,
+  at: view.closed?.at ?? view.lastReportAt ?? "",
+  status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : "To decide",
+  news: null,
+});
+
+export const ideaRow = (line: SuggestionLine): CaseRow => {
+  const status = line.posts.find((post) => post.status !== null)?.status ?? null;
+  return {
+    key: `idea-${line.key}`,
+    kind: "idea",
+    critical: false,
+    title: line.title,
+    who: null,
+    words: `${plural(line.players, "player")} asked${line.reactions ? `, ${plural(line.reactions, "reaction")}` : ""}`,
+    at: line.posts[0]?.postedAt ?? "",
+    status: status ? STATUS_WORDS[status] : line.posts.some((post) => post.done) ? "Done" : "To decide",
+    news: null,
+  };
+};
+
+interface FeedPage {
+  readonly rows: CaseRow[];
+  readonly next: number | null;
+  /** How many there are in all, when the server says. */
+  readonly total?: number;
+}
+
+/** One list from the server, kept as long as the owner has made it. */
+export class Feed {
+  rows: CaseRow[] = [];
+  total: number | null = null;
+  more = false;
+  state: "new" | "ready" | "failed" = "new";
+  error: unknown = null;
+  private pages = 1;
+  private readonly reader = new Reader(() => this.read());
+
+  constructor(
+    readonly topics: readonly Topic[],
+    private readonly page: (cursor: number | undefined) => Promise<FeedPage>,
+    private readonly changed: () => void,
+  ) {}
+
+  refresh(): Promise<void> {
+    return this.reader.ask();
+  }
+
+  showMore(): Promise<void> {
+    this.pages += 1;
+    return this.reader.ask();
+  }
+
+  private async read(): Promise<void> {
+    try {
+      const rows = new Map<string, CaseRow>();
+      let cursor: number | undefined;
+      let answer: FeedPage;
+      let read = 0;
+      do {
+        answer = await this.page(cursor);
+        for (const row of answer.rows) if (!rows.has(row.key)) rows.set(row.key, row);
+        cursor = answer.next ?? undefined;
+        read += 1;
+      } while (cursor !== undefined && read < this.pages);
+      this.rows = [...rows.values()];
+      this.more = cursor !== undefined;
+      this.total = answer.total ?? (this.more ? null : this.rows.length);
+      this.state = "ready";
+      this.error = null;
+    } catch (err) {
+      // What was read before stays on screen.
+      this.error = err;
+      if (this.state === "new") this.state = "failed";
+    }
+    this.changed();
+  }
+}
+
+type Changed = () => void;
+
+export const reportFeed = (query: Omit<ReportQuery, "before">, changed: Changed): Feed =>
+  new Feed(
+    query.source === "game" ? ["reports"] : ["reports", "tickets"],
+    async (before) => {
+      const { reports, nextBefore } = await fetchReports({ ...query, before });
+      return { rows: reports.map(reportRow), next: nextBefore };
+    },
+    changed,
+  );
+
+export const ticketFeed = (query: { state?: "open" | "closed"; q?: string; userid?: number }, changed: Changed): Feed =>
+  new Feed(
+    ["tickets"],
+    async (offset = 0) => {
+      const { tickets, more } = await fetchTickets({ ...query, offset });
+      return { rows: tickets.map(ticketRow), next: more ? offset + tickets.length : null };
+    },
+    changed,
+  );
+
+export const chatFeed = (changed: Changed): Feed =>
+  new Feed(
+    ["chat", "moderation"],
+    async (offset) => {
+      const { players, nextOffset, counts } = await fetchInbox({ offset });
+      return { rows: players.map(chatRow), next: nextOffset, total: counts.all };
+    },
+    changed,
+  );
+
+export const closedChatFeed = (changed: Changed): Feed =>
+  new Feed(
+    ["chat", "moderation"],
+    async (offset) => {
+      const { decisions, nextOffset } = await fetchClosed({ offset });
+      return { rows: decisions.map(closedChatRow), next: nextOffset };
+    },
+    changed,
+  );
+
+export const photoFeed = (status: "open" | "closed", changed: Changed): Feed =>
+  new Feed(
+    ["photos"],
+    async (offset) => {
+      const { cases, nextOffset, open } = await fetchPhotos({ status, offset });
+      return { rows: cases.map(photoRow), next: nextOffset, ...(status === "open" ? { total: open } : {}) };
+    },
+    changed,
+  );
+
+export const ideaFeed = (query: { filter: SuggestionFilter; sort: SuggestionSort; q?: string }, changed: Changed): Feed =>
+  new Feed(
+    ["suggestions"],
+    async (offset = 0) => {
+      const { lines, more, counts } = await fetchIdeas({ ...query, offset });
+      return { rows: lines.map(ideaRow), next: more ? offset + lines.length : null, ...(query.q ? {} : { total: counts[query.filter] }) };
+    },
+    changed,
+  );
+
+/** Critical first, then what the owner has not opened, then the newest. */
+export const sortRows = (rows: readonly CaseRow[]): CaseRow[] =>
+  [...rows].sort((a, b) => Number(b.critical) - Number(a.critical) || Number(b.news !== null) - Number(a.news !== null) || b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
+
+/** "12", or "30+" while a list has more than is loaded. */
+export const countWords = (feeds: readonly Feed[]): string => {
+  const sum = feeds.reduce((n, feed) => n + (feed.total ?? feed.rows.length), 0);
+  return `${sum}${feeds.some((feed) => feed.total === null && feed.more) ? "+" : ""}`;
+};
+
+/** Everything open: what Now, the menu's count and "Case x of y" read. */
+export class OpenCases {
+  readonly game: Feed;
+  readonly discord: Feed;
+  readonly tickets: Feed;
+  readonly chat: Feed;
+  readonly photos: Feed;
+  readonly ideas: Feed;
+  /** The cases that wait for an answer or a decision: all but the suggestions. */
+  readonly waiting: readonly Feed[];
+  release: ReleaseCheck | null = null;
+  releaseError: unknown = null;
+  private releaseTimer = 0;
+  private readonly releaseReader = new Reader(() => this.readRelease());
+
+  constructor(private readonly changed: Changed) {
+    this.game = reportFeed({ filter: "waiting", source: "game" }, changed);
+    this.discord = reportFeed({ filter: "waiting", source: "discord" }, changed);
+    this.tickets = ticketFeed({ state: "open" }, changed);
+    this.chat = chatFeed(changed);
+    this.photos = photoFeed("open", changed);
+    this.ideas = ideaFeed({ filter: "open", sort: "wanted" }, changed);
+    this.waiting = [this.game, this.discord, this.tickets, this.chat, this.photos];
+  }
+
+  async refresh(topics: ReadonlySet<Topic> | "all"): Promise<void> {
+    const wanted = (feed: { topics: readonly Topic[] }): boolean => topics === "all" || feed.topics.some((topic) => topics.has(topic));
+    await Promise.all([
+      ...[...this.waiting, this.ideas].filter(wanted).map((feed) => feed.refresh()),
+      ...(wanted({ topics: ["tickets", "reports"] }) ? [this.releaseReader.ask()] : []),
+    ]);
+  }
+
+  get ready(): boolean {
+    return this.waiting.every((feed) => feed.state !== "new");
+  }
+
+  rows(): CaseRow[] {
+    const criticals = this.criticals();
+    const known = new Set(criticals.map((row) => row.key));
+    return sortRows([...criticals, ...this.waiting.flatMap((feed) => feed.rows).filter((row) => !known.has(row.key))]);
+  }
+
+  /** Every open critical ticket, also one far down its list. */
+  criticals(): CaseRow[] {
+    return (this.release?.critical ?? []).map((ticket) => ({
+      key: ticket.bugReportId === null ? `ticket-${ticket.id}` : `report-${ticket.bugReportId}`,
+      kind: "discord",
+      critical: true,
+      title: ticket.title || "A critical ticket",
+      who: ticket.player?.username ?? null,
+      words: ticket.summary,
+      at: ticket.changedAt ?? ticket.openedAt ?? "",
+      status: "Open",
+      news: null,
+    }));
+  }
+
+  stop(): void {
+    window.clearTimeout(this.releaseTimer);
+  }
+
+  private async readRelease(): Promise<void> {
+    try {
+      this.release = (await fetchReleaseCheck()).check;
+      this.releaseError = null;
+      // A ticket that waits too long changes the answer with nothing written: read once, then.
+      window.clearTimeout(this.releaseTimer);
+      const wait = this.release.changesAt ? Date.parse(this.release.changesAt) - Date.now() : null;
+      if (wait !== null) this.releaseTimer = window.setTimeout(() => void this.releaseReader.ask(), Math.min(Math.max(wait, 5_000), 86_400_000));
+    } catch (err) {
+      this.releaseError = err;
+    }
+    this.changed();
+  }
+}

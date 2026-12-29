@@ -331,6 +331,7 @@ export const mountAdminRoutes = (router: Router): void => {
       filter,
       q: typeof ctx.query.q === "string" ? ctx.query.q : undefined,
       userid: intOf(ctx.query.userid),
+      source: ctx.query.source === "game" || ctx.query.source === "discord" ? ctx.query.source : undefined,
     });
     ok(ctx, { ...page });
   });

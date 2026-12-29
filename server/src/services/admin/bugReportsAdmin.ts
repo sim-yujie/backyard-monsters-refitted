@@ -113,6 +113,8 @@ export interface BugReportListQuery {
   readonly filter?: BugReportFilter;
   /** Words in the message or the player's name, or a report's number (`#12`, `12`). */
   readonly q?: string;
+  /** Only those sent in the game, or only those from Discord tickets. */
+  readonly source?: "game" | "discord";
   /** Only this player's: sent in the game, or a Discord ticket known to be theirs. */
   readonly userid?: number;
 }
@@ -198,6 +200,10 @@ export const listBugReports = async (
   else if (isTicketStatus(query.filter)) {
     where.push("status = ?");
     params.push(query.filter);
+  }
+  if (query.source) {
+    where.push("source = ?");
+    params.push(query.source);
   }
   const q = query.q?.trim().slice(0, 100);
   if (q) {
