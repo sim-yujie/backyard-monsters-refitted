@@ -57,7 +57,7 @@ describe("the routes behind More", () => {
     expect(body.more).toMatchObject({ moderators: null, words: 3, maintenance: { on: false }, announcements: { live: 1, drafts: 2 }, scan: null });
     expect(body.more.events.now).toBeArray();
     // Nothing stored: the Telegram bridge and the three bot checks start on.
-    expect(body.more.helpersOff).toEqual(["discordBot", "serviceAccount", "mouseCheck"]);
+    expect(body.more.helpersOff).toEqual(["discordBot", "discordLink", "serviceAccount", "mouseCheck"]);
   });
 
   test("the record refuses a part or a place that does not exist", async () => {

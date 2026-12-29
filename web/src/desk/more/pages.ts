@@ -23,6 +23,7 @@ export interface PageInfo {
 
 export const HELPER_NAMES: Readonly<Record<HelperKey, string>> = {
   discordBot: "Discord bot",
+  discordLink: "Connect Discord",
   serviceAccount: "Service account",
   telegramBridge: "Chat on Telegram",
   scriptFlagBlock: "Script block",
@@ -52,6 +53,7 @@ export const GROUPS: readonly { readonly title: string; readonly pages: readonly
         words: "schedule calendar weekend boost repeat cancel",
         now: ({ events: e }) => e && { text: e.now.length ? (e.now.length === 1 ? e.now[0]! : `${e.now.length} running`) : e.next ? `${e.next.name}, ${when(new Date(e.next.startsAt * 1000).toISOString())}` : "Nothing planned", on: e.now.length > 0 },
       },
+      { id: "wasteland", from: "events", label: "Everyday Frozen Wasteland", line: "For each player alone, at any time of the year", words: "ice throne krampus portal town hall 7 solo switch" },
       {
         id: "fund",
         label: "Server fund",
@@ -121,6 +123,7 @@ const INSIDE: readonly (readonly [label: string, page: PageId, words: string, at
   ["Maintenance", "server", "maintenance down sign out countdown close", "maintenance"],
   ["Backups", "server", "backup copy database"],
   ["Discord bot", "helpers", "discord bot tickets reader", "discordBot"],
+  ["Connect Discord", "helpers", "link account button goal fan-tastic shiny join server", "discordLink"],
   ["Service account", "helpers", "claude ai robot helper automatic", "serviceAccount"],
   ["Chat on Telegram", "helpers", "telegram bridge", "telegramBridge"],
   ["Script block", "helpers", "script browser robot sign in", "scriptFlagBlock"],

@@ -36,7 +36,7 @@ export interface DiscordLinkCalls {
   change(on: boolean): Promise<Envelope<{ link: DiscordLinkPanel }>>;
 }
 
-const realCalls: DiscordLinkCalls = { fetch: () => adminGet(ADDRESS), change: (on) => adminPost(ADDRESS, { on }) };
+export const linkCalls: DiscordLinkCalls = { fetch: () => adminGet(ADDRESS), change: (on) => adminPost(ADDRESS, { on }) };
 
 /** How it is, in one line. */
 export const linkState = (panel: DiscordLinkPanel): string => {
@@ -56,7 +56,7 @@ export class DiscordLinkView {
   }
 
   private get calls(): DiscordLinkCalls {
-    return this.options.calls ?? realCalls;
+    return this.options.calls ?? linkCalls;
   }
 
   async refresh(): Promise<void> {

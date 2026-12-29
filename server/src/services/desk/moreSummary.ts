@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { SETTING_KEY as DISCORD_LINK } from "../discordLink/store.js";
 import { MOUSE_CHECK_SETTING } from "../watch/mouseCheck.js";
 import { readMaintenance, SETTING_KEY as MAINTENANCE } from "../admin/maintenance.js";
 import { runsBetween, type ScheduleDoc } from "../events/eventSchedule/scheduleDoc.js";
@@ -30,7 +31,7 @@ export interface MoreSummary {
   readonly helpersOff: readonly HelperKey[] | null;
 }
 
-export const HELPERS = ["discordBot", "serviceAccount", "telegramBridge", "scriptFlagBlock", "longDayChecks", "turnstile", "mouseCheck"] as const;
+export const HELPERS = ["discordBot", "discordLink", "serviceAccount", "telegramBridge", "scriptFlagBlock", "longDayChecks", "turnstile", "mouseCheck"] as const;
 export type HelperKey = (typeof HELPERS)[number];
 
 const DAY = 86_400;
@@ -38,10 +39,11 @@ const DAY = 86_400;
 const LOOK_AHEAD = 60 * DAY;
 
 const settingsOf = async (em: EntityManager): Promise<Map<string, unknown>> => {
-  const rows = await em.execute<{ key: string; value: unknown }[]>(`SELECT key, value FROM bym.game_setting WHERE key IN (?, ?, ?, ?, ?)`, [
+  const rows = await em.execute<{ key: string; value: unknown }[]>(`SELECT key, value FROM bym.game_setting WHERE key IN (?, ?, ?, ?, ?, ?)`, [
     MAINTENANCE,
     FUND,
     BRIDGE,
+    DISCORD_LINK,
     BOT_CHECKS,
     MOUSE_CHECK_SETTING,
   ]);
@@ -111,6 +113,7 @@ export const moreSummary = async (em: () => EntityManager, schedule: () => Sched
         const checks = readSwitches(settings.get(BOT_CHECKS));
         const on: Record<HelperKey, boolean> = {
           discordBot: bot?.on === true,
+          discordLink: isOn(settings.get(DISCORD_LINK), false),
           serviceAccount: (await readAccount(em())).mode !== "off",
           telegramBridge: isOn(settings.get(BRIDGE), true),
           ...checks,

@@ -1,6 +1,7 @@
 import { adminGet, adminPost, type Envelope } from "../../admin/api";
 import { changeBotCheckSwitches, fetchBotCheckSwitches, type BotCheckSwitchPanel, type BotCheckSwitches } from "../../admin/botCheckApi";
 import { botWords, type DiscordBotPanel } from "../../admin/discordBot";
+import { linkCalls, type DiscordLinkPanel } from "../../admin/discordLink";
 import { h, type Child } from "../../admin/dom";
 import { count, plural } from "../../admin/format";
 import { pausedWords, troubles, type ServiceMode, type ServicePage } from "../../admin/serviceAccount";
@@ -24,6 +25,7 @@ const changeService = (mode: ServiceMode): Promise<Envelope<ServicePage>> => adm
 /** Each part, or the words for why it could not be read. */
 interface Reading {
   readonly bot: DiscordBotPanel | string;
+  readonly link: DiscordLinkPanel | string;
   readonly service: ServicePage | string;
   readonly bridge: TelegramBridgePanel | string;
   readonly checks: BotCheckSwitchPanel | string;
@@ -84,14 +86,15 @@ export class HelpersPage extends Page<Reading> {
 
   protected async fetch(): Promise<Reading> {
     const own = <T>(read: Promise<T>): Promise<T | string> => read.catch((err: unknown) => errorWords(err));
-    const [bot, service, bridge, checks, mouse] = await Promise.all([
+    const [bot, link, service, bridge, checks, mouse] = await Promise.all([
       own(fetchBot().then((answer) => answer.bot)),
+      own(linkCalls.fetch().then((answer) => answer.link)),
       own(fetchService()),
       own(fetchTelegramBridge()),
       own(fetchBotCheckSwitches()),
       own(fetchWatches().then((answer) => answer.mouseCheck)),
     ]);
-    return { bot, service, bridge, checks, mouse };
+    return { bot, link, service, bridge, checks, mouse };
   }
 
   protected parts(): Child[] {
@@ -120,7 +123,7 @@ export class HelpersPage extends Page<Reading> {
 
   private helpers(reading: Reading): Helper[] {
     const unknown = (key: HelperKey, why: string): Helper => ({ key, state: "unknown", word: "Not read", means: `This could not be read: ${why}`, questions: [] });
-    return [this.bot(reading.bot, unknown), this.service(reading.service, unknown), this.bridge(reading.bridge, unknown), ...CHECKS.map((check) => this.check(check, reading.checks, unknown)), this.mouse(reading.mouse, unknown)];
+    return [this.bot(reading.bot, unknown), this.connect(reading.link, unknown), this.service(reading.service, unknown), this.bridge(reading.bridge, unknown), ...CHECKS.map((check) => this.check(check, reading.checks, unknown)), this.mouse(reading.mouse, unknown)];
   }
 
   private bot(bot: Reading["bot"], unknown: (key: HelperKey, why: string) => Helper): Helper {
@@ -154,6 +157,38 @@ export class HelpersPage extends Page<Reading> {
             on: ["It reads the tickets and suggestions that came in meanwhile, which uses the monthly amount for Claude.", "It never writes to players."],
           },
           changeBot,
+        ),
+      ],
+    };
+  }
+
+  private connect(panel: Reading["link"], unknown: (key: HelperKey, why: string) => Helper): Helper {
+    if (typeof panel === "string") return unknown("discordLink", panel);
+    const { on, notSetUp, problem } = panel;
+    return {
+      key: "discordLink",
+      state: notSetUp !== null ? "care" : !on ? "off" : problem ? "care" : "on",
+      word: notSetUp !== null ? "Not set up" : on ? "On" : "Off",
+      means: `A button in the game. Players connect their Discord account, join your Discord server and collect ${count(panel.each)} Shiny once, in Goals.`,
+      more: [
+        notSetUp === null ? null : h("p", { class: "need" }, `${notSetUp}. Players see no button until that is right on the server. The steps are in docs/discord-link-setup.md.`),
+        problem ? h("p", { class: "need" }, `Last problem, ${when(problem.at)}: ${problem.words}`) : null,
+        pairs(
+          ["Connected now", plural(panel.linked, "player")],
+          ["Shiny given", panel.paid ? `${count(panel.shiny)}, to ${plural(panel.paid, "player")}` : "None yet"],
+          panel.redirectUrl ? ["Return address for Discord", h("code", { class: "address" }, panel.redirectUrl)] : null,
+          panel.updatedAt ? ["Last changed", when(panel.updatedAt)] : null,
+        ),
+      ],
+      questions: [
+        this.flip(
+          "discordLink",
+          on,
+          {
+            off: ["Players see only the plain invite to your Discord server.", "Players who connected stay connected and keep their Shiny."],
+            on: [notSetUp === null ? "Players see the button in the game." : "Nothing changes for players until it is set up. Then they see the button.", `Each player who connects gets ${count(panel.each)} Shiny, once.`],
+          },
+          linkCalls.change,
         ),
       ],
     };
@@ -244,7 +279,11 @@ export class HelpersPage extends Page<Reading> {
 
   protected draw(reading: Reading): void {
     const helpers = this.helpers(reading);
-    this.order ??= [...helpers].sort((a, b) => Number(b.state === "on") - Number(a.state === "on")).map((one) => one.key);
+    // Connect Discord always stands under the Discord bot.
+    this.order ??= helpers
+      .filter((one) => one.key !== "discordLink")
+      .sort((a, b) => Number(b.state === "on") - Number(a.state === "on"))
+      .flatMap((one): HelperKey[] => (one.key === "discordBot" ? ["discordBot", "discordLink"] : [one.key]));
     const order = this.order;
     helpers.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     this.list.show(reading, () =>

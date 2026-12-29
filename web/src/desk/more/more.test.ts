@@ -93,6 +93,8 @@ describe("finding things", () => {
     expect(first("spam words")).toBe("#/more/words");
     expect(first("backup")).toBe("#/more/server");
     expect(first("pepe")).toBe("#/more/chat?at=pepe");
+    expect(first("wasteland")).toBe("#/more/wasteland");
+    expect(first("connect discord")).toBe("#/more/helpers?at=discordLink");
     expect(findPages("zzz")).toEqual([]);
     expect(findPages("s")).toEqual([]);
   });
@@ -162,6 +164,51 @@ describe("changing a ban", () => {
   it("a player who is not banned gets a plain ban with an empty reason", () => {
     const plain = ban({ ...record, banned: false, banUntil: null, banReason: null });
     expect([plain.label, plain.start, plain.question("7 days")]).toEqual(["Ban", undefined, "Ban Maze for 7 days?"]);
+  });
+});
+
+describe("switches of their own", () => {
+  const link = { on: false, updatedAt: null, notSetUp: null, redirectUrl: "https://play.example/discord", linked: 12, paid: 1, shiny: 100, each: 100, problem: null };
+  const helper = (key: string): HTMLElement => document.querySelector<HTMLElement>(`main [data-at="${key}"]`)!;
+
+  it("the everyday Frozen Wasteland is a line on Events, and is turned on only after the question", async () => {
+    answers["/everydaywasteland"] = { on: false, updatedAt: null, updatedBy: null };
+    answers["/events/schedule"] = { running: [], upcoming: [], ended: [], notScheduled: [], catalogue: [], now: 1798000000, source: "database", weekend: { on: false, rules: {}, boosts: [] } };
+    await open("#/more/events");
+    expect(document.querySelector('main a[href="#/more/wasteland"]')!.textContent).toMatch(/Everyday Frozen Wasteland.*Off/);
+    app?.live.stop();
+    app?.open.stop();
+    document.body.replaceChildren();
+    await open("#/more/wasteland");
+    await press(/^Turn on/);
+    expect(question()).toMatch(/on for everybody/);
+    expect(sent).toEqual([]);
+    await press(/^Yes, turn on/);
+    expect(sent).toMatchObject([{ method: "POST", at: "/everydaywasteland", body: { on: true } }]);
+  });
+
+  it("Connect Discord stands under the Discord bot, with its figures, and asks before it is turned on", async () => {
+    answers["/discordlink"] = { link };
+    await open("#/more/helpers?at=discordLink");
+    const order = [...document.querySelectorAll<HTMLElement>("main .helper")].map((one) => one.dataset["at"]);
+    expect(order.indexOf("discordLink")).toBe(order.indexOf("discordBot") + 1);
+    expect(helper("discordLink").textContent).toMatch(/12 players/);
+    expect(helper("discordLink").textContent).toMatch(/100, to 1 player/);
+    expect(helper("discordLink").textContent).toContain("https://play.example/discord");
+    helper("discordLink").querySelector<HTMLButtonElement>("button")!.click();
+    await settle();
+    expect(question()).toMatch(/100 Shiny, once/);
+    expect(sent).toEqual([]);
+    await press(/^Yes, turn on/);
+    expect(sent).toMatchObject([{ at: "/discordlink", body: { on: true } }]);
+  });
+
+  it("Connect Discord says what is not set up, and the last problem", async () => {
+    answers["/discordlink"] = { link: { ...link, on: true, notSetUp: "DISCORD_LINK_GUILD_ID is empty", problem: { at: "2026-12-28T08:00:00Z", words: "The bot is not in the server" } } };
+    await open("#/more/helpers");
+    expect(helper("discordLink").textContent).toMatch(/Not set up/);
+    expect(helper("discordLink").textContent).toContain("DISCORD_LINK_GUILD_ID is empty");
+    expect(helper("discordLink").textContent).toContain("The bot is not in the server");
   });
 });
 

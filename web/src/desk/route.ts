@@ -28,6 +28,7 @@ const ID: Readonly<Record<CaseKind, RegExp>> = {
 export const PAGE_IDS = [
   "announcements",
   "events",
+  "wasteland",
   "fund",
   "chat",
   "lines",

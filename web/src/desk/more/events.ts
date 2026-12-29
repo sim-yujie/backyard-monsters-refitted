@@ -5,6 +5,7 @@ import { bigNumber, DAY, fmt, groupUpcoming, lengthWords, peakAtOnce, players, R
 import type { Desk } from "../frame";
 import { errorBox, ic, link, quiet, Region } from "../parts";
 import { moreHash } from "../route";
+import { OwnRuns } from "./ownRuns";
 import { card, fold, goToSetting, Page } from "./page";
 
 /** Everything the game runs by date: what is on now, what comes, what is not planned, and the weekend boosts. */
@@ -47,13 +48,14 @@ const notes = (run: RunView, schedule: ScheduleView, all: readonly RunView[]): s
 
 export class EventsPage extends Page<ScheduleView> {
   private readonly region = new Region(h("div", {}));
+  private readonly own = new OwnRuns();
   private timer = 0;
 
   constructor(
     desk: Desk,
     private at: string | null,
   ) {
-    super(desk, { id: "events", topics: ["events"], onReturn: true, lede: "Open one to change it, before it starts. While it runs it is locked. All times are Singapore time." });
+    super(desk, { id: "events", topics: ["events", "settings"], onReturn: true, lede: "Open one to change it, before it starts. While it runs it is locked. All times are Singapore time." });
   }
 
   protected fetch(): Promise<ScheduleView> {
@@ -96,6 +98,7 @@ export class EventsPage extends Page<ScheduleView> {
         ...(near.length ? groupUpcoming(near, now).flatMap(([label, runs]) => [h("h3", {}, label), h("ul", { class: "wait" }, ...runs.map(row))]) : [quiet("Nothing is planned for the next weeks.")]),
         later.length ? h("details", { attrs: { "data-key": "later" } }, h("summary", {}, `${plural(later.length, "later run")}`), h("ul", { class: "wait" }, ...later.map(row))) : null,
       ),
+      this.own.element,
       this.weekend(schedule),
       notScheduled.length ? card("Not planned", h("ul", { class: "rows" }, ...notScheduled.map((one) => this.free(one, source === "fallback")))) : null,
       fold(
@@ -106,6 +109,7 @@ export class EventsPage extends Page<ScheduleView> {
       ),
       ended.length ? fold("Over", "ended", h("ul", { class: "rows" }, ...ended.map((run) => h("li", {}, h("span", {}, h("strong", {}, run.name), h("small", {}, `${fmt.day(run.startsAt, now)} to ${fmt.day(run.endsAt, now)}`)))))) : null,
     ]);
+    void this.own.read();
     goToSetting(this.body, this.at);
     this.at = null;
     // A start or an end by the clock writes nothing: read again then.

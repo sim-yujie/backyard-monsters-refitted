@@ -42,6 +42,7 @@
 .rows.tall > li > details { flex-basis: 100%; }
 .rows .is-warn, .log .is-warn { box-shadow: inset 4px 0 0 var(--warntext); padding-left: 12px; }
 .rows .end { text-align: right; }
+.wait .end.is-on { color: var(--goodtext); font-weight: 700; }
 .rows summary, .folded summary, .log summary, .page .step summary, .fold details > summary { cursor: pointer; min-height: 44px; align-content: center; color: var(--link); }
 .rows.step { padding-block: 8px; }
 .numbered { counter-reset: n; }
@@ -79,6 +80,7 @@
 .pairs > div:first-child { border-top: 0; }
 .pairs dt { color: var(--ink2); }
 .pairs dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pairs .address { font: 0.93em/1.45 ui-monospace, Menlo, Consolas, monospace; user-select: all; }
 .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px 18px; margin: 16px 0; }
 .figs strong { display: block; font-size: 1.75em; line-height: 1.15; font-weight: 850; }
 .figs span, .figs small { display: block; line-height: 1.3; }
