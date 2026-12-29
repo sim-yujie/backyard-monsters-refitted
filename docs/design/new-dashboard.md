@@ -1,21 +1,23 @@
 # The new dashboard (`/desk`)
 
-The owner's new dashboard, in the look the owner picked ("B, One at a time", `dashboard-redesign/`). It is built beside `/admin` in four parts; `/admin` keeps working unchanged until all four are done and the owner approves the swap.
+The owner's new dashboard, in the look the owner picked ("B, One at a time", `dashboard-redesign/`). It is built beside `/admin` in four parts; All four are done. `/admin` stays for one release and has one line that leads here.
 
 1. **Now, Cases, Players and live updates** (built).
 2. **Repairs**: stuck timers and workers, account help, giving back what was lost, and setting a critical ticket (built, see "Repairs").
 3. **Cases that think along**: facts, a likely cause, a suggested repair, a draft reply, repeats, and handing a case to Claude (built).
-4. Everything under More.
+4. **Everything under More** (built, see "More").
 
 The page is `web/desk.html` and `web/src/desk/`. It uses the same owner-only routes, checks and words as `/admin` (`web/src/admin/api.ts`, `modSteps.ts`, `discordWords.ts`, `bugWords.ts`).
 
 ## Addresses
 
-`#/now`, `#/cases?show=chat&q=goo`, `#/case/report-12` (also `ticket-`, `chat-`, `photo-`, `idea-`), `#/player/42`, `#/more`, and `/desk?bug=12`. The Telegram links still open `/admin?bug=12`.
+`#/now`, `#/cases?show=chat&q=goo`, `#/case/report-12` (also `ticket-`, `chat-`, `photo-`, `alliance-`, `idea-`), `#/player/42`, `#/more`, `#/more/<page>/<id>?at=<setting>` and `/desk?bug=12`.
+
+Telegram links and bookmarks still say `/admin?bug=12` or `/admin#health`. When such a link is followed, `/admin` checks that this is the owner and goes to the matching page here (`web/src/admin/toDesk.ts`). Plain `/admin`, and a reload of any part of it, stays the old page.
 
 ## Live updates
 
-1. Something changes in the database, from any process. A trigger (migration `20270212_AddDashboardNotices`) says one word on `bym_desk` with `pg_notify`: `reports`, `tickets`, `suggestions`, `chat`, `photos`, `moderation`, `shiny` or `repairs`. Postgres sends it only when the change is committed, and the same word once per transaction.
+1. Something changes in the database, from any process. A trigger (migration `20270212_AddDashboardNotices`) says one word on `bym_desk` with `pg_notify`: `reports`, `tickets`, `suggestions`, `chat`, `photos`, `moderation`, `shiny` or `repairs`; and from migration `20270215_AddMoreNotices` `announcements`, `events`, `settings`, `service`, `words`, `moderators`, `watches`, `scans`, `bans` and `alliances`. Postgres sends it only when the change is committed, and the same word once per transaction.
 2. Every chat process with a dashboard open listens (`utils/pgNotices.ts`) and passes the words on (`chat/deskGateway.ts`), gathered over 120 ms. No player data is in a notice.
 3. The page reads the parts it shows again, by the normal routes, one reading at a time and at most once a second.
 
@@ -50,6 +52,28 @@ A draft is put only in an empty or untouched reply box. The player's language is
 
 **Stored** in `bym.desk_case` (migration `20270214`): state, the checked answer, the group, the pack. It goes with the report or ticket, with the player's account, and after 180 days.
 
+## More
+
+Code: `web/src/desk/more/`. `pages.ts` holds the menu: three groups, one line and one live figure each, and the plain words that find a page or a setting from the search in the top bar. `route.ts` has the addresses, `index.ts` the page for each.
+
+| Group | Pages |
+|---|---|
+| Tell players | Announcements, Events (with the weekend rules), Server fund, Game chat (with old lines and the Pepe emojis) |
+| Watch the game | Suspicious play (with refused saves and the ban of several robots), Being watched, Player numbers, Monsters, Suggestions record, Everything done |
+| Settings | Server (maintenance, health, backups, errors), Automatic helpers (the seven switches), Moderators (with their mail), Watched words |
+
+**A page** (`page.ts`, `Page`) shows what is on now, then what is done most, then the rest in folds. It reads again on its topics only. Health and numbers have none: they read on opening, on a press and when the tab comes back.
+
+**Dangerous things** go through `Ask`: the button only opens a question that says in lines what players will notice, and the second press does it. A change to what was asked about closes the question. Events use the server's own preview (`eventChange.ts`).
+
+**Suspicious play** is by player, not by check: everyone with a sign of a robot once, with each reason on its own line, most signs first. What only counts something is folded.
+
+**Everything done** (`services/desk/doneLog.ts`) merges seven records a page at a time by their time indexes, so its cost does not grow. Not in it: alliance reports closed with nothing done, announcements, and earlier values of a switch, because nothing records those.
+
+**Alliance reports** are cases now (`#/case/alliance-3`).
+
+The chat, the charts and the picture check's film are the parts of `/admin` itself, in this page's colours (`more.css`). When `/admin` goes, `web/src/admin/main.ts`, `queue.ts` and the `*View` classes go; the models, calls and those three parts stay.
+
 ## Repairs
 
 For one player, by the owner, without anyone changing the database by hand. The panel (`web/src/desk/repair.ts`) is in the "Repair" step of a report or ticket, with the kinds that fit the case first and open, and on the player page.
@@ -82,6 +106,9 @@ Send objects as real JSON: the server turns nested fields into text before a rou
 
 | Route | Answer |
 |---|---|
+| `GET /admin/more` | what is on now, for the menu; a part that cannot be read is null |
+| `GET /admin/done?kind=&before=` | `{ rows, next }`, 40 a page |
+| `GET /admin/discordbot/records?outcome=&offset=` | `{ summary, records, more }`: what became of each idea |
 | `GET /admin/cases/marks` | group sizes and handed cases, for the lists |
 | `GET /admin/cases/:key` | `{ case }`: facts, suggestion, group, hand, critical mark |
 | `POST /admin/cases/:key/ask`, `split`, `join`, `reply-all`, `hand`, `take-back`, `critical` | `{ case }` |
@@ -95,4 +122,4 @@ Send objects as real JSON: the server turns nested fields into text before a rou
 | `GET /admin/repairs?report=` or `?ticket=` | the repairs made from one case |
 | `POST /admin/discordbot/tickets/:id/critical` | `{state: solved or not_critical, note}` |
 
-Added to old ones: `q`, `userid`, `source` and `filter=waiting` for bug reports, `peek=1` for one report, `userid` for photo reports and Shiny, `q`, `key` and `userid` for tickets and suggestions.
+Added to old ones: `q`, `userid`, `source` and `filter=waiting` for bug reports, `peek=1` for one report, `userid` for photo reports and Shiny, `q`, `key` and `userid` for tickets and suggestions; `alliance` for alliance reports; `award` in one chat case.

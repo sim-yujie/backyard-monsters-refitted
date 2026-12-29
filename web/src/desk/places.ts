@@ -2,9 +2,9 @@ import { h, type Child } from "../admin/dom";
 import { plural } from "../admin/format";
 import { errorWords } from "../admin/shiny";
 import type { SuggestionFilter } from "../admin/suggestions";
-import { PAGES, pageViews, viewHash, viewLabel, type ViewId } from "../admin/views";
 import { REASON_WORDS, type CaseMark, type CriticalTicket, type ReleaseCheck } from "./calls";
 import {
+  allianceFeed,
   chatFeed,
   closedChatFeed,
   countWords,
@@ -19,15 +19,16 @@ import {
   type RowKind,
 } from "./feeds";
 import type { Desk, Screen, Topics } from "./frame";
+import { Around } from "./more/around";
 import { btn, critMark, errorBox, face, ic, link, quiet, Region, skeleton, when } from "./parts";
-import { caseHash, casesHash, playerHash } from "./route";
+import { caseHash, casesHash, moreHash, playerHash } from "./route";
 import { PlayerSearch } from "./search";
 
-/** The four places of the menu: Now, Cases, Players and More. */
+/** Three of the four places of the menu: Now, Cases and Players. More is `more/menu.ts`. */
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-const ICONS: Readonly<Record<RowKind, Parameters<typeof ic>[0]>> = { game: "cases", discord: "cases", chat: "cases", photo: "photo", idea: "idea" };
+const ICONS: Readonly<Record<RowKind, Parameters<typeof ic>[0]>> = { game: "cases", discord: "cases", chat: "cases", photo: "photo", alliance: "players", idea: "idea" };
 
 const HAND_WORDS = { with: "With Claude", back: "Back from Claude" } as const;
 
@@ -57,7 +58,7 @@ export const gate = (check: ReleaseCheck | null, error: string | null): HTMLElem
     element = box("shut", "lock", "The next release is blocked.", `${plural(n, "critical case is", "critical cases are")} open. Open each one and set it to solved, or to not critical, to lift the block. You can still decide to release anyway.`);
   } else if (check.verdict === "clear") element = box("free", "ok", "Nothing blocks a release.", "No critical case is open.");
   else element = box("unsure", "ask", "Cannot tell if a release is safe.", "No critical case is known, but some may have been missed:");
-  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { class: "link", attrs: { href: "/admin#discordbot", "data-key": "bot" } }, "Look at the Discord bot")));
+  if (doubts) element.lastElementChild!.append(check.verdict === "blocked" ? h("p", {}, "There may be more:") : "", doubts, h("p", {}, h("a", { class: "link", attrs: { href: moreHash("helpers", "", { at: "discordBot" }), "data-key": "bot" } }, "Look at the Discord bot")));
   return element;
 };
 
@@ -65,14 +66,19 @@ export class NowScreen implements Screen {
   readonly title = "Now";
   readonly element: HTMLElement;
   private readonly region = new Region(h("div", {}));
+  private readonly around = new Around();
 
   constructor(private readonly desk: Desk) {
-    this.element = h("main", { class: "col brief" }, this.region.element);
+    this.element = h("main", { class: "col brief" }, this.around.alarm, this.region.element, this.around.element);
     this.casesChanged();
   }
 
-  refresh(): Promise<void> {
-    return Promise.resolve();
+  refresh(topics: Topics): Promise<void> {
+    return this.around.refresh(topics);
+  }
+
+  seen(): void {
+    this.around.seen();
   }
 
   casesChanged(): void {
@@ -110,7 +116,6 @@ export class NowScreen implements Screen {
       away.length ? h("ul", { class: "wait" }, ...away.slice(0, 6).map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       away.length > 6 ? h("p", { class: "pad" }, link(casesHash("claude"), `See all ${away.length}`)) : null,
       suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "has" : "have"} no tag yet`)) : null,
-      h("p", { class: "today" }, "Server health, cheat checks and the service account's questions are not here yet: ", h("a", { attrs: { href: "/admin", "data-key": "old" } }, "the old dashboard"), " has them."),
     ]);
   }
 
@@ -138,6 +143,7 @@ const SHOWS = [
   ["discord", "Discord"],
   ["chat", "Chat"],
   ["photos", "Photos"],
+  ["alliances", "Alliances"],
   ["claude", "With Claude"],
   ["ideas", "Suggestions"],
   ["closed", "Closed"],
@@ -154,6 +160,7 @@ const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
 ];
 
 const SEARCH_MS = 300;
+const LOADED_ONLY: ReadonlySet<RowKind> = new Set<RowKind>(["chat", "photo", "alliance"]);
 
 export class CasesScreen implements Screen {
   readonly title = "Cases";
@@ -240,8 +247,9 @@ export class CasesScreen implements Screen {
       const discord = q ? [reportFeed({ filter: "waiting", source: "discord", q }, changed), ticketFeed({ state: "open", q }, changed)] : [open.discord, open.tickets];
       const chat = q ? chatFeed(changed) : open.chat;
       const photos = q ? photoFeed("open", changed) : open.photos;
+      const alliances = q ? allianceFeed(changed) : open.alliances;
       this.own = q !== undefined;
-      const sets: Record<Exclude<Show, "closed" | "ideas">, Feed[]> = { open: [game, ...discord, chat, photos], critical: [game, ...discord], claude: [], game: [game], discord, chat: [chat], photos: [photos] };
+      const sets: Record<Exclude<Show, "closed" | "ideas">, Feed[]> = { open: [game, ...discord, chat, photos, alliances], critical: [game, ...discord], claude: [], game: [game], discord, chat: [chat], photos: [photos], alliances: [alliances] };
       feeds = sets[this.show];
     }
     this.feeds = feeds;
@@ -252,8 +260,8 @@ export class CasesScreen implements Screen {
   private rows(): CaseRow[] {
     const { open } = this.desk;
     const q = this.q.toLowerCase();
-    // Chat and photo reports have no search on the server: what is loaded is searched here.
-    const found = (row: CaseRow): boolean => !q || (row.kind !== "chat" && row.kind !== "photo") || `${row.title} ${row.words} ${row.who ?? ""}`.toLowerCase().includes(q);
+    // Chat, photo and alliance reports have no search on the server: what is loaded is searched here.
+    const found = (row: CaseRow): boolean => !q || !LOADED_ONLY.has(row.kind) || `${row.title} ${row.words} ${row.who ?? ""}`.toLowerCase().includes(q);
     const rows = this.feeds.flatMap((feed) => feed.rows).filter(found);
     if (this.show === "ideas") return rows;
     if (this.show === "critical") return open.criticals().filter((row) => !q || `${row.title} ${row.words} ${row.who ?? ""}`.toLowerCase().includes(q));
@@ -275,13 +283,13 @@ export class CasesScreen implements Screen {
     const failed = critical ? (this.desk.open.releaseError ? [this.desk.open.releaseError] : []) : this.feeds.filter((feed) => feed.state === "failed").map((feed) => feed.error);
     const rows = this.rows();
     const more = !critical && this.feeds.some((feed) => feed.more);
-    const partly = this.q !== "" && this.feeds.some((feed) => feed.more && feed.rows.some((row) => row.kind === "chat" || row.kind === "photo"));
+    const partly = this.q !== "" && this.feeds.some((feed) => feed.more && feed.rows.some((row) => LOADED_ONLY.has(row.kind)));
     const { marks } = this.desk.open;
     this.list.show([rows, [...marks.values()], loading, failed.length, more, partly, new Date().toDateString()], () => [
       failed.length ? errorBox(`${failed.length === 1 ? "A list" : `${failed.length} lists`} could not be read: ${errorWords(failed[0])}`, () => void (this.own ? this.refresh("all") : this.desk.open.refresh("all"))) : null,
       rows.length ? h("ul", { class: "wait" }, ...rows.map((row) => rowItem(row, this.show === "open" || this.show === "closed" || this.show === "discord" || this.show === "claude", marks.get(row.key)))) : null,
       loading ? skeleton() : rows.length === 0 && !failed.length ? h("p", { class: "quiet pad" }, this.q ? `Nothing here has “${this.q}”.` : critical ? "No critical case is open." : this.show === "claude" ? "No case is with Claude." : "Nothing here.") : null,
-      partly ? quiet("Chat and photo reports are searched only among those loaded so far.") : null,
+      partly ? quiet("Chat, photo and alliance reports are searched only among those loaded so far.") : null,
       more ? h("p", { class: "pad" }, btn("Show more", () => void Promise.all(this.feeds.filter((feed) => feed.more).map((feed) => feed.showMore())), { key: "more" })) : null,
     ]);
   }
@@ -306,34 +314,3 @@ export class PlayersScreen implements Screen {
     return Promise.resolve();
   }
 }
-
-/** Today's pages that already have a place here. */
-const REBUILT: ReadonlySet<ViewId> = new Set<ViewId>(["home", "moderation", "photos", "find", "attacks", "bugs", "suggestions", "shiny"]);
-
-/** Everything not rebuilt yet, on today's dashboard: its own list of pages, so none is left out. */
-export class MoreScreen implements Screen {
-  readonly title = "More";
-  readonly element: HTMLElement;
-
-  constructor() {
-    const item = (view: ViewId): HTMLElement => h("li", {}, link(`/admin${viewHash(view)}`, h("strong", {}, viewLabel(view)), ic("chev")));
-    const groups = PAGES.map(([id, label]) => [label, pageViews(id).filter((view) => !REBUILT.has(view))] as const).filter(([, views]) => views.length > 0);
-    this.element = h(
-      "main",
-      { class: "col tool wide" },
-      h("header", { class: "pagehead" }, h("h1", {}, "More")),
-      h("p", { class: "lede" }, "These open on the old dashboard until they are rebuilt here."),
-      h(
-        "div",
-        { class: "moregrid" },
-        ...groups.map(([label, views]) => h("section", {}, h("h2", {}, label), h("ul", {}, ...views.map(item)))),
-        h("section", {}, h("h2", {}, "As they are today"), h("p", { class: "quiet" }, "These have a place here now. The old pages still work."), h("ul", {}, ...[...REBUILT].map(item))),
-      ),
-    );
-  }
-
-  refresh(): Promise<void> {
-    return Promise.resolve();
-  }
-}
-

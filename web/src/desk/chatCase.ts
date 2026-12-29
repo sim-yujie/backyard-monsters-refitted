@@ -10,17 +10,19 @@ import {
   type InboxActionBody,
   type InboxPlayer,
 } from "../admin/api";
-import { nameOf, PRIVATE_WORDS } from "../admin/cases";
+import { defaultAward, nameOf, PRIVATE_WORDS } from "../admin/cases";
 import { h, type Child } from "../admin/dom";
 import { closesWords, mergeEvidence, outcomeWords, reportedByWords, rowWords, scopeOf, scopeWords, type EvidenceLine } from "../admin/evidence";
 import { plural } from "../admin/format";
 import { BAN_LENGTHS, DEFAULT_WARNING, isPrivateMessage, roomLabel } from "../admin/moderation";
 import { doneWords, RESTRICT_LENGTHS } from "../admin/queue";
+import { errorWords } from "../admin/shiny";
+import { thanksForm } from "./caseThanks";
 import { playerHash } from "./route";
 import { FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { DecisionForm, type Choice, type Decision } from "./forms";
 import { CaseFrame, touches, type Desk, type Screen, type Topics } from "./frame";
-import { btn, doneBox, errorBox, link, quiet, Reader, reasonOf, Region, time, titleOf, when } from "./parts";
+import { btn, doneBox, errorBox, linkBtn, quiet, Reader, reasonOf, Region, time, titleOf, when } from "./parts";
 
 /**
  * One player in the moderation list: what they wrote that players reported or
@@ -206,7 +208,7 @@ export class ChatCase implements Screen {
         ? h(
             "ul",
             { class: "log" },
-            ...closed.map((one) => h("li", {}, h("small", {}, time(one.closedAt), one.closedByName ? `, ${one.closedByName}` : null), h("strong", {}, outcomeWords(one)), one.note ? h("span", {}, ` ${one.note}`) : null)),
+            ...closed.map((one) => h("li", {}, h("small", {}, time(one.closedAt), one.closedByName ? `, ${one.closedByName}` : null), h("strong", {}, outcomeWords(one)), one.note ? h("span", {}, ` ${one.note}`) : null, one.caseId !== null && one.outcome !== "dismiss" ? h("p", {}, linkBtn("Thank the reporters", () => void this.thank(one.caseId!).then((form) => { this.result.replaceChildren(form); form.scrollIntoView({ block: "center" }); }), `thank-${one.caseId}`)) : null)),
           )
         : quiet("None."),
     ]);
@@ -218,6 +220,16 @@ export class ChatCase implements Screen {
           ? { step: "fix", small: "Next step", words: "Your decision", go: "Go to your decision" }
           : { step: null, small: "All done", words: closed[0] && !row ? outcomeWords(closed[0]) : "Nothing to decide" },
     );
+  }
+
+  /** Shiny for the reporters of a closed case, read as it is now. */
+  private async thank(caseId: number): Promise<HTMLElement> {
+    try {
+      const { case: view, award } = await fetchChatCase(caseId);
+      return thanksForm(this.desk, view, (reporter) => defaultAward(reporter, award));
+    } catch (err) {
+      return errorBox(`The reporters could not be read: ${errorWords(err)}`);
+    }
   }
 
   private async act(decision: Decision): Promise<void> {
@@ -233,10 +245,9 @@ export class ChatCase implements Screen {
           h("br"),
           `Closed ${closesWords({ messages: 0, reports: closed.reports, filterOnly: closed.filterOnlyLines })}.`,
           player ? " Something newer came in and stays open." : null,
-          thanks ? h("br") : null,
-          thanks ? link(`/admin#moderation?filter=closed&player=${this.userid}`, "Thank the reporters with Shiny, on the old dashboard") : null,
         ),
       );
+      if (thanks) this.result.append(await this.thank(closed.caseId!));
       this.desk.say(doneWords(name, body));
       this.show(await readChat(this.userid));
     } catch (err) {

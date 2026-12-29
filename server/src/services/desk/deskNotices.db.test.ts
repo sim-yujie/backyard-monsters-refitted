@@ -182,7 +182,7 @@ describe.skipIf(!dbName)("what reaches the new dashboard's live line", () => {
   test("the service account's ticket, and Shiny given", async () => {
     const id = await report();
     await setMode(em(), "on", Date.now());
-    expect(await heard(() => keyTicket(em(), id, { status: "working", note: "Seen" }, Date.now()))).toEqual(["reports"]);
+    expect(await heard(() => keyTicket(em(), id, { status: "working", note: "Seen" }, Date.now()))).toEqual(["reports", "service"]);
     await setMode(em(), "off", Date.now());
     const award = { userid: PLAYER, amount: 5, reason: "Sorry", bugReportId: null, requestId: crypto.randomUUID() };
     expect(await heard(() => giveShiny(em(), award, OWNER, 1_900_000_000))).toContain("shiny");
@@ -211,6 +211,35 @@ describe.skipIf(!dbName)("what reaches the new dashboard's live line", () => {
     expect(await heard(() => sql(`INSERT INTO bym.photo_report (reporter_id, reported_id, photo_version, created_at) VALUES (?, ?, 1, now())`, [OTHER, PLAYER]))).toEqual(["photos"]);
     expect(await heard(() => moderate(em(), PLAYER, { kind: "warn", reason: "Be kind", length: null, chatReportId: null }, OWNER, effects))).toContain("moderation");
   });
+
+  test("each page under More hears its own table, and a write that changes nothing is silent", async () => {
+    const writes: [topic: string, write: string, undo: string][] = [
+      ["announcements", `INSERT INTO bym.announcement (title, body) VALUES ('desk test', 'x')`, `DELETE FROM bym.announcement WHERE title = 'desk test'`],
+      ["settings", `INSERT INTO bym.game_setting (key, value) VALUES ('desk_test', '{"on": true}')`, `DELETE FROM bym.game_setting WHERE key = 'desk_test'`],
+      ["words", `INSERT INTO bym.chat_watch_word (word, kind) VALUES ('desktest', 'watch')`, `DELETE FROM bym.chat_watch_word WHERE word = 'desktest'`],
+      ["moderators", `INSERT INTO bym.chat_moderator (userid, added_by) VALUES (${OTHER}, ${OWNER})`, `DELETE FROM bym.chat_moderator WHERE userid = ${OTHER}`],
+      ["watches", `INSERT INTO bym.player_watch (userid, started_by) VALUES (${PLAYER}, ${OWNER})`, `DELETE FROM bym.player_watch WHERE userid = ${PLAYER}`],
+      [
+        "scans",
+        `INSERT INTO bym.suspicious_scan (day, partial, kind, ran_at, took_ms, result) VALUES ('2001-01-01', true, 'manual', '2001-01-01', 1, '{}')`,
+        `DELETE FROM bym.suspicious_scan WHERE day = '2001-01-01'`,
+      ],
+      ["bans", `INSERT INTO bym.bot_ban (userid, wave_at, banned_by, evidence) VALUES (${PLAYER}, now(), ${OWNER}, '{}')`, `DELETE FROM bym.bot_ban WHERE userid = ${PLAYER}`],
+      [
+        "alliances",
+        `INSERT INTO bym.alliance_report (alliance_id, alliance_name, reporter_id) VALUES (996801, 'desk test', ${OTHER})`,
+        `DELETE FROM bym.alliance_report WHERE alliance_id = 996801`,
+      ],
+    ];
+    for (const [topic, write, undo] of writes) {
+      expect(await heard(() => sql(write))).toEqual([topic]);
+      expect(await heard(() => sql(undo))).toEqual([topic]);
+    }
+    await sql(`INSERT INTO bym.event_schedule (id, doc, version) VALUES (1, '{}', 1) ON CONFLICT DO NOTHING`);
+    expect(await heard(() => sql(`UPDATE bym.event_schedule SET version = version + 1`))).toEqual(["events"]);
+    expect(await heard(() => sql(`UPDATE bym.event_schedule SET version = version`))).toEqual([]);
+    await sql(`DELETE FROM bym.event_schedule WHERE doc = '{}'::jsonb`);
+  }, 30_000);
 
   test("nothing for a write rolled back, or for mail between players", async () => {
     const id = await report();

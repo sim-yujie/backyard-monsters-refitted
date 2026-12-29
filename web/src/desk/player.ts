@@ -10,6 +10,7 @@ import { caseLinks, jobWords, PlayerReading, recordWords } from "./facts";
 import { DecisionForm, type Choice, type Decision } from "./forms";
 import { type Desk, type Screen, type Topics } from "./frame";
 import { errorBox, ic, link, linkBtn, quiet, reasonOf, Region, skeleton, time, when } from "./parts";
+import { checksPart } from "./playerChecks";
 import { RepairPanel, repairList } from "./repair";
 import { playerHash } from "./route";
 
@@ -40,18 +41,17 @@ export const playerChoices = (record: PlayerModeration): Choice[] => {
           question: (length) => `Pause ${name}'s chat for ${length}?`,
           yes: "Yes, pause",
         },
-    record.banned
-      ? { id: "unban", label: "Lift the ban", means: "They can sign in again.", ...note, question: () => `Lift the ban of ${name}?`, yes: "Yes, lift it" }
-      : {
-          id: "ban",
-          label: "Ban",
-          means: "They are signed out at once. When they try to sign in, they see your reason and when the ban ends.",
-          danger: true,
-          reason: "player",
-          lengths: BAN_LENGTHS,
-          question: (length) => `Ban ${name} ${length === "For good" ? "for good" : `for ${length}`}?`,
-          yes: "Yes, ban",
-        },
+    ...(record.banned ? [{ id: "unban", label: "Lift the ban", means: "They can sign in again.", ...note, question: () => `Lift the ban of ${name}?`, yes: "Yes, lift it" }] : []),
+    {
+      id: "ban",
+      label: record.banned ? "Change the ban" : "Ban",
+      means: record.banned ? "The new end counts from now. They see your new reason when they try to sign in." : "They are signed out at once. When they try to sign in, they see your reason and when the ban ends.",
+      danger: true,
+      reason: "player",
+      lengths: BAN_LENGTHS,
+      question: (length) => `Ban ${name} ${length === "For good" ? "for good" : `for ${length}`}${record.banned ? ", in place of the ban now" : ""}?`,
+      yes: record.banned ? "Yes, change it" : "Yes, ban",
+    },
   ];
 };
 
@@ -72,13 +72,14 @@ export class PlayerScreen implements Screen {
   private readonly reading: PlayerReading;
   private readonly head = new Region(h("header", { class: "phead" }));
   private readonly sum = new Region(h("div", { class: "sum" }));
-  private readonly parts: Record<"repair" | "reports" | "visits" | "yard" | "attacks" | "record" | "done" | "given" | "errors", Fold>;
+  private readonly parts: Record<"repair" | "reports" | "visits" | "yard" | "attacks" | "record" | "checks" | "done" | "given" | "errors", Fold>;
   private readonly regions: Record<"reports" | "visits" | "yard" | "attacks" | "log" | "done" | "given" | "errors", Region>;
   private readonly older = h("div", {});
   private readonly formBox = h("div", {});
   private formFor = "";
   private panel: RepairPanel | null = null;
   private email: string | null = null;
+  private checked = false;
   private olderRows: AttackRow[] = [];
   private olderNext: { time: string; id: number } | null | undefined;
   /** The last attack above the older ones. */
@@ -95,6 +96,7 @@ export class PlayerScreen implements Screen {
       yard: new Fold("Yard"),
       attacks: new Fold("Attacks, last 7 days"),
       record: new Fold("Moderation"),
+      checks: new Fold("Robot or cheating", false),
       done: new Fold("Repairs done", false),
       given: new Fold("Shiny given", false),
       errors: new Fold("Errors in their game", false),
@@ -156,6 +158,10 @@ export class PlayerScreen implements Screen {
         changed: (view) => this.regions.done.show(view.repairs, () => [repairList(view.repairs)]),
       });
       this.parts.repair.body.replaceChildren(this.panel.element);
+    }
+    if (!this.checked) {
+      this.checked = true;
+      this.parts.checks.body.replaceChildren(player.bot ? quiet("This is a computer-run neighbour.") : checksPart(this.desk, this.userid, player.username));
     }
     this.drawYard(player);
     this.regions.visits.show([player.visits, player.lastSeenAt], () => visitsView(player));
@@ -284,12 +290,12 @@ export class PlayerScreen implements Screen {
             { class: "log" },
             ...record.log.map((entry) => {
               const until = untilWords(entry);
-              return h("li", {}, h("small", {}, time(entry.at), entry.byName ? `, ${entry.byName}` : null), h("strong", {}, actionWord(entry.action)), h("span", {}, `${until ? ` ${until}` : ""}${entry.reason ? ` ${entry.reason}` : ""}`));
+              return h("li", {}, h("small", {}, time(entry.at), entry.byName ? `, ${entry.byName}` : null), h("strong", {}, actionWord(entry.action)), until ? ` ${until}` : null, entry.reason ? h("p", {}, entry.reason) : null);
             }),
           )
         : quiet("Never warned, paused or banned."),
       ...(record.splits ?? []).map((split) => quiet(splitLine(split))),
-      h("p", { class: "links" }, link(`#/case/chat-${this.userid}`, "Chat reports"), link(`#/case/photo-${this.userid}`, "Photo reports"), link("/admin#watch", "Watch live"), link("/admin#suspicious", "Bot checks")),
+      h("p", { class: "links" }, link(`#/case/chat-${this.userid}`, "Chat reports"), link(`#/case/photo-${this.userid}`, "Photo reports")),
     ]);
     // The form is made again only when the steps that fit have changed.
     const fits = `${record.gameTeam}-${record.banned}-${record.muteUntil !== null}`;

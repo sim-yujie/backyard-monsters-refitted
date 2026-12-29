@@ -1256,7 +1256,7 @@ export const fetchChatCases = (status: "open" | "closed", offset?: number): Prom
 export const actOnCase = (id: number, body: CaseActionBody): Promise<Envelope<{ case: ChatCaseView }>> =>
   adminPost(`${ADMIN}/chatcases/${id}/act`, { ...body });
 
-export const fetchChatCase = (id: number): Promise<Envelope<{ case: ChatCaseView }>> =>
+export const fetchChatCase = (id: number): Promise<Envelope<{ case: ChatCaseView; award: CaseList["award"] }>> =>
   adminGet(`${ADMIN}/chatcases/${id}`);
 
 /**

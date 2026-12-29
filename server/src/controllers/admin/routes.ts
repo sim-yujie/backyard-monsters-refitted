@@ -1,7 +1,7 @@
 import type Router from "@koa/router";
 import type { Context } from "koa";
 
-import { isAdminUser } from "../../config/AdminConfig.js";
+import { chatReportAward, isAdminUser } from "../../config/AdminConfig.js";
 import { Env } from "../../enums/Env.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
@@ -41,6 +41,10 @@ import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBo
 import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
 import { mountAdminDeskRoutes } from "./desk.js";
 import { mountAdminCaseRoutes } from "./cases.js";
+import { mountAdminMoreRoutes } from "./more.js";
+import { heldSchedule } from "../../services/events/eventSchedule/scheduleCache.js";
+import { autoFundOn } from "../../services/serverFund/autoFund.js";
+import { serverFundConfig } from "../../config/ServerFundConfig.js";
 import { mountAdminRepairRoutes } from "./repairs.js";
 import { draftLock } from "../../services/cases/view.js";
 import { listRepairs } from "../../services/repairs/record.js";
@@ -309,6 +313,13 @@ export const mountAdminRoutes = (router: Router): void => {
     wakeBot: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now())).catch(() => undefined)),
   });
 
+  // The new dashboard's More menu and the record of everything done (`more.ts`).
+  mountAdminMoreRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    schedule: () => heldSchedule().doc,
+    autoFund: () => autoFundOn(serverFundConfig()),
+  });
+
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
@@ -484,7 +495,7 @@ export const mountAdminRoutes = (router: Router): void => {
     const id = intOf(ctx.params.id);
     const view = id === undefined || id < 1 ? null : await getChatCase(postgres.em.fork(), id);
     if (!view) return refuse(ctx, Status.CONFLICT, CASE_REFUSAL_WORDS.notFound, "notFound");
-    ok(ctx, { case: view });
+    ok(ctx, { case: view, award: chatReportAward() });
   });
 
   router.post(`${admin}/chatcases/:id/act`, apiVersion, adminOnly, async (ctx) => {
@@ -695,6 +706,7 @@ export const mountAdminRoutes = (router: Router): void => {
       reports: await listAllianceReports(postgres.em.fork(), {
         offset: intOf(ctx.query.offset),
         limit: intOf(ctx.query.limit),
+        alliance: intOf(ctx.query.alliance),
       }),
     });
   });

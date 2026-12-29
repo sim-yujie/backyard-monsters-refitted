@@ -10,16 +10,16 @@ import { KIND_WORDS, STATUS_WORDS } from "../admin/discordWords";
 import { outcomeWords, rowWords } from "../admin/evidence";
 import { plural, statusWord } from "../admin/format";
 import type { SuggestionFilter, SuggestionLine, SuggestionSort } from "../admin/suggestions";
-import { fetchCaseMarks, fetchIdeas, fetchPhotos, fetchReleaseCheck, fetchReports, fetchTickets, type CaseMark, type ReleaseCheck, type ReportQuery, type Ticket } from "./calls";
+import { fetchAllianceReports, fetchCaseMarks, fetchIdeas, fetchPhotos, fetchReleaseCheck, fetchReports, fetchTickets, type CaseMark, type ReleaseCheck, type AllianceReport, type ReportQuery, type Ticket } from "./calls";
 import type { Topic } from "./live";
 import { Reader, titleOf } from "./parts";
 
 /** The lists of cases: each place asks the server as today's pages do, and all become one kind of row. */
 
-export type RowKind = "game" | "discord" | "chat" | "photo" | "idea";
+export type RowKind = "game" | "discord" | "chat" | "photo" | "alliance" | "idea";
 
 export interface CaseRow {
-  /** Its address: `report-12`, `ticket-9`, `chat-5`, `photo-5`, `idea-g3`. */
+  /** Its address: `report-12`, `ticket-9`, `chat-5`, `photo-5`, `alliance-7`, `idea-g3`. */
   readonly key: string;
   readonly kind: RowKind;
   readonly critical: boolean;
@@ -33,7 +33,7 @@ export interface CaseRow {
   readonly news: string | null;
 }
 
-export const KIND_LABEL: Readonly<Record<RowKind, string>> = { game: "In-game report", discord: "Discord ticket", chat: "Chat", photo: "Photo", idea: "Suggestion" };
+export const KIND_LABEL: Readonly<Record<RowKind, string>> = { game: "In-game report", discord: "Discord ticket", chat: "Chat", photo: "Photo", alliance: "Alliance", idea: "Suggestion" };
 
 export const reportRow = (report: BugReportSummary): CaseRow => {
   const discord = report.source === "discord";
@@ -97,6 +97,18 @@ export const photoRow = (view: PhotoCaseView): CaseRow => ({
   words: `Reported by ${plural(view.reporters.length, "player")}${view.hidden && !view.closed ? ", hidden for now" : ""}`,
   at: view.closed?.at ?? view.lastReportAt ?? "",
   status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : "To decide",
+  news: null,
+});
+
+export const allianceRow = (report: AllianceReport): CaseRow => ({
+  key: `alliance-${report.alliance_id}`,
+  kind: "alliance",
+  critical: false,
+  title: `Alliance “${report.name ?? report.reported_name}”`,
+  who: null,
+  words: `Reported by ${plural(report.reports, "player")}${report.reasons[0] ? `: ${titleOf(report.reasons[0], 60)}` : ""}`,
+  at: report.last_at,
+  status: "To decide",
   news: null,
 });
 
@@ -225,6 +237,17 @@ export const photoFeed = (status: "open" | "closed", changed: Changed): Feed =>
     changed,
   );
 
+const ALLIANCES_PAGE = 50;
+export const allianceFeed = (changed: Changed): Feed =>
+  new Feed(
+    ["alliances"],
+    async (offset = 0) => {
+      const { reports } = await fetchAllianceReports({ offset, limit: ALLIANCES_PAGE });
+      return { rows: reports.map(allianceRow), next: reports.length === ALLIANCES_PAGE ? offset + reports.length : null };
+    },
+    changed,
+  );
+
 export const ideaFeed = (query: { filter: SuggestionFilter; sort: SuggestionSort; q?: string }, changed: Changed): Feed =>
   new Feed(
     ["suggestions"],
@@ -252,6 +275,7 @@ export class OpenCases {
   readonly tickets: Feed;
   readonly chat: Feed;
   readonly photos: Feed;
+  readonly alliances: Feed;
   readonly ideas: Feed;
   /** The cases that wait for an answer or a decision: all but the suggestions. */
   readonly waiting: readonly Feed[];
@@ -276,8 +300,9 @@ export class OpenCases {
     this.tickets = ticketFeed({ state: "open" }, changed);
     this.chat = chatFeed(changed);
     this.photos = photoFeed("open", changed);
+    this.alliances = allianceFeed(changed);
     this.ideas = ideaFeed({ filter: "open", sort: "wanted" }, changed);
-    this.waiting = [this.game, this.discord, this.tickets, this.chat, this.photos];
+    this.waiting = [this.game, this.discord, this.tickets, this.chat, this.photos, this.alliances];
   }
 
   async refresh(topics: ReadonlySet<Topic> | "all"): Promise<void> {

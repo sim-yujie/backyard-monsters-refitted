@@ -6,13 +6,16 @@ import { h, type Child } from "../admin/dom";
 import { showNotFound } from "../admin/notFound";
 import { applyTheme, readTheme } from "../admin/theme";
 import { mintTicket } from "./calls";
+import { AllianceCase } from "./allianceCase";
 import { ChatCase } from "./chatCase";
 import { countWords, OpenCases } from "./feeds";
 import type { Desk, Screen, Topics } from "./frame";
 import { IdeaCase } from "./ideaCase";
 import { LiveLine, type LiveState, type Topic } from "./live";
 import { btn, errorBox, ic, opening, Region, type IconName } from "./parts";
-import { CasesScreen, MoreScreen, NowScreen, PlayersScreen } from "./places";
+import { MoreScreen } from "./more/menu";
+import { makePage } from "./more/index";
+import { CasesScreen, NowScreen, PlayersScreen } from "./places";
 import { PhotoCase } from "./photoCase";
 import { PlayerScreen } from "./player";
 import { ReportCase } from "./reportCase";
@@ -21,8 +24,8 @@ import { PlayerSearch } from "./search";
 import { TicketCase } from "./ticketCase";
 
 /**
- * The owner's new dashboard at /desk (docs/design/new-dashboard.md), beside
- * today's at /admin until all four parts are built. It has no refresh button:
+ * The owner's dashboard at /desk (docs/design/new-dashboard.md); the older one
+ * at /admin stays for one more release. It has no refresh button:
  * the live line says what changed, and what is on screen reads itself again.
  */
 
@@ -64,7 +67,7 @@ export class DeskApp implements Desk {
   private toastTimer = 0;
   private readonly alarm = new Region(h("div", { class: "alarm", attrs: { "aria-live": "assertive" } }));
   private readonly pic = h("dialog", { attrs: { id: "pic", "aria-label": "Picture" } });
-  private readonly search = new PlayerSearch("Find a player", true);
+  private readonly search = new PlayerSearch("Player or page", true);
   private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("sun", 20));
   /** Critical cases the owner has seen in the list, so a new one stands out. */
   private knownCriticals: Set<string> | null = null;
@@ -183,6 +186,7 @@ export class DeskApp implements Desk {
     const missed = this.hiddenChanges;
     this.hiddenChanges = null;
     if (missed) this.readAgain(missed);
+    this.screen?.seen?.();
     this.casesChanged();
   }
 
@@ -315,7 +319,7 @@ export class DeskApp implements Desk {
       case "players":
         return new PlayersScreen(lately());
       case "more":
-        return new MoreScreen();
+        return route.page ? makePage(this, route.page, route.id, route.params) : new MoreScreen();
       case "player":
         return new PlayerScreen(this, route.id);
       case "case":
@@ -328,6 +332,8 @@ export class DeskApp implements Desk {
             return new ChatCase(this, Number(route.id));
           case "photo":
             return new PhotoCase(this, Number(route.id));
+          case "alliance":
+            return new AllianceCase(this, Number(route.id));
           case "idea":
             return new IdeaCase(this, route.id);
         }

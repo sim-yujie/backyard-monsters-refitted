@@ -16,7 +16,7 @@ import {
   type TagRefusal,
 } from "../../services/discordBot/dashboard.js";
 import { makeDiscordRest, type DiscordRest } from "../../services/discordBot/rest.js";
-import { refreshRecords } from "../../services/discordBot/records.js";
+import { isOutcome, listRecords, refreshRecords, summariseRecords } from "../../services/discordBot/records.js";
 import * as store from "../../services/discordBot/store.js";
 import { realClock } from "../../services/telegramBridge/outbox.js";
 import { logger } from "../../utils/logger.js";
@@ -30,6 +30,7 @@ import { parseBridgeSwitch } from "./telegramBridge.js";
  * - `GET  /admin/discordbot`: the switch, the connection, what waits, the spend.
  * - `POST /admin/discordbot { on }`: the off switch, on every server at once.
  * - `GET  /admin/discordbot/suggestions?filter=&sort=&offset=&key=&q=`: the ideas, 50 a page.
+ * - `GET  /admin/discordbot/records?outcome=&offset=`: what became of every idea, 100 a page.
  * - `POST /admin/discordbot/suggestions/:id/tag { status }`: puts that status
  *   tag on the post on Discord: the bot's only write there.
  * - `POST /admin/discordbot/suggestions/:id/apart`: this post is another idea.
@@ -106,6 +107,13 @@ export const mountAdminDiscordBotRoutes = (
       q: words(ctx),
     });
     ok(ctx, { ...list });
+  });
+
+  // What became of every idea players had; the lead corrects one through Claude Code (`controllers/lead`).
+  router.get(`${admin}/discordbot/records`, apiVersion, adminOnly, async (ctx) => {
+    const outcome = isOutcome(ctx.query.outcome) ? ctx.query.outcome : null;
+    const [summary, list] = await Promise.all([summariseRecords(em()), listRecords(em(), outcome, offset(ctx))]);
+    ok(ctx, { summary, ...list });
   });
 
   router.post(`${admin}/discordbot/suggestions/:id/tag`, apiVersion, adminOnly, async (ctx) => {
