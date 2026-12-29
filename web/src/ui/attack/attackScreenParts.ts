@@ -7,7 +7,9 @@
  * and Account), no phone menu holding Map / Yard / Log out, no status line in
  * the bottom-left corner ("36 buildings · 0 destroyed · …") and no minimap.
  * The attack bar, the Army panel and the zoom always stay. Replays, defence
- * views and tests keep the screen they had; a raid never had a HUD or menu.
+ * views and tests keep the screen they had. A raid never had a HUD or menu,
+ * and shows no status line either: its strip names the raid and the damage
+ * (owner, 29 Dec 2026).
  */
 export interface AttackKind {
   readonly practice: boolean;
@@ -34,7 +36,7 @@ export const attackScreenParts = (kind: AttackKind): AttackScreenParts => {
     live,
     hud: !live && !kind.raiding,
     menu: !live && !kind.raiding,
-    statusLine: !live,
+    statusLine: !live && !kind.raiding,
     minimap: !live,
   };
 };
