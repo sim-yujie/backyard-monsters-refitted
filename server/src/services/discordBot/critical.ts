@@ -304,7 +304,7 @@ export interface ReleaseCheck {
 
 /** Why the bot may not know of every ticket, or null. */
 const lineDoubt = (off: string | null, on: boolean, readsTickets: boolean, live: BotStatus | null): string | null => {
-  if (off !== null) return `The Discord bot is ${off}.`;
+  if (off !== null) return `The Discord bot is off: ${off}.`;
   if (!on) return "The Discord bot is switched off.";
   if (!readsTickets) return "The Discord bot is not set up to read tickets.";
   if (!live) return "No game server is connected to Discord.";

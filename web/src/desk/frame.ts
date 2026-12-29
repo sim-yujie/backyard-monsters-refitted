@@ -85,7 +85,7 @@ export class CaseFrame {
       "nav",
       { class: "steps", attrs: { "aria-label": "Steps of this case" } },
       ...steps.map(([id, title]) => {
-        const button = h("button", { attrs: { type: "button", "data-key": `step-${id}` }, onClick: () => this.jump(id) }, h("i", {}), title, h("em", { attrs: { hidden: "" } }, "Next"));
+        const button = h("button", { attrs: { type: "button", "data-key": `step-${id}` }, onClick: () => this.jump(id) }, h("i", {}), h("span", {}, title), h("em", { attrs: { hidden: "" } }, "Next"));
         this.buttons.set(id, button);
         return button;
       }),

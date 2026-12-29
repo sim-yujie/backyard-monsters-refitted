@@ -11,7 +11,7 @@ import { countWords, OpenCases } from "./feeds";
 import type { Desk, Screen, Topics } from "./frame";
 import { IdeaCase } from "./ideaCase";
 import { LiveLine, type LiveState, type Topic } from "./live";
-import { btn, errorBox, ic, Region, type IconName } from "./parts";
+import { btn, errorBox, ic, opening, Region, type IconName } from "./parts";
 import { CasesScreen, MoreScreen, NowScreen, PlayersScreen } from "./places";
 import { PhotoCase } from "./photoCase";
 import { PlayerScreen } from "./player";
@@ -290,6 +290,7 @@ export class DeskApp implements Desk {
     this.search.clear();
     const screen = this.make(this.route);
     this.screen = screen;
+    opening();
     this.place.replaceChildren(screen.element);
     window.scrollTo(0, this.route.place === "case" ? 0 : (this.scrolls.get(this.hash) ?? 0));
     document.title = `${screen.title} · BYMR dashboard`;

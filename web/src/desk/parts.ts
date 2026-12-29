@@ -127,9 +127,18 @@ let steadying = false;
  * Runs a change to the page without moving what the owner looks at: the field
  * they are in, or else what is in the middle of the screen, stays where it is.
  */
+/** A place was just opened: until it has filled in, its top stays the top. */
+export const opening = (): void => {
+  openedAt = performance.now();
+};
+const FILLING_MS = 1_500;
+let openedAt = -FILLING_MS;
+const filling = (): boolean => window.scrollY === 0 && (performance.now() - openedAt < FILLING_MS || document.querySelector("main .sks") !== null);
+
 export const steady = (change: () => void): void => {
   if (steadying) return change();
   const active = document.activeElement;
+  if (!isField(active) && filling()) return change();
   const middle = isField(active) ? active : (document.elementFromPoint?.(window.innerWidth / 2, window.innerHeight / 2) ?? null);
   const anchor = middle?.closest("main") ? middle : null;
   const top = anchor?.getBoundingClientRect().top ?? 0;

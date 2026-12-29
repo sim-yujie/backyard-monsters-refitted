@@ -245,7 +245,7 @@ export class ReportCase implements Screen {
     const facts: Fact[] = [];
     if (report.discord?.finding) facts.push({ title: "What was found out", value: report.discord.finding, source: "Written by Claude after looking into it" });
     if (report.discord && !report.discord.sure) facts.push({ title: "Not certain", value: "The bot was not sure what this ticket is about. Read it on Discord.", source: "The Discord bot" });
-    if (report.device || report.browser || report.gameVersion) {
+    if (report.source === "game" && (report.device || report.browser || report.gameVersion)) {
       facts.push({
         title: "Device and version",
         value: [report.device, report.browser, report.screenSize, report.screen ? `on “${report.screen}”` : null, report.gameVersion ? `version ${report.gameVersion}` : null].filter(Boolean).join(", "),

@@ -25,6 +25,7 @@ import { PlayerSearch } from "./search";
 
 /** The four places of the menu: Now, Cases, Players and More. */
 
+const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 const NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const ICONS: Readonly<Record<RowKind, Parameters<typeof ic>[0]>> = { game: "cases", discord: "cases", chat: "cases", photo: "photo", idea: "idea" };
 
@@ -109,7 +110,7 @@ export class NowScreen implements Screen {
       "li",
       {},
       face(ticket.player?.username ?? null, "warn", true),
-      h("div", {}, h("p", {}, h("strong", {}, ticket.title || "A critical ticket")), h("small", {}, [reason ? REASON_WORDS[reason] : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null].filter(Boolean).join(", "))),
+      h("div", {}, h("p", {}, h("strong", {}, ticket.title || "A critical ticket")), h("small", {}, [reason ? sentence(REASON_WORDS[reason]) : null, ticket.player?.username, when(ticket.changedAt ?? ticket.openedAt), ticket.gone ? "deleted on Discord" : null].filter(Boolean).join(", "))),
       ticket.gone && ticket.bugReportId === null
         ? null
         : h("a", { class: `btn${first ? " primary" : ""}`, attrs: { href: caseHash(key), "data-key": `crit-${ticket.id}`, "aria-label": `${first ? "Start here" : "Open"}: ${ticket.title}` } }, first ? "Start here" : "Open"),
