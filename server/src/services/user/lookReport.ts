@@ -7,10 +7,14 @@ import { User } from "../../database/models/user.model.js";
  * Which look each player uses (owner, 4 Nov 2026: "can we log down which
  * players are using modern vs classic for beta6? would be nice to know").
  *
- * The web client keeps its Account settings ▸ Look and sound choices in the
- * browser only; it sends them here once per load and on every change
- * (`POST /player/look`). They go on the player's row (`user.look_*`) for the
- * owner's dashboard. The game never reads them back.
+ * The web client sends its Account settings ▸ Look and sound choices here once
+ * per load and on every change (`POST /player/look`). They go on the player's
+ * row (`user.look_*`) for the owner's dashboard.
+ *
+ * The Style is also the account's setting (report 141, 29 Dec 2026): the
+ * sign-in answer sends it back (`lookStyle`), so it follows the player to every
+ * device. The client sends it only when the player picked it, and a report
+ * without one keeps the account's. The other choices are never read back.
  */
 
 export const LOOK_STYLES = ["modern", "classic"] as const;
@@ -32,7 +36,7 @@ export type LookStyle = (typeof LOOK_STYLES)[number];
 /** The choices as the client sends them. Strict: an unknown key or value is refused. */
 export const LookReportSchema = z
   .object({
-    style: z.enum(LOOK_STYLES),
+    style: z.enum(LOOK_STYLES).optional(),
     music: z.enum(LOOK_MUSIC).optional(),
     quality: z.enum(LOOK_QUALITIES).optional(),
     font: z.enum(LOOK_FONTS).optional(),
@@ -47,7 +51,7 @@ export const LOOK_SEEN_INTERVAL_MS = 60 * 60 * 1000;
 
 /** The row's columns for a report; a choice left out keeps what the row has. */
 const columnsOf = (user: User, report: LookReport) => ({
-  look_style: report.style,
+  look_style: report.style ?? user.look_style ?? null,
   look_music: report.music ?? user.look_music ?? null,
   look_quality: report.quality ?? user.look_quality ?? null,
   look_font: report.font ?? user.look_font ?? null,

@@ -1,3 +1,4 @@
+import { adoptAccountStyle } from "@/game/accountStyle";
 import { SESSION_STORAGE_KEY } from "@/config";
 import { ApiError, get, getAuthToken, post, setAuthToken } from "./http";
 import { forgetCoinBalance } from "@/game/eventCoins";
@@ -100,6 +101,7 @@ export const login = async (
   const body: LoginRequest = { email, password, sessionType };
   const response = await post<LoginResponse>(LOGIN_PATH, { ...body });
   lastBookmarks = response.bookmarks;
+  adoptAccountStyle(response.userId, response.lookStyle);
   return remember(toSession(response, sessionType));
 };
 
@@ -135,6 +137,7 @@ export const loginWithToken = async (
   const body: LoginRequest = { token, sessionType };
   const response = await post<LoginResponse>(LOGIN_PATH, { ...body });
   lastBookmarks = response.bookmarks;
+  adoptAccountStyle(response.userId, response.lookStyle);
   // The route mints a fresh token, so prefer the new one over the one sent.
   return remember(toSession(response, sessionType));
 };

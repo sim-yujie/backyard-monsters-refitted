@@ -32,8 +32,9 @@
  * mute, screen shake, effects quality, "Reduce effects"), which only shape
  * the Modern effects.
  *
- * Remembered in this browser like the other display settings and read once
- * when the game loads, so a page never mixes the two looks.
+ * Remembered in this browser and on the account, whose choice is taken at
+ * sign-in (`game/accountStyle.ts`), before a yard is drawn, so a page never
+ * mixes the two looks.
  */
 
 /** Where this browser keeps the choice: "classic", or nothing for Modern. */

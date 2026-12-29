@@ -55,6 +55,8 @@ import { whyWrap } from "@/ui/yard/whyBubble";
 import "@/ui/styles/country.css";
 import { ApiError, NetworkError } from "@/api/http";
 import { usernameProblem } from "@/game/account/rules/accountRules";
+import { getSession } from "@/api/auth";
+import { noteStylePicked } from "@/game/accountStyle";
 import { classicLook, saveClassicLook, savedClassicLook, saveMusicChoice, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { effectsQuality, screenShakeOn, setEffectsQuality, setScreenShake, type EffectsQuality } from "@/game/attack/juice";
@@ -1075,7 +1077,10 @@ const lookSection = (): HTMLElement => {
   let ground = groundPicker(look.value === "classic");
   look.addEventListener("change", () => {
     const saved = saveClassicLook(look.value === "classic");
-    if (saved) reportLook();
+    if (saved) {
+      noteStylePicked(getSession()?.userId ?? 0);
+      reportLook();
+    }
     hint.textContent = saved ? reloadWords(look.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
     const next = groundPicker(look.value === "classic");

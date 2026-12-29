@@ -25,12 +25,15 @@ describe("the look report's shape", () => {
     expect(LookReportSchema.safeParse({ style: "modern", map: "stuck" }).success).toBe(false);
   });
 
-  test("needs only the Style", () => {
+  test("the Style alone is enough", () => {
     expect(LookReportSchema.parse({ style: "modern" })).toEqual({ style: "modern" });
   });
 
-  test("refuses a missing Style, an unknown value or an unknown key", () => {
-    expect(LookReportSchema.safeParse({ music: "new" }).success).toBe(false);
+  test("a missing Style is fine (it keeps the account's)", () => {
+    expect(LookReportSchema.parse({ music: "new" })).toEqual({ music: "new" });
+  });
+
+  test("refuses an unknown value or an unknown key", () => {
     expect(LookReportSchema.safeParse({ style: "retro" }).success).toBe(false);
     expect(LookReportSchema.safeParse({ style: "modern", quality: "ultra" }).success).toBe(false);
     expect(LookReportSchema.safeParse({ style: "modern", colour: "red" }).success).toBe(false);
@@ -65,6 +68,12 @@ describe("when a report is written", () => {
     const user = userWith({ ...stored, look_map: "ok", look_seen_at: new Date(NOW.getTime() - 60 * 1000) });
     expect(lookNeedsWrite(user, { style: "modern", map: "low" }, NOW)).toBe(true);
     expect(lookNeedsWrite(user, { style: "modern", map: "ok" }, NOW)).toBe(false);
+  });
+
+  test("a report without a Style does not count as a changed one (report 141)", () => {
+    const now = new Date();
+    const user = { ...stored, look_style: "classic", look_seen_at: now } as unknown as User;
+    expect(lookNeedsWrite(user, { music: "style", quality: "high", font: "game" }, now)).toBe(false);
   });
 
   test("any changed choice is, at once", () => {
