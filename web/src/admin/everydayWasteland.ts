@@ -23,14 +23,14 @@ export interface EverydayPanel {
   updatedBy: number | null;
 }
 
-const calls = {
+export const everydayCalls = {
   fetch: (): Promise<Envelope<EverydayPanel>> => adminGet(PATH),
   change: (on: boolean): Promise<Envelope<EverydayPanel>> => adminPost(PATH, { on }),
 };
 
 export interface EverydayWastelandOptions {
   readonly say: (message: string) => void;
-  readonly calls?: typeof calls;
+  readonly calls?: typeof everydayCalls;
 }
 
 export class EverydayWastelandView {
@@ -38,10 +38,10 @@ export class EverydayWastelandView {
   private panel: EverydayPanel | null = null;
   private loadError: string | null = null;
   private busy = false;
-  private readonly calls: typeof calls;
+  private readonly calls: typeof everydayCalls;
 
   constructor(private readonly options: EverydayWastelandOptions) {
-    this.calls = options.calls ?? calls;
+    this.calls = options.calls ?? everydayCalls;
     this.render();
   }
 

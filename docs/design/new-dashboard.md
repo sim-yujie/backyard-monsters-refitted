@@ -58,13 +58,15 @@ Code: `web/src/desk/more/`. `pages.ts` holds the menu: three groups, one line an
 
 | Group | Pages |
 |---|---|
-| Tell players | Announcements, Events (with the weekend rules), Server fund, Game chat (with old lines and the Pepe emojis) |
+| Tell players | Announcements, Events (with the weekend rules and the everyday Frozen Wasteland), Server fund, Game chat (with old lines and the Pepe emojis) |
 | Watch the game | Suspicious play (with refused saves and the ban of several robots), Being watched, Player numbers, Monsters, Suggestions record, Everything done |
-| Settings | Server (maintenance, health, backups, errors), Automatic helpers (the seven switches), Moderators (with their mail), Watched words |
+| Settings | Server (maintenance, health, backups, errors), Automatic helpers (eight switches, Connect Discord under the Discord bot), Moderators (with their mail), Watched words |
 
 **A page** (`page.ts`, `Page`) shows what is on now, then what is done most, then the rest in folds. It reads again on its topics only. Health and numbers have none: they read on opening, on a press and when the tab comes back.
 
 **Dangerous things** go through `Ask`: the button only opens a question that says in lines what players will notice, and the second press does it. A change to what was asked about closes the question. Events use the server's own preview (`eventChange.ts`).
+
+**With a switch of their own** (`ownRuns.ts`) is a card on Events for what the schedule does not hold: one line each with how it is now, each its own page.
 
 **Suspicious play** is by player, not by check: everyone with a sign of a robot once, with each reason on its own line, most signs first. What only counts something is folded.
 

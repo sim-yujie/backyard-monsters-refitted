@@ -19,6 +19,7 @@ import { NumbersPage } from "./numbers";
 import { RefusedPage, RefusedPlayerPage } from "./refused";
 import { ServerPage } from "./server";
 import { SuspiciousPage } from "./suspicious";
+import { WastelandPage } from "./wasteland";
 import { WatchOnePage, WatchPage } from "./watch";
 import { WordsPage } from "./words";
 
@@ -31,6 +32,8 @@ export const makePage = (desk: Desk, page: PageId, id: string, params: URLSearch
       return id === "new" ? new AnnouncementEditor(desk, null) : number ? new AnnouncementEditor(desk, number) : new AnnouncementsPage(desk);
     case "events":
       return id === "rules" ? new WeekendRulesPage(desk) : id ? new EventRunPage(desk, id) : new EventsPage(desk, at);
+    case "wasteland":
+      return new WastelandPage(desk);
     case "fund":
       return new FundPage(desk);
     case "chat":

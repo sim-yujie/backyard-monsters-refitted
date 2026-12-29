@@ -287,7 +287,7 @@ export const setCritical = (key: string, state: "open" | "solved" | "not_critica
 
 /* ── More (server `controllers/admin/more.ts`) ──────────────────────── */
 
-export type HelperKey = "discordBot" | "serviceAccount" | "telegramBridge" | "scriptFlagBlock" | "longDayChecks" | "turnstile" | "mouseCheck";
+export type HelperKey = "discordBot" | "discordLink" | "serviceAccount" | "telegramBridge" | "scriptFlagBlock" | "longDayChecks" | "turnstile" | "mouseCheck";
 
 /** What is on now, a part of it null when it could not be read. */
 export interface MoreSummary {
