@@ -1,4 +1,4 @@
-import { fetchReportImage, MAX_REPLY, replyToReport, TICKET_STATUSES, updateTicket, type SupportMessage, type TicketStatus } from "../admin/api";
+import { MAX_REPLY, replyToReport, TICKET_STATUSES, updateTicket, type SupportMessage, type TicketStatus } from "../admin/api";
 import { discordLink } from "../admin/discordWords";
 import { changeText } from "../admin/bugWords";
 import { h } from "../admin/dom";
@@ -8,6 +8,7 @@ import { CaseHelp, Draft } from "./caseHelp";
 import { fetchCaseRepairs, fetchReport, replyToAll, type CaseView, type KnownPlayer, type RepairRecord, type ReportDetail } from "./calls";
 import { errorList, reportErrors } from "./errorList";
 import { DiscordReply } from "./discordReply";
+import { Evidence } from "./evidence";
 import { caseLinks, FactList, playerCard, PlayerReading, type Fact } from "./facts";
 import { CaseFrame, draftField, touches, type Desk, type Next, type Screen, type Topics } from "./frame";
 import { btn, errorBox, link, linkBtn, quiet, Reader, Region, time, titleOf, when } from "./parts";
@@ -35,6 +36,7 @@ export class ReportCase implements Screen {
   /** Whom the Repair card was made for; undefined before it was made. */
   private playerFor: number | null | undefined;
   private readonly message = new Region(h("div", { class: "thread" }));
+  private readonly pictures = new Map<"screenshot" | "picture", Evidence>();
   private readonly news = new Region(h("div", { attrs: { "aria-live": "polite" } }));
   private readonly facts = new FactList();
   private readonly others = new Region(h("div", {}));
@@ -115,6 +117,7 @@ export class ReportCase implements Screen {
 
   leave(): void {
     this.frame.leave();
+    for (const picture of this.pictures.values()) picture.leave();
   }
 
   private async read(peek: boolean): Promise<void> {
@@ -258,7 +261,7 @@ export class ReportCase implements Screen {
         discord?.pictures ? quiet(`Pictures in the ticket: ${discord.pictures}`) : null,
         discord?.url ? h("p", { class: "links" }, discordLink(discord.url, "Read it on Discord")) : null,
         report.hasScreenshot || report.hasPicture
-          ? h("div", { class: "row" }, report.hasScreenshot ? this.pictureButton("screenshot", "Screenshot of the game") : null, report.hasPicture ? this.pictureButton("picture", "The player's picture") : null)
+          ? h("div", { class: "shots" }, report.hasPicture ? this.evidence("picture", "The player's picture") : null, report.hasScreenshot ? this.evidence("screenshot", "Screenshot of the game") : null)
           : null,
       ),
       ...report.thread.map((message) => bubble(message, name)),
@@ -329,15 +332,11 @@ export class ReportCase implements Screen {
     return facts;
   }
 
-  private pictureButton(which: "screenshot" | "picture", words: string): HTMLElement {
-    const button = btn(words, () => {
-      button.disabled = true;
-      void fetchReportImage(this.id, which)
-        .then((src) => this.desk.picture(src, words))
-        .catch((err: unknown) => this.desk.say(errorWords(err)))
-        .finally(() => (button.disabled = false));
-    }, { look: "small", icon: "photo", key: `picture-${which}` });
-    return button;
+  /** Made once: a page drawn again keeps the picture it has. */
+  private evidence(which: "screenshot" | "picture", words: string): HTMLElement {
+    const shown = this.pictures.get(which) ?? new Evidence(this.desk, this.id, which, words);
+    this.pictures.set(which, shown);
+    return shown.element;
   }
 
   private statusPick(status: TicketStatus): HTMLElement {
