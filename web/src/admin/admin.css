@@ -6767,3 +6767,16 @@ tbody th {
   color: var(--warn-text);
   font-size: 0.8125rem;
 }
+
+/* The way to the new dashboard (`src/desk/`). */
+.to-desk {
+  margin-bottom: 12px;
+}
+
+.to-desk a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-text);
+  font-weight: 700;
+}

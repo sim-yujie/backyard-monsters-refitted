@@ -132,7 +132,7 @@ export const topItems = (report: AdminHealthReport): TopItem[] => {
       level: "warn",
       key: `unchecked:${key}`,
       title: known?.title ?? `"${key}" could not be checked`,
-      detail: "Probably nothing wrong: the check could not run just now. It tries again every minute.",
+      detail: "Probably nothing wrong: the check could not run just now.",
       steps: [],
       section: known?.section ?? "health",
     });

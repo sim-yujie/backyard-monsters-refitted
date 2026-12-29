@@ -19,6 +19,7 @@ import {
   type RowKind,
 } from "./feeds";
 import type { Desk, Screen, Topics } from "./frame";
+import { Around } from "./more/around";
 import { btn, critMark, errorBox, face, ic, link, quiet, Region, skeleton, when } from "./parts";
 import { caseHash, casesHash, moreHash, playerHash } from "./route";
 import { PlayerSearch } from "./search";
@@ -65,14 +66,19 @@ export class NowScreen implements Screen {
   readonly title = "Now";
   readonly element: HTMLElement;
   private readonly region = new Region(h("div", {}));
+  private readonly around = new Around();
 
   constructor(private readonly desk: Desk) {
-    this.element = h("main", { class: "col brief" }, this.region.element);
+    this.element = h("main", { class: "col brief" }, this.around.alarm, this.region.element, this.around.element);
     this.casesChanged();
   }
 
-  refresh(): Promise<void> {
-    return Promise.resolve();
+  refresh(topics: Topics): Promise<void> {
+    return this.around.refresh(topics);
+  }
+
+  seen(): void {
+    this.around.seen();
   }
 
   casesChanged(): void {
@@ -110,7 +116,6 @@ export class NowScreen implements Screen {
       away.length ? h("ul", { class: "wait" }, ...away.slice(0, 6).map((row) => rowItem(row, true, open.marks.get(row.key)))) : null,
       away.length > 6 ? h("p", { class: "pad" }, link(casesHash("claude"), `See all ${away.length}`)) : null,
       suggestions > 0 ? h("p", { class: "today" }, link(casesHash("ideas"), `${plural(suggestions, "suggestion")} from Discord ${suggestions === 1 ? "has" : "have"} no tag yet`)) : null,
-      h("p", { class: "today" }, "Server health, cheat checks and the service account's questions are not here yet: ", h("a", { attrs: { href: "/admin", "data-key": "old" } }, "the old dashboard"), " has them."),
     ]);
   }
 

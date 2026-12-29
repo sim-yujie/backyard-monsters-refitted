@@ -1,3 +1,4 @@
+import "./more.css";
 import type { Desk, Screen } from "../frame";
 import type { PageId } from "../route";
 import { AnnouncementEditor, AnnouncementsPage } from "./announcements";

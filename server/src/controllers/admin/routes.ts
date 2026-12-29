@@ -1,7 +1,7 @@
 import type Router from "@koa/router";
 import type { Context } from "koa";
 
-import { isAdminUser } from "../../config/AdminConfig.js";
+import { chatReportAward, isAdminUser } from "../../config/AdminConfig.js";
 import { Env } from "../../enums/Env.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
@@ -485,7 +485,7 @@ export const mountAdminRoutes = (router: Router): void => {
     const id = intOf(ctx.params.id);
     const view = id === undefined || id < 1 ? null : await getChatCase(postgres.em.fork(), id);
     if (!view) return refuse(ctx, Status.CONFLICT, CASE_REFUSAL_WORDS.notFound, "notFound");
-    ok(ctx, { case: view });
+    ok(ctx, { case: view, award: chatReportAward() });
   });
 
   router.post(`${admin}/chatcases/:id/act`, apiVersion, adminOnly, async (ctx) => {

@@ -59,6 +59,7 @@ import { ServiceAccountView } from "./serviceAccount";
 import { SuggestionsView } from "./suggestions";
 import { MonstersView } from "./monsters";
 import { applyTheme, readTheme, themePicker } from "./theme";
+import { linkedDesk } from "./toDesk";
 import {
   PAGES,
   ScrollMemory,
@@ -584,8 +585,6 @@ class Dashboard {
           { class: "side" },
           h("div", { class: "brand" }, h("strong", {}, "BYMR dashboard"), h("p", {}, "Backyard Monsters Revamped")),
           this.nav,
-          // The new dashboard, built beside this one until all of it is done (`src/desk/`).
-          h("a", { class: "nav-link", attrs: { href: "/desk" } }, icon("arrow", 20), h("span", { class: "nav-label" }, "Try the new dashboard")),
         ),
         h(
           "div",
@@ -594,6 +593,7 @@ class Dashboard {
           h(
             "main",
             { class: "page" },
+            h("p", { class: "to-desk" }, "Everything here is on the new dashboard now. ", h("a", { attrs: { href: "/desk" } }, "Open it")),
             this.home,
             ...VIEWS.filter(([id]) => id !== "home").map(([id]) => this.sections[id as SectionId].element),
           ),
@@ -1359,6 +1359,12 @@ export const boot = async (): Promise<void> => {
         ),
       ),
     );
+    return;
+  }
+  // An alert's link goes to the new dashboard, once this is known to be the owner.
+  const desk = linkedDesk();
+  if (desk) {
+    location.replace(desk);
     return;
   }
   await new Dashboard(username).start();
