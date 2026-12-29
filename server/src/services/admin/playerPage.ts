@@ -5,6 +5,7 @@ import type { BuildingData, BuildingHealthData } from "../../types/BuildingData.
 import { countdownsOf, isDamaged } from "../yard/buildingJobs.js";
 import { ACTIVITY_TTL_SECONDS, activeKey, utcDay } from "../stats/activity.js";
 import { browserSummary } from "./bugReportsAdmin.js";
+import { ownerPictures, type OwnerPicture } from "./ownerPicture.js";
 import { listShinyAwards, type ShinyAwardView } from "./shinyAwards.js";
 
 /**
@@ -58,6 +59,8 @@ export interface PlayerError {
 export interface PlayerPage {
   readonly userid: number;
   readonly username: string;
+  /** What the game shows for them; a reported or hidden photo is left out. */
+  readonly picture: OwnerPicture;
   readonly bot: boolean;
   readonly gameTeam: boolean;
   /** When their yard was made. */
@@ -165,7 +168,7 @@ export const playerPage = async (
     [userid]
   );
   if (!row) return null;
-  const [visits, [report], errors, awards] = await Promise.all([
+  const [visits, [report], errors, awards, pictures] = await Promise.all([
     visitsOf(redis, userid, now),
     em.execute<{ device: string; user_agent: string; game_version: string; created_at: Date | string }[]>(
       `SELECT device, user_agent, game_version, created_at FROM bym.bug_report WHERE userid = ? AND source = 'game' ORDER BY id DESC LIMIT 1`,
@@ -178,6 +181,7 @@ export const playerPage = async (
       [userid]
     ),
     listShinyAwards(em, { userid, limit: 20 }),
+    ownerPictures(em, [userid]),
   ]);
   const resources = row.resources ?? {};
   const buildings = Object.values(row.buildingdata ?? {});
@@ -185,6 +189,7 @@ export const playerPage = async (
   return {
     userid: Number(row.userid),
     username: row.username,
+    picture: pictures.get(Number(row.userid)) ?? { pic: null, photo: null },
     bot: row.bot === true,
     gameTeam: isGameTeam(Number(row.userid)),
     joinedAt: seconds(row.createtime),
