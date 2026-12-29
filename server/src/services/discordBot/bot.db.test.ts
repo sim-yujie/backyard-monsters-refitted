@@ -798,14 +798,16 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     expect(await check()).toMatchObject({ verdict: "unknown", doubts: ["No game server is connected to Discord."] });
     start();
     await until(async () => (await check()).verdict === "clear");
-    // One just in is no reason to wait; one the bot is not getting to is.
+    // One never read is worth ten minutes. One read before is not, unless the bot is not getting to it.
     const id = discord.ticket("ticket-1");
     await until(async () => (await ticketRow(id)) !== undefined);
     await stops.at(-1)!();
     const state = JSON.stringify({ state: "connected", ticketsSeen: true, halt: null, problems: [] });
     redis.values.set(STATUS_KEY, state);
     await sql(`UPDATE bym.discord_ticket SET due_at = now(), first_due_at = now() - interval '5 minutes'`);
-    expect(await check()).toMatchObject({ verdict: "clear", arriving: 1 });
+    expect(await check()).toMatchObject({ verdict: "unknown", doubts: ["A new ticket is about to be read. Ask again in ten minutes."] });
+    await sql(`UPDATE bym.discord_ticket SET words_hash = 'x'`);
+    expect((await check()).verdict).toBe("clear");
     expect((await check(Date.now() + 3_600_000)).verdict).toBe("unknown");
     redis.values.set(STATUS_KEY, state.replace("null", '"limit"'));
     expect((await check()).verdict).toBe("unknown");

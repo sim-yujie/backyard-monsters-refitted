@@ -112,7 +112,7 @@ const check = async (deps: ClientDeps): Promise<number> => {
     doubts();
     return CHECK_UNKNOWN;
   }
-  deps.say(`Clear: no critical ticket is open.${answer.arriving ? ` ${answer.arriving} just came in and will be read within minutes.` : ""}`);
+  deps.say("Clear: no critical ticket is open.");
   return CHECK_CLEAR;
 };
 

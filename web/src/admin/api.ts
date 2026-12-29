@@ -189,7 +189,9 @@ export interface BugReportDetail extends Omit<BugReportSummary, "preview" | "unr
     sure: boolean;
     openedAt: string | null;
     changedAt: string | null;
-    closedAt: string | null; finding?: string;
+    closedAt: string | null;
+    /** What was found out and the proposed fix, plain text. */
+    finding?: string;
   } | null;
   awards: ShinyAwardView[];
 }

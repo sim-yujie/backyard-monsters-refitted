@@ -298,8 +298,6 @@ export interface ReleaseCheck {
   readonly doubts: readonly string[];
   /** Tickets nobody has judged: Claude could not read them. */
   readonly unread: readonly { readonly id: string; readonly url: string }[];
-  /** New tickets the bot is about to read. */
-  readonly arriving: number;
 }
 
 /** Why the bot may not know of every ticket, or null. */
@@ -321,8 +319,8 @@ export const releaseCheck = async (
 ): Promise<ReleaseCheck> => {
   const critical = await openCritical(em, guildId);
   // A ticket with a critical state was judged, whatever the bot could read of it.
-  const pending = await em.execute<{ channel_id: string; failed: boolean; first_due_at: Date | string | null }[]>(
-    `SELECT t.channel_id, t.failed, t.first_due_at FROM bym.discord_ticket t
+  const pending = await em.execute<{ channel_id: string; failed: boolean; never_read: boolean; first_due_at: Date | string | null }[]>(
+    `SELECT t.channel_id, t.failed, t.words_hash IS NULL AS never_read, t.first_due_at FROM bym.discord_ticket t
       WHERE (t.failed OR t.due_at IS NOT NULL) AND NOT EXISTS (SELECT 1 FROM bym.discord_ticket_critical c WHERE c.channel_id = t.channel_id)
       ORDER BY t.opened_at`
   );
@@ -331,9 +329,12 @@ export const releaseCheck = async (
   const late = waiting.filter((row) => row.first_due_at !== null && new Date(row.first_due_at).getTime() < now - TICKET_OVERDUE_MS);
   const line = lineDoubt(bot.off, bot.on, bot.readsTickets, bot.live);
   const stuck = bot.live?.halt ? waiting.length : late.length;
+  // One read before and heard from again was judged once; one never read may be anything.
+  const fresh = stuck ? 0 : waiting.filter((row) => row.never_read).length;
   const doubts = [
     line,
     stuck ? `${stuck === 1 ? "One ticket waits" : `${stuck} tickets wait`} to be read and the bot is not getting to ${stuck === 1 ? "it" : "them"}.` : null,
+    fresh ? `${fresh === 1 ? "A new ticket is" : `${fresh} new tickets are`} about to be read. Ask again in ten minutes.` : null,
     unread.length ? `The bot could not read ${unread.length === 1 ? "one ticket" : `${unread.length} tickets`}.` : null,
   ].filter((doubt) => doubt !== null);
   return {
@@ -341,6 +342,5 @@ export const releaseCheck = async (
     critical,
     doubts,
     unread: unread.map((row) => ({ id: row.channel_id, url: channelLink(guildId, row.channel_id) })),
-    arriving: waiting.length,
   };
 };
