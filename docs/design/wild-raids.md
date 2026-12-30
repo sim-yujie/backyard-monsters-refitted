@@ -1061,5 +1061,5 @@ small reads/s.
 - **Checked** by fighting raids on copies of real yards at Under Hall 3-6. Yard left on average at
   the threat a player settles at, against the surface's 56 / 64 / 71 / 77% at Town Hall 3-6: with
   the monsters they really have 31 / 52 / 55 / 82%, with half-full Compounds (1 / 2 / 2 / 2)
-  41 / 72 / 77 / 83%, with full ones 68 / 83 / 82 / 89%. Real and full Compounds sit on
-  either side of the target, so the size stays at 1.
+  41 / 72 / 77 / 83%, with full ones 68 / 83 / 82 / 89%. The surface's figures come from
+  the monsters its players really keep, so the size is set by that line: 0.8 gives 40 / 59 / 61 / 83%.
