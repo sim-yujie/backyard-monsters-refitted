@@ -205,6 +205,11 @@ export interface AttackTarget {
    */
   readonly pitFloor?: number;
   /**
+   * DEV ONLY, the Pit test page's own fight (`src/pitTest/`): a made-up army
+   * nothing is saved of, which may also run at 4x (`AttackSession.fightSpeeds`).
+   */
+  readonly pitTest?: true;
+  /**
    * Another player's Inferno yard from the Inferno map (Inferno WP 3.5),
    * fought as an Inferno yard with the Inferno yard's Housing Bunker army, as
    * a tribe is. Once started it counts (owner, 27 Oct), so it is saved even

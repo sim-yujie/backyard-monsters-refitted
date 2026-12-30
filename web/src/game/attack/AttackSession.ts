@@ -127,6 +127,13 @@ export const LIVE_SPEEDS: readonly AttackSpeed[] = [1, 2];
 /** The speeds a playback offers (issue #362). */
 export const PLAYBACK_SPEEDS: readonly AttackSpeed[] = [1, 2, 4];
 
+/** DEV ONLY: whether `target` is the Pit test page's fight (`src/pitTest/`); always false in a built game. */
+const pitTestFight = (target: Pick<AttackTarget, "pitTest"> | null): boolean =>
+  import.meta.env.DEV && target?.pitTest === true;
+/** The speeds a fight on `target` offers: 1x and 2x, and 4x on the Pit test page alone. */
+export const fightSpeeds = (target: Pick<AttackTarget, "pitTest"> | null): readonly AttackSpeed[] =>
+  pitTestFight(target) ? PLAYBACK_SPEEDS : LIVE_SPEEDS;
+
 /**
  * Skip to end runs the battle in slices of this many ticks (half a battle
  * second), as many a frame as {@link SKIP_FRAME_BUDGET_MS} allows, so the page
@@ -806,9 +813,11 @@ export class AttackSession {
   private catchUp(battle: Battle, budgetMs: number): void {
     const target = Math.floor(this.targetTick + 1e-6);
     const until = this.now() + budgetMs;
+    // The Pit test page's fight looks for its end on every tick, so it stops on the same one at any speed.
+    const slice = pitTestFight(this.target_) ? 1 : CATCH_UP_SLICE_TICKS;
     while (this.phase === "running" && battle.tick < target) {
       const from = battle.tick;
-      const to = Math.min(target, from + CATCH_UP_SLICE_TICKS);
+      const to = Math.min(target, from + slice);
       if (this.script) {
         this.runScriptTo(battle, to);
       } else {
@@ -1211,7 +1220,7 @@ export class AttackSession {
 
   /** The speeds this session offers: a playback's, or an attack's. */
   get speeds(): readonly AttackSpeed[] {
-    return this.script ? PLAYBACK_SPEEDS : LIVE_SPEEDS;
+    return this.script ? PLAYBACK_SPEEDS : fightSpeeds(this.target_);
   }
 
   /**
