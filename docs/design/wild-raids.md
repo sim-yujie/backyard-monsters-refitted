@@ -1063,3 +1063,5 @@ small reads/s.
   the monsters they really have 31 / 52 / 55 / 82%, with half-full Compounds (1 / 2 / 2 / 2)
   41 / 72 / 77 / 83%, with full ones 68 / 83 / 82 / 89%. The surface's figures come from
   the monsters its players really keep, so the size is set by that line: 0.8 gives 40 / 59 / 61 / 83%.
+  Those yards have today's one Compound. At 0.8 with 1 / 2 / 2 / 2 full Compounds 76 / 88 / 89 / 92% is
+  left, half full 49 / 81 / 79 / 87%.
