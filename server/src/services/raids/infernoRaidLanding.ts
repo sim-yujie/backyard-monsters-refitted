@@ -20,6 +20,7 @@ import {
   type RaidResult,
 } from "./raidLanding.js";
 import { readSchedule, recordEmergenceFinished, recordRaidFinished, scheduleColumn, type RaidRecord } from "./raidSchedule.js";
+import { threatAfter } from "./raidThreat.js";
 import { pitRaidWon } from "./pitRaid.js";
 
 /**
@@ -36,8 +37,9 @@ import { pitRaidWon } from "./pitRaid.js";
  *
  * On the main row: what the raiders took from the purse (`iresources`,
  * never more than it holds), and the 10 Shiny of a 90%+ defence (Shiny is
- * the player's, kept on the main row). No threat anywhere: the Inferno has
- * none, and the main row's schedule is not touched.
+ * the player's, kept on the main row). The Inferno row's own threat moves
+ * one step by the defence, as the surface's does (`threatAfter`); the main
+ * row's schedule and threat are not touched.
  */
 export const landInfernoRaid = (
   main: Pick<Save, "iresources" | "credits">,
@@ -96,8 +98,11 @@ export const landInfernoRaid = (
     stolen: { ...stolen },
     shiny,
     defended,
+    ...(raid.threat !== undefined ? { threat: raid.threat } : {}),
   };
-  yard.aiattacks = scheduleColumn(recordRaidFinished(readSchedule(yard.aiattacks), record));
+  const schedule = readSchedule(yard.aiattacks);
+  const nextThreat = threatAfter(schedule.threat, defended);
+  yard.aiattacks = scheduleColumn({ ...recordRaidFinished(schedule, record), threat: nextThreat });
 
   return {
     id: raid.id,
@@ -109,6 +114,8 @@ export const landInfernoRaid = (
     shiny,
     damaged,
     housedLost,
+    threat: raid.threat ?? schedule.threat,
+    nextThreat,
     inferno: true,
   };
 };

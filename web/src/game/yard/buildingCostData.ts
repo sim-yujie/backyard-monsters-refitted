@@ -2525,7 +2525,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [0,0,0,0,5,[[14,1,1]]],
     [0,0,0,0,5,[[14,1,1]]],
   ], [0,1,1,1,1,1]],
-  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007, 3 from Under Hall 9, level 6 holds 1,500 (beta 12)
+  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007, 2 from Under Hall 4, 3 from 7, level 6 holds 1,500 (beta 12)
   [128, "Compound", "tower", 2, [
     [2160,2160,0,0,300,[[14,1,1]]],
     [8640,8640,0,0,4500,[[14,1,2]]],
@@ -2533,7 +2533,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [138240,138240,0,0,28800,[[14,1,4]]],
     [552960,552960,0,0,72000,[[14,1,5]]],
     [2211840,2211840,0,0,144000,[[14,1,6],[8,1,1]]],
-  ], [0,1,1,1,1,1,1,2,2,3,3]],
+  ], [0,1,1,1,2,2,2,3,3,3,3]],
   // 129 Quake Tower (tower) — INFERNOYARDPROPS.as:6108
   [129, "Quake Tower", "tower", 3, [
     [312500,187500,125000,0,18000,[[14,1,3]]],

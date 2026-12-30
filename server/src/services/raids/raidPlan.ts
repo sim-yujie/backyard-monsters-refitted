@@ -1,4 +1,4 @@
-import { RAID_CHAMPION_LEAVE_SECONDS, RAID_MAX_RAIDERS } from "../../config/RaidThreatConfig.js";
+import { RAID_CHAMPION_LEAVE_SECONDS, RAID_MAX_RAIDERS, type RaidThreatStep } from "../../config/RaidThreatConfig.js";
 import { Tribe } from "../../enums/Tribes.js";
 import { mulberry32 } from "../../game-rules/combat/rng.js";
 import { buildEngineYard } from "../../game-rules/combat/yard.js";
@@ -10,7 +10,7 @@ import type {
   ResourceAmounts,
   Roster,
 } from "../../game-rules/combat/types.js";
-import { RAID_WALK, raidArmy, raidWalk } from "./raidArmy.js";
+import { RAID_WALK, raidArmy, raidWalk, type RaidArmy } from "./raidArmy.js";
 import { rankRaidSolutions, raidSolutions } from "./raidDirection.js";
 import { byMonsterNumber, championRaider, dropTicks, pickSideBearings, stagedRaidEvents } from "./raidDrops.js";
 import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
@@ -190,6 +190,27 @@ export const frostArmy = (
  */
 const healers = (share: number, armySize: number): number => (share > 0 ? Math.max(1, Math.ceil(share * armySize)) : 0);
 
+/** A tribe's army with the threat's Vorgs and Zafreetis, who start behind it. */
+export const withThreatHealers = (
+  tribeArmy: RaidArmy,
+  step: Pick<RaidThreatStep, "vorgShare" | "zafreetiShare">
+): { monsters: Record<string, number>; distances: Record<string, number> } => {
+  const armySize = Object.values(tribeArmy.monsters).reduce((sum, count) => sum + count, 0);
+  const monsters: Record<string, number> = { ...tribeArmy.monsters };
+  const distances: Record<string, number> = { ...tribeArmy.distances };
+  const behind = Math.max(RAID_WALK, ...Object.values(tribeArmy.distances)) + HEALER_LEAD;
+  for (const [monster, share] of [
+    [RAID_VORG, step.vorgShare],
+    [RAID_ZAFREETI, step.zafreetiShare],
+  ] as const) {
+    const count = armySize > 0 ? healers(share, armySize) : 0;
+    if (count <= 0) continue;
+    monsters[monster] = (monsters[monster] ?? 0) + count;
+    distances[monster] ??= behind;
+  }
+  return { monsters, distances };
+};
+
 /**
  * An army held to {@link RAID_MAX_RAIDERS}: over it, every type scaled down in
  * proportion so the whole is the cap (largest remainders round up, ties to
@@ -246,19 +267,7 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
   });
 
   // The healers trail the army in; the whole is held to the cap.
-  const armySize = Object.values(tribeArmy.monsters).reduce((sum, count) => sum + count, 0);
-  const withHealers: Record<string, number> = { ...tribeArmy.monsters };
-  const distances: Record<string, number> = { ...tribeArmy.distances };
-  const behind = Math.max(RAID_WALK, ...Object.values(tribeArmy.distances)) + HEALER_LEAD;
-  for (const [monster, share] of [
-    [RAID_VORG, step.vorgShare],
-    [RAID_ZAFREETI, step.zafreetiShare],
-  ] as const) {
-    const count = armySize > 0 ? healers(share, armySize) : 0;
-    if (count <= 0) continue;
-    withHealers[monster] = (withHealers[monster] ?? 0) + count;
-    distances[monster] ??= behind;
-  }
+  const { monsters: withHealers, distances } = withThreatHealers(tribeArmy, step);
   const capped = capRaidArmy(withHealers);
 
   // New draws only from here, so threat 0 keeps the seed's old raid.

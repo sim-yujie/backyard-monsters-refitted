@@ -65,12 +65,10 @@ import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import {
   INFERNO_ALERT_TITLE,
-  INFERNO_FREQUENCY_HINTS,
   INFERNO_FREQUENCY_QUESTION,
   INFERNO_GOOD_DEFENCE,
   INFERNO_LOCK_LINE,
   INFERNO_LOCK_TITLE,
-  INFERNO_MORE_LABEL,
   INFERNO_POOR_DEFENCE,
   INFERNO_RAID_TRIBE,
   INFERNO_SPOTTED_TITLE,
@@ -874,8 +872,8 @@ export const raidFrequencyPopup = (
     const option = element("button", `btn raid-frequency__choice raid-frequency__choice--${choice.preference}`);
     option.type = "button";
     option.append(
-      element("span", "raid-frequency__label", inferno && choice.preference === "more" ? INFERNO_MORE_LABEL : choice.label),
-      element("span", "raid-frequency__hint", inferno ? INFERNO_FREQUENCY_HINTS[choice.preference] : choice.hint),
+      element("span", "raid-frequency__label", choice.label),
+      element("span", "raid-frequency__hint", choice.hint),
     );
     option.addEventListener("click", () => {
       answered = true;

@@ -50,8 +50,12 @@ export const UNDER_HALL_7_10 = [
 /** The Under Hall's health at levels 1-6 as Flash has it, which the extension follows. */
 export const UNDER_HALL_FLASH_HP = [4000, 8800, 20000, 42000, 94000, 200000];
 
-/** How many Compounds a yard may hold, by Under Hall level 0 to 10. */
-export const COMPOUND_QUANTITY = [0, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3];
+/**
+ * How many Compounds a yard may hold, by Under Hall level 0 to 10 (owner, 30
+ * Dec 2026: a second at 4 and a third at 7; the second does not wait for
+ * `INFERNO_NEXT`).
+ */
+export const COMPOUND_QUANTITY = [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3];
 
 /** Flash's Compound room by level (`INFERNOYARDPROPS.as:6067`), which this replaces. */
 export const COMPOUND_FLASH_CAPACITY = [200, 300, 520, 780, 1140, 1820];

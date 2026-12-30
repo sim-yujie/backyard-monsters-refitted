@@ -23,7 +23,9 @@ import { RAID_THREAT_MAX, RAID_THREAT_START_CAP, RAID_THREAT_STEPS, type RaidThr
  * `recent` tribes that never move the threat: the ones that are not wild
  * tribe raids (`TROJAN_TRIBE`, `GIFT_TRIBE`, `MOLOCH_TRIBE`), and Frostmaw's frost raids
  * (`FROST_TRIBE`, owner 29 Nov 2026: no +1, no -1), and Moloch's raids on
- * the Inferno yard (`INFERNO_RAID_TRIBE`, beta 11: no threat on the Inferno).
+ * the Inferno yard (`INFERNO_RAID_TRIBE`): those move the Inferno row's own
+ * threat where they land (`infernoRaidLanding.ts`), which starts at 0
+ * whatever the row keeps in `recent` (owner, 30 Dec 2026).
  */
 export const THREAT_FREE_TRIBES: ReadonlySet<string> = new Set(["wild", "gift", "moloch", "Frost", "Inferno"]);
 

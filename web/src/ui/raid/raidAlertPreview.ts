@@ -35,13 +35,14 @@ const FROST_RAID: Omit<RaidAlertRaid, "champion"> = {
 };
 
 /**
- * Moloch's raid on the Inferno yard at its busiest (beta 11): the top ladder
- * row's 153 Inferno monsters from 4 sides, Korath at level 6 leading.
+ * Moloch's raid on the Inferno yard at its busiest (beta 11): 152
+ * Inferno monsters at threat 14 from 4 sides, Korath at level 6 leading.
  */
 const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
   id: "preview-inferno-raid",
   tribe: "Inferno",
   monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20, IC8: 18 },
+  threat: 14,
   sides: 4,
   inferno: true,
 };

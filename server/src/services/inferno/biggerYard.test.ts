@@ -77,20 +77,19 @@ const mayBuild = (type: number, hall: number, have: number): boolean | [string, 
 };
 
 describe("how many of each the yard may hold, Under Hall 6 to 10", () => {
-  test("Compounds: 1 at Under Hall 1-6, 2 at 7-8, 3 at 9-10", () => {
-    expect(mayBuild(COMPOUND, 6, 0)).toBe(true);
-    expect(mayBuild(COMPOUND, 6, 1)).toBe(false);
-    expect(mayBuild(COMPOUND, 7, 1)).toBe(true);
-    expect(mayBuild(COMPOUND, 8, 2)).toBe(false);
-    expect(mayBuild(COMPOUND, 9, 2)).toBe(true);
+  test("Compounds: 1 at Under Hall 1-3, 2 at 4-6, 3 at 7-10", () => {
+    expect(mayBuild(COMPOUND, 3, 1)).toBe(false);
+    expect(mayBuild(COMPOUND, 4, 1)).toBe(true);
+    expect(mayBuild(COMPOUND, 6, 2)).toBe(false);
+    expect(mayBuild(COMPOUND, 7, 2)).toBe(true);
     expect(mayBuild(COMPOUND, 10, 3)).toBe(false);
   });
 
   test("the refusal names the next Under Hall that allows one more, and none past three", () => {
-    const at6 = refusal(() => buildGates(inferno(6, many(COMPOUND, 1)), { type: COMPOUND, x: 0, y: 0 }));
-    expect(at6?.[1].limit).toEqual({ have: 1, allowed: 1, next: 7 });
-    const at8 = refusal(() => buildGates(inferno(8, many(COMPOUND, 2)), { type: COMPOUND, x: 0, y: 0 }));
-    expect(at8?.[1].limit).toEqual({ have: 2, allowed: 2, next: 9 });
+    const at3 = refusal(() => buildGates(inferno(3, many(COMPOUND, 1)), { type: COMPOUND, x: 0, y: 0 }));
+    expect(at3?.[1].limit).toEqual({ have: 1, allowed: 1, next: 4 });
+    const at6 = refusal(() => buildGates(inferno(6, many(COMPOUND, 2)), { type: COMPOUND, x: 0, y: 0 }));
+    expect(at6?.[1].limit).toEqual({ have: 2, allowed: 2, next: 7 });
     const at10 = refusal(() => buildGates(inferno(10, many(COMPOUND, 3)), { type: COMPOUND, x: 0, y: 0 }));
     expect(at10?.[1].limit).toEqual({ have: 3, allowed: 3, next: null });
   });

@@ -8,9 +8,11 @@ import {
   maxLevel,
   propsFor,
 } from "../../game-data/buildingCosts.js";
+import { housedGarrisons } from "../../game-rules/combat/index.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { deriveHousingCapacity } from "../monsters/transferRules.js";
+import { buildGates } from "../yard/build.js";
 import { planFortify, type FortifySave } from "../yard/fortify.js";
 import { planInstantUpgrade } from "../yard/instantUpgrade.js";
 import { catchUpYard } from "../yard/catchUp.js";
@@ -183,6 +185,43 @@ describe("off: the yard stops at Under Hall 6 and Block 3", () => {
     expect(
       planUpgradeAction(inferno(2, one(BLOCK, 2)), 100, NOW).report.to,
     ).toBe(3);
+  });
+});
+
+describe("off: the second Compound is open from Under Hall 4 (owner, 30 Dec 2026)", () => {
+  const compounds = (count: number, level: number): BuildingDataMap =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, at) => [
+        String(100 + at),
+        { id: 100 + at, t: COMPOUND, X: 200 + 200 * at, Y: 0, l: level } as never,
+      ]),
+    );
+  const limitAt = (hall: number, have: number): unknown => {
+    try {
+      buildGates(inferno(hall, compounds(have, 1)) as never, { type: COMPOUND, x: 0, y: 0 });
+      return null;
+    } catch (err) {
+      return ((err as ClientSafeError).data as Record<string, unknown>).limit;
+    }
+  };
+
+  test("one at Under Hall 3, two at 4 to 6, and no word of Under Hall 7", () => {
+    expect(limitAt(3, 1)).toEqual({ have: 1, allowed: 1, next: 4 });
+    for (const hall of [4, 5, 6]) {
+      expect(limitAt(hall, 1)).toBeNull();
+      expect(limitAt(hall, 2)).toEqual({ have: 2, allowed: 2, next: null });
+    }
+    process.env.INFERNO_NEXT = "on";
+    expect(limitAt(6, 2)).toEqual({ have: 2, allowed: 2, next: 7 });
+  });
+
+  test("two level 4 Compounds house and fling 1,560, and share the housed monsters out as defenders", () => {
+    const buildingData = compounds(2, 4);
+    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1560);
+    expect(infernoTribeFlingCapacity(buildingData)).toBe(1560);
+    const dealt = housedGarrisons(buildingData as never, { IC1: 21 });
+    expect(Object.keys(dealt)).toEqual(["100", "101"]);
+    expect((dealt[100]?.IC1 ?? 0) + (dealt[101]?.IC1 ?? 0)).toBe(21);
   });
 });
 
