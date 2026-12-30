@@ -154,6 +154,7 @@ import { rearmTraps } from "./controllers/yardplanner/rearmTraps.js";
 import { layoutRoute } from "./controllers/yardplanner/layoutRoute.js";
 import { yardRoutes } from "./controllers/yard/index.js";
 import { registerTribeEditorRoutes } from "./controllers/tribeEditor/tribeEditor.js";
+import { registerPitTestRoutes } from "./controllers/pitTest/pitTest.js";
 import {
   getNotifications,
   getUnreadNotifications,
@@ -456,6 +457,13 @@ router.post("/api/:apiVersion/bm/hcc/peek", apiVersion, verifyUserAuth, logReque
 *    routes are not registered at all, so they answer 404.
 * ──────────────────────────────────────────────── */
 registerTribeEditorRoutes(router);
+
+/**  ────────────────────────────────────────────────
+* 🧪 The Pit test page (LOCAL servers only: `PIT_PLAYTEST=on` with `ENV=local`
+*    and no production `NODE_ENV`, `config/PitTestConfig.ts`). Off, its
+*    routes are not registered at all, so they answer 404.
+* ──────────────────────────────────────────────── */
+registerPitTestRoutes(router);
 
 /**  ────────────────────────────────────────────────
 * 📦 Notifications (the yard's bell, issue #257, `controllers/notifications/notifications.ts`)

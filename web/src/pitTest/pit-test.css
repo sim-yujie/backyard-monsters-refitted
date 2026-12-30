@@ -1,0 +1,396 @@
+/*
+ * The Pit test page (local test game only, `src/pitTest/`): one window that
+ * fills the screen, in the Inferno windows' own kit. The title and the foot
+ * (room, cost, Fight) stay; the middle scrolls.
+ */
+
+.pit-test {
+  position: absolute;
+  /* The painted title sign stands above the frame. */
+  inset: max(16px, env(safe-area-inset-top)) 0 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 76rem);
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
+  pointer-events: auto;
+}
+
+.pit-test > .panel__titlebar {
+  flex: none;
+}
+
+.pit-test > .panel__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pit-test__columns {
+  display: grid;
+  grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.pit-test__side {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pit-test-plate {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.pit-test-plate[hidden],
+.pit-test .btn[hidden] {
+  display: none;
+}
+
+.pit-test-plate__name {
+  margin: 0;
+  color: var(--colour-warning-bright);
+  font: var(--display-weight) var(--text-lg) / var(--leading-tight) var(--font-display);
+}
+
+/* 16 px: an iPhone or iPad zooms the page in on a smaller box. */
+.pit-test .field__input {
+  min-width: 0;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  font-size: 16px;
+}
+
+.pit-test .btn {
+  min-height: 40px;
+}
+
+.pit-test-key {
+  width: 40px;
+  padding: 0;
+}
+
+.pit-test-floor__pick {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  gap: var(--space-2);
+}
+
+.pit-test-floor__state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+}
+
+.pit-test-standing,
+.pit-test-note,
+.pit-test-trouble {
+  margin: 0;
+}
+
+.pit-test-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pit-test-field {
+  display: grid;
+  gap: var(--space-1);
+  align-content: end;
+}
+
+.pit-test-field__name,
+.pit-test-note {
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.pit-test-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.pit-test-number {
+  width: 100%;
+  text-align: center;
+  appearance: textfield;
+}
+
+.pit-test-number::-webkit-inner-spin-button {
+  display: none;
+}
+
+/* ── The army ── */
+
+.pit-test-army__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.pit-test-army__quick .btn[aria-pressed="true"] {
+  color: var(--colour-warning-bright);
+  outline: 2px solid var(--colour-warning-bright);
+  outline-offset: -3px;
+}
+
+.pit-test-army__list,
+.pit-test-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pit-test-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 3px 0;
+}
+
+.pit-test-row + .pit-test-row {
+  border-top: 1px solid var(--colour-border);
+}
+
+.pit-test-row__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.pit-test-row__on {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--colour-warning);
+}
+
+.pit-test-row__picture {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.pit-test-row__words {
+  display: grid;
+  min-width: 0;
+}
+
+.pit-test-row__space {
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.pit-test-row__amount {
+  display: grid;
+  grid-template-columns: 40px 4rem 40px auto;
+  gap: 6px;
+}
+
+.pit-test-row--off :is(.pit-test-row__picture, .pit-test-row__words) {
+  opacity: 0.5;
+}
+
+/* ── The session's log ── */
+
+.pit-test-log {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.pit-test-log__run {
+  padding: var(--space-1) 0;
+}
+
+.pit-test-log__steps {
+  display: block;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.pit-test-session__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.pit-test-copy {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.pit-test-copy__box {
+  width: 100%;
+  height: 8rem;
+  user-select: text;
+}
+
+/* ── The foot ── */
+
+.pit-test > .pit-test-foot {
+  flex: none;
+  flex-wrap: nowrap;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+.pit-test-foot__words {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px var(--space-3);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.pit-test-meter {
+  position: relative;
+  height: 28px;
+  border: 1px solid var(--colour-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface-base);
+  overflow: hidden;
+}
+
+.pit-test-meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #a4541a;
+}
+
+.pit-test-meter--over .pit-test-meter__fill {
+  background: #a02222;
+}
+
+.pit-test-meter__words {
+  position: relative;
+  display: block;
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+  line-height: 26px;
+  white-space: nowrap;
+}
+
+.pit-test-trouble {
+  color: var(--colour-danger);
+}
+
+.pit-test-trouble:empty {
+  display: none;
+}
+
+.pit-test .pit-test-foot__fight {
+  flex: none;
+  min-width: 8rem;
+  min-height: 48px;
+}
+
+/* ── The result ── */
+
+.pit-test-result.inferno-popup {
+  width: min(94vw, 48rem);
+  max-width: none;
+}
+
+/* The way on stays in sight on every screen; what is above it scrolls under it. */
+.kit.pit-test-result .panel__body > .kit-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.pit-test-result__damage {
+  margin: 0;
+  font: var(--display-weight) 44px / 1 var(--font-display);
+  text-align: center;
+}
+
+.pit-test-result__line {
+  margin: 0;
+  text-align: center;
+}
+
+.pit-test-result__line--won {
+  color: var(--colour-success);
+  font-size: var(--text-lg);
+}
+
+.pit-test-result__line--bad {
+  color: var(--colour-danger);
+}
+
+.pit-test-result__note {
+  margin: 0;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.pit-test-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.pit-test-facts dt {
+  color: var(--colour-text-secondary);
+}
+
+.pit-test-facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* ── A narrow screen: one column, a monster on two lines ── */
+
+@media (max-width: 900px) {
+  .pit-test__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .pit-test > .panel__body {
+    padding: var(--space-2);
+  }
+
+  .pit-test-row {
+    grid-template-columns: minmax(0, 1fr) 5rem;
+  }
+
+  .pit-test-row__amount {
+    grid-column: 1 / -1;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 5rem;
+  }
+
+  .pit-test-foot__cost {
+    font-size: var(--text-xs);
+  }
+
+  .pit-test .pit-test-foot__fight {
+    min-width: 6rem;
+  }
+
+  .pit-test-result .kit-foot > .btn {
+    flex: 1 1 40%;
+  }
+}

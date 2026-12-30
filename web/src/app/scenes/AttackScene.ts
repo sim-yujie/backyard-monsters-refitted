@@ -20,7 +20,7 @@ import {
   combatKind,
   devDescentYard,
   devFrostmawOf,
-  LIVE_SPEEDS,
+  fightSpeeds,
   PLAYBACK_SPEEDS,
   type AttackSessionState,
   type AttackSpeed,
@@ -917,7 +917,7 @@ export class AttackScene implements Scene {
     speed.setAttribute("aria-label", "Battle speed");
     tutTarget(speed, TutTarget.ATTACK_SPEED);
     // A replay also has 4x (#362); an attack the player fights keeps 1x and 2x.
-    for (const value of this.watching ? PLAYBACK_SPEEDS : LIVE_SPEEDS) {
+    for (const value of this.watching ? PLAYBACK_SPEEDS : fightSpeeds(this.target)) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "btn btn--ghost attack-strip__speed-button";
