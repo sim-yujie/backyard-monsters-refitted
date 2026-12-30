@@ -317,7 +317,7 @@ describe("hatchery/add — with a Hatchery Control Centre", () => {
     expect(planHatcheryAdd(building, 1, "C1", 1, NOW).report.added).toBe(1);
   });
 
-  test("the shared queue merges only into its LAST stack, seven stacks of 20", () => {
+  test("the shared queue fills any stack of the monster with room before a new one, seven stacks of 20", () => {
     const save = hccYard({
       monsters: monstersOf(
         ["C4", 50, [], 1],
@@ -330,9 +330,8 @@ describe("hatchery/add — with a Hatchery Control Centre", () => {
     });
     const plan = planHatcheryAdd(save, "hcc", "C1", 1, NOW);
     expect(plan.slices?.monsters?.hcc).toEqual([
-      ["C1", 5, 1],
+      ["C1", 6, 1],
       ["C2", 5, 1],
-      ["C1", 1, 1],
     ]);
 
     const more = planHatcheryAdd(save, "hcc", "C2", 200, NOW);
@@ -460,6 +459,21 @@ describe("hatchery/remove", () => {
     expect(planHatcheryRemove(busy(), 1, 2, 99, NOW).report.removed).toBe(5);
   });
 
+  test("a hold runs on into the stacks that slide into the slot, in one request", () => {
+    const plan = planHatcheryRemove(busy(), 1, 1, 1, NOW, 0, [["C1", 20], ["C2", 2]]);
+    expect(plan.report).toEqual({
+      hatchery: 1, slot: 1, monster: "C1", removed: 22, monsters: { C1: 20, C2: 2 }, refund: { r4: 6000 },
+    });
+    expect(plan.credit).toEqual({ r4: 6000 });
+    expect(queueOf(plan.slices?.monsters, 1)).toEqual([["C2", 3, 1]]);
+    // One Pokey went into production meanwhile: the Bolts lose no more than were asked for.
+    const less = yardOf({ monsters: monstersOf(["C2", 9, [["C1", 19, 1], ["C2", 5, 1]], 1]) });
+    expect(planHatcheryRemove(less, 1, 1, 1, NOW, 0, [["C1", 20], ["C2", 2]]).report.monsters).toEqual({ C1: 19, C2: 2 });
+    // A stack that is another monster now is left alone.
+    expect(planHatcheryRemove(busy(), 1, 1, 1, NOW, 0, [["C1", 20], ["C3", 2]]).report).toMatchObject({ removed: 20 });
+    expect(refusal(() => planHatcheryRemove(busy(), 1, 1, 1, NOW, 0, [["C3", 2]]))[1]).toBe("noSlot");
+  });
+
   test("the refund is what was paid, not today's price (§10 Q2)", () => {
     const save = yardOf({
       academy: { C1: { level: 3 } },
@@ -490,6 +504,14 @@ describe("hatchery/remove", () => {
       ],
       1,
     ]);
+
+    // A hold cancels one after another: this one, then the 20 and 2 of the 5 waiting.
+    const held = planHatcheryRemove(busy(), 1, 0, 23, NOW);
+    expect(held.report).toMatchObject({ monster: "C2", removed: 23, monsters: { C2: 3, C1: 20 } });
+    expect(held.credit).toEqual({ r4: 3 * 500 + 20 * 250 });
+    expect(hOf(held.slices?.monsters, 1).slice(0, 1)).toEqual(["C2"]);
+    expect(queueOf(held.slices?.monsters, 1)).toEqual([["C2", 2, 1]]);
+    expect(planHatcheryRemove(busy(), 1, 0, 999, NOW).report.removed).toBe(26);
 
     // A hatchery with nothing queued goes idle.
     const last = yardOf({ monsters: monstersOf(["C2", 9, [], 1]) });

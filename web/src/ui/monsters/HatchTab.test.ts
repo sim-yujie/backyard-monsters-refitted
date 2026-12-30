@@ -411,19 +411,38 @@ describe("HatchTab: each hatchery's line", () => {
     expect(actions.remove).toHaveBeenCalledWith(10, 0, 1);
   });
 
-  it("keeps cancelling while the monster hatching now is held, and stops on release", () => {
+  it("keeps cancelling while the monster hatching now is held, and sends them in one request on release (owner, 30 Dec)", async () => {
     vi.useFakeTimers();
     const { element, actions } = setup();
     const card = nowCard(element, 10);
     card.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
-    vi.advanceTimersByTime(HOLD_DELAY_MS + 1000);
-    const held = actions.remove.mock.calls.length;
-    expect(held).toBeGreaterThan(3);
-    expect(actions.remove.mock.calls.every((call) => call[0] === 10 && call[1] === 0 && call[2] === 1)).toBe(true);
+    vi.advanceTimersByTime(HOLD_DELAY_MS + 500);
+    // The next Pokeys come off the first stack, on the same button; nothing is sent yet.
+    expect(nowCard(element, 10)).toBe(card);
+    expect(card.querySelector(".hatch-now__name")!.textContent).toBe("Pokey");
+    const left = Number(slots(element)[0]!.querySelector(".hatch-slot__count")!.textContent!.slice(1));
+    expect(left).toBeLessThan(18);
+    expect(actions.remove).not.toHaveBeenCalled();
     // The release is heard on the window, even when a redraw replaced the card.
     window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1 }));
+    await flush();
     vi.advanceTimersByTime(2000);
-    expect(actions.remove).toHaveBeenCalledTimes(held);
+    // The Bolt, and each Pokey that left the stack but the one hatching now.
+    expect(actions.remove).toHaveBeenCalledOnce();
+    expect(actions.remove).toHaveBeenCalledWith(10, 0, 20 - left);
+  });
+
+  it("empties the whole line when the monster hatching now is held long enough", async () => {
+    vi.useFakeTimers();
+    const { element, actions } = setup();
+    nowCard(element, 10).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
+    vi.advanceTimersByTime(HOLD_DELAY_MS + 5000);
+    expect(slotKinds(element).slice(0, 2)).toEqual(["empty", "empty"]);
+    expect(nowCard(element, 10).classList.contains("hatch-now--idle")).toBe(true);
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1 }));
+    await flush();
+    expect(actions.remove).toHaveBeenCalledOnce();
+    expect(actions.remove).toHaveBeenCalledWith(10, 0, 26);
   });
 
   it("asks before Clear all, then empties the waiting stacks in one request for their goo", async () => {
@@ -482,17 +501,39 @@ describe("HatchTab: each hatchery's line", () => {
     expect(actions.remove).toHaveBeenCalledWith(10, 1, 20 - shown);
   });
 
-  it("stops a held stack at none left and sends no more than it holds", async () => {
+  it("stops a hold on the last stack at none left and sends no more than it holds", async () => {
     vi.useFakeTimers();
     const { element, actions } = setup();
     const stack = line(element, 10).querySelector<HTMLButtonElement>('.hatch-slot[data-slot="2"]')!;
     stack.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
     vi.advanceTimersByTime(HOLD_DELAY_MS + 5000);
-    expect(text(line(element, 10), '.hatch-slot[data-slot="2"] .hatch-slot__count')).toBe("×0");
+    expect(slotKinds(element).slice(0, 2)).toEqual(["Pokey ×20", "empty"]);
     window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1 }));
     await flush();
     expect(actions.remove).toHaveBeenCalledOnce();
     expect(actions.remove).toHaveBeenCalledWith(10, 2, 5);
+  });
+
+  it("goes on past 20 into the next stacks while held, in one request that names them (owner, 30 Dec)", async () => {
+    vi.useFakeTimers();
+    const save = twoHatcheries();
+    (save.monsters as { h: unknown[] }).h[0] = ["C3", 12, [["C1", 20, 1], ["C3", 5, 1], ["C1", 3, 1]], 1];
+    const { element, actions } = setup(save);
+    const stack = line(element, 10).querySelector<HTMLButtonElement>('.hatch-slot[data-slot="1"]')!;
+    stack.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1 }));
+    let guard = 0;
+    while (slotKinds(element)[0] !== "Bolt ×3" && guard < 400) {
+      vi.advanceTimersByTime(10);
+      guard += 1;
+    }
+    // The Bolts slid into the held slot, the last Pokeys up behind them, under the same button.
+    expect(slotKinds(element).slice(0, 3)).toEqual(["Bolt ×3", "Pokey ×3", "empty"]);
+    expect(line(element, 10).querySelector(".hatch-slot--taking")).toBe(stack);
+    expect(actions.remove).not.toHaveBeenCalled();
+    window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1 }));
+    await flush();
+    expect(actions.remove).toHaveBeenCalledOnce();
+    expect(actions.remove).toHaveBeenCalledWith(10, 1, 22, [["C1", 20], ["C3", 2]]);
   });
 
   it("takes nothing out when the browser takes the touch for a scroll before any repeat", async () => {
@@ -1082,7 +1123,7 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     const label = nowCard(element, 11).querySelector(".hatch-now__label")!;
     expect(label.querySelector(".hatch-now__label-word")?.textContent).toBe("Hatchery");
     expect(label.querySelector(".hatch-now__label-number")?.textContent).toBe("2");
-    // The HCC merges into its last stack (Bolt ×4 → 5), and hatchery 2 takes a Bolt off it at once.
+    // The HCC tops up its Bolts (Bolt ×4 → 5), and hatchery 2 takes a Bolt off it at once.
     expect(slotKinds(hcc)).toEqual(["Bolt ×4", "empty", "empty", "empty", "empty", "empty", "empty"]);
     expect(text(hcc, ".hatch-line__done")).toBe("55s");
     // Clear all sits in the totals row, after the stacks.
