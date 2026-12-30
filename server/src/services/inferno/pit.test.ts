@@ -115,13 +115,13 @@ describe("a landed floor attack", () => {
   });
 
   test("90% clears it, pays the rest of its loot once and forgets what it kept", () => {
-    const kept: InfernoProgressRecord = { ...OPEN, pitYards: { "401": { health: {}, looted: { r1: 100_000, r2: 0, r3: 0, r4: 0 } } } };
+    const kept: InfernoProgressRecord = { ...OPEN, pitYards: { "401": { health: {}, looted: { r1: 40_000, r2: 0, r3: 0, r4: 0 } } } };
     const update = pitProgressAfter(kept, { floor: 1, damage: 90, health: {}, loot: { ...none, r1: 50_000 } }, NOW);
     expect(update.won).toBe(true);
     expect(update.pitDestroyed).toEqual([1]);
     expect(update.pitYards["401"]).toBeUndefined();
     const pool = pitFloorLoot(1).r1;
-    expect(update.clearLoot).toEqual({ r1: pool - 150_000, r2: pool, r3: pool, r4: pool });
+    expect(update.clearLoot).toEqual({ r1: pool - 90_000, r2: pool, r3: pool, r4: pool });
   });
 
   test("each milestone monster is the catalogue's pit monster for that very floor (Gobbard, IC9, at 10)", () => {
@@ -148,8 +148,13 @@ describe("a landed floor attack", () => {
   });
 
   test("what a floor has left never goes below nothing", () => {
-    expect(pitLootLeft(1, { r1: 10_000_000 })).toEqual({ r1: 0, r2: 150_000, r3: 150_000, r4: 150_000 });
-    expect(pitFloorLoot(6).r1).toBe(300_000);
+    expect(pitLootLeft(1, { r1: 10_000_000 })).toEqual({ r1: 0, r2: 100_000, r3: 100_000, r4: 100_000 });
+  });
+
+  test("each floor pays more than the one before, and at most 40% of a usual Under Hall 4 yard's storage up to floor 20", () => {
+    const loot = Array.from({ length: 100 }, (_, i) => pitFloorLoot(i + 1).r1);
+    expect(loot.slice(1).every((each, i) => each > loot[i]!)).toBe(true);
+    expect(loot[19]!).toBeLessThanOrEqual(1_570_000 * 0.4);
   });
 });
 
@@ -160,7 +165,7 @@ describe("the pit's view and its stored row", () => {
     expect(view.raidWaiting).toBe(false);
     expect(view.next).toBe(3);
     expect(view.floors).toHaveLength(10);
-    expect(view.floors[0]).toMatchObject({ floor: 1, baseid: "401", cleared: true, best: 95, loot: 150_000 });
+    expect(view.floors[0]).toMatchObject({ floor: 1, baseid: "401", cleared: true, best: 95, loot: 100_000 });
     expect(view.floors[4]!.milestone).toMatchObject({ shiny: 25, decoration: "pitLantern" });
     expect(view.floors[9]!.milestone).toMatchObject({ shiny: 50, monster: PIT_MONSTER_1.id });
     expect(pitViewOf(NO_INFERNO_PROGRESS, 3)).toMatchObject({ open: false, raidWaiting: true, next: null });
