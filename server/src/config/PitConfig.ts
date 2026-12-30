@@ -86,29 +86,35 @@ export const PIT_FLOORS_MAX = 50;
 export const PIT_WIN_DAMAGE = 90;
 
 /**
- * Each floor's loot, every resource alike (Bone, Coal, Sulfur, Magma;
- * draft §7 "Loot per floor, each resource"), paid once in all: what the
- * attacks on it take, and the rest when it is cleared. Floors 1-10 lowered
- * to 150K / 300K to fit Inferno storage (owner 13 Dec 2026, desk pit-pick2;
- * the draft had 400K / 700K); the later bands are still the draft's.
+ * Each floor's loot, every resource alike (Bone, Coal, Sulfur, Magma), paid
+ * once in all: what the attacks on it take, and the rest when it is cleared.
+ * It rises evenly from a band's `first` floor to its `last`.
+ *
+ * PROPOSED 30 Dec 2026, the owner's to approve, with the plan of twenty floors
+ * for each Under Hall. One floor pays at most about 40% of what the usual yard
+ * of its hall can store (Under Hall 4: 1.57M, 5: 7.2M, 6: 17.3M of each),
+ * because what does not fit in the storage is lost. Nobody has an Under Hall 7
+ * yet, so floors 61 and up are guesses.
  */
-export const PIT_FLOOR_LOOT_BANDS: readonly { readonly upTo: number; readonly each: number }[] = [
-  { upTo: 5, each: 150_000 },
-  { upTo: 10, each: 300_000 },
-  { upTo: 15, each: 1_500_000 },
-  { upTo: 20, each: 2_500_000 },
-  { upTo: 25, each: 3_500_000 },
-  { upTo: 30, each: 4_500_000 },
-  { upTo: 35, each: 6_000_000 },
-  { upTo: 40, each: 8_000_000 },
-  { upTo: 45, each: 10_000_000 },
-  { upTo: 50, each: 12_000_000 },
+export const PIT_FLOOR_LOOT_BANDS: readonly { readonly upTo: number; readonly first: number; readonly last: number }[] = [
+  { upTo: 5, first: 100_000, last: 200_000 },
+  { upTo: 10, first: 240_000, last: 360_000 },
+  { upTo: 15, first: 400_000, last: 520_000 },
+  { upTo: 20, first: 545_000, last: 625_000 },
+  { upTo: 40, first: 750_000, last: 2_800_000 },
+  { upTo: 60, first: 3_000_000, last: 6_900_000 },
+  { upTo: 80, first: 7_000_000, last: 9_000_000 },
+  { upTo: 100, first: 9_200_000, last: 12_000_000 },
 ];
 
-/** Floor `floor`'s loot (1-based), each resource. */
+/** Floor `floor`'s loot (1-based), each resource, in whole 5,000s. */
 export const pitFloorLoot = (floor: number): ResourceAmounts => {
-  const band = PIT_FLOOR_LOOT_BANDS.find((one) => floor <= one.upTo) ?? PIT_FLOOR_LOOT_BANDS.at(-1)!;
-  return { r1: band.each, r2: band.each, r3: band.each, r4: band.each };
+  const found = PIT_FLOOR_LOOT_BANDS.findIndex((one) => floor <= one.upTo);
+  const at = found < 0 ? PIT_FLOOR_LOOT_BANDS.length - 1 : found;
+  const { upTo, first, last } = PIT_FLOOR_LOOT_BANDS[at]!;
+  const from = (PIT_FLOOR_LOOT_BANDS[at - 1]?.upTo ?? 0) + 1;
+  const each = Math.round((first + ((last - first) * (Math.min(floor, upTo) - from)) / (upTo - from)) / 5_000) * 5_000;
+  return { r1: each, r2: each, r3: each, r4: each };
 };
 
 /**

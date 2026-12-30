@@ -42,9 +42,9 @@ export const NAMES: Readonly<Record<number, string>> = {
 };
 /** The plot the pit's yards stand on: every Inferno "More Yardage" step (`ENL` 5), 1620 x 1300. */
 export const PLOT_STEPS = 5;
-/** The last floor these rules cover: from 31 the plan asks for Under Hall 7 and runes. */
-export const LAST_FLOOR = 30;
-/** The Under Hall level a floor is built like (the owner's 50-floor plan: floor 1 below hall 3, 10 about hall 4, 20 about hall 5, 21-30 hall 6). */
+/** The last floor these rules cover: from 41, made for players of Under Hall 6, a yard needs Under Hall 7 and runes. */
+export const LAST_FLOOR = 40;
+/** The Under Hall level a floor is built like: from about hall 3 up to one above the players it is made for (`plan.ts`). */
 export const hallFor = (floor: number): number => (floor <= 2 ? 2 : floor <= 6 ? 3 : floor <= 11 ? 4 : floor <= 20 ? 5 : 6);
 
 /** What keeps a floor light enough for a phone: today's fullest player yard has 318 buildings. */

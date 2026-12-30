@@ -4,15 +4,18 @@ import { housingSpace } from "../../../src/game-data/monsterCatalogue.js";
 import { mulberry32, seedFrom } from "../../../src/game-rules/combat/rng.js";
 import { yardSize } from "../../../src/services/yardplanner/layoutGeometry.js";
 import {
-  COMPOUND, HALL, MOST, PLOT_STEPS, TOWERS, TRAP, WALL, compoundsFor, countAt, defenderCap, hallFor, levelCap, wallHoles, type PitBuilding, type PitYard,
+  COMPOUND, HALL, LAST_FLOOR, MOST, PLOT_STEPS, TOWERS, TRAP, WALL, compoundsFor, countAt, defenderCap, hallFor, levelCap, wallHoles, type PitBuilding, type PitYard,
 } from "../yard.js";
-import { B, Board, Q, S, type Point, type Quarter } from "./board.js";
+import { B, Board, M, Q, S, type Point, type Quarter } from "./board.js";
 import type { Named } from "./ideas/index.js";
 
 /**
  * Turns an idea's drawing into a yard: guns on its posts, the town on its
- * lines, levels and defenders. `power` (0 to 1) is the one difficulty knob; it
- * never moves a wall, so a floor keeps its shape while it is tuned.
+ * lines, levels and defenders. Two knobs set the difficulty, and neither moves
+ * a wall, so a floor keeps its shape while it is tuned: `power` (0 to 1), and
+ * `ground` (0 to 1), the share of the drawing's Quake and Blast Towers that
+ * stay. Those two cannot shoot up: many of them side by side stop everyone who
+ * walks and nobody who flies.
  */
 
 const POD = 6, STRONGBOX = 8, JUICER = 9, PLANNER = 10, STORE = 12, INCUBATOR = 13, CONTROL = 16, ACADEMY = 26, LAB = 116;
@@ -47,7 +50,7 @@ const inBandOf = (floor: number): number => {
   const same = (one: number) => hallFor(one) === hallFor(floor);
   let first = floor, last = floor;
   while (first > 1 && same(first - 1)) first--;
-  while (last < 30 && same(last + 1)) last++;
+  while (last < LAST_FLOOR && same(last + 1)) last++;
   return (floor - first) / Math.max(1, last - first);
 };
 
@@ -66,7 +69,7 @@ export interface Drawn {
   readonly faults: readonly string[];
 }
 
-export const build = ({ design, idea }: Named, floor: number, seed: number, power: number): Drawn => {
+export const build = ({ design, idea }: Named, floor: number, seed: number, power: number, ground = 1): Drawn => {
   const rng = mulberry32((seedFrom(`${idea.name}/${design.name}`) ^ Math.imul(seed + 1, 0x9e3779b1) ^ Math.imul(floor, 0x85ebca6b)) >>> 0);
   const hall = hallFor(floor);
   const climb = (floor - 1) / 19;
@@ -125,15 +128,23 @@ export const build = ({ design, idea }: Named, floor: number, seed: number, powe
   const guns = Math.max(4, Math.min(MOST.towers, Math.round(share(5, 23, climb) + (power - 0.5) * share(4, 14, climb))));
   let armed = 0;
   const spare: Point[] = [];
+  let walkerRings = 0;
   for (const { posts } of [...groups.values()].sort((a, b) => a.rank - b.rank || a.order - b.order)) {
     const arm = armed < guns && armed + posts.length / 2 <= guns && armed + posts.length <= MOST.towers;
+    // Quake and Blast Towers cannot shoot up. Of the rings that have them, only the share `ground` keeps them.
+    let swap = false;
+    if (arm && posts.some(({ type }) => type === Q || type === B)) {
+      swap = Math.floor((walkerRings + 1) * (1 - ground) + 0.5) > Math.floor(walkerRings * (1 - ground) + 0.5);
+      walkerRings++;
+    }
     for (const { at, type } of posts) {
       if (!arm) {
         spare.push(at);
         continue;
       }
       // Under Hall 2 has no Quake or Magma Tower yet.
-      const kind = levelCap(type, hall) ? type : type === Q ? B : S;
+      const drawn = swap ? (type === Q ? M : type === B ? S : type) : type;
+      const kind = levelCap(drawn, hall) ? drawn : drawn === Q ? B : S;
       need(kind, 1 + Math.round((levelCap(kind, hall) - 1) * share(0, 1, power * 1.2 - 0.1 + (armed < guns / 3 ? 0.12 : -0.05))), at, "a tower");
     }
     if (arm) armed += posts.length;

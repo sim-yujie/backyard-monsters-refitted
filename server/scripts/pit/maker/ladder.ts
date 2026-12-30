@@ -18,13 +18,13 @@ export const LADDER: readonly Request[] = [
   { floor: 10, idea: "keep/diamond" },
   { floor: 11, idea: "bait/horseshoe" },
   { floor: 12, idea: "road/avenue", seed: 2 },
-  { floor: 13, idea: "cross/forts" },
+  { floor: 13, idea: "cross/forts", harder: -1 },
   { floor: 14, idea: "spiral/coil" },
   { floor: 15, idea: "maze/lanes" },
   { floor: 16, idea: "minefield/belt", seed: 2 },
   { floor: 17, idea: "decoy/false-front", seed: 2 },
   { floor: 18, idea: "keep/moat" },
-  { floor: 19, idea: "camps/causeway", harder: -1 },
+  { floor: 19, idea: "camps/causeway", seed: 2 },
   { floor: 20, idea: "cross/citadel" },
 ];
 

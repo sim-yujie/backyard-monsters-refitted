@@ -1,17 +1,17 @@
 import { readFileSync } from "node:fs";
-import { attacksFor, fightFloor, strengthFor, strengthOf } from "./fight.js";
+import { bandFor, NEWCOMER, wantedFor } from "./plan.js";
+import { clearFloor, effortOf } from "./player.js";
 import { COMPOUND, likeness, mapOf, problemsOf, TOO_ALIKE, TOWERS, TRAP, WALL, type PitBuilding, type PitYard } from "./yard.js";
 
 /**
  * Checks pit floors: the rules, how close they are to a player's yard, and
  * test battles. Exit code 1 when a floor may not be used.
  *
- *   bun scripts/pit/check.ts <yard.json ...> [--players <player-yards.json>] [--quick] [--no-fight] [--map]
+ *   bun scripts/pit/check.ts <yard.json ...> [--players <player-yards.json>] [--no-fight] [--map]
  */
 const args = process.argv.slice(2);
 const at = args.indexOf("--players");
 const players = at >= 0 ? (JSON.parse(readFileSync(args.splice(at, 2)[1]!, "utf8")) as { id: string; buildings: PitBuilding[] }[]) : [];
-const quick = args.includes("--quick");
 const files = args.filter((one) => !one.startsWith("--"));
 let bad = 0;
 for (const file of files) {
@@ -33,14 +33,21 @@ for (const file of files) {
   if (args.includes("--map")) console.log(mapOf(yard));
   if (args.includes("--no-fight")) continue;
   const started = Date.now();
-  const report = fightFloor(yard, { quick });
-  console.log(`  fling ${report.attacker.fling}, level ${report.attacker.level}: ${report.attacks === null ? `NOT beaten (${report.best.at(-1)?.damage ?? 0}%)` : `beaten in ${report.attacks}`} [${report.best.map((one) => `${one.damage}% ${one.army.split(" (")[0]} from ${one.side}°`).join(" -> ")}]`);
-  if (!quick) console.log(`  strength: ${strengthOf(yard)} (this floor is made for about ${strengthFor(yard.floor)})`);
-  const want = attacksFor(yard.floor);
-  const right = report.attacks !== null && report.attacks >= want.least && report.attacks <= want.most;
-  console.log(`  difficulty: ${right ? "ok" : `WRONG, this floor should take the test attacker ${want.least} to ${want.most} attacks`}`);
+  const { player, plain } = bandFor(yard.floor);
+  const wanted = wantedFor(yard.floor);
+  let stuck = false;
+  for (const who of [...(wanted.player === NEWCOMER ? [NEWCOMER] : []), player, plain]) {
+    const tries = [1, 2, 3].map((seed) => clearFloor(yard, who, seed)).sort((a, b) => (a.attacks ?? 99) - (b.attacks ?? 99));
+    const [, middle, worst] = tries;
+    stuck ||= worst!.attacks === null;
+    console.log(`  ${who.name} (room ${who.room}): ${tries.map((one) => one.attacks ?? "stuck").join(", ")} attacks, ${(middle!.magma / 1e6).toFixed(1)}M Magma [${middle!.damage.map((one, i) => `${Math.round(one)}% ${middle!.armies[i]}`).join(" -> ")}]`);
+  }
+  const effort = effortOf(yard, wanted.player);
+  const plainEffort = effortOf(yard, plain, undefined, 6);
+  // Two steps of `--harder` either way, and the maker's own margin.
+  const right = !stuck && effort >= wanted.effort * 0.7 - 0.1 && effort <= wanted.effort * 1.4 + 0.2 && plainEffort <= wanted.plain * 1.25;
+  console.log(`  effort: ${effort} for ${wanted.player.name} (made for about ${wanted.effort.toFixed(2)}), ${plainEffort} for ${plain.name} (at most about ${wanted.plain.toFixed(1)})`);
+  console.log(`  difficulty: ${right ? "ok" : "WRONG for this floor's place in the plan"}  (${((Date.now() - started) / 1000).toFixed(1)} s)`);
   if (!right) bad++;
-  console.log(`  first attack by army: ${Object.entries(report.byArmy).map(([name, damage]) => `${name.split(" (")[0]} ${damage}%`).join(", ")}`);
-  console.log(`  best army by side: ${Object.entries(report.bySide).map(([side, damage]) => `${side}° ${damage}%`).join(", ")}  (${((Date.now() - started) / 1000).toFixed(1)} s)`);
 }
 process.exit(bad ? 1 : 0);
