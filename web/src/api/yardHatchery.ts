@@ -26,7 +26,7 @@ import { yardBody, type YardRefusal } from "./yard";
  * "Yard actions"):
  *
  *   POST /api/:apiVersion/bm/yard/hatchery/add      hatchery, monster, count
- *   POST /api/:apiVersion/bm/yard/hatchery/remove   hatchery, slot, count
+ *   POST /api/:apiVersion/bm/yard/hatchery/remove   hatchery, slot, count, stacks
  *   POST /api/:apiVersion/bm/yard/hatchery/clear    hatchery
  *   POST /api/:apiVersion/bm/yard/hatchery/finish   hatchery
  *   POST /api/:apiVersion/bm/yard/shop/buy          item=HOD|HOD2|HOD3
@@ -56,12 +56,18 @@ export interface HatcheryAddReport {
   magma?: number;
 }
 
+/** `[monster, count]` of each stack a hold took from, in order. */
+export type TakenStacks = readonly (readonly [id: string, count: number])[];
+
 /** `report` of `hatchery/remove`. */
 export interface HatcheryRemoveReport {
   hatchery: HatchTarget;
   slot: number;
+  /** The first one taken. */
   monster: string;
   removed: number;
+  /** How many of each, when more than one kind came out. */
+  monsters?: Record<string, number>;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
   /** Magma returned to the Inferno purse, after its cap: an Inferno monster on the main yard. */
@@ -108,9 +114,11 @@ export const hatcheryAdd = (
   );
 
 /**
- * Takes monsters out for the goo paid: `slot` 0 is the one in production,
- * n ≥ 1 the n-th stack; `count` a number or `all`. Refusals: the add's target
- * ones, `noSlot { slot }`.
+ * Takes monsters out for the goo paid, however many, in one request: `slot` 0
+ * is the one in production (`count` of them one after another), n ≥ 1 the
+ * n-th stack; `count` a number or `all`. `stacks` is a hold that ran on into
+ * the next stacks: how many of each from `slot` on, in place of `count`.
+ * Refusals: the add's target ones, `noSlot { slot }`.
  */
 export const hatcheryRemove = (
   hatchery: HatchTarget,
@@ -118,10 +126,11 @@ export const hatcheryRemove = (
   count: number | "all",
   baseid?: string,
   remote?: boolean,
+  stacks?: TakenStacks,
 ): Promise<YardResponse<HatcheryRemoveReport>> =>
   post<YardResponse<HatcheryRemoveReport>>(
     `${HATCHERY_PATH}/remove`,
-    yardBody({ hatchery: String(hatchery), slot: String(slot), count: String(count), ...remoteField(remote) }, baseid),
+    yardBody({ hatchery: String(hatchery), slot: String(slot), count: String(count), ...(stacks && { stacks: JSON.stringify(stacks) }), ...remoteField(remote) }, baseid),
   );
 
 /**
@@ -306,6 +315,9 @@ export interface HatcheryActions {
     target: HatchTarget,
     slot: number,
     count: number | "all",
+    /** Only for a hold that ran through more than one stack. */
+    stacks?: TakenStacks,
+    /** Dominion only: the monster the player saw there. */
     expectedMonster?: string,
   ): Promise<YardActionResult<HatcheryRemoveReport>>;
   /** Clear all: every waiting stack of the target's queue. */
@@ -379,11 +391,15 @@ export const hatcheryActions = (
         send: (_api, ...yard) =>
           remote(yard) ? api.add(target, monster, count, yard[0], true) : api.add(target, monster, count, ...yard),
       }),
-    remove: (target, slot, count) =>
+    remove: (target, slot, count, stacks) =>
       store.run({
         key: HatcheryKey.REMOVE,
         send: (_api, ...yard) =>
-          remote(yard) ? api.remove(target, slot, count, yard[0], true) : api.remove(target, slot, count, ...yard),
+          stacks
+            ? api.remove(target, slot, count, yard[0], remote(yard), stacks)
+            : remote(yard)
+              ? api.remove(target, slot, count, yard[0], true)
+              : api.remove(target, slot, count, ...yard),
       }),
     clear: (target) =>
       store.run({

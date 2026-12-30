@@ -36,7 +36,7 @@ export type PracticeAction =
   | { kind: "refresh"; inspect?: number }
   | { kind: "advance"; seconds: number; inspect?: number }
   | HatchPlace & { kind: "hatch"; hatchery?: "hcc" | number; id: string; count: number }
-  | HatchPlace & { kind: "hatch-remove"; hatchery: "hcc" | number; slot: number; count: "all" | number; monster?: string }
+  | HatchPlace & { kind: "hatch-remove"; hatchery: "hcc" | number; slot: number; count: "all" | number; stacks?: Preset; monster?: string }
   | HatchPlace & { kind: "hatch-clear"; hatchery?: "hcc" | number }
   | HatchPlace & { kind: "hatch-preset-save"; slot: number; stacks: Preset }
   | HatchPlace & { kind: "hatch-preset-send"; slot: number }

@@ -130,15 +130,22 @@ export const YardHatcheryAddSchema = z.object({
   remote: HccRemoteField,
 });
 
+/** One stack on the wire: `[monster id, count]`. */
+const PresetStackField = z.tuple([z.string().min(1).max(16), z.number().int().min(1).max(300)]);
+
 /**
  * `POST /bm/yard/hatchery/remove`: a target, a slot (0 = the monster in
  * production, n ≥ 1 = the n-th queue stack) and how many of it, or `all`
- * (1 when absent).
+ * (1 when absent). `stacks`, for a hold that ran on into the next stacks: a
+ * JSON array of `[monster, count]` from `slot` on, in place of `count`.
  */
 export const YardHatcheryRemoveSchema = z.object({
   hatchery: HatcheryTargetField,
   slot: z.coerce.number().int().min(0).max(16),
   count: z.union([z.literal("all"), z.coerce.number().int().min(1)]).default(1),
+  stacks: jsonField("stacks must be a JSON array of [monster, count] pairs")
+    .pipe(z.array(PresetStackField).min(1).max(16))
+    .optional(),
   remote: HccRemoteField,
 });
 
@@ -153,9 +160,6 @@ export const YardHatcheryFinishSchema = z.object({
   hatchery: HatcheryTargetField,
   remote: HccRemoteField,
 });
-
-/** One preset stack on the wire: `[monster id, count]`. */
-const PresetStackField = z.tuple([z.string().min(1).max(16), z.number().int().min(1).max(300)]);
 
 /**
  * `POST /bm/yard/hatchery/preset/save` (beta 9): the HCC preset in `slot`

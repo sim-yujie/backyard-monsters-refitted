@@ -15,6 +15,7 @@ import {
   queueRefund,
   queueRoom,
   readHatchYard,
+  takeOut,
 } from "./hatchPlan";
 
 /**
@@ -227,7 +228,7 @@ describe("previewAdd and queue room", () => {
     expect(previewAdd(yard, 10, "C1", 10)).toMatchObject({ added: 3, stoppedBy: "goo", cost: 750 });
   });
 
-  it("merges into the HCC's last stack only, and hands out to idle hatcheries that can work", () => {
+  it("tops up the HCC's stack of that monster before opening a new one, and hands out to idle hatcheries that can work", () => {
     const save = saveOf(
       {
         buildinghealthdata: { "12": 100 },
@@ -237,9 +238,8 @@ describe("previewAdd and queue room", () => {
     );
     const yard = readHatchYard(save, T0);
     const preview = previewAdd(yard, "hcc", "C1", 1)!;
-    // A new stack (the last one is Bolt); hatcheries 10 and 11 take Pokeys off the head.
-    expect(preview).toMatchObject({ added: 1, started: 2, newStacks: 1, inNewStacks: 1 });
-    expect(preview.merged).toEqual([]);
+    // Into the first stack, though the last one is Bolt; hatcheries 10 and 11 take Pokeys off it at once.
+    expect(preview).toMatchObject({ added: 1, started: 2, newStacks: 0, inNewStacks: 0 });
     expect(preview.starts).toEqual([
       { hatchery: 10, monster: "C1" },
       { hatchery: 11, monster: "C1" },
@@ -255,6 +255,25 @@ describe("previewAdd and queue room", () => {
       T0,
     );
     expect(queueRoom(empty, "hcc", "C1")).toBe(142);
+  });
+
+  it("takes a hold's monsters off the slot and on into the stacks that slide into it, or one hatching after another", () => {
+    const save = saveOf(
+      { monsters: monsters({ hid: [10, 11], h: [["C3", 9, []], ["C3", 9, []]], hstage: [1, 1], hcc: [["C1", 5, 1], ["C3", 2, 1], ["C1", 1, 1]] }) },
+      [building(10, 13, 3), building(11, 13, 3), building(20, 16, 1)],
+    );
+    const yard = readHatchYard(save, T0);
+    const held = takeOut(yard, "hcc", 1, 6);
+    expect(held).toMatchObject({ taken: 6, stacks: [["C1", 5], ["C3", 1]] });
+    expect(held.yard.shared).toEqual([["C3", 1, 1], ["C1", 1, 1]]);
+    expect(takeOut(yard, "hcc", 2, 99)).toMatchObject({ taken: 3, stacks: [["C3", 2], ["C1", 1]] });
+    // Hatchery 11 cancels its own and the next two it is handed; the yard itself is untouched.
+    const now = takeOut(yard, 11, 0, 3);
+    expect(now.taken).toBe(3);
+    expect(now.yard.hatcheries.map((one) => one.monster)).toEqual(["C3", "C1"]);
+    expect(now.yard.shared[0]).toEqual(["C1", 2, 1]);
+    expect(takeOut(yard, 11, 0, 99).taken).toBe(9);
+    expect(yard.shared[0]).toEqual(["C1", 5, 1]);
   });
 
   it("hands nothing from the HCC to an upgrading hatchery; its monster inside stays paused", () => {

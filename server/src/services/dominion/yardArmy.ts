@@ -133,7 +133,7 @@ export interface HatchPurse {
 
 export type HatchOrder =
   | { kind: "hatch"; id: string; count: number }
-  | { kind: "hatch-remove"; slot: number; count: "all" | number; monster?: string }
+  | { kind: "hatch-remove"; slot: number; count: "all" | number; stacks?: readonly (readonly [string, number])[]; monster?: string }
   | { kind: "hatch-clear" }
   | { kind: "hatch-preset-save"; slot: number; stacks: readonly (readonly [string, number])[] }
   | { kind: "hatch-preset-send"; slot: number };
@@ -213,9 +213,9 @@ export const orderHatching = (
         throw new Error("The hatchery changed. Refresh and try again.");
       }
       if (order.count !== "all" && (!Number.isSafeInteger(order.count) || order.count < 1)) throw new Error("Choose a positive count.");
-      const plan = planHatcheryRemove(save, target, order.slot, order.count, now, NO_RUSH);
-      const { monster, removed } = plan.report;
-      return { monsters: plan.slices.monsters, hatchRemoveResult: refund(purse, cap, plan, { [monster]: removed }) };
+      const plan = planHatcheryRemove(save, target, order.slot, order.count, now, NO_RUSH, order.stacks);
+      const { monster, removed, monsters } = plan.report;
+      return { monsters: plan.slices.monsters, hatchRemoveResult: refund(purse, cap, plan, monsters ?? { [monster]: removed }) };
     }
     case "hatch-clear": {
       const plan = planHatcheryClear(save, target, now);

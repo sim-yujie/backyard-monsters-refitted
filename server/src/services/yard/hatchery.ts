@@ -52,17 +52,18 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * The rules are the original popups', batched:
  *
  * - **Add** puts monsters in one at a time as `QueueAdd` did, until the count,
- *   the stack limit or the goo runs out. A hatchery's queue merges a monster
- *   into its **first** non-full stack of that monster, else opens a new stack
- *   while it has fewer than `1 + level` (`client/scripts/HATCHERYPOPUP.as:234-292`,
- *   MH §5.2 step 4). The HCC's queue merges only into its **last** stack, else
- *   opens a new one while it has fewer than 7 (`HATCHERYCCPOPUP.as:302-350`);
- *   from HCC level 2, 10 (beta 9, {@link hccLimits}). Stacks hold 20, the
+ *   the stack limit or the goo runs out. A queue merges a monster into its
+ *   **first** non-full stack of that monster, else opens a new stack while it
+ *   has fewer than `1 + level` (`client/scripts/HATCHERYPOPUP.as:234-292`,
+ *   MH §5.2 step 4). The HCC's does the same (owner, 30 Dec 2026; Flash's
+ *   merged only into its last stack, `HATCHERYCCPOPUP.as:302-350`), with 7
+ *   stacks; from HCC level 2, 10 (beta 9, {@link hccLimits}). Stacks hold 20, the
  *   HCC's 30 at level 3. A stack also carries the academy level whose price was
  *   paid, and merges only with a stack paid at the same level (§10 Q2). Each
  *   monster costs `hatchCost(id, academy level)` goo.
- * - **Remove** takes monsters off one stack, or the one in production, for the
- *   goo paid (`HATCHERYPOPUP.as:300-326`; with an HCC, `HATCHERYCCPOPUP.as:405-459`).
+ * - **Remove** takes monsters off one stack and, for a hold, the ones that slide
+ *   into its place, or the ones in production one after another, for the goo
+ *   paid (`HATCHERYPOPUP.as:300-326`; with an HCC, `HATCHERYCCPOPUP.as:405-459`).
  * - **Finish** houses what fits for `timeCost(total, false) × 4` Shiny
  *   (`BUILDING13.as:268-413`, `BUILDING16.as:96-237`).
  *
@@ -409,11 +410,15 @@ export interface HatcheryAddReport {
 export interface HatcheryRemoveReport {
   hatchery: HatcheryTarget;
   slot: number;
+  /** The first one taken. */
   monster: string;
+  /** All of them together. */
   removed: number;
+  /** How many of each, when more than one kind came out. */
+  monsters?: Record<string, number>;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
-  /** Magma returned to the Inferno purse, after its cap: an Inferno monster on the main yard. */
+  /** Magma returned to the Inferno purse, after its cap: Inferno monsters on the main yard. */
   magma?: number;
   /** The Inferno purse after it, when it changed. */
   purse?: ReturnType<typeof chargeMagma>["purse"];
@@ -432,20 +437,21 @@ export interface HatcheryFinishReport {
 
 /**
  * Puts one monster into a queue by the building's rule, or returns false when
- * there is no room. A hatchery's queue fills its first non-full stack of the
- * same monster and paid level; the HCC's only its last stack.
+ * there is no room. It fills the first non-full stack of the same monster and
+ * paid level, or with `lastOnly` (an HCC preset, whose order the player chose)
+ * only the last stack.
  */
 export const push = (
   queue: QueueStack[],
   id: string,
   level: number,
   limit: number,
-  hcc: boolean,
+  lastOnly: boolean,
   size: number = STACK_SIZE
 ): boolean => {
   const same = (stack: QueueStack | undefined) =>
     stack !== undefined && stack[0] === id && stack[2] === level && stack[1] < size;
-  const stack = hcc ? (same(queue.at(-1)) ? queue.at(-1) : undefined) : queue.find(same);
+  const stack = lastOnly ? (same(queue.at(-1)) ? queue.at(-1) : undefined) : queue.find(same);
   if (stack) {
     stack[1] += 1;
     return true;
@@ -524,7 +530,7 @@ export const planHatcheryAdd = (
       stoppedBy = "goo";
       break;
     }
-    if (!push(queue, monster, level, limit, resolved.hcc, size)) {
+    if (!push(queue, monster, level, limit, false, size)) {
       stoppedBy = "queue";
       break;
     }
@@ -561,16 +567,22 @@ export const planHatcheryAdd = (
 };
 
 /**
- * Takes monsters out: `slot` 0 is the monster in production (one, whatever
- * `count` says), `slot` n ≥ 1 the n-th stack of the queue, `count` of it or
- * `all`. The goo paid comes back (the stack's paid level), clamped to the
- * cap. Removing the monster in production starts the next one: from the
- * hatchery's own queue, or with an HCC from the shared queue
- * (`HATCHERYPOPUP.as:320-323`, `HATCHERYCCPOPUP.as:440-459`).
+ * Takes monsters out. `slot` n ≥ 1 is the n-th stack of the queue, `count` of
+ * it or `all`. `slot` 0 is the monster in production: `count` of them one
+ * after another, each making room for the next to start, from the hatchery's
+ * own queue or with an HCC from the shared queue, until none starts (`all` is
+ * the one there now). The goo paid comes back (the paid level), clamped to the
+ * cap (`HATCHERYPOPUP.as:320-323`, `HATCHERYCCPOPUP.as:440-459`).
+ *
+ * `stacks` is a hold that ran through several stacks (owner, 30 Dec 2026): in
+ * Flash the next stack slid into an emptied slot and the hold went on
+ * (`HATCHERYCCPOPUP.as:415-433`). It names, from `slot` on, each stack's
+ * monster and how many of it, in place of `count`. A stack that no longer
+ * holds that monster ends it, so nothing the player did not see goes.
  *
  * `hatchery` = `hcc` names the shared queue (slot ≥ 1); a hatchery id with an
  * HCC present names only its slot 0. Refusals: the target's, then
- * `409 noSlot { slot }` for an empty slot.
+ * `409 noSlot { slot }` when there is nothing to take.
  */
 export const planHatcheryRemove = (
   save: HatcherySave,
@@ -578,50 +590,66 @@ export const planHatcheryRemove = (
   slot: number,
   count: number | "all",
   now: number,
-  rush = weekendBoost("hatch", now)
+  rush = weekendBoost("hatch", now),
+  stacks?: readonly (readonly [string, number])[]
 ) => {
   const { levels, model } = modelOf(save);
   const resolved = targetOf(save, model, target, slot === 0);
-  const noSlot = () => yardRefusedErr("noSlot", "There is nothing in that slot.", { slot });
 
-  let monster: string;
-  let removed: number;
-  let goo: number;
+  const taken: Record<string, number> = {};
+  let goo = 0;
+  // Inferno monsters on the main yard were paid in Magma: back to the purse.
+  let magma = 0;
+  const take = (monster: string, many: number, paidLevel: number) => {
+    taken[monster] = (taken[monster] ?? 0) + many;
+    if (infernoOnSurface(save, monster)) magma += many * gooOf(monster, paidLevel);
+    else goo += many * gooOf(monster, paidLevel);
+  };
 
   if (slot === 0) {
-    if (resolved.hcc || resolved.hatchery.monster === "") throw noSlot();
-    const { hatchery } = resolved;
-    monster = hatchery.monster;
-    removed = 1;
-    goo = gooOf(monster, hatchery.paidLevel);
-    clear(hatchery);
-    if (!startNext(hatchery, hatchery.queue, levels, rush)) handOut(save, model, levels, rush);
+    if (!resolved.hcc) {
+      const { hatchery } = resolved;
+      const most = count === "all" ? 1 : Math.floor(count);
+      for (let n = 0; n < most && hatchery.monster !== ""; n += 1) {
+        take(hatchery.monster, 1, hatchery.paidLevel);
+        clear(hatchery);
+        if (!startNext(hatchery, hatchery.queue, levels, rush)) handOut(save, model, levels, rush);
+      }
+    }
   } else {
     const queue = resolved.hcc ? model.hcc : resolved.hatchery.queue;
-    const stack = queue[slot - 1];
-    if (!stack) throw noSlot();
-    monster = stack[0];
-    removed = count === "all" ? stack[1] : Math.min(Math.floor(count), stack[1]);
-    goo = removed * gooOf(monster, stack[2]);
-    stack[1] -= removed;
-    if (stack[1] <= 0) queue.splice(slot - 1, 1);
+    let at = slot - 1;
+    const wanted = stacks?.length ? stacks : [[queue[at]?.[0] ?? "", count] as const];
+    for (const [monster, many] of wanted) {
+      const stack = queue[at];
+      if (!stack || stack[0] !== monster) break;
+      const out = many === "all" ? stack[1] : Math.min(Math.floor(many), stack[1]);
+      take(monster, out, stack[2]);
+      stack[1] -= out;
+      // An emptied stack goes and the next one is in its place.
+      if (stack[1] <= 0) queue.splice(at, 1);
+      else at += 1;
+    }
   }
 
-  const monsters = writeProduction(save.monsters, model, now);
-  // An Inferno monster on the main yard was paid in Magma: it goes back to the purse.
-  if (infernoOnSurface(save, monster)) {
-    const { iresources, credited, purse } = refundMagma(save, goo);
-    const report: HatcheryRemoveReport = { hatchery: target, slot, monster, removed, refund: { r4: 0 }, magma: credited, purse };
-    return { report, slices: { monsters, iresources }, credit: { r4: 0 } };
-  }
+  const kinds = Object.keys(taken);
+  const monster = kinds[0];
+  if (monster === undefined) throw yardRefusedErr("noSlot", "There is nothing in that slot.", { slot });
+
   const report: HatcheryRemoveReport = {
     hatchery: target,
     slot,
     monster,
-    removed,
+    removed: kinds.reduce((sum, id) => sum + taken[id]!, 0),
+    ...(kinds.length > 1 && { monsters: taken }),
     // What the wrapper's clamp will let through (`credit.ts`, T3).
     refund: { r4: fitCredit(save, { r4: goo }).credited.r4 },
   };
+  const monsters = writeProduction(save.monsters, model, now);
+  if (kinds.some((id) => infernoOnSurface(save, id))) {
+    const { iresources, credited, purse } = refundMagma(save, magma);
+    return { report: { ...report, magma: credited, purse }, slices: { monsters, iresources }, credit: { r4: goo } };
+  }
   return { report, slices: { monsters }, credit: { r4: goo } };
 };
 

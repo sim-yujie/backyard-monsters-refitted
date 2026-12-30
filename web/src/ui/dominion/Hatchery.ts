@@ -86,8 +86,8 @@ export class Hatchery extends HatchTab {
     const kind = () => cell() === ctx.state().home ? "main" : "outpost";
     const actions: HatcheryActions = {
       add: (hatchery, id, count) => order({ kind: "hatch", ...place(), hatchery, id, count }, view => view.hatchResult),
-      remove: (hatchery, slot, count, monster) => order(
-        { kind: "hatch-remove", ...place(), hatchery, slot, count, ...(monster && { monster }) },
+      remove: (hatchery, slot, count, stacks, monster) => order(
+        { kind: "hatch-remove", ...place(), hatchery, slot, count, ...(stacks && { stacks }), ...(monster && { monster }) },
         view => view.hatchRemoveResult,
       ),
       clear: hatchery => order({ kind: "hatch-clear", ...place(), hatchery }, view => view.hatchClearResult),

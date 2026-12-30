@@ -24,8 +24,8 @@ import { shorterBy, weekendPercent } from "@/game/weekend";
  * The rules replayed, all the original's:
  *
  * - A hatchery's queue holds `1 + level` stacks of 20 and puts a monster into
- *   its **first** non-full stack of the same monster; the HCC's shared queue
- *   holds 7 stacks and merges only into its **last** stack. Either way a stack
+ *   its **first** non-full stack of the same monster; so does the HCC's shared
+ *   queue of 7 stacks or more (owner, 30 Dec 2026). Either way a stack
  *   merges only with one paid at the same academy level (§10 Q2).
  * - A batch goes in as clicks did: after each monster an idle hatchery starts
  *   the head of its queue, so an idle level 3 hatchery takes 81 (one in
@@ -508,12 +508,11 @@ export const pushStack = (
   id: string,
   level: number,
   limit: number,
-  hcc: boolean,
   size: number = STACK_SIZE,
 ): boolean => {
   const same = (stack: QueueStack | undefined) =>
     stack !== undefined && stack[0] === id && stack[2] === level && stack[1] < size;
-  const stack = hcc ? (same(queue.at(-1)) ? queue.at(-1) : undefined) : queue.find(same);
+  const stack = queue.find(same);
   if (stack) {
     stack[1] += 1;
     return true;
@@ -567,7 +566,7 @@ export const previewAdd = (
       stoppedBy = "goo";
       break;
     }
-    if (!pushStack(queue, monster, level, limit, hcc, size)) {
+    if (!pushStack(queue, monster, level, limit, size)) {
       stoppedBy = "queue";
       break;
     }
@@ -610,6 +609,49 @@ export const previewAdd = (
     inNewStacks,
     fresh,
   };
+};
+
+/** What a tap or a hold on one slot takes out (see {@link takeOut}). */
+export interface TakePreview {
+  /** The yard without them. */
+  readonly yard: HatchYard;
+  /** Monsters taken: `count`, or fewer when there are no more. */
+  readonly taken: number;
+  /** From which stacks, in order from the slot on; empty for the monster hatching now. */
+  readonly stacks: readonly (readonly [id: string, count: number])[];
+}
+
+/**
+ * The yard after `count` monsters are taken from `slot`, by the server's
+ * rules (`hatchery/remove`). A waiting stack (slot ≥ 1) that runs out goes
+ * and the next slides into its place, so a hold carries on into it, as the
+ * original's did (`HATCHERYCCPOPUP.as:415-433`). Slot 0 is the monster
+ * `target` hatches now: each one cancelled starts the next one waiting.
+ */
+export const takeOut = (yard: HatchYard, target: HatchTarget, slot: number, count: number): TakePreview => {
+  const copy = cloneForAdd(yard);
+  const after = { ...yard, ...copy };
+  const hatchery = copy.hatcheries.find((one) => one.id === target);
+  if (slot > 0) {
+    const queue = target === "hcc" ? copy.shared : (hatchery?.queue ?? []);
+    const stacks: [string, number][] = [];
+    let left = count;
+    for (let stack = queue[slot - 1]; stack && left > 0; stack = queue[slot - 1]) {
+      const out = Math.min(left, stack[1]);
+      stacks.push([stack[0], out]);
+      stack[1] -= out;
+      left -= out;
+      if (stack[1] <= 0) queue.splice(slot - 1, 1);
+    }
+    return { yard: after, taken: count - left, stacks };
+  }
+  let taken = 0;
+  while (hatchery?.monster && taken < count) {
+    hatchery.monster = null;
+    taken += 1;
+    if (!startNext(hatchery, hatchery.queue) && yard.hcc?.works && hatchery.works) startNext(hatchery, copy.shared);
+  }
+  return { yard: after, taken, stacks: [] };
 };
 
 /** How many of `monster` the target's queue can still take, goo aside (idle hatcheries included). */
