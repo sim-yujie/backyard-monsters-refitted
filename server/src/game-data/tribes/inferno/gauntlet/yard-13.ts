@@ -10,7 +10,7 @@ export const designedYard: DesignedYard = {
   "n": 13,
   "label": "Floor 13 - cross/forts",
   "from": "blank",
-  "savedAt": "2026-12-29T15:54:07.471Z",
+  "savedAt": "2026-12-30T08:56:29.189Z",
   "yard": {
     "baseid": "0",
     "type": "iwm",
@@ -1646,7 +1646,7 @@ export const designedYard: DesignedYard = {
         "X": -210,
         "Y": 80,
         "t": 129,
-        "l": 3,
+        "l": 4,
         "id": 226
       },
       "227": {
@@ -1660,7 +1660,7 @@ export const designedYard: DesignedYard = {
         "X": 140,
         "Y": -270,
         "t": 132,
-        "l": 3,
+        "l": 4,
         "id": 228
       },
       "229": {
@@ -1674,7 +1674,7 @@ export const designedYard: DesignedYard = {
         "X": -380,
         "Y": 250,
         "t": 129,
-        "l": 3,
+        "l": 4,
         "id": 230
       },
       "231": {
@@ -1688,7 +1688,7 @@ export const designedYard: DesignedYard = {
         "X": 310,
         "Y": -440,
         "t": 132,
-        "l": 3,
+        "l": 4,
         "id": 232
       },
       "233": {
@@ -2206,10 +2206,10 @@ export const designedYard: DesignedYard = {
     "rewards": {},
     "aiattacks": {},
     "monsters": {
-      "IC5": 7,
+      "IC5": 8,
       "IC7": 2,
       "IC6": 3,
-      "IC4": 3
+      "IC4": 4
     },
     "resources": {
       "r1": 4000,

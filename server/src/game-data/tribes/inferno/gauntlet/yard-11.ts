@@ -10,7 +10,7 @@ export const designedYard: DesignedYard = {
   "n": 11,
   "label": "Floor 11 - bait/horseshoe",
   "from": "blank",
-  "savedAt": "2026-12-29T15:53:12.928Z",
+  "savedAt": "2026-12-30T08:40:53.592Z",
   "yard": {
     "baseid": "0",
     "type": "iwm",
@@ -1465,7 +1465,7 @@ export const designedYard: DesignedYard = {
     "aiattacks": {},
     "monsters": {
       "IC5": 7,
-      "IC4": 7,
+      "IC4": 6,
       "IC3": 11
     },
     "resources": {

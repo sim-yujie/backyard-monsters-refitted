@@ -3,13 +3,13 @@ import { mkdtempSync, existsSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gauntletYards } from "../../../src/game-data/tribes/inferno/gauntlet/index.js";
-import { fallsTo, strengthFor } from "../fight.js";
+import { bandFor, BANDS, NEWCOMER, wantedFor } from "../plan.js";
+import { clearFloor, effortOf } from "../player.js";
 import { COMPOUND, fourArmsOneWay, HALL, LAST_FLOOR, levelCap, mapOf, problemsOf, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
 import { build } from "./build.js";
 import { fileSource, gameYard, indexSource, pitYardOf, savedIdea } from "./gameFile.js";
 import { DESIGNS } from "./ideas/index.js";
 import { LADDER, usualFor } from "./ladder.js";
-import { makeFloor } from "./tune.js";
 
 mock.module("../../../src/server.js", () => ({ postgres: {}, redis: {} }));
 const editor = await import("../../../src/controllers/tribeEditor/infernoEditor.js");
@@ -29,8 +29,20 @@ describe("the floors in the game", () => {
     for (const { floor } of saved.slice(1)) if (savedIdea(floor)) expect(savedIdea(floor)).not.toBe(savedIdea(floor - 1));
   });
 
-  test("no floor is easier than the one before was made to be", () => {
-    for (const yard of saved.slice(1)) expect([yard.floor, fallsTo(yard, Math.round(strengthFor(yard.floor - 1) * 0.95))]).toEqual([yard.floor, false]);
+  // One fight a floor here; the maker and `check.ts` fight three.
+  test("floors 5, 10, 15 and 20 take the Under Hall 4 player ever more attacks, never more than six", () => {
+    const attacks = [5, 10, 15, 20].map((floor) => clearFloor(saved[floor - 1]!, bandFor(floor).player).attacks ?? 99);
+    expect(attacks).toEqual([...attacks].sort((a, b) => a - b));
+    expect(attacks[3]!).toBeGreaterThan(attacks[0]! + 1);
+    expect(attacks[3]!).toBeLessThanOrEqual(6);
+  }, 120_000);
+
+  test.each([8, 10, 12, 15, 17, 20])("floor %i is no dead end for a player without Balthazar", (floor) => {
+    expect(clearFloor(saved[floor - 1]!, bandFor(floor).plain).attacks).not.toBeNull();
+  }, 60_000);
+
+  test("floor 5, the first milestone, falls to a player who has just opened the pit", () => {
+    expect(clearFloor(saved[4]!, NEWCOMER).attacks ?? 99).toBeLessThanOrEqual(4);
   }, 60_000);
 
   test("their files read like the editor's own, and the editor opens them", () => {
@@ -47,20 +59,22 @@ describe("the floors in the game", () => {
 describe("the maker", () => {
   test.each([...DESIGNS.keys()])("%s draws a sound yard on every size of floor, for every seed tried", (name) => {
     const named = DESIGNS.get(name)!;
-    for (const floor of [1, 2, 3, 6, 7, 11, 12, 17, 18, 20, 25, LAST_FLOOR])
+    for (const floor of [1, 2, 3, 6, 7, 11, 12, 17, 18, 20, 30, LAST_FLOOR])
       if (floor >= (named.design.from ?? 1))
         for (const seed of [1, 2, 3])
-          for (const power of [0, 0.6, 1]) {
-            const { yard, faults } = build(named, floor, seed, power);
-            expect({ floor, seed, power, wrong: [...faults, ...problemsOf(yard)] }).toEqual({ floor, seed, power, wrong: [] });
+          for (const [power, ground] of [[0, 1], [0.6, 1], [1, 1], [0.8, 0.5], [1, 0]] as const) {
+            const { yard, faults } = build(named, floor, seed, power, ground);
+            expect({ floor, seed, power, ground, wrong: [...faults, ...problemsOf(yard)] }).toEqual({ floor, seed, power, ground, wrong: [] });
           }
   });
 
-  test("the same request makes the same yard; another seed another one", () => {
-    const one = makeFloor({ floor: 1, idea: "bait/fangs", seed: 3 });
-    expect(makeFloor({ floor: 1, idea: "bait/fangs", seed: 3 }).yard).toEqual(one.yard);
-    expect(build(DESIGNS.get("bait/fangs")!, 1, 4, one.power).yard.buildings).not.toEqual(one.yard.buildings);
-  }, 60_000);
+  test("the same request makes the same yard, the one in the game; another seed another one", () => {
+    // Floor 1 with the power the tuning found; finding it again takes a minute of battles.
+    const { yard } = build(DESIGNS.get("bait/fangs")!, 1, 1, 17 / 32);
+    expect(yard.buildings).toEqual(saved[0]!.buildings);
+    expect(yard.monsters).toEqual(saved[0]!.monsters);
+    expect(build(DESIGNS.get("bait/fangs")!, 1, 4, 17 / 32).yard.buildings).not.toEqual(yard.buildings);
+  });
 
   test("floors nobody asked an idea for never get a neighbour's", () => {
     for (let floor = 2; floor <= LAST_FLOOR; floor++) expect(usualFor(floor).idea.split("/")[0]).not.toBe(usualFor(floor - 1).idea.split("/")[0]);
@@ -71,7 +85,7 @@ describe("the maker", () => {
     const dir = mkdtempSync(join(tmpdir(), "pit-"));
     try {
       const out = join(dir, "floor.json");
-      for (const args of [["--floor", "0"], ["--floor", "31"], ["--floor", "3", "--idea", "nothing"], ["--floor", "1", "--idea", "maze"], ["--floor", "3", "--harder", "3"], ["--floor", "3x"], ["--what"], []]) {
+      for (const args of [["--floor", "0"], ["--floor", "41"], ["--floor", "3", "--idea", "nothing"], ["--floor", "1", "--idea", "maze"], ["--floor", "3", "--harder", "3"], ["--floor", "3x"], ["--what"], []]) {
         const run = Bun.spawnSync([process.execPath, join(import.meta.dir, "make.ts"), ...args, "--out", out]);
         expect([args, run.exitCode, run.stderr.length > 0, existsSync(out)]).toEqual([args, 1, true, false]);
       }
@@ -79,6 +93,34 @@ describe("the maker", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("the plan", () => {
+  test("has twenty floors for each Under Hall from 4 up, and never asks for less from one floor to the next of a band", () => {
+    expect(BANDS.map(({ from, to, hall }) => [from, to, hall])).toEqual([[1, 20, 4], [21, 40, 5], [41, 60, 6], [61, 80, 7], [81, 100, 8]]);
+    for (let floor = 2; floor <= 100; floor++) {
+      const [before, now] = [wantedFor(floor - 1), wantedFor(floor)];
+      if (before.player === now.player) expect([floor, now.effort > before.effort]).toEqual([floor, true]);
+    }
+    for (const { player, plain } of BANDS) expect(Object.keys(player.levels).filter((id) => !plain.levels[id])).toEqual(["IC5"]);
+  });
+
+  test("a stronger player needs less of their army", () => {
+    const yard = saved[4]!;
+    expect(effortOf(yard, BANDS[0]!.player, 1.1, 1)).toBeLessThan(effortOf(yard, NEWCOMER, 1.1, 1));
+  }, 60_000);
+
+  test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place", () => {
+    const named = DESIGNS.get("cross/citadel")!;
+    const kinds = (ground: number) => {
+      const { yard } = build(named, 20, 1, 0.8, ground);
+      const n = (...types: number[]) => yard.buildings.filter(([t]) => types.includes(t)).length;
+      return { walkers: n(129, 130), all: n(21, 129, 130, 132), walls: n(WALL) };
+    };
+    const [drawn, none] = [kinds(1), kinds(0)];
+    expect(drawn.walkers).toBeGreaterThan(5);
+    expect(none).toEqual({ ...drawn, walkers: 0 });
+  });
 });
 
 describe("the checker", () => {

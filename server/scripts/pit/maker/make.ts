@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { strengthOf } from "../fight.js";
+import { bandFor, wantedFor } from "../plan.js";
 import { savedIdea, writeGameFile } from "./gameFile.js";
 import { DESIGNS } from "./ideas/index.js";
 import { LADDER, usualFor } from "./ladder.js";
@@ -22,7 +22,7 @@ const whole = (name: string, value: string): number => {
 };
 
 const makeOne = (request: Request, out: string, save: boolean): void => {
-  const { yard, report, closest, power, design } = makeFloor(request);
+  const { yard, effort, plain, closest, power, ground, design } = makeFloor(request);
   mkdirSync(dirname(resolve(out)), { recursive: true });
   // One building a line, so a change reads well.
   const { buildings, ...head } = yard;
@@ -31,8 +31,8 @@ const makeOne = (request: Request, out: string, save: boolean): void => {
   const like = closest ? `${Math.round(Math.max(closest.buildings, closest.walls) * 100)}% like the closest player yard` : "NOT compared with players' yards (their file is not on this PC)";
   console.log(
     `floor ${yard.floor} | ${design} | seed ${yard.seed} | hall ${yard.hall} | ${buildings.length} buildings | ${count((t) => [21, 129, 130, 132].includes(t))} towers | ${count((t) => t === 17)} walls | ${count((t) => t === 24)} traps | ` +
-      `${count((t) => t === 128)} Compounds | ${Object.entries(yard.monsters).map(([id, n]) => `${n} ${id}`).join(" ")} | power ${power.toFixed(2)} | strength ${strengthOf(yard)} | ` +
-      `${report.attacks} attacks: ${report.best.map((one) => `${one.damage}% ${one.army.split(" (")[0]}`).join(", ")} | ${like}`,
+      `${count((t) => t === 128)} Compounds | ${Object.entries(yard.monsters).map(([id, n]) => `${n} ${id}`).join(" ")} | power ${power.toFixed(2)}, ground guns ${ground} | ` +
+      `attacks: ${effort} for ${wantedFor(yard.floor).player.name}, ${plain} for ${bandFor(yard.floor).plain.name} | ${like}`,
   );
   if (!save) return;
   const idea = design.split("/")[0];
