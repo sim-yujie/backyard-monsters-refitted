@@ -10,9 +10,14 @@
 /**
  * The one number the Inferno's raids are tuned by: every army's size times
  * this, on top of the yard's own size, the threat's and the player's more /
- * same / less choice. 1 is the surface's own sizing.
+ * same / less choice. 1 is the surface's own sizing. 0.8, since the Inferno
+ * yards have no champion at home and fewer towers: simulated on copies of
+ * real yards with the monsters they really keep, 40 / 59 / 61 / 83% of the
+ * yard is left at Under Hall 3 to 6 (at 1: 31 / 52 / 55 / 82), next to
+ * 56 / 64 / 71 / 77% on the surface; an army is 1.4 to 1.9 times the room for
+ * defenders, as there (30 Dec 2026).
  */
-export const INFERNO_RAID_SIZE = 1;
+export const INFERNO_RAID_SIZE = 0.8;
 
 /**
  * Each surface raider's Inferno counterpart: the monster that goes for the
@@ -22,7 +27,7 @@ export const INFERNO_RAID_SIZE = 1;
  *
  * - Tanks: Octo-Ooze and Ichi to Zagnoid, Crabatron to Grokus, D.A.V.E. to
  *   King Wormzer.
- * - Damage: Pokey, Fink and Project X to Spurtz; Fang and Wormzer to Sabnox.
+ * - Damage: Pokey, Fink and Bandito to Spurtz; Fang and Project X to Sabnox.
  * - Loot: Bolt and Brain to Malphus; the flying Teratorn to Balthazar.
  * - Eye-ra, who blows up walls, to Valgos, who breaks them.
  * - The healers, Vorg and Zafreeti: the Inferno has none, so its one flyer,

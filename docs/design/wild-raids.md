@@ -1046,7 +1046,7 @@ small reads/s.
 - **Army:** the surface's own `raidArmy` on the Inferno yard: from what stands there, with a surface
   tribe's make-up drawn as `chooseRaidTribe` draws it, the Inferno level standing in for the
   player's level, times the threat step's `size`, the more / same / less choice and
-  `INFERNO_RAID_SIZE` (1). Then every kind becomes its Inferno counterpart
+  `INFERNO_RAID_SIZE` (0.8: with the monsters players really keep, 40 / 59 / 61 / 83% of the yard is left at Under Hall 3-6; the figures below were measured at 1). Then every kind becomes its Inferno counterpart
   (`INFERNO_RAID_SWAP`), keeping its housing space, not its count.
 - **Threat:** the Inferno row's own `aiattacks.threat`, from 0: +1 for a 90%+ defence, -1 below, a
   cancelled raid leaves it. `RAID_THREAT_STEPS` gives the sides, drops, healers' share and champion.
