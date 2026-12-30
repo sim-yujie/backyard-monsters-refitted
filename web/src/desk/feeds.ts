@@ -7,7 +7,7 @@ import {
   type PhotoCaseView,
   type TicketStatus,
 } from "../admin/api";
-import { KIND_WORDS, STATUS_WORDS } from "../admin/discordWords";
+import { ANSWER_WORDS, answerOf, KIND_WORDS } from "../admin/discordWords";
 import { outcomeWords, rowWords } from "../admin/evidence";
 import { plural, statusWord } from "../admin/format";
 import type { SuggestionFilter, SuggestionLine, SuggestionSort } from "../admin/suggestions";
@@ -122,7 +122,7 @@ export const allianceRow = (report: AllianceReport): CaseRow => ({
 });
 
 export const ideaRow = (line: SuggestionLine): CaseRow => {
-  const status = line.posts.find((post) => post.status !== null)?.status ?? null;
+  const answer = line.posts.map(answerOf).find((one) => one !== null);
   return {
     key: `idea-${line.key}`,
     kind: "idea",
@@ -131,7 +131,7 @@ export const ideaRow = (line: SuggestionLine): CaseRow => {
     who: null,
     words: `${plural(line.players, "player")} asked${line.reactions ? `, ${plural(line.reactions, "reaction")}` : ""}`,
     at: line.posts[0]?.postedAt ?? "",
-    status: status ? STATUS_WORDS[status] : line.posts.some((post) => post.done) ? "Done" : null,
+    status: answer ? ANSWER_WORDS[answer] : null,
     news: null,
   };
 };

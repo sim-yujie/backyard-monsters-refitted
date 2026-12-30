@@ -15,6 +15,16 @@ export type Route =
   | { place: "case"; kind: CaseKind; id: string }
   | { place: "player"; id: number };
 
+/** The menu's entries. */
+export type Section = "now" | "cases" | "ideas" | "players" | "more";
+
+/** The menu entry a page belongs to: the lit one. Suggestions are a part of their own, though their addresses are under cases. */
+export const sectionOf = (route: Route): Section => {
+  if (route.place === "case") return route.kind === "idea" ? "ideas" : "cases";
+  if (route.place === "cases") return route.show.split(".")[0] === "ideas" ? "ideas" : "cases";
+  return route.place === "player" ? "players" : route.place;
+};
+
 const ID: Readonly<Record<CaseKind, RegExp>> = {
   report: /^[1-9]\d{0,14}$/,
   ticket: /^\d{1,21}$/,

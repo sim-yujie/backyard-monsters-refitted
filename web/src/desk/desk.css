@@ -325,7 +325,6 @@ div.gate { display: flex; gap: 10px; align-items: flex-start; }
 .filters a:hover:not([aria-current]) { color: var(--ink); border-bottom-color: var(--line2); }
 .filters [aria-current] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 700; }
 .filters b { margin-left: 6px; }
-.filters.sub { margin-top: -6px; font-size: 0.93em; }
 .lede { color: var(--ink2); margin: 4px 0 18px; }
 .col.tool .search { margin-top: 14px; }
 .col.cases { width: min(100% - 32px, 800px); }
