@@ -33,7 +33,7 @@ const call = async (method: string, path: string, id: string | undefined, body: 
 describe("the Discord bot's dashboard addresses", () => {
   test("every one passes the owner's guard first", () => {
     const { router, guard } = mounted();
-    expect(router.stack).toHaveLength(7);
+    expect(router.stack).toHaveLength(8);
     for (const layer of router.stack) expect(layer.stack).toContain(guard as never);
   });
 
