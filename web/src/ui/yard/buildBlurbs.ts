@@ -83,7 +83,7 @@ export const INFERNO_BUILD_BLURBS: Readonly<Record<number, string>> = {
   // Flash's Inferno never offered it (owner, 21 Nov 2026, beta 9): the Infernal Monster Lab.
   116: "Research secret abilities for your Inferno monsters.",
   // Beta 12: up to three, and every one adds to what a fling carries.
-  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 7 and a third at 9: you fling from all of them.",
+  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 4 and a third at 7: you fling from all of them.",
   129: "Creates an earthquake that does damage to all monsters in a certain area.",
   130: "Short-range tower with exploding shells that do splash damage.",
   132: "Fires bursts of molten rock that do massive damage.",
@@ -91,12 +91,12 @@ export const INFERNO_BUILD_BLURBS: Readonly<Record<number, string>> = {
 
 /**
  * The Block's and the Compound's words from before beta 12, shown while the
- * server's `INFERNO_NEXT` is off: no Block 4 or 5, one Compound (owner, 18 Dec
- * 2026, desk inferno-hide1).
+ * server's `INFERNO_NEXT` is off: no Block 4 or 5, no third Compound (owner, 18
+ * and 30 Dec 2026).
  */
 const INFERNO_BLURBS_BEFORE_NEXT: Readonly<Record<number, string>> = {
   17: "A simple block for walls that protect buildings and lead attackers into traps or closer to towers. Upgrades from Brimstone to Granite to Forged Steel.",
-  128: "Provides your monsters with a place to heal and hang out in between battles.",
+  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 4: you fling from both.",
 };
 
 /** The Inferno build menu's words as the server's `INFERNO_NEXT` has them. */

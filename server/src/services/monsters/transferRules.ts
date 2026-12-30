@@ -66,7 +66,7 @@ export const MR2_HOUSING_CAPACITY = [200, 260, 320, 380, 450, 540];
 /**
  * Housing Bunker (Compound) capacity by level, 1..6: Flash's
  * (`client/scripts/INFERNOYARDPROPS.as:6067`) with level 6 cut from 1,820 to
- * 1,500 (beta 12, owner 5 Dec 2026: up to three Compounds, 4,500 in all). Read
+ * 1,500 (beta 12, owner 5 Dec 2026: up to three Compounds, 4,500 in all, the second from Under Hall 4 and the third from 7, owner 30 Dec 2026). Read
  * from the generated Inferno trait rows (`web/tools/lib/infernoYard.mjs`), so
  * the client's room and the server's cannot drift. Map Room 2 does not
  * override it.

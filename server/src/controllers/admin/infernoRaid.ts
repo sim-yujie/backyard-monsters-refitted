@@ -12,9 +12,9 @@ import type { adminOnly as AdminGuard } from "./routes.js";
 
 /**
  * The Inferno raid test hook (beta 11, `docs/design/wild-raids.md` §13):
- * `POST /api/:v/admin/inferno-raid { userid, level? }` makes Moloch's next
- * raid on that player's Inferno yard due now (`forceInfernoRaid`), sized for
- * Inferno level `level` when given (to test a ladder row). It opens on their
+ * `POST /api/:v/admin/inferno-raid { userid, level?, threat? }` makes Moloch's next
+ * raid on that player's Inferno yard due now (`forceInfernoRaid`), planned for
+ * Inferno level `level` and at threat `threat` when given. It opens on their
  * next presence ping from the Inferno yard with the Planner closed and the
  * yard whole. Owner-only, and 404 unless the server is local or has
  * `INFERNO_RAID_TEST=1` set (`infernoRaidForceAllowed`): off on live.
@@ -31,7 +31,7 @@ export const mountAdminInfernoRaidRoutes = (
       ctx.body = { error: "Not found", reason: "infernoRaidTestOff" };
       return;
     }
-    const body = (ctx.request.body ?? {}) as { userid?: unknown; level?: unknown };
+    const body = (ctx.request.body ?? {}) as { userid?: unknown; level?: unknown; threat?: unknown };
     const userid = Number(body.userid);
     if (!Number.isInteger(userid) || userid <= 0) {
       ctx.status = Status.BAD_REQUEST;
@@ -39,7 +39,8 @@ export const mountAdminInfernoRaidRoutes = (
       return;
     }
     const level = body.level === undefined ? undefined : Number(body.level);
-    const forced = await forceInfernoRaid(fork(), userid, getCurrentDateTime(), level);
+    const threat = Number.isFinite(Number(body.threat ?? Number.NaN)) ? Number(body.threat) : undefined;
+    const forced = await forceInfernoRaid(fork(), userid, getCurrentDateTime(), level, threat);
     if (!forced) {
       ctx.status = Status.NOT_FOUND;
       ctx.body = { error: "That player has no Inferno yard.", reason: "noYard" };

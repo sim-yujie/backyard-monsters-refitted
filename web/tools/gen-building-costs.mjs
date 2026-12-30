@@ -847,7 +847,7 @@ for (const [table, file, steps] of [
   if (!compound || compound.steps.length !== 6) throw new Error("INFERNOYARDPROPS.as: the Compound (128) no longer has 6 levels");
   compound.quantity = [...INFERNO_YARD.COMPOUND_QUANTITY];
   compound.capacity = INFERNO_YARD.compoundCapacity(compound.capacity, `INFERNOYARDPROPS.as:${compound.line}`);
-  compound.biggerYard = "3 from Under Hall 9, level 6 holds 1,500 (beta 12)";
+  compound.biggerYard = "2 from Under Hall 4, 3 from 7, level 6 holds 1,500 (beta 12)";
 
   const pod = infernos.find((one) => one.id === INFERNO_YARD.RESOURCE_POD);
   if (!pod || !pod.stats) throw new Error("INFERNOYARDPROPS.as: the Resource Pod (6) has no capacity ladder");
@@ -1269,17 +1269,21 @@ export const INFERNO_TRAITS: Record<number, OutpostTraits> = Object.fromEntries(
   ])
 );
 
+/** The highest Under Hall while \`INFERNO_NEXT\` is off. */
+const HALLS_BEFORE_NEXT = INFERNO_TOPS_BEFORE_NEXT[14] ?? 6;
+
 /**
  * {@link INFERNO_COSTS} cut at {@link INFERNO_TOPS_BEFORE_NEXT}: the Inferno's
  * table while the server's \`INFERNO_NEXT\` switch is off (beta 12 ships the
  * bigger yard hidden, owner 18 Dec 2026). No Under Hall 7 and no Block 4, so
  * every path that prices a step (upgrade, Shiny, walls, planner, catch-up)
- * refuses them.
+ * refuses them; the counts stop there too, so no refusal names a hidden hall.
  */
 export const INFERNO_COSTS_BEFORE_NEXT: Record<number, BuildingCost> = Object.fromEntries(
   Object.entries(INFERNO_COSTS).map(([type, row]) => {
     const top = INFERNO_TOPS_BEFORE_NEXT[Number(type)];
-    return [type, top === undefined ? row : { ...row, costs: row.costs.slice(0, top) }];
+    const quantity = row.quantity.slice(0, HALLS_BEFORE_NEXT + 1);
+    return [type, { ...row, quantity, ...(top === undefined ? {} : { costs: row.costs.slice(0, top) }) }];
   })
 );
 

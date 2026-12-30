@@ -1,18 +1,15 @@
-import {
-  INFERNO_RAID_KORATH_LEAVE_SECONDS,
-  INFERNO_RAID_STEPS,
-  type InfernoRaidStep,
-} from "../../config/InfernoRaidConfig.js";
+import { INFERNO_RAID_LEAVE_SECONDS, INFERNO_RAID_SIZE, INFERNO_RAID_SWAP } from "../../config/InfernoRaidConfig.js";
+import { RAID_CHAMPION_LEAVE_SECONDS } from "../../config/RaidThreatConfig.js";
 import { Env } from "../../enums/Env.js";
 import { BaseType } from "../../enums/Base.js";
 import { Tribe } from "../../enums/Tribes.js";
+import { monsterStat } from "../../game-rules/combat/stats.js";
 import { mulberry32 } from "../../game-rules/combat/rng.js";
 import { buildEngineYard } from "../../game-rules/combat/yard.js";
 import type {
   BuildingHealthMap,
   CombatBuildingDataMap,
   RaidChampion,
-  RaidEvent,
   RaidLog,
   ResourceAmounts,
   Roster,
@@ -21,7 +18,8 @@ import type { Save } from "../../database/models/save.model.js";
 import { ATTACK_ONLINE_SECONDS, isOnline, type PresenceMarks } from "../user/online.js";
 import { championRaider, dropTicks, pickSideBearings, spreadBearings, stagedRaidEvents } from "./raidDrops.js";
 import { rankRaidSolutions, raidSolutions } from "./raidDirection.js";
-import { capRaidArmy } from "./raidPlan.js";
+import { raidArmy, raidWalk } from "./raidArmy.js";
+import { capRaidArmy, withThreatHealers } from "./raidPlan.js";
 import type { RaidPreference } from "./raidPreferences.js";
 import {
   RAID_PREFERENCES,
@@ -35,6 +33,8 @@ import {
   type RaidDueSave,
 } from "./raidSchedule.js";
 import type { OpenRaid, RaidScreen } from "./raidStore.js";
+import { clampThreat, raidThreatStep } from "./raidThreat.js";
+import { chooseRaidTribe } from "./raidTribe.js";
 
 /**
  * Moloch's raids on the player's own Inferno yard (beta 11, owner grilling
@@ -43,9 +43,11 @@ import type { OpenRaid, RaidScreen } from "./raidStore.js";
  * the surface's (`raidFlow.ts`), with these differences, all here:
  *
  * - Every Inferno yard, from the day it appears: no player level or Map Room gate.
- * - No threat. The size is the ladder's row for the player's Inferno level
- *   (`config/InfernoRaidConfig.ts`): Moloch's IC monsters, sides, timed drop
- *   groups and, at the top, a wild Korath.
+ * - Moloch's own monsters, but the surface's sizing (owner, 30 Dec 2026,
+ *   before it a ladder by Inferno level): the army a surface tribe would send
+ *   at the yard, swapped to its Inferno counterparts
+ *   (`config/InfernoRaidConfig.ts`), at a threat of its own kept on the
+ *   Inferno row. The champion is always Korath.
  * - Its own clock: the schedule is the Inferno row's own `aiattacks`, in the
  *   surface's shape (`raidSchedule.ts`), counted on Inferno yard loads, with
  *   the player's one more / same / less choice (kept on the main row and
@@ -75,21 +77,18 @@ export const isInfernoRaid = (raid: { readonly tribe?: string } | null | undefin
 /** Korath's champion type (`RaidChampion.t`: 1 Gorgo, 2 Drull, 3 Fomor, 4 Korath). */
 export const KORATH_TYPE = 4;
 
-/** The ladder's row for an Inferno level: the last whose `level` is at or below it, else the first. */
-export const infernoRaidStep = (infernoLevel: number): InfernoRaidStep => {
-  const level = Number.isFinite(infernoLevel) ? Math.floor(infernoLevel) : 0;
-  let chosen = INFERNO_RAID_STEPS[0] as InfernoRaidStep;
-  for (const step of INFERNO_RAID_STEPS) if (step.level <= level) chosen = step;
-  return chosen;
-};
-
 /** What planning an Inferno raid reads. */
 export interface InfernoRaidPlanInput {
   readonly buildingdata: CombatBuildingDataMap;
   readonly buildinghealthdata?: BuildingHealthMap | null;
   /** The purse (`iresources` r1-r4) the raiders may take from. */
   readonly resources?: Partial<ResourceAmounts> | null;
+  /** The player's Inferno level, which picks the monsters as the player's level does on the surface. */
   readonly infernoLevel: number;
+  /** The Inferno row's own threat (`aiattacks.threat`); absent 0. */
+  readonly threat?: number;
+  /** The player's more / same / less choice; absent "same". */
+  readonly preference?: RaidPreference;
   readonly seed: number;
 }
 
@@ -97,9 +96,12 @@ export interface InfernoRaidPlanInput {
 export interface InfernoRaidPlan {
   readonly tribe: typeof INFERNO_RAID_TRIBE;
   readonly inferno: true;
-  /** The Inferno level it was sized for, and the ladder row's level. */
+  /** The Inferno level it was planned for. */
   readonly infernoLevel: number;
-  readonly step: number;
+  /** The threat it was planned at; absent on the pit raid, and on a raid planned before 30 Dec 2026. */
+  readonly threat?: number;
+  /** The surface tribe whose way of raiding it follows. */
+  readonly style?: Tribe;
   readonly bearing: number;
   readonly targetId: number;
   readonly damageTaken: number;
@@ -109,63 +111,106 @@ export interface InfernoRaidPlan {
   readonly champion?: RaidChampion;
 }
 
-/** The tribe whose way in the raid takes: Dreadnaut's, which heads for the loot (`raidDirection.ts`). */
-const WAY_IN_TRIBE = Tribe.DREADNAUT;
-
-/** The raiders' level on every wave with monsters (`RaidEvent.level`); Korath's own wave keeps his. */
-const withTier = (events: readonly RaidEvent[], tier: number): RaidEvent[] =>
-  events.map((event) =>
-    Object.keys(event.monsters).length > 0 ? { ...event, level: Math.max(1, Math.min(6, Math.floor(tier))) } : event
+/**
+ * A surface army and its start distances as Moloch's monsters
+ * ({@link INFERNO_RAID_SWAP}), each kind filling the housing space of the one
+ * it stands in for (at least one of a kind that had any). The distances are
+ * how far a kind walks to arrive with the others, so they follow its speed.
+ * Two kinds turned into one add up and keep the nearer start. Pure.
+ */
+export const infernoArmy = (
+  army: Roster,
+  distances: Readonly<Record<string, number>>
+): { army: Roster; distances: Record<string, number> } => {
+  const space: Record<string, number> = {};
+  const near: Record<string, number> = {};
+  for (const [monster, count] of Object.entries(army)) {
+    if (!(count > 0)) continue;
+    const swap = INFERNO_RAID_SWAP[monster] ?? "IC1";
+    space[swap] = (space[swap] ?? 0) + count * monsterStat(monster, "cStorage", 1);
+    const distance = distances[monster];
+    if (distance === undefined) continue;
+    const walk = (distance * monsterStat(swap, "speed", 1)) / monsterStat(monster, "speed", 1);
+    near[swap] = near[swap] === undefined ? walk : Math.min(near[swap]!, walk);
+  }
+  const out = Object.entries(space).map(
+    ([monster, room]) => [monster, Math.max(1, Math.round(room / monsterStat(monster, "cStorage", 1)))] as const
   );
+  return { army: Object.fromEntries(out), distances: near };
+};
 
 /**
- * The raid for an Inferno yard: the ladder's row for its level, coming in
- * from the side the surface's planner would pick (the safest way to the
- * loot, `raidSolutions`) and as many others as the row says. Null for a
+ * The raid for an Inferno yard: the surface's planner (`raidPlan.ts`
+ * `planRaid`) on the Inferno yard, with the same draws in the same order, its
+ * army swapped to Moloch's monsters. They fight at the player's own Inferno
+ * Academy levels, as the surface's raiders do at the player's. Null for a
  * yard with nothing standing to raid.
  */
 export const planInfernoRaid = (input: InfernoRaidPlanInput): InfernoRaidPlan | null => {
   const rng = mulberry32(input.seed);
-  const step = infernoRaidStep(input.infernoLevel);
+  const infernoLevel = Number.isFinite(input.infernoLevel) ? Math.max(0, Math.floor(input.infernoLevel)) : 0;
+  const threat = clampThreat(input.threat ?? 0);
+  const step = raidThreatStep(threat);
+  const style = chooseRaidTribe(rng, infernoLevel, null);
   const yard = buildEngineYard({
     buildingdata: input.buildingdata,
     buildinghealthdata: input.buildinghealthdata ?? null,
     resources: input.resources ?? null,
     kind: "inferno",
   });
-  const ranked = rankRaidSolutions(WAY_IN_TRIBE, raidSolutions(WAY_IN_TRIBE, yard, rng));
+  const ranked = rankRaidSolutions(style, raidSolutions(style, yard, rng));
   const solution = ranked[0];
   if (!solution) return null;
 
-  const army = capRaidArmy({ ...step.army });
+  const { target, entry } = solution;
+  const surface = withThreatHealers(
+    raidArmy(style, {
+      types: yard.buildings.map((building) => building.type),
+      level: infernoLevel,
+      amplifier: RAID_PREFERENCES[input.preference ?? 0].amplifier * step.size * INFERNO_RAID_SIZE,
+      damageTaken: solution.damageTaken,
+      resourcesGained: solution.resourcesGained,
+      walk: raidWalk(Math.hypot(entry.x - target.sx, entry.y - target.sy)),
+    }),
+    step
+  );
+  const swapped = infernoArmy(surface.monsters, surface.distances);
+  const army = capRaidArmy(swapped.army);
   const picked = pickSideBearings(
     ranked.map((way) => way.bearing),
     step.sides
   );
-  // Too few ways in for the row's sides (a tiny yard): spread round the first.
+  // Too few ways in for the threat's sides (a tiny yard): spread round the first.
   const sides = picked.length >= step.sides ? picked : spreadBearings(solution.bearing, step.sides);
   const champion =
-    step.korath > 0
-      ? championRaider(rng, step.korath, step.power, [KORATH_TYPE], dropTicks(INFERNO_RAID_KORATH_LEAVE_SECONDS))
+    step.championLevel > 0
+      ? championRaider(rng, step.championLevel, step.championPower, [KORATH_TYPE], dropTicks(RAID_CHAMPION_LEAVE_SECONDS))
       : undefined;
-  const events = stagedRaidEvents({
-    bearings: sides,
-    army,
-    drops: step.drops,
-    dropGapTicks: dropTicks(step.gap),
-    ...(champion ? { champion } : {}),
-    retreatAfterTicks: dropTicks(step.leave),
-  });
   return {
     tribe: INFERNO_RAID_TRIBE,
     inferno: true,
-    infernoLevel: Math.max(0, Math.floor(input.infernoLevel)),
-    step: step.level,
+    infernoLevel,
+    threat,
+    style,
     bearing: solution.bearing,
-    targetId: solution.target.id,
+    targetId: target.id,
     damageTaken: solution.damageTaken,
     army,
-    log: { v: 1, seed: input.seed, events: withTier(events, step.tier) },
+    log: {
+      v: 1,
+      seed: input.seed,
+      events: stagedRaidEvents({
+        bearings: sides,
+        army,
+        distances: swapped.distances,
+        drops: step.drops,
+        dropGapTicks: dropTicks(step.dropGapSeconds),
+        swarm: style === Tribe.KOZU,
+        strength: step.strength,
+        ...(champion ? { champion } : {}),
+        retreatAfterTicks: dropTicks(Math.max(step.retreatSeconds, INFERNO_RAID_LEAVE_SECONDS)),
+      }),
+    },
     sides,
     ...(champion ? { champion } : {}),
   };
