@@ -65,13 +65,38 @@ const answer = (call: Call): unknown => {
     idea = { ...idea, note: String(call.body!["note"]) };
     return {};
   }
+  if (at === "/inbox") return { players: chatOpen ? [OPEN_CHAT] : [], counts: { all: chatOpen ? 1 : 0, reports: 0, filter: 0, slurs: 0 }, nextOffset: null };
+  if (at === "/chatflags") return { players: [], nextOffset: null };
+  if (at === "/inbox/closed") return { decisions: CLOSED_CHATS, nextOffset: null, count: 3 };
+  if (at === "/chatcases/3" || at === "/chatcases/5") return { case: chatCaseOf(at.endsWith("3") ? 3 : 5, at.endsWith("3") ? "you smell of goo" : "new words"), award: { each: 25, first: 50 } };
   return Response.json({ error: "not in this test" }, { status: 500 });
+};
+
+let chatOpen = false;
+const chatCaseOf = (id: number, words: string) => ({
+  id, status: "dismissed", reported: { userid: 42, username: "Maze", banned: false, muted: false, gameTeam: false }, reports: 1, closed: null,
+  messages: [{ id, channel: "world", message: words, ts: id * 1000, verified: true, reporters: [8], snapshot: { source: "log", lines: [{ userid: 8, name: "Pip", text: "stop it", at: 1 }, { userid: 42, name: "Maze", text: words, at: 2, reported: true }] } }],
+  reporters: [{ userid: 8, username: "Pip", at: "2026-12-28T08:00:00Z", first: true, late: false, award: null }],
+});
+const closedChat = (more: object) => ({
+  userid: 42, username: "Maze", closedAt: "2026-12-29T08:00:00Z", closedBy: 9, closedByName: "Owner", caseId: null, outcome: "dismiss", hours: null, note: null,
+  messages: 1, reportedMessages: 1, reports: 1, uniqueReporters: 1, alsoReported: 0, filterOnlyLines: 0, preview: { text: "the first words", source: "report" }, flagLines: [], ...more,
+});
+const CLOSED_CHATS = [
+  closedChat({ caseId: 3 }),
+  closedChat({ closedAt: "2026-12-28T08:00:00Z", outcome: "warn", flagLines: [{ id: 1, channel: "world", message: "a caught word", shown: "a ****** word", words: ["caught"], severity: "swear", rule: "word", at: "2026-12-28T07:00:00Z", ts: 500 }] }),
+  closedChat({ closedAt: "2026-12-27T08:00:00Z", caseId: 4 }),
+];
+const OPEN_CHAT = {
+  userid: 42, username: "Maze", banned: false, muted: false, gameTeam: false, caseId: 5, reportedMessages: 1, reports: 1, uniqueReporters: 1, filterLines: 0, filterOnlyLines: 0, messages: 1, flagsUpTo: null,
+  oldestAt: "2026-12-30T08:00:00Z", newestAt: "2026-12-30T08:00:00Z", preview: { text: "new words", source: "report" },
 };
 
 beforeEach(() => {
   calls = [];
   idea = IDEA;
   owner = true;
+  chatOpen = false;
   status = "new";
   thread = [];
   hasPicture = false;
@@ -168,6 +193,29 @@ describe("the new dashboard", () => {
     expect(calls.filter((call) => call.path.endsWith("/note")).map((call) => call.body)).toEqual([{ note: "With the chat rework" }]);
     expect(document.querySelector('[data-key="note-save"]')).toBeNull();
     expect(box.value).toBe("With the chat rework");
+  });
+
+  it("shows what the player wrote on a closed chat report (owner, 30 Dec)", async () => {
+    await start("#/case/chat-42");
+    const cases = [...document.querySelectorAll(".closedcase")].map((one) => one.textContent);
+    expect(cases).toHaveLength(3);
+    expect(cases[0]).toContain("you smell of goo");
+    expect(cases[0]).toContain("stop it");
+    expect(cases[1]).toContain("Warned");
+    expect(cases[1]).toContain("a caught word");
+    // A case that cannot be read still shows its first line, and does not take the page with it.
+    expect(cases[2]).toContain("the first words");
+    expect(cases[2]).toContain("could not be read");
+  });
+
+  it("keeps an open chat report first, with the words of earlier ones folded beside it", async () => {
+    chatOpen = true;
+    await start("#/case/chat-42");
+    expect(document.querySelector(".closedcase")).toBeNull();
+    expect(document.querySelector(".evidence")?.textContent).toContain("new words");
+    const folded = document.querySelector<HTMLDetailsElement>('[data-key^="wrote-3-"]')!;
+    expect(folded.open).toBe(false);
+    expect(folded.textContent).toContain("you smell of goo");
   });
 
   it("shows a player's words as text, never as a page", async () => {
