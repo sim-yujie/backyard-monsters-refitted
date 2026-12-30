@@ -60,16 +60,28 @@ describe("PitScreen: the pit's map", () => {
     expect(go.disabled).toBe(false);
   });
 
-  it("shows a locked floor's loot on tap, without Attack, and the cage names Gobbard", () => {
+  it("shows a locked floor's loot on tap, without Attack, and shows only a shape in the cage until it is cleared", () => {
     const screen = new PitScreen(host(), { attack: () => undefined });
     screen.setData(previewPit(4));
     document.querySelector<HTMLButtonElement>('.pit-floor[data-floor="10"]')!.click();
     const card = document.querySelector<HTMLElement>(".pit-card")!;
     expect(card.dataset["floor"]).toBe("10");
     expect(card.querySelector(".pit-floor__attack")).toBeNull();
-    expect(card.textContent).toContain("Gobbard");
     expect(document.querySelectorAll(".pit-card")).toHaveLength(1);
-    expect(document.querySelector(".pit-map__prize")!.textContent).toContain("Gobbard");
+    expect(document.querySelectorAll(".pit-map__caged")).toHaveLength(1);
+    expect(document.body.textContent).not.toContain("Gobbard");
+    screen.setData(previewPit(10));
+    expect(document.querySelector(".pit-map__caged")).toBeNull();
+  });
+
+  it("lays a second painting under the first for floors 11 to 20", () => {
+    const pit = previewPit(4);
+    const floors = Array.from({ length: 20 }, (_, i) => ({ floor: i + 1, baseid: String(401 + i), cleared: false, best: 0, loot: 1 }));
+    new PitScreen(host(), { attack: () => undefined }).setData({ ...pit, floors, floorsOpen: 20, next: 11 });
+    expect(document.querySelectorAll(".pit-map__art")).toHaveLength(2);
+    const top = (floor: number) => parseFloat(document.querySelector<HTMLElement>(`.pit-floor[data-floor="${floor}"]`)!.style.top);
+    expect(top(11)).toBeCloseTo(top(1) + 50, 2);
+    expect(top(20)).toBeLessThan(100);
   });
 
   it("draws the Classic painting and badges with the Classic look", () => {
