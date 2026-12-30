@@ -72,8 +72,12 @@ export const countAt = (type: number, hall: number): number => (levelCap(type, h
 /** What every yard has at least one of, once its Under Hall allows it (owner, 29 Dec 2026: "a full town"). Never a Map Room. */
 export const TOWN: readonly number[] = [1, 2, 3, 4, 6, 8, 9, 10, 12, 13, 16, 26, 116];
 
-/** The Compounds an Under Hall at `hall` allows: a floor has at least that many. */
-export const compoundsFor = (hall: number): number => Math.max(1, countAt(COMPOUND, hall));
+/**
+ * The Compounds a floor of `hall` has at least. The pit's own numbers, not the
+ * players' (`INFERNO_COSTS`): more Compounds for players must not make the
+ * finished floors, tuned with these, break the rules.
+ */
+export const compoundsFor = (hall: number): number => (hall >= 9 ? 3 : hall >= 7 ? 2 : 1);
 
 /** The highest level of the defenders: an Academy one level behind a player's best. */
 export const defenderCap = (hall: number): number => Math.max(1, hall - 1);
@@ -158,7 +162,7 @@ export const problemsOf = (yard: PitYard): string[] => {
   for (const type of TOWN) if (countAt(type, yard.hall) && !count((t) => t === type)) out.push(`no ${NAMES[type]}: a floor has the full town its Under Hall allows`);
 
   const compounds = yard.buildings.filter(([t]) => t === COMPOUND);
-  if (compounds.length < compoundsFor(yard.hall)) out.push(`${compounds.length} Compounds, hall ${yard.hall} allows ${compoundsFor(yard.hall)}`);
+  if (compounds.length < compoundsFor(yard.hall)) out.push(`${compounds.length} Compounds, a floor of hall ${yard.hall} has at least ${compoundsFor(yard.hall)}`);
   const room = compounds.reduce((sum, [, l]) => sum + (COMPOUND_CAPACITY_BEFORE_NEXT[l - 1] ?? 0), 0);
   let housed = 0;
   for (const [id, n] of Object.entries(yard.monsters)) {
