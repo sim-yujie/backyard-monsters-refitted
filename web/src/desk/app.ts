@@ -19,7 +19,7 @@ import { CasesScreen, NowScreen, PlayersScreen, type Lately } from "./places";
 import { PhotoCase } from "./photoCase";
 import { PlayerScreen } from "./player";
 import { ReportCase } from "./reportCase";
-import { caseHash, readRoute, type Route } from "./route";
+import { caseHash, casesHash, readRoute, sectionOf, type Route, type Section } from "./route";
 import { PlayerSearch } from "./search";
 import { TicketCase } from "./ticketCase";
 
@@ -29,11 +29,12 @@ import { TicketCase } from "./ticketCase";
  * the live line says what changed, and what is on screen reads itself again.
  */
 
-const NAV: readonly (readonly ["now" | "cases" | "players" | "more", string, IconName])[] = [
-  ["now", "Now", "now"],
-  ["cases", "Cases", "cases"],
-  ["players", "Players", "players"],
-  ["more", "More", "more"],
+const NAV: readonly (readonly [Section, string, string, IconName])[] = [
+  ["now", "Now", "#/now", "now"],
+  ["cases", "Cases", "#/cases", "cases"],
+  ["ideas", "Suggestions", casesHash("ideas"), "idea"],
+  ["players", "Players", "#/players", "players"],
+  ["more", "More", "#/more", "more"],
 ];
 const LATELY_KEY = "bymr-desk-lately";
 /** A blink of the line is not worth a banner. */
@@ -257,8 +258,7 @@ export class DeskApp implements Desk {
       if (fresh) this.freshCritical = fresh;
       if (this.freshCritical && (!now.has(this.freshCritical) || this.route.place === "now" || this.isOpen(this.freshCritical))) this.freshCritical = null;
     }
-    const count = countWords(this.open.waiting);
-    this.drawNav(this.open.ready ? count : null);
+    this.drawNav({ cases: this.open.ready ? countWords(this.open.waiting) : null, ideas: this.open.ideas.state === "new" ? null : countWords([this.open.ideas]) });
     this.drawAlarm();
     this.screen?.casesChanged?.();
   }
@@ -282,18 +282,19 @@ export class DeskApp implements Desk {
     );
   }
 
-  private drawNav(count: string | null): void {
-    const at = this.route.place === "case" ? "cases" : this.route.place === "player" ? "players" : this.route.place;
-    this.nav.show([at, count], () =>
-      NAV.map(([id, words, icon]) =>
-        h(
+  private drawNav(counts: Partial<Record<Section, string | null>>): void {
+    const at = sectionOf(this.route);
+    this.nav.show([at, counts], () =>
+      NAV.map(([id, words, href, icon]) => {
+        const count = counts[id];
+        return h(
           "a",
-          { attrs: { href: `#/${id}`, "data-key": `nav-${id}`, ...(at === id ? { "aria-current": "page" } : {}) } },
+          { attrs: { href, "data-key": `nav-${id}`, ...(at === id ? { "aria-current": "page" } : {}) } },
           ic(icon, 20),
           h("span", {}, words),
-          id === "cases" && count !== null && count !== "0" ? h("b", { class: "count" }, count, h("span", { class: "sr" }, " open")) : null,
-        ),
-      ),
+          count && count !== "0" ? h("b", { class: "count" }, count, h("span", { class: "sr" }, " open")) : null,
+        );
+      }),
     );
   }
 

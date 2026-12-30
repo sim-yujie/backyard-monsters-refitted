@@ -46,10 +46,10 @@ const post = (threadId: string, over: Partial<SuggestionPost> = {}): SuggestionP
   ...over,
 });
 
-const line = (posts: SuggestionPost[]): SuggestionLine => ({ key: "k1", title: "Longer nights", players: posts.length, reactions: 4, inGame: null, posts });
+const line = (posts: SuggestionPost[]): SuggestionLine => ({ key: "k1", title: "Longer nights", players: posts.length, reactions: 4, inGame: null, note: "", posts });
 const page = (lines: SuggestionLine[], more = false): SuggestionPage => ({
   lines,
-  counts: { open: 1, all: 5, under_review: 1, planned: 1, not_doing: 1, already_exists: 1 },
+  counts: { open: 1, all: 5, under_review: 1, planned: 1, not_doing: 1, already_exists: 1, done: 0, noted: 0 },
   more,
 });
 

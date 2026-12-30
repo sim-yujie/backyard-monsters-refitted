@@ -89,8 +89,8 @@ it. No name and no Discord id. It stays when the posts are deleted.
 | unclear | closed without a tag, or in the game since an unknown version |
 
 "Tagged as in the game" is **Already exists** or a tag like "Done"
-(`isDoneTag`: done, implemented, added, released and the like). The bot never
-sets such a tag and leaves a post that has one alone. The version is the one
+(`isDoneTag`: done, implemented, added, released and the like). The bot sets
+such a tag only when the owner presses it, and leaves a post that has one alone. The version is the one
 Claude found in the release notes and the server checked.
 
 Unclear is never counted as built. The lead settles those, and what the lead
