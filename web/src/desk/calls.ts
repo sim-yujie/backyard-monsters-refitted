@@ -12,7 +12,7 @@ import {
   type TicketStatus,
 } from "../admin/api";
 import type { DiscordBotPanel, OtherTicket, TicketPage } from "../admin/discordBot";
-import type { SuggestionStatus } from "../admin/discordWords";
+import type { IdeaAnswer } from "../admin/discordWords";
 import type { SuggestionFilter, SuggestionPage, SuggestionSort } from "../admin/suggestions";
 
 /**
@@ -141,8 +141,10 @@ export const fetchIdeas = (query: {
   q?: string | undefined;
 }): Promise<Envelope<SuggestionPage>> => adminGet(`${ADMIN}/discordbot/suggestions`, query);
 export const fetchBot = (): Promise<Envelope<{ bot: DiscordBotPanel }>> => adminGet(`${ADMIN}/discordbot`);
-export const tagPost = (threadId: string, status: SuggestionStatus): Promise<ApiEnvelope> =>
-  adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/tag`, { status });
+/** `was`: the answer the page showed, which this one replaces. */
+export const tagPost = (threadId: string, status: IdeaAnswer, was: IdeaAnswer | null): Promise<ApiEnvelope> =>
+  adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/tag`, { status, was });
+export const saveIdeaNote = (key: string, note: string): Promise<ApiEnvelope> => adminPost(`${ADMIN}/discordbot/suggestions/${key}/note`, { note });
 export const setApart = (threadId: string): Promise<ApiEnvelope> => adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/apart`, {});
 
 export const fetchPhotos = (query: { status: "open" | "closed"; offset?: number | undefined; userid?: number | undefined }): Promise<Envelope<PhotoCaseList>> =>

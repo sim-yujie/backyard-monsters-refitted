@@ -21,7 +21,7 @@ import { openCritical, releaseCheck, setCritical, ticketsSince } from "./critica
 import { applyStatusTag, botPanel, listOtherTickets, listSuggestions } from "./dashboard.js";
 import { listRecords, summariseRecords } from "./records.js";
 import { makeDiscordRest } from "./rest.js";
-import { switchBot, takeOutOfGroup } from "./store.js";
+import { deleteSuggestion, saveIdeaNote, switchBot, takeOutOfGroup } from "./store.js";
 
 /**
  * The whole bot against a pretend Discord (real HTTP and WebSocket), a
@@ -253,7 +253,7 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     start();
     await until(async () => (await sql(`SELECT 1 FROM bym.discord_suggestion WHERE state = 'read'`)).length === 6);
     const { lines, counts } = await listSuggestions(em(), GUILD, { filter: "all" });
-    expect(counts).toEqual({ all: 6, open: 5, planned: 1, not_doing: 0, already_exists: 0, under_review: 0 });
+    expect(counts).toEqual({ all: 6, open: 5, planned: 1, not_doing: 0, already_exists: 0, under_review: 0, done: 0, noted: 0 });
     expect(lines[0]).toMatchObject({ title: "Idea: Dark chat", players: 1, reactions: 4 });
     const planned = lines.find((line) => line.posts[0]!.threadId === old[0])!.posts[0]!;
     expect(planned).toMatchObject({ status: "planned", category: "Monsters", suggested: null, archived: true, url: `https://discord.com/channels/${GUILD}/${old[0]}` });
@@ -360,9 +360,39 @@ describe.skipIf(!dbName)("the Discord bot, end to end", () => {
     const before = writes().length;
     expect(await applyStatusTag(em(), rest(), config, id, "not_doing")).toEqual({ ok: false, reason: "alreadyTagged" });
     expect(await applyStatusTag(em(), rest(), config, "123", "planned")).toEqual({ ok: false, reason: "notFound" });
+    expect(writes()).toHaveLength(before);
+
+    // The owner changes the answer: Done takes Planned's place, the topic stays.
+    expect(await applyStatusTag(em(), rest(), config, id, "done", "planned")).toEqual({ ok: true });
+    expect(writes().at(-1)!.body).toEqual({ applied_tags: [tagId("Chat"), tagId("Done")] });
+    const { lines, counts } = await listSuggestions(em(), GUILD, { filter: "done" });
+    expect(lines.map((line) => line.posts.map((post) => [post.status, post.done]))).toEqual([[[null, true]]]);
+    expect(counts).toMatchObject({ done: 1, planned: 0, open: 0 });
+    // Changed on Discord since the dashboard showed it: that one stays.
+    expect(await applyStatusTag(em(), rest(), config, id, "planned", "under_review")).toEqual({ ok: false, reason: "alreadyTagged" });
+    expect(await applyStatusTag(em(), rest(), config, id, "planned", "done")).toEqual({ ok: true });
+    const after = writes().length;
+
     await switchBot(em(), false);
     expect(await applyStatusTag(em(), rest(), config, old, "planned")).toEqual({ ok: false, reason: "switchedOff" });
-    expect(writes()).toHaveLength(before);
+    expect(writes()).toHaveLength(after);
+  });
+
+  test("the owner's note stays with the idea when a post of it goes, and is never sent anywhere", async () => {
+    claude.say.post = (post) => (post.post > 1 ? { same_as: "P1" } : {});
+    const ids = ["ann", "bob"].map((by, at) => discord.post("Dark chat", by, { by, at: Date.now() - 3_600_000 + at }));
+    start();
+    await until(async () => (await read(ids[0]!)) && (await read(ids[1]!)));
+    const line = async (filter: "all" | "noted" = "all") => (await listSuggestions(em(), GUILD, { filter })).lines[0];
+    const { key } = (await line())!;
+    expect(await saveIdeaNote(em(), key, "With the chat rework")).toBe(true);
+    expect((await line("noted"))!.note).toBe("With the chat rework");
+    expect(await saveIdeaNote(em(), "g999999", "x")).toBe(false);
+    await deleteSuggestion(em(), ids[0]!);
+    expect((await line())!.note).toBe("With the chat rework");
+    await deleteSuggestion(em(), ids[1]!);
+    expect((await sql(`SELECT note FROM bym.discord_idea_record`)).map((row) => row.note)).toEqual(["With the chat rework"]);
+    expect(writes()).toEqual([]);
   });
 
   test("a tag the owner sets on Discord shows at once, and the same idea is then suggested for the rest of the line", async () => {

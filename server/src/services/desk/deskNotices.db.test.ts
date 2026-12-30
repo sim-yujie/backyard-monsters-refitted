@@ -203,7 +203,7 @@ describe.skipIf(!dbName)("what reaches the new dashboard's live line", () => {
     expect(await heard(() => discord.saveSuggestion(em(), facts))).toEqual(["suggestions"]);
     // The bot goes through the list again and finds nothing new.
     expect(await heard(() => discord.saveSuggestion(em(), facts))).toEqual([]);
-    expect(await heard(() => discord.saveOwnerStatus(em(), POST, "planned"))).toEqual(["suggestions"]);
+    expect(await heard(() => discord.saveOwnerStatus(em(), POST, "planned", false))).toEqual(["suggestions"]);
     expect(
       await heard(() => recordChatFlag(em(), { userid: PLAYER, channel: "global", message: "x", shown: "*", words: ["x"], severity: "swear", rule: "word", ts: Date.now() }))
     ).toEqual(["chat"]);

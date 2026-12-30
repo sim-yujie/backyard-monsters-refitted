@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import { boot, type DeskApp } from "./app";
 import { gate, plainDoubt } from "./places";
-import { readRoute } from "./route";
+import type { SuggestionLine } from "../admin/suggestions";
+import { readRoute, sectionOf } from "./route";
 
 /** The new dashboard as the owner uses it: what a change from the server may and may not do to the page. */
 
@@ -31,6 +32,12 @@ const detail = () => ({
   notesChangedAt: null, changes: [], thread, cannotReply: null, awards: [], discord: null,
 });
 
+const IDEA: SuggestionLine = {
+  key: "g1", title: "Longer nights", players: 1, reactions: 3, inGame: null, note: "",
+  posts: [{ threadId: "55", title: "Longer nights", url: "https://discord.com/channels/1/55", postedAt: "2026-12-01T00:00:00Z", category: "Social", status: "planned", done: false, archived: false, reactions: 3, state: "read", suggested: null }],
+};
+let idea = IDEA;
+
 const answer = (call: Call): unknown => {
   const at = call.path.replace(/^.*\/admin/, "");
   if (!owner) return undefined;
@@ -48,11 +55,22 @@ const answer = (call: Call): unknown => {
       },
     };
   }
+  if (at === "/discordbot") return { bot: { on: true, notSetUp: null } };
+  if (at === "/discordbot/suggestions") return { lines: [idea], counts: {}, more: false };
+  if (at === "/discordbot/suggestions/55/tag") {
+    idea = { ...idea, posts: [{ ...idea.posts[0]!, status: null, done: true }] };
+    return {};
+  }
+  if (at === "/discordbot/suggestions/g1/note") {
+    idea = { ...idea, note: String(call.body!["note"]) };
+    return {};
+  }
   return Response.json({ error: "not in this test" }, { status: 500 });
 };
 
 beforeEach(() => {
   calls = [];
+  idea = IDEA;
   owner = true;
   status = "new";
   thread = [];
@@ -109,6 +127,47 @@ describe("the new dashboard", () => {
     expect(document.body.textContent).toContain("Not found");
     expect(document.querySelector("nav")).toBeNull();
     expect(calls.map((call) => call.path.replace(/^.*\/admin/, ""))).toEqual(["/me"]);
+  });
+
+  it("lights Suggestions in the menu on a suggestion, never Cases (owner, 30 Dec)", async () => {
+    const lit = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>(".nav [aria-current]")].map((one) => one.dataset["key"]);
+    await start("#/cases?show=ideas");
+    expect(lit()).toEqual(["nav-ideas"]);
+    expect(document.querySelector("h1")?.textContent).toBe("Suggestions");
+    for (const [hash, section] of [
+      ["#/case/idea-g1", "ideas"],
+      ["#/cases?show=ideas.planned", "ideas"],
+      ["#/case/report-7", "cases"],
+      ["#/cases?show=closed", "cases"],
+      ["#/player/2503", "players"],
+      ["#/more/ideas", "more"],
+      ["#/now", "now"],
+    ] as const) expect(sectionOf(readRoute(hash)), hash).toBe(section);
+  });
+
+  it("changes an answered suggestion to Done, and keeps the owner's note", async () => {
+    await start("#/case/idea-g1");
+    const key = (name: string) => document.querySelector<HTMLElement>(`[data-key="${name}"]`)!;
+    expect(document.body.textContent).toContain("Your answer is “Planned”");
+    expect(key("tag-ask").hasAttribute("disabled")).toBe(true);
+    key("tag-done").click();
+    await settle();
+    key("tag-ask").click();
+    await settle();
+    key("tag-yes").click();
+    await settle();
+    expect(calls.filter((call) => call.path.endsWith("/tag")).map((call) => call.body)).toEqual([{ status: "done", was: "planned" }]);
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Your answer is “Done”"), 3_000);
+
+    const box = document.querySelector<HTMLTextAreaElement>("#note")!;
+    box.value = "With the chat rework";
+    box.dispatchEvent(new Event("input"));
+    await settle();
+    key("note-save").click();
+    await settle();
+    expect(calls.filter((call) => call.path.endsWith("/note")).map((call) => call.body)).toEqual([{ note: "With the chat rework" }]);
+    expect(document.querySelector('[data-key="note-save"]')).toBeNull();
+    expect(box.value).toBe("With the chat rework");
   });
 
   it("shows a player's words as text, never as a page", async () => {

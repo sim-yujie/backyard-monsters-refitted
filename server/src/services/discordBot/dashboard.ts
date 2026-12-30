@@ -10,7 +10,7 @@ import { releaseCheck, type ReleaseCheck } from "./critical.js";
 import { DiscordError, type DiscordRest } from "./rest.js";
 import { refreshRecordOf, type Outcome } from "./records.js";
 import * as store from "./store.js";
-import { readTags, statusOfTag } from "./tags.js";
+import { readTags, tagOfAnswer, withoutAnswer, type IdeaAnswer } from "./tags.js";
 import { channelLink } from "./types.js";
 
 /** What the dashboard shows of the Discord bot, and the owner's clicks (`controllers/admin/discordBot.ts`). */
@@ -97,8 +97,8 @@ export const releaseCheckNow = async (em: EntityManager, redis: BotRedis, guildI
 
 /* ── Suggestions ────────────────────────────────────────────────────── */
 
-/** `open`: at least one post has no status tag yet (nor one like "Done"). */
-export const SUGGESTION_FILTERS = ["open", "all", ...SUGGESTION_STATUSES] as const;
+/** `open`: at least one post has no status tag yet (nor one like "Done"). `noted`: the owner wrote a note on it. */
+export const SUGGESTION_FILTERS = ["open", "all", ...SUGGESTION_STATUSES, "done", "noted"] as const;
 export type SuggestionFilter = (typeof SUGGESTION_FILTERS)[number];
 export const isSuggestionFilter = (value: unknown): value is SuggestionFilter => (SUGGESTION_FILTERS as readonly unknown[]).includes(value);
 
@@ -128,6 +128,8 @@ export interface SuggestionLine {
   readonly reactions: number;
   /** The version that has it: built after somebody asked, or there before. */
   readonly inGame: { readonly version: string; readonly asked: boolean } | null;
+  /** The owner's private note. */
+  readonly note: string;
   readonly posts: readonly SuggestionPost[];
 }
 
@@ -149,6 +151,7 @@ const PAGE = 50;
 /** One row per line of the list. A post not read yet, or taken off its line, is a line by itself. */
 const LINES = `SELECT coalesce('g' || group_id, 't' || thread_id) AS key, min(group_id) AS group_id, count(DISTINCT coalesce(author_id, thread_id)) AS players,
     sum(reactions) AS reactions, max(posted_at) AS newest, bool_or(status IS NULL AND NOT marked_done) AS open,
+    bool_or(marked_done) AS done, bool_or(owner_note <> '') AS noted,
     ${SUGGESTION_STATUSES.map((status) => `coalesce(bool_or(status = '${status}'), false) AS ${status}`).join(", ")}
   FROM bym.discord_suggestion WHERE state <> 'gone' GROUP BY 1`;
 
@@ -160,7 +163,7 @@ export const listSuggestions = async (
 ): Promise<SuggestionList> => {
   const filter = query.filter ?? "open";
   const [counts] = await em.execute<Record<string, string>[]>(
-    `SELECT count(*) AS "all", ${["open", ...SUGGESTION_STATUSES].map((name) => `count(*) FILTER (WHERE l.${name}) AS ${name}`).join(", ")} FROM (${LINES}) l`
+    `SELECT count(*) AS "all", ${SUGGESTION_FILTERS.filter((name) => name !== "all").map((name) => `count(*) FILTER (WHERE l.${name}) AS ${name}`).join(", ")} FROM (${LINES}) l`
   );
   const where = filter === "all" ? [] : [`l.${filter}`];
   const params: unknown[] = [];
@@ -172,8 +175,8 @@ export const listSuggestions = async (
   if (words) {
     const like = `%${escapeLike(words)}%`;
     where.push(`l.key IN (SELECT coalesce('g' || s.group_id, 't' || s.thread_id) FROM bym.discord_suggestion s
-      LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id WHERE s.title ILIKE ? OR s.summary ILIKE ? OR g.title ILIKE ?)`);
-    params.push(like, like, like);
+      LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id WHERE s.title ILIKE ? OR s.summary ILIKE ? OR g.title ILIKE ? OR s.owner_note ILIKE ?)`);
+    params.push(like, like, like, like);
   }
   const rows = await em.execute<{ key: string; players: string; reactions: string }[]>(
     `SELECT l.key, l.players, l.reactions FROM (${LINES}) l ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
@@ -201,10 +204,11 @@ export const listSuggestions = async (
           suggested_status: SuggestionStatus | null;
           reason: string;
           version: string | null;
+          owner_note: string;
         }[]
       >(
         `SELECT coalesce('g' || s.group_id, 't' || s.thread_id) AS key, g.title AS group_title, r.outcome, r.version AS built_version, s.marked_done, s.thread_id, s.title, s.summary, s.posted_at, s.category,
-                s.status, s.archived, s.reactions, s.state, s.suggested_status, s.reason, s.version
+                s.status, s.archived, s.reactions, s.state, s.suggested_status, s.reason, s.version, s.owner_note
            FROM bym.discord_suggestion s LEFT JOIN bym.discord_suggestion_group g ON g.id = s.group_id
                 LEFT JOIN bym.discord_idea_record r ON r.group_id = s.group_id
           WHERE s.state <> 'gone' AND coalesce('g' || s.group_id, 't' || s.thread_id) IN (${page.map(() => "?").join(", ")})
@@ -224,6 +228,7 @@ export const listSuggestions = async (
       players: Number(row.players),
       reactions: Number(row.reactions),
       inGame: version !== null && (outcome === "built" || outcome === "already_there") ? { version, asked: outcome === "built" } : null,
+      note: own.map((post) => post.owner_note).filter(Boolean).reverse().join("\n"),
       posts: own.map((post) => ({
         threadId: post.thread_id,
         title: post.title,
@@ -257,16 +262,17 @@ export const listSuggestions = async (
 export type TagRefusal = "switchedOff" | "notFound" | "alreadyTagged" | "noSuchTag" | "tooManyTags" | "noPermission" | "discord";
 
 /**
- * The owner's click: puts a status tag on a post that has none. The post is
- * read from Discord first, so a tag the owner set there a moment ago stays,
- * and its other tags are kept.
+ * The owner's click: puts an answer's tag on a post, in place of the one the
+ * dashboard showed (`was`; null: none). The post is read from Discord first,
+ * so an answer set there a moment ago stays, and its topic tags are kept.
  */
 export const applyStatusTag = async (
   em: EntityManager,
   rest: DiscordRest,
   config: DiscordBotConfig,
   threadId: string,
-  status: SuggestionStatus
+  answer: IdeaAnswer,
+  was: IdeaAnswer | null = null
 ): Promise<{ readonly ok: true } | { readonly ok: false; readonly reason: TagRefusal }> => {
   const refuse = (reason: TagRefusal) => ({ ok: false as const, reason });
   if (!(await store.readBot(em)).on) return refuse("switchedOff");
@@ -277,14 +283,17 @@ export const applyStatusTag = async (
     const available = (await rest.channel(config.suggestionsId)).available_tags ?? [];
     const applied = thread.applied_tags ?? [];
     const { status: now, done } = readTags(applied, available);
-    if (now !== null || done) {
-      await store.saveOwnerStatus(em, threadId, now);
+    const onDiscord = done ? "done" : now;
+    if (onDiscord !== was && onDiscord !== answer) {
+      await store.saveOwnerStatus(em, threadId, now, done);
       return refuse("alreadyTagged");
     }
-    const tag = available.find((candidate) => statusOfTag(candidate) === status);
+    const tag = tagOfAnswer(answer, available);
     if (!tag) return refuse("noSuchTag");
-    if (applied.length >= 5) return refuse("tooManyTags");
-    await rest.setTags(threadId, [...applied, tag.id], thread.thread_metadata?.archived === true);
+    const topics = withoutAnswer(applied, available);
+    if (topics.length >= 5) return refuse("tooManyTags");
+    const tags = [...topics, tag.id];
+    if (tags.length !== applied.length || !applied.includes(tag.id)) await rest.setTags(threadId, tags, thread.thread_metadata?.archived === true);
   } catch (error) {
     if (!(error instanceof DiscordError)) throw error;
     if (error.status === 404) {
@@ -293,7 +302,7 @@ export const applyStatusTag = async (
     }
     return refuse(error.status === 403 ? "noPermission" : "discord");
   }
-  await store.saveOwnerStatus(em, threadId, status);
+  await store.saveOwnerStatus(em, threadId, answer === "done" ? null : answer, answer === "done");
   await refreshRecordOf(em, threadId);
   return { ok: true };
 };

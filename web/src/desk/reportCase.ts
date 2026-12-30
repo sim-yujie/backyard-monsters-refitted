@@ -499,7 +499,7 @@ class GameReply {
 }
 
 /** The owner's private note. One changed somewhere else never replaces what is being typed. */
-class NoteBox {
+export class NoteBox {
   readonly element: HTMLElement;
   private readonly box: HTMLTextAreaElement;
   private readonly foot = new Region(h("div", {}));

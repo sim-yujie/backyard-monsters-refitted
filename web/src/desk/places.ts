@@ -161,10 +161,10 @@ const SHOWS = [
   ["photos", "Photos"],
   ["alliances", "Alliances"],
   ["claude", "With Claude"],
-  ["ideas", "Suggestions"],
   ["closed", "Closed"],
 ] as const;
-type Show = (typeof SHOWS)[number][0];
+/** `ideas`: the Suggestions page, with filters of its own. */
+type Show = (typeof SHOWS)[number][0] | "ideas";
 
 const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["open", WAITING],
@@ -172,6 +172,8 @@ const IDEA_FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["planned", "Planned"],
   ["not_doing", "Not planned"],
   ["already_exists", "Already exists"],
+  ["done", "Done"],
+  ["noted", "With notes"],
   ["all", "All"],
 ];
 
@@ -179,7 +181,7 @@ const SEARCH_MS = 300;
 const LOADED_ONLY: ReadonlySet<RowKind> = new Set<RowKind>(["chat", "photo", "alliance"]);
 
 export class CasesScreen implements Screen {
-  readonly title = "Cases";
+  readonly title: string;
   readonly element: HTMLElement;
   private readonly show: Show;
   private readonly ideas: SuggestionFilter;
@@ -198,10 +200,12 @@ export class CasesScreen implements Screen {
     q: string,
   ) {
     const [name, idea] = show.split(".");
-    this.show = SHOWS.find(([id]) => id === name)?.[0] ?? "open";
+    this.show = name === "ideas" ? name : (SHOWS.find(([id]) => id === name)?.[0] ?? "open");
+    this.title = this.show === "ideas" ? "Suggestions" : "Cases";
+    const what = this.title.toLowerCase();
     this.ideas = IDEA_FILTERS.find(([id]) => id === idea)?.[0] ?? "open";
     this.q = q;
-    this.input = h("input", { attrs: { id: "case-search", type: "search", autocomplete: "off", placeholder: "Search these cases", "aria-label": "Search in the cases" } });
+    this.input = h("input", { attrs: { id: "case-search", type: "search", autocomplete: "off", placeholder: `Search these ${what}`, "aria-label": `Search in the ${what}` } });
     this.input.value = q;
     this.input.addEventListener("input", () => {
       window.clearTimeout(this.timer);
@@ -210,7 +214,7 @@ export class CasesScreen implements Screen {
     this.element = h(
       "main",
       { class: "col cases" },
-      h("header", { class: "pagehead" }, h("h1", {}, "Cases"), h("div", { class: "search" }, h("label", {}, ic("search", 18), this.input))),
+      h("header", { class: "pagehead" }, h("h1", {}, this.title), h("div", { class: "search" }, h("label", {}, ic("search", 18), this.input))),
       this.filters.element,
       this.list.element,
     );
@@ -287,12 +291,10 @@ export class CasesScreen implements Screen {
   }
 
   private draw(): void {
-    const ideas = this.desk.open.ideas.total ?? this.desk.open.ideas.rows.length;
-    this.filters.show([this.show, this.ideas, this.q, ideas], () => [
-      h("nav", { class: "filters", attrs: { "aria-label": "Which cases" } }, ...SHOWS.map(([id, words]) => h("a", { attrs: { href: casesHash(id, this.q), "data-key": `show-${id}`, ...(id === this.show ? { "aria-current": "true" } : {}) } }, words, id === "ideas" && ideas ? h("b", {}, String(ideas)) : null))),
+    this.filters.show([this.show, this.ideas, this.q], () => [
       this.show === "ideas"
-        ? h("nav", { class: "filters sub", attrs: { "aria-label": "Which suggestions" } }, ...IDEA_FILTERS.map(([id, words]) => h("a", { attrs: { href: casesHash(id === "open" ? "ideas" : `ideas.${id}`, this.q), "data-key": `idea-${id}`, ...(id === this.ideas ? { "aria-current": "true" } : {}) } }, words)))
-        : null,
+        ? h("nav", { class: "filters", attrs: { "aria-label": "Which suggestions" } }, ...IDEA_FILTERS.map(([id, words]) => h("a", { attrs: { href: casesHash(id === "open" ? "ideas" : `ideas.${id}`, this.q), "data-key": `idea-${id}`, ...(id === this.ideas ? { "aria-current": "true" } : {}) } }, words)))
+        : h("nav", { class: "filters", attrs: { "aria-label": "Which cases" } }, ...SHOWS.map(([id, words]) => h("a", { attrs: { href: casesHash(id, this.q), "data-key": `show-${id}`, ...(id === this.show ? { "aria-current": "true" } : {}) } }, words))),
     ]);
     // On a phone the row of filters slides: the chosen one is brought into sight.
     queueMicrotask(() => {
