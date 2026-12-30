@@ -2,7 +2,7 @@ import { Assets, Container, Sprite, Text, type Texture } from "pixi.js";
 import { classicLook } from "@/game/classicLook";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import { artUrl } from "../../artUrl";
-import { PIT_ART_TOP, pitCentreFor } from "./pitText";
+import { PIT_ART_TOP, PIT_SIZE, pitCentreFor } from "./pitText";
 
 /**
  * Moloch's Pit on the Inferno yard (beta 12), north of the plot, in the
@@ -12,8 +12,8 @@ import { PIT_ART_TOP, pitCentreFor } from "./pitText";
  * sized and placed as the round 2 mock-ups the owner picked from
  * (`.pit-shots/r3/tools/make_pit_art.py` makes the files).
  *
- * Each picture is `@2x` (2 px per yard-world unit; Pixi reads the `@2x` and
- * draws it at half its pixel size, so the sprite needs no scale) and holds the
+ * Each picture is `@2x` (2 px per yard-world unit at full size; Pixi reads the
+ * `@2x` and halves it, and the sprite's scale is `PIT_SIZE`) and holds the
  * rift over its own soft shadow; `x`, `y` is the pit's middle in the picture.
  * Like the cave it is no building of the save, so it stands among the
  * buildings as a guest (`YardRenderer.standAmongBuildings`).
@@ -44,9 +44,8 @@ export const PIT_PICTURES: Readonly<Record<"modern" | "classic", Readonly<Record
 export const pitPicture = (open: boolean, classic: boolean = classicLook()): PitPicture =>
   PIT_PICTURES[classic ? "classic" : "modern"][open ? "open" : "sealed"];
 
-/** The pictures' px per world unit. */
+/** The pictures' px per world unit at full size. */
 const ART_SCALE = 2;
-
 
 export class PitSprite {
   readonly view = new Container();
@@ -66,6 +65,7 @@ export class PitSprite {
     this.view.eventMode = "none";
     this.label.anchor.set(0.5, 1);
     this.label.position.set(0, -PIT_ART_TOP);
+    this.art.scale.set(PIT_SIZE);
     this.art.visible = false;
     this.view.addChild(this.art, this.label);
     this.setOpen(open);
@@ -90,8 +90,8 @@ export class PitSprite {
 
   /** Whether a world point is on the pit's picture. */
   contains(worldX: number, worldY: number): boolean {
-    const x = worldX - this.view.x;
-    const y = worldY - this.view.y;
+    const x = (worldX - this.view.x) / PIT_SIZE;
+    const y = (worldY - this.view.y) / PIT_SIZE;
     // The rift's rim, an ellipse a little generous for fingers, and its spikes above.
     return (x * x) / (235 * 235) + ((y + 20) * (y + 20)) / (135 * 135) <= 1;
   }
@@ -113,7 +113,7 @@ export class PitSprite {
     // A later state or a teardown got here first.
     if (this.destroyed || open !== this.open) return;
     this.art.texture = texture;
-    this.art.position.set(-picture.x / ART_SCALE, -picture.y / ART_SCALE);
+    this.art.position.set((-picture.x / ART_SCALE) * PIT_SIZE, (-picture.y / ART_SCALE) * PIT_SIZE);
     this.art.visible = true;
   }
 }
