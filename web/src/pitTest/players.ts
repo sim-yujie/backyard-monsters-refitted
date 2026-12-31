@@ -6,18 +6,16 @@ import { INFERNO_LISTED_MONSTERS } from "@/game/monsters/monsterCatalogue";
  */
 
 /**
- * THE COMPOUND RULE. The owner has not picked it yet, so it lives in this one
- * table: what a Compound holds at level 1 to 6 (the biggest one, and every
- * extra one), and how many a player has at Under Hall 1 to 10.
+ * THE COMPOUND RULE (owner, 31 Dec 2026): what every Compound holds at level
+ * 1 to 6, and how many a player has at Under Hall 1 to 10.
  */
 export const COMPOUND_RULE = {
-  biggest: [200, 300, 520, 780, 1140, 1820],
-  extra: [200, 300, 400, 500, 650, 900],
+  room: [200, 300, 520, 640, 900, 1200],
   countByHall: [1, 1, 1, 2, 2, 2, 3, 3, 4, 4],
 } as const;
 
 export const MOST_COMPOUNDS = 4;
-export const TOP_COMPOUND_LEVEL = COMPOUND_RULE.biggest.length;
+export const TOP_COMPOUND_LEVEL = COMPOUND_RULE.room.length;
 export const HALLS = [3, 4, 5, 6, 7, 8, 9, 10] as const;
 export const MONSTER_IDS: readonly string[] = INFERNO_LISTED_MONSTERS.map((one) => one.id);
 
@@ -36,11 +34,9 @@ const LEVELS_BY_HALL: Readonly<Record<number, Readonly<Record<string, number>>>>
   10: { IC1: 6, IC2: 6, IC3: 6, IC4: 6, IC5: 6, IC6: 6, IC7: 6, IC8: 6 },
 };
 
-/** What these Compounds hold together: the biggest one in full, the rest at the extra ones' room. */
+/** What these Compounds hold together. */
 export const compoundRoom = (levels: readonly number[]): number =>
-  [...levels]
-    .sort((one, other) => other - one)
-    .reduce((sum, level, at) => sum + ((at === 0 ? COMPOUND_RULE.biggest : COMPOUND_RULE.extra)[level - 1] ?? 0), 0);
+  levels.reduce((sum, level) => sum + (COMPOUND_RULE.room[level - 1] ?? 0), 0);
 
 export interface TestMonster {
   readonly on: boolean;
