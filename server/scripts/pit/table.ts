@@ -24,8 +24,8 @@ export interface Row {
   readonly monsterLevel: number;
   /** How many Infernal Lab abilities the defenders have. */
   readonly lab: number;
-  /** The healthy mix (`HEALTHY`): how many towers and resource buildings stand on these floors. */
-  readonly mix?: Mix;
+  /** How many towers and resource buildings stand on these floors. */
+  readonly mix: Mix;
 }
 
 /** A healthy mix (owner, 31 Dec 2026): players should not complain about how many towers there are. */
@@ -45,11 +45,10 @@ const MOST_MAGMA = 0.25;
 export const shareOf = (type: number, types: readonly number[]): number => (type === MAGMA ? MOST_MAGMA : Math.max(MOST_OF_A_TYPE, 1 / types.length));
 
 /**
- * The new table (owner, 31 Dec 2026: "a relative healthy mix of resource and
- * towers"): fewer towers of a higher level, among more resource buildings.
- * A floor is made from it once it is in `HEALTHY_FLOORS`; the others keep the old `TABLE`.
+ * Fewer towers of a higher level, among more resource buildings (owner, 31 Dec
+ * 2026: "a relative healthy mix of resource and towers").
  */
-export const HEALTHY: readonly (Row & { readonly mix: Mix })[] = [
+export const TABLE: readonly Row[] = [
   // The Under Hall of floors 1 and 2 allows no better Compound.
   { from: 1, to: 2, towerLevel: 2, rune: 0, towers: [SHARPSHOOTER, BLAST], compounds: [2], monsterLevel: 1, lab: 0, mix: { towers: 10, resources: 16 } },
   { from: 3, to: 5, towerLevel: 2, rune: 0, towers: [SHARPSHOOTER, BLAST], compounds: [3], monsterLevel: 1, lab: 0, mix: { towers: 10, resources: 16 } },
@@ -62,25 +61,11 @@ export const HEALTHY: readonly (Row & { readonly mix: Mix })[] = [
   { from: 36, to: 40, towerLevel: 5, rune: 0, towers: FOUR, compounds: [4, 4], monsterLevel: 2, lab: 0, mix: { towers: 22, resources: 28 } },
 ];
 
-/** The floors made from `HEALTHY`: five for the owner to look at first. All forty later, and then the old table goes. */
-export const HEALTHY_FLOORS: readonly number[] = [5, 11, 20, 30, 40];
-
-export const TABLE: readonly Row[] = [
-  { from: 1, to: 5, towerLevel: 1, rune: 0, towers: [SHARPSHOOTER, BLAST], compounds: [2], monsterLevel: 1, lab: 0 },
-  { from: 6, to: 10, towerLevel: 2, rune: 0, towers: [SHARPSHOOTER, BLAST, QUAKE], compounds: [3], monsterLevel: 1, lab: 0 },
-  { from: 11, to: 15, towerLevel: 2, rune: 0, towers: FOUR, compounds: [4], monsterLevel: 1, lab: 0 },
-  { from: 16, to: 20, towerLevel: 3, rune: 0, towers: FOUR, compounds: [3, 3], monsterLevel: 1, lab: 0 },
-  { from: 21, to: 25, towerLevel: 3, rune: 0, towers: FOUR, compounds: [3, 3], monsterLevel: 2, lab: 0 },
-  { from: 26, to: 30, towerLevel: 4, rune: 0, towers: FOUR, compounds: [3, 3], monsterLevel: 2, lab: 0 },
-  { from: 31, to: 35, towerLevel: 4, rune: 0, towers: FOUR, compounds: [4, 3], monsterLevel: 2, lab: 0 },
-  { from: 36, to: 40, towerLevel: 4, rune: 0, towers: FOUR, compounds: [4, 4], monsterLevel: 2, lab: 0 },
-];
-
 /** The last floor that has a row. */
 export const LAST_FLOOR = TABLE.at(-1)!.to;
 
 export const rowFor = (floor: number): Row => {
-  const row = (HEALTHY_FLOORS.includes(floor) ? HEALTHY : TABLE).find((one) => floor >= one.from && floor <= one.to);
+  const row = TABLE.find((one) => floor >= one.from && floor <= one.to);
   if (!row) throw new RangeError(`floor ${floor} has no row in the table; floors go from 1 to ${LAST_FLOOR}`);
   return row;
 };

@@ -7,8 +7,8 @@ export const cross: Idea = {
   designs: [
     {
       name: "forts",
-      idea: "Four forts round a cross of streets, one kind of tower in each.",
-      answer: "Two neighbouring forts cannot shoot up. Fly in between them.",
+      idea: "Four forts round a cross of streets.",
+      answer: "Take the forts one at a time from outside. In the streets all four reach you.",
       draw: (p) => {
         const t = p.size;
         const big = t >= 3;

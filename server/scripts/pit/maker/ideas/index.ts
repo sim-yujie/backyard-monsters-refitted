@@ -6,6 +6,7 @@ import { chain } from "./chain.js";
 import { cross } from "./cross.js";
 import { decoy } from "./decoy.js";
 import { fork } from "./fork.js";
+import { gatehouse } from "./gatehouse.js";
 import { islands } from "./islands.js";
 import { keep } from "./keep.js";
 import { longFort } from "./longFort.js";
@@ -22,7 +23,7 @@ import { vaults } from "./vaults.js";
 import { wedge } from "./wedge.js";
 import { wings } from "./wings.js";
 
-export const IDEAS: readonly Idea[] = [bait, shield, fork, vaults, cross, spiral, camps, road, maze, keep, bastions, decoy, thinSide, minefield, islands, terraces, wedge, longFort, wings, pyramid, chain, palace];
+export const IDEAS: readonly Idea[] = [bait, shield, fork, vaults, cross, spiral, camps, road, maze, keep, bastions, decoy, thinSide, minefield, islands, terraces, wedge, longFort, wings, pyramid, chain, palace, gatehouse];
 
 export interface Named { readonly idea: Idea; readonly design: Design }
 

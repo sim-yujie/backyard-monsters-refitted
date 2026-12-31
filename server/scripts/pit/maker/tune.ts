@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { bandFor, wantedFor } from "../plan.js";
 import { effortOf } from "../player.js";
-import { hallFor, LAST_FLOOR, rowFor } from "../table.js";
+import { hallFor, LAST_FLOOR } from "../table.js";
 import { levelCap, likeness, problemsOf, TOO_ALIKE, WALL, type PitBuilding, type PitYard } from "../yard.js";
 import { build, type Knobs } from "./build.js";
 import { DESIGNS, IDEAS, type Named } from "./ideas/index.js";
@@ -22,8 +22,6 @@ export interface Request {
   readonly seed?: number;
   /** Take the nearest yard when the floor's row in the table cannot be as hard as it should: the owner decides whether the row changes. */
   readonly nearest?: true;
-  /** Only mixes with Magma Towers for Sharpshooters: for a floor where the player without flyers barely gets through the usual ones. */
-  readonly magma?: true;
 }
 
 /** What went wrong, in words for whoever asked. */
@@ -69,13 +67,21 @@ export interface Made {
 /** One step of `harder`. */
 const HARDER = 1.12;
 const STEPS = 32;
-/** The mixes of guns to try: as drawn first, then ever fewer that only hit walkers, with Magma Towers for Sharpshooters when that is too weak. */
-const MIXES: readonly Pick<Knobs, "ground" | "magma">[] = [
-  { ground: 1 }, { ground: 0.75 }, { ground: 0.5 }, { ground: 1, magma: true }, { ground: 0.5, magma: true }, { ground: 0 }, { ground: 0, magma: true },
-];
+/** The mixes of towers to try: about a player's first, then as many against flyers as the shares allow. */
+const MIXES: readonly Pick<Knobs, "antiAir">[] = [{}, { antiAir: true }];
 
-/** With a healthy mix the types' shares are fixed; `ground` 0 only shifts them towards the guns that hit flyers. */
-const HEALTHY_MIXES: typeof MIXES = [{ ground: 1 }, { ground: 0 }];
+const same = (one: PitYard, other: PitYard): boolean => JSON.stringify(one.buildings) === JSON.stringify(other.buildings);
+
+/**
+ * The steps to try. More guns do not always make a floor harder, so halving can
+ * miss: when nothing beside its answer is right, the best six of every other step follow.
+ */
+function* stepsFrom(low: number, off: (step: number) => number): Generator<number> {
+  const first = [low, low - 1, low + 1, low - 2].filter((step) => step >= 0 && step <= STEPS);
+  yield* first;
+  const rest = Array.from({ length: STEPS / 2 + 1 }, (_, i) => i * 2).filter((step) => !first.includes(step));
+  yield* rest.map((step) => ({ step, by: Math.abs(off(step)) })).sort((a, b) => a.by - b.by || a.step - b.step).slice(0, 6).map(({ step }) => step);
+}
 
 /** `say` hears every yard it tries: a floor can take half an hour. */
 export const makeFloor = (request: Request, say: (what: string) => void = () => {}): Made => {
@@ -101,11 +107,9 @@ export const makeFloor = (request: Request, say: (what: string) => void = () => 
     if (made.closest && Math.max(made.closest.buildings, made.closest.walls) > TOO_ALIKE) throw new CannotMake(`"${name}" with seed ${seed} is too close to a player's yard; try another seed`);
     return made;
   };
-  // As drawn first; fewer guns that only hit walkers when the player without flyers would get stuck.
   const cap = levelCap(WALL, hallFor(floor));
-  const mixes = rowFor(floor).mix ? HEALTHY_MIXES : MIXES.filter(({ magma }) => (magma || !request.magma) && (!magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132))));
-  for (const mix of mixes) {
-    const called = `ground guns ${mix.ground}${mix.magma ? ", Magma" : ""}`;
+  for (const mix of MIXES) {
+    const called = mix.antiAir ? "more against flyers" : "a player's mix";
     const about = (step: number) => {
       const effort = effortOf(at({ ...mix, power: step / STEPS }), wanted.player, target, 1);
       say(`${called}, power ${step}/${STEPS}: about ${effort}, wanted ${target.toFixed(2)}`);
@@ -120,10 +124,11 @@ export const makeFloor = (request: Request, say: (what: string) => void = () => 
       if (about(middle) < target) low = middle + 1;
       else high = middle;
     }
-    // That one, then the steps beside it: the first that is right for both players.
+    // That one, then the steps beside it, then the rest: the first that is right for both players.
     let best = -1;
-    for (const step of [low, low - 1, low + 1, low - 2]) {
-      if (step < 0 || step > STEPS) continue;
+    for (const step of stepsFrom(low, (one) => about(one) - target)) {
+      // With few towers both mixes can be the same yard: that one has failed already.
+      if (mix.antiAir && same(at({ power: step / STEPS }), at({ ...mix, power: step / STEPS }))) continue;
       // Weaker walls until the player without flyers gets through; the other one hardly notices.
       for (let walls = cap; walls >= 1; walls--) {
         const knobs = { ...mix, power: step / STEPS, walls };

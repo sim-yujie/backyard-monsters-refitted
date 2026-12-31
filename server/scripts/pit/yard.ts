@@ -104,7 +104,7 @@ export const offTheTable = (yard: PitYard): string[] => {
   }
   const compounds = levels((t) => t === COMPOUND);
   if (list(compounds) !== list(row.compounds)) out.push(`Compounds of level ${list(compounds)}, the table says ${list(row.compounds)}`);
-  if (row.mix) out.push(...unhealthy(yard, row.towers, row.mix));
+  out.push(...unhealthy(yard, row.towers, row.mix));
   return out;
 };
 
