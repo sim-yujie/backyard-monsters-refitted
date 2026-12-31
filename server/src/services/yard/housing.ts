@@ -23,7 +23,8 @@ import { fromLegacy, toLegacy } from "./clock/legacy.js";
  * culls.
  *
  * On the Inferno yard the housing is its Housing Bunkers (128, capacity
- * 200/300/520/780/1140/1500, `HOUSING.as:65` `HOUSINGBUNKER`, level 6 cut from 1,820 in beta 12) and the
+ * 200/300/520/640/900/1200, `HOUSING.as:65` `HOUSINGBUNKER`; one from before
+ * beta 14 may keep its old room, `bunkerRoom`) and the
  * expansion is the Inferno shop's `EXHI` (`docs/design/inferno.md` WP 2.3).
  */
 

@@ -15,10 +15,8 @@ import { deriveHousingCapacity } from "../monsters/transferRules.js";
 import { buildGates } from "../yard/build.js";
 import { planFortify, type FortifySave } from "../yard/fortify.js";
 import { planInstantUpgrade } from "../yard/instantUpgrade.js";
-import { catchUpYard } from "../yard/catchUp.js";
 import { planUpgradeAction, type UpgradeActionSave } from "../yard/upgrade.js";
 import { planWallUpgrade } from "../yardplanner/wallUpgrade.js";
-import { COMPOUND_GRANT_KEY } from "./compoundGrant.js";
 import { requireInfernoNext } from "./infernoGate.js";
 import { infernoTribeFlingCapacity } from "./infernoTribes.js";
 import { startPitAttack } from "../../controllers/inferno/pitAttack.js";
@@ -215,10 +213,10 @@ describe("off: the second Compound is open from Under Hall 4 (owner, 30 Dec 2026
     expect(limitAt(6, 2)).toEqual({ have: 2, allowed: 2, next: 7 });
   });
 
-  test("two level 4 Compounds house and fling 1,560, and share the housed monsters out as defenders", () => {
+  test("two level 4 Compounds house and fling 1,280, and share the housed monsters out as defenders", () => {
     const buildingData = compounds(2, 4);
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1560);
-    expect(infernoTribeFlingCapacity(buildingData)).toBe(1560);
+    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1280);
+    expect(infernoTribeFlingCapacity(buildingData)).toBe(1280);
     const dealt = housedGarrisons(buildingData as never, { IC1: 21 });
     expect(Object.keys(dealt)).toEqual(["100", "101"]);
     expect((dealt[100]?.IC1 ?? 0) + (dealt[101]?.IC1 ?? 0)).toBe(21);
@@ -246,54 +244,17 @@ describe("off: no Brimstone runes", () => {
   });
 });
 
-describe("off: the Compound keeps 1,820 at level 6 (owner: compound=keep)", () => {
-  test("a level 6 Compound houses 1,820, and 2,275 with Housing Expansion; on, 1,500", () => {
-    const buildingData = one(COMPOUND, 6);
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1820);
-    expect(
-      deriveHousingCapacity({
-        buildingData,
-        inferno: true,
-        housingExpansionActive: true,
-      }),
-    ).toBe(2275);
-    expect(
-      deriveHousingCapacity({ buildingData: one(COMPOUND, 5), inferno: true }),
-    ).toBe(1140);
-    process.env.INFERNO_NEXT = "on";
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1500);
+describe("the Compound's room does not wait for the switch", () => {
+  test("off or on, a level 6 Compound houses and flings 1,200", () => {
+    for (const next of ["", "on"]) {
+      process.env.INFERNO_NEXT = next;
+      expect(deriveHousingCapacity({ buildingData: one(COMPOUND, 6), inferno: true })).toBe(1200);
+      expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1200);
+    }
   });
 
-  test("one fling carries a level 6 Compound's 1,820, Housing Expansion or not (as in beta 11)", () => {
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1820);
+  test("off, Housing Expansion does not raise the fling (as in beta 11)", () => {
     const storedata = { EXHI: { q: 1, s: NOW - 60, e: NOW + 60 } };
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6), storedata, NOW)).toBe(1820);
-    process.env.INFERNO_NEXT = "on";
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1500);
-  });
-
-  test("the catch-up grants no Housing Expansion and leaves no CPD6 mark, so the grant waits for the switch", () => {
-    const save = {
-      type: BaseType.INFERNO,
-      savetime: NOW - 3600,
-      buildingdata: {
-        "1": { id: 1, t: HALL, X: -65, Y: -65, l: 6 },
-        ...one(COMPOUND, 6),
-      },
-      buildinghealthdata: {},
-      storedata: {} as Record<string, unknown>,
-      monsters: { saved: NOW - 3600, housed: { IC1: 120 } },
-      academy: {},
-    };
-    catchUpYard(save as never, NOW);
-    expect(save.storedata[COMPOUND_GRANT_KEY]).toBeUndefined();
-    expect(save.storedata.EXHI).toBeUndefined();
-    // 1,800 space in a 1,820 Compound: all kept.
-    expect(save.monsters.housed).toEqual({ IC1: 120 });
-
-    // Turned on later, the same yard gets its grant on the next catch-up.
-    process.env.INFERNO_NEXT = "on";
-    catchUpYard(save as never, NOW + 60);
-    expect(save.storedata[COMPOUND_GRANT_KEY]).toEqual({ at: NOW + 60, q: 1 });
+    expect(infernoTribeFlingCapacity(one(COMPOUND, 6), storedata, NOW)).toBe(1200);
   });
 });

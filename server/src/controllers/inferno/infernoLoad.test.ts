@@ -238,10 +238,9 @@ describe("loading the Inferno yard", () => {
     mainRow.storedata = { BEW: { q: 4 }, FREESP2: { q: 2 }, FREESP3: { q: 1 } };
     yardRow = freshYard({ storedata: { BEW: { q: 2 } } });
     const body = await loadInfernoYard(em as never, user(), NOW);
-    // CPD6: the yard was looked at for beta 12's level 6 Compound grant (`compoundGrant.ts`).
-    expect(body.storedata).toEqual({ BEW: { q: 2 }, FREESP2: { q: 2 }, FREESP3: { q: 1 }, CPD6: expect.anything() });
+    expect(body.storedata).toEqual({ BEW: { q: 2 }, FREESP2: { q: 2 }, FREESP3: { q: 1 } });
     // Display only: the Inferno row keeps none.
-    expect(yardRow!.storedata).toEqual({ BEW: { q: 2 }, CPD6: expect.anything() });
+    expect(yardRow!.storedata).toEqual({ BEW: { q: 2 } });
   });
 
   test("writes the Inferno cap into the main save's iresources, the amounts kept", async () => {

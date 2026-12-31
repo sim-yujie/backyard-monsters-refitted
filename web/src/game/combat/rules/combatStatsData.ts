@@ -1114,7 +1114,7 @@ export const INFERNO_TOWER_STATS: Readonly<Record<number, readonly TowerLevelSta
  */
 export const INFERNO_CAPACITY: Readonly<Record<number, readonly number[]>> = {
   // 128 b_housingbunker (tower) — INFERNOYARDPROPS.as:5995
-  128: [200, 300, 520, 780, 1140, 1500],
+  128: [200, 300, 520, 640, 900, 1200],
 };
 
 /**

@@ -43,7 +43,6 @@ const TODAY = new Set<string>([
   "services/base/viewMask.ts",
   "services/friends/helpFacts.ts",
   "services/friends/helpRules.ts",
-  "services/inferno/compoundGrant.ts",
   "services/inferno/descent.ts",
   "services/maproom/v2/autobank.ts",
   "services/maproom/v2/idleWorkers.ts",

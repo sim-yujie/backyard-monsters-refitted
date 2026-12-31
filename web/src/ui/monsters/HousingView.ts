@@ -239,6 +239,13 @@ export class HousingView {
       hint.textContent = words;
       parts.push(hint);
     }
+    // A Compound from before beta 14 keeps its old room for now (owner, 31 Dec 2026).
+    if (buildings.some((row) => row.kept)) {
+      const old = document.createElement("p");
+      old.className = "housing-space__hint housing-space__hint--calm";
+      old.textContent = `You keep your old room of ${formatAmount(total)} until your ${name}s hold more together`;
+      parts.push(old);
+    }
     this.expansionClock = null;
     const ends = this.drawnExpansion;
     if (ends !== null && "binding" in this.options && this.options.showExpansion) {

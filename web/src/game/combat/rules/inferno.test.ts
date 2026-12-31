@@ -63,9 +63,9 @@ describe("an Inferno yard", () => {
     expect(towerStats(21, 10, "inferno")?.damage).toBe(760);
   });
 
-  it("gives the Housing Bunker 780 room at level 4 (owner decision R11)", () => {
-    expect(capacity(128, 4, "inferno")).toBe(780);
-    expect(capacity(128, 6, "inferno")).toBe(1500); // beta 12 (Flash: 1,820)
+  it("gives the Housing Bunker 640 room at level 4 (owner, 31 Dec 2026)", () => {
+    expect(capacity(128, 4, "inferno")).toBe(640);
+    expect(capacity(128, 6, "inferno")).toBe(1200); // beta 12 (Flash: 1,820)
   });
 
   it("falls back to the main table for a type the Inferno table does not change", () => {
