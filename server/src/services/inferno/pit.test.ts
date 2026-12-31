@@ -151,10 +151,10 @@ describe("a landed floor attack", () => {
     expect(pitLootLeft(1, { r1: 10_000_000 })).toEqual({ r1: 0, r2: 100_000, r3: 100_000, r4: 100_000 });
   });
 
-  test("each floor pays more than the one before, and at most 40% of a usual Under Hall 4 yard's storage up to floor 20", () => {
+  test("each floor pays more than the one before, and floors 11 to 20 pay 1.5M to 2.5M (owner)", () => {
     const loot = Array.from({ length: 100 }, (_, i) => pitFloorLoot(i + 1).r1);
     expect(loot.slice(1).every((each, i) => each > loot[i]!)).toBe(true);
-    expect(loot[19]!).toBeLessThanOrEqual(1_570_000 * 0.4);
+    expect([loot[10], loot[19]]).toEqual([1_500_000, 2_500_000]);
   });
 });
 
