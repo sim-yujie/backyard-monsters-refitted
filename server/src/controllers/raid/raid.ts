@@ -115,10 +115,11 @@ export const raidDevDue: KoaController = async (ctx) => {
   const body = ctx.request.body as
     | { threat?: unknown; frost?: unknown; forget?: unknown; inferno?: unknown; level?: unknown }
     | undefined;
-  // Beta 11: Moloch's raid on the Inferno yard now (`forceInfernoRaid`), sized for `level` if given.
+  // Beta 11: Moloch's raid on the Inferno yard now (`forceInfernoRaid`), planned for Inferno level `level` and at `threat`, if given.
   if (body?.inferno === true) {
     const level = body.level === undefined ? undefined : Number(body.level);
-    const forced = await forceInfernoRaid(postgres.em, user.userid, getCurrentDateTime(), level);
+    const threat = Number.isFinite(Number(body.threat ?? Number.NaN)) ? Number(body.threat) : undefined;
+    const forced = await forceInfernoRaid(postgres.em, user.userid, getCurrentDateTime(), level, threat);
     if (!forced) throw raidRefusedErr("noRaid");
     ctx.status = Status.OK;
     ctx.body = { error: 0, ...forced };

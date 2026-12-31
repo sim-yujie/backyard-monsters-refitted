@@ -130,17 +130,22 @@ const ROWS = byType(BUILDING_COST_ROWS);
 const OUTPOST_ROWS = byType(OUTPOST_COST_ROWS);
 const OUTPOST_TRAITS = byType(OUTPOST_TRAIT_ROWS);
 const INFERNO_ROWS = byType(INFERNO_COST_ROWS);
+/** The highest Under Hall while `INFERNO_NEXT` is off. */
+const HALLS_BEFORE_NEXT = INFERNO_TOPS_BEFORE_NEXT[14] ?? 6;
 /**
- * The Inferno's rows cut at `INFERNO_TOPS_BEFORE_NEXT` (Under Hall 6, Block 3):
+ * The Inferno's rows cut at `INFERNO_TOPS_BEFORE_NEXT` (Under Hall 6, Block 3),
+ * their counts too, so the build menu names no hidden Under Hall:
  * the table while the server's `INFERNO_NEXT` switch is off (beta 12 ships
  * the bigger yard hidden, owner 18 Dec 2026; `game/inferno/infernoNext.ts`).
  */
 const INFERNO_ROWS_BEFORE_NEXT: ReadonlyMap<number, CostRow> = new Map(
   [...INFERNO_ROWS].map(([type, row]) => {
     const top = INFERNO_TOPS_BEFORE_NEXT[type];
-    if (top === undefined) return [type, row];
-    const [id, name, kind, group, costs, ...rest] = row;
-    return [type, [id, name, kind, group, costs.slice(0, top), ...rest] as CostRow];
+    const [id, name, kind, group, costs, quantity, ...rest] = row;
+    return [
+      type,
+      [id, name, kind, group, costs.slice(0, top), quantity.slice(0, HALLS_BEFORE_NEXT + 1), ...rest] as CostRow,
+    ];
   }),
 );
 const INFERNO_TRAITS = byType(INFERNO_TRAIT_ROWS);

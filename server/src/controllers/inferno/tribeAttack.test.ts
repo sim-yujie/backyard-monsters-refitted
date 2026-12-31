@@ -215,7 +215,7 @@ describe("starting a tribe attack", () => {
   test("refused while its last attack on that tribe still holds a checkpoint the finaliser could not land (22 Nov 2026)", async () => {
     const { rowlessCheckpointKey } = await import("../../services/base/rowlessCheckpoint.js");
     store.set(rowlessCheckpointKey({ kind: "inferno-tribe", userid: ATTACKER, baseid: "217" }), JSON.stringify({
-      flingerCapacity: 780,
+      flingerCapacity: 640,
       checkpoint: JSON.stringify({
         attackerid: ATTACKER,
         defenderid: 0,
@@ -233,7 +233,7 @@ describe("starting a tribe attack", () => {
     expect(await refusalOf({ kind: "tribe", baseid: "218" })).toBe("lastAttackLanding");
   });
 
-  test("starts with the Inferno army only, a level 4 bunker's 780 per fling", async () => {
+  test("starts with the Inferno army only, a level 4 bunker's 640 per fling", async () => {
     const body = await start({ kind: "tribe", baseid: "217" });
     expect(body).toMatchObject({
       error: 0,
@@ -241,14 +241,14 @@ describe("starting a tribe attack", () => {
       yardkind: "inferno",
       armybaseid: INFERNO_BASEID,
       army: { IC1: 30, IC2: 5 },
-      flingercapacity: 780,
+      flingercapacity: 640,
       attackeracademy: { IC1: 3 },
     });
     expect(body.base.baseid).toBe("217");
 
     const session = parseDescentSession(store.get(infernoTribeSessionKey(ATTACKER)));
     expect(session?.baseid).toBe("217");
-    expect(session?.flingerCapacity).toBe(780);
+    expect(session?.flingerCapacity).toBe(640);
     expect(session?.session.attackid).toBe(body.attackid);
     // The Inferno yard's army, not the main yard's; no champion brains.
     expect(session?.session.entryHoused).toEqual({ [INFERNO_BASEID]: { IC1: 30, IC2: 5 } });

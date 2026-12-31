@@ -17,7 +17,7 @@ const { knowsBrukkargPowers, requirePageRules, pageMayAttack, stampPlays, stampO
   "./rulesStamp.js"
 );
 const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
-const { COMPATIBLE_RULES_VERSIONS } = await import("../../../game-rules/combat/rulesCompat.js");
+const { COMPATIBLE_RULES_VERSIONS, fomorPickedAlone } = await import("../../../game-rules/combat/rulesCompat.js");
 const { newAttackSession, parseAttackSession, serialiseAttackSession } = await import("../attackSession.js");
 
 const ctx = { ip: "127.0.0.1" } as unknown as Context;
@@ -152,6 +152,13 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(() => requirePageRules(ctx, user, RULES_VERSION, "base/load", "903")).not.toThrow();
   });
 
+  test("beta 14's Compounds move no battle: a page on 13.3 to 13.12 still attacks, Brukkarg War's yards too", () => {
+    const LIVE = "a5846452f7f1bcf1";
+    expect(RULES_VERSION).not.toBe(LIVE);
+    expect(pageMayAttack(LIVE)).toBe(true);
+    expect(knowsBrukkargPowers(LIVE)).toBe(true);
+  });
+
   test("a Defensive Fomor stays with his group (patch 13.3): beta 13's battles still play, its page reloads before an attack", () => {
     const BETA_13 = "263b5454c9a18c59";
     expect(RULES_VERSION).not.toBe(BETA_13);
@@ -160,8 +167,8 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
     expect(pageMayAttack(BETA_13)).toBe(false);
     // An attack one started on Brukkarg War's yards keeps his powers.
     expect(knowsBrukkargPowers(BETA_13)).toBe(true);
-    // No compatible version had him stay with his group, so each page reloads.
-    for (const old of COMPATIBLE_RULES_VERSIONS) expect(pageMayAttack(old)).toBe(false);
+    // Every compatible version from before he stayed with his group reloads.
+    for (const old of COMPATIBLE_RULES_VERSIONS) expect(pageMayAttack(old)).toBe(!fomorPickedAlone(old));
   });
 
   test("bug #103 (a hurt defender keeps its health at home): 12.4's battles still play, its page reloads before an attack", () => {

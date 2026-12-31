@@ -176,7 +176,7 @@ const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
 const now = () => Math.floor(Date.now() / 1000);
 
 /** The tribe attack the start mints, on `baseid`. */
-const startSession = (baseid = "214", capacity = 780, forces: unknown = FORCES, attackid = ATTACK_ID) =>
+const startSession = (baseid = "214", capacity = 640, forces: unknown = FORCES, attackid = ATTACK_ID) =>
   store.set(
     infernoTribeSessionKey(ATTACKER),
     JSON.stringify({
@@ -314,7 +314,7 @@ describe("starting a floor attack", () => {
 
   test("the next floor starts from the Inferno yard's Compound, a tribe's session on the floor", async () => {
     const start = await startPitAttack(em as never, attacker(), "401", now());
-    expect(start).toMatchObject({ kind: "pit", yardkind: "inferno", floor: 1, armybaseid: INFERNO_BASEID, army: ARMY, flingercapacity: 780 });
+    expect(start).toMatchObject({ kind: "pit", yardkind: "inferno", floor: 1, armybaseid: INFERNO_BASEID, army: ARMY, flingercapacity: 640 });
     const session = JSON.parse(store.get(infernoTribeSessionKey(ATTACKER))!);
     expect(session.baseid).toBe("401");
   });

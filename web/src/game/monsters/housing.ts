@@ -1,5 +1,6 @@
 import type { AcademyData, BaseLoadResponse } from "@/api/types";
-import { capacityNow } from "@/game/inferno/compoundRoom";
+import { capacity } from "@/game/combat/rules";
+import { keptCompoundRoom } from "@/game/inferno/compoundRoom";
 import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
 import { surfaceAcademy } from "./infernoOnSurface";
 
@@ -19,7 +20,8 @@ import { surfaceAcademy } from "./infernoOnSurface";
  *
  * On the Inferno yard (its save's `type` is `inferno`, Inferno WP 2.4) the
  * housing is its Compounds, the Housing Bunker type 128 at the Inferno's
- * 200/300/520/780/1140/1500 (`HOUSING.as:65`, level 6 cut from 1,820 in beta 12), and the expansion is the
+ * 200/300/520/640/900/1200 (`HOUSING.as:65`; one from before beta 14 may keep
+ * its old room, `keptCompoundRoom`), and the expansion is the
  * Inferno shop's `EXHI`, as the server counts them (`deriveHousingCapacity`).
  */
 
@@ -78,6 +80,8 @@ export interface HousingBuildingRow {
   readonly zero: HousingZeroReason | null;
   /** True while an upgrade runs: it still houses at {@link level}. */
   readonly upgrading: boolean;
+  /** How much of {@link capacity} is old room a Compound from before beta 14 keeps; absent for none. */
+  readonly kept?: number;
 }
 
 /** One monster type in the housed army. */
@@ -112,7 +116,8 @@ export const housingBuildings = (save: BaseLoadResponse, now: number): HousingBu
   const expanded = expansionEndsAt(save, now) !== null;
   const type = housingTypeOf(save);
   const kind = isInfernoSave(save) ? "inferno" : "main";
-  const rows: HousingBuildingRow[] = [];
+  const scale = (room: number): number => (expanded ? Math.trunc(room * HOUSING_EXPANSION.multiplier) : room);
+  const rows: (HousingBuildingRow & { readonly mark: unknown })[] = [];
   for (const [key, building] of Object.entries(save.buildingdata ?? {})) {
     if (!building || Number(building.t) !== type) continue;
     const id = Number(building.id ?? key);
@@ -124,17 +129,22 @@ export const housingBuildings = (save: BaseLoadResponse, now: number): HousingBu
         : health !== undefined && Number(health) <= HOUSING_MIN_HEALTH
           ? "damaged"
           : null;
-    // The Compound's room as the server's `INFERNO_NEXT` has it (1,820 or 1,500 at level 6).
-    const room = capacityNow(type, level, kind);
     rows.push({
       id,
       level,
-      capacity: zero ? 0 : expanded ? Math.trunc(room * HOUSING_EXPANSION.multiplier) : room,
+      capacity: zero ? 0 : scale(capacity(type, level, kind)),
       zero,
       upgrading: zero === null && Number(building.cU ?? 0) > 0,
+      mark: building["kl"],
     });
   }
-  return rows.sort((a, b) => a.id - b.id);
+  const standing = rows.filter((row) => row.zero === null);
+  const kept = kind === "inferno" ? keptCompoundRoom(standing.map((row) => ({ level: row.level, kept: row.mark })), scale) : 0;
+  // The old room goes to the marked Compound of the highest level, so the blocks add up to the total.
+  const keeper = kept > 0 ? standing.filter((row) => Number(row.mark) >= 1).sort((a, b) => b.level - a.level)[0] : undefined;
+  return rows
+    .sort((a, b) => a.id - b.id)
+    .map(({ mark: _mark, ...row }) => (row.id === keeper?.id ? { ...row, capacity: row.capacity + kept, kept } : row));
 };
 
 /** Housing capacity from the yard's own Housing buildings. */

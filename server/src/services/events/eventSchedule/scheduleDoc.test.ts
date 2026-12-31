@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test, setSystemTime } from "bun:test";
 
 import { EVENTS, KRALLEN_HUNTS, krallenAuraUntil } from "../../../game-data/events/events.js";
 import { FROST_RAIDS_END, FROST_RAIDS_START } from "../../../game-data/events/frostRaids.js";
@@ -42,8 +42,13 @@ const LIVE_ROWS = {
 };
 
 // The test preload switches weekend events off for every test; these read the schedule's.
-beforeEach(() => setWeekendSettings(null));
+// The held schedule's window slides with the clock, so the clock stands at NOW.
+beforeEach(() => {
+  setSystemTime(new Date(NOW * 1000));
+  setWeekendSettings(null);
+});
 afterEach(() => {
+  setSystemTime();
   resetHeldSchedule();
   setWeekendSettings({ ...DEFAULT_WEEKEND_SETTINGS, enabled: false });
 });

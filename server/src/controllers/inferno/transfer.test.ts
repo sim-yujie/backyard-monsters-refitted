@@ -198,7 +198,7 @@ describe("POST /bm/inferno/transfer", () => {
   test("more than the main yard's Housing holds: 409 noRoom, nothing moves", async () => {
     // 200 places on the main yard: more Spurtz than fit there even without the Pokeys.
     const many = Math.floor(200 / monsterStorage("IC1")) + 1;
-    // A level 4 Housing Bunker (780) holds them all in the Inferno.
+    // A level 4 Housing Bunker (640) holds them all in the Inferno.
     db.rows.set(
       INFERNO,
       infernoRow({
