@@ -14,6 +14,7 @@ import { Migration } from "@mikro-orm/migrations";
 export class Migration20270218_KeepOldCompoundRoom extends Migration {
   async up(): Promise<void> {
     this.addSql(`
+      -- Inferno yards only: no outpost, so outpostpoints stay as they are.
       UPDATE "bym"."save" AS s
       SET "buildingdata" = s."buildingdata" || marked."rows"
       FROM (
@@ -35,6 +36,7 @@ export class Migration20270218_KeepOldCompoundRoom extends Migration {
 
   async down(): Promise<void> {
     this.addSql(`
+      -- Inferno yards only: no outpost, so outpostpoints stay as they are.
       UPDATE "bym"."save" AS s
       SET "buildingdata" = s."buildingdata" || plain."rows"
       FROM (

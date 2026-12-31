@@ -82,6 +82,13 @@ describe("the version check", () => {
     expect(watchRefusal({ ...flung, defence: { ...flung.defence, rulesVersion: CLIENT_RULES_VERSION } })).toBeNull();
   });
 
+  it("plays 13.3 to 13.12's replays, a Defensive Fomor in them or not: he already stayed with his group", () => {
+    const old = run("a5846452f7f1bcf1");
+    const fomor = { t: 3, l: 4, s: "defensive" };
+    expect(watchRefusal(old)).toBeNull();
+    expect(watchRefusal({ ...old, replay: { ...old.replay, events: [{ kind: "fling", t: 900, x: 0, y: 0, r: 100, monsters: {}, champion: fomor }] } } as never)).toBeNull();
+  });
+
   it("plays beta 13's replays (kept compatible) unless a Defensive Fomor was flung in them: he now stays with his group", () => {
     const old = "263b5454c9a18c59";
     expect(watchRefusal(run(old))).toBeNull();

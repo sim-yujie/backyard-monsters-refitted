@@ -406,6 +406,11 @@
  * version must reload before it starts an attack (`rulesStamp.ts`,
  * `RELOAD_PAGE_RULES_VERSIONS`), and an attack one started before the release
  * replays with him picking his own building (`battle.ts`, `fomorStays`).
+ *
+ * One room for every Compound of a level (owner, 31 Dec 2026, beta 14,
+ * `INFERNO_CAPACITY`): no battle reads it, so patch 13.3's (13.3 to 13.12)
+ * a5846452f7f1bcf1 is listed and the versions before it stay. Its Fomor
+ * already stays with his group ({@link fomorPickedAlone}).
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "9f05c4c5b956e6fd",
@@ -415,6 +420,7 @@ export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
   "67961ef58a34fea3",
   "74a85d5971b25e41",
   "263b5454c9a18c59",
+  "a5846452f7f1bcf1",
 ];
 
 /**
@@ -425,14 +431,17 @@ export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [
  */
 export const KRAMPUS_BY_LEVEL_RULES: readonly string[] = ["9f05c4c5b956e6fd"];
 
+/** The compatible versions whose Defensive Fomor already stays with his group (patch 13.3 on). */
+export const FOMOR_STAYS_RULES: readonly string[] = ["a5846452f7f1bcf1"];
+
 /**
  * Whether battles stamped `stamp` fought a Defensive Fomor who picked his own
  * building while nobody was hurt (before patch 13.3): every compatible version
- * so far. A later version that already has him stay with his group must be
- * left out here when it joins {@link COMPATIBLE_RULES_VERSIONS}.
+ * but {@link FOMOR_STAYS_RULES}. A later version that already has him stay with
+ * his group joins that list when it joins {@link COMPATIBLE_RULES_VERSIONS}.
  */
 export const fomorPickedAlone = (stamp: string): boolean =>
-  COMPATIBLE_RULES_VERSIONS.includes(stamp);
+  COMPATIBLE_RULES_VERSIONS.includes(stamp) && !FOMOR_STAYS_RULES.includes(stamp);
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored
