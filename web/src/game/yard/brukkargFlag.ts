@@ -5,8 +5,8 @@ import type { ResolvedImage } from "./buildingArt";
 
 /**
  * How Brukkarg War's Twin Teslas and Burning Lasers are told from any other
- * (owner, 23 Dec 2026), in both looks: his flag on the tower, two bolts or a
- * flame on it, and the tower's own picture tinted to match. Drawing only; the
+ * (owner, 23 Dec 2026), in both looks: his flag on the tower, "x2" or a
+ * flame on it (never two bolts: they read as the SS sign), and the tower's own picture tinted to match. Drawing only; the
  * powers are the yard's (`rules/brukkarg.ts`).
  */
 export interface BrukkargFlag {
@@ -41,5 +41,5 @@ export const brukkargFlagOf = (type: number, powers: BrukkargPowers | undefined)
   sprite.anchor.set(0.15, 1);
   sprite.eventMode = "none";
   sprite.visible = false;
-  return { sprite, image: image(twin ? "flag.twin@2x.webp" : "flag.burn@2x.webp"), tints: twin ? TWIN : BURN };
+  return { sprite, image: image(twin ? "flag.twin.v2@2x.webp" : "flag.burn@2x.webp"), tints: twin ? TWIN : BURN };
 };
