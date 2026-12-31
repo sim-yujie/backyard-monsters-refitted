@@ -987,8 +987,8 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","A bigger Inferno yard","Brimstone runes for the Under Hall, Resource Pods, Sharpshooters, Blast Towers, Quake Towers and Magma Towers."],
   ["14","A bigger Inferno yard","Housing Expansion in the Inferno also raises what you can fling, by 25%."],
   ["14","Compounds","You can build a second Compound at Under Hall 4."],
-  ["14","Compounds","Compounds of levels 4 to 6 have a new size:"],
-  ["14","Compounds","Levels 1 to 3 hold the same as before. A Compound you already have keeps its old room for now, until all your Compounds together hold more than that."],
+  ["14","Compounds","New Compounds hold less at levels 4 to 6: 640, 900 and 1,200 (it was 780, 1,140 and 1,820)."],
+  ["14","Compounds","A Compound you already have keeps its old room for now, until all your Compounds together hold more than that."],
   ["14","Moloch's raids on your Inferno yard","The size of a raid now follows what stands in your Inferno yard, not your Inferno level."],
   ["14","Moloch's raids on your Inferno yard","These raids have their own Threat, from 0 to 20."],
   ["14","Moloch's raids on your Inferno yard","Korath joins from Threat 10."],
@@ -1248,5 +1248,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
-  ["14","2026-12-31T14:25:08Z"],
+  ["14","2026-12-31T14:25:29Z"],
 ];
