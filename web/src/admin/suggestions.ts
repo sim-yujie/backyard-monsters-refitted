@@ -21,13 +21,14 @@ import { errorWords } from "./shiny";
 const ADDRESS = "/api/:apiVersion/admin/discordbot/suggestions";
 
 export { STATUSES, STATUS_WORDS, type SuggestionStatus };
-export type SuggestionFilter = "open" | "all" | SuggestionStatus;
+export type SuggestionFilter = "open" | "all" | "done" | "noted" | SuggestionStatus;
 export type SuggestionSort = "wanted" | "newest";
 
 
 const FILTERS: readonly (readonly [SuggestionFilter, string])[] = [
   ["open", "To decide"],
   ...STATUSES.map((status) => [status, STATUS_WORDS[status]] as const),
+  ["done", "Done"],
   ["all", "All"],
 ];
 
@@ -55,6 +56,8 @@ export interface SuggestionLine {
   reactions: number;
   /** The version that has it; `asked`: built after a player asked. */
   inGame: { version: string; asked: boolean } | null;
+  /** The owner's private note. */
+  note: string;
   posts: SuggestionPost[];
 }
 

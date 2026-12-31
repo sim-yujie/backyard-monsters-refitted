@@ -3,8 +3,8 @@ import type { DiscordTag } from "./types.js";
 
 /**
  * The owner's status tags on #suggestions, found by name whatever the
- * capitals or signs around them. A tag like "Done" also says the game has it
- * now, though the bot never sets one. Every other tag is a category.
+ * capitals or signs around them. A tag like "Done" says the game has it now;
+ * the owner's Done puts it on. Every other tag is a category.
  */
 
 export const STATUS_TAGS: Readonly<Record<SuggestionStatus, string>> = {
@@ -25,6 +25,21 @@ export const statusOfTag = (tag: DiscordTag): SuggestionStatus | null => BY_NAME
 
 const DONE = new Set(["done", "implemented", "completed", "complete", "finished", "added", "shipped", "released", "live", "ingame", "fixed"]);
 export const isDoneTag = (tag: DiscordTag): boolean => DONE.has(bare(tag.name));
+
+/** What the owner can answer: a status, or Done (30 Dec 2026). */
+export type IdeaAnswer = SuggestionStatus | "done";
+export const IDEA_ANSWERS: readonly IdeaAnswer[] = ["under_review", "planned", "not_doing", "already_exists", "done"];
+export const isIdeaAnswer = (value: unknown): value is IdeaAnswer => (IDEA_ANSWERS as readonly unknown[]).includes(value);
+
+/** The forum's tag for an answer; for Done the one called that, else one that means it. */
+export const tagOfAnswer = (answer: IdeaAnswer, available: readonly DiscordTag[]): DiscordTag | undefined =>
+  answer === "done" ? (available.find((tag) => bare(tag.name) === "done") ?? available.find(isDoneTag)) : available.find((tag) => statusOfTag(tag) === answer);
+
+/** A post's tags without any answer: its topics. */
+export const withoutAnswer = (applied: readonly string[], available: readonly DiscordTag[]): string[] => {
+  const answers = new Set(available.filter((tag) => statusOfTag(tag) !== null || isDoneTag(tag)).map((tag) => tag.id));
+  return applied.filter((id) => !answers.has(id));
+};
 
 /** What a post's tags say: the owner's status, if it has one, whether it is marked done, and its categories. */
 export const readTags = (
