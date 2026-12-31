@@ -226,7 +226,7 @@ export const previewGoalsDiscord = (container: HTMLElement): Close => {
     goals: [
       goal("U1", "Next Level", "Upgrade any building to Level 2.", 4_000),
       goal("T1", "Sniper Tower", "Build a Sniper Tower.", 2_000),
-      goal("FAN", "Fan-Tastic", "Connect your Discord.", 0, { shiny: 100, connect: "discord" }),
+      goal("FAN", "Fan-Tastic", "Join our Discord.", 0, { shiny: 100, connect: "discord" }),
     ],
     figures: new Map(),
     claiming: null,

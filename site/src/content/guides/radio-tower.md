@@ -17,9 +17,9 @@ Open **Build** and choose **Buildings**. You can have one, in your main yard. It
 
 It keeps sending messages when it is damaged.
 
-## Connect Discord
+## Get Discord Alerts
 
-1. Tap the tower, then **Connect Discord**. This also adds you to our Discord server.
+1. Tap the tower, then **Get Discord Alerts**. This connects your Discord account and adds you to our Discord server.
 2. Wait for the test message on Discord. After it arrives, the tower can send you news.
 
 Your Discord account must be at least 7 days old. The game sees your Discord name, never your email or messages.

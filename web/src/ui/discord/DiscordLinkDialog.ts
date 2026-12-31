@@ -21,13 +21,13 @@ import "./discord.css";
  */
 
 export const DISCORD_TEXT = {
-  title: "Connect Discord",
+  title: "Join Our Discord",
   yours: "Your Discord",
-  offer: (shiny: number): string => (shiny > 0 ? `Connect Discord to join our server. Then collect ${shiny} Shiny in Goals.` : "Connect Discord to join our server."),
+  offer: (shiny: number): string => (shiny > 0 ? `Join our server and connect your Discord account. Then collect ${shiny} Shiny in Goals.` : "Join our server and connect your Discord account."),
   once: "Once per player. Your Discord account must be at least 7 days old.",
   paidBefore: "You already got the Shiny for this.",
   sees: "Discord will ask you to approve this. The game sees your Discord name, never your email or messages.",
-  connect: "Connect Discord",
+  connect: "Join Our Discord",
   justOpen: "Just open our Discord",
   opening: "Opening Discord…",
   connecting: "Connecting…",
