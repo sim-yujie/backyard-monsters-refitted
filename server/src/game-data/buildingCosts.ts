@@ -2527,7 +2527,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [0,0,0,0,5,[[14,1,1]]],
     [0,0,0,0,5,[[14,1,1]]],
   ], [0,1,1,1,1,1]],
-  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007, 2 from Under Hall 4, 3 from 7, level 6 holds 1,500 (beta 12)
+  // 128 Compound (tower) — INFERNOYARDPROPS.as:6007, 2 from Under Hall 4, 3 from 7, 4 from 9; one room for every Compound (beta 14)
   [128, "Compound", "tower", 2, [
     [2160,2160,0,0,300,[[14,1,1]]],
     [8640,8640,0,0,4500,[[14,1,2]]],
@@ -2535,7 +2535,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
     [138240,138240,0,0,28800,[[14,1,4]]],
     [552960,552960,0,0,72000,[[14,1,5]]],
     [2211840,2211840,0,0,144000,[[14,1,6],[8,1,1]]],
-  ], [0,1,1,1,2,2,2,3,3,3,3]],
+  ], [0,1,1,1,2,2,2,3,3,4,4]],
   // 129 Quake Tower (tower) — INFERNOYARDPROPS.as:6108
   [129, "Quake Tower", "tower", 3, [
     [312500,187500,125000,0,18000,[[14,1,3]]],
@@ -2590,7 +2590,7 @@ export const INFERNO_COST_ROWS: readonly CostRow[] = [
 /**
  * `[type, blocked, hp, fortify, capacity]`, one per Inferno row, in the shape of
  * {@link OUTPOST_TRAIT_ROWS}. `capacity` is the Housing Bunker's (the
- * Compound's) monster room (`[200, 300, 520, 780, 1140, 1500]`, level 6 cut from
+ * Compound's) monster room (`[200, 300, 520, 640, 900, 1200]`, level 6 cut from
  * Flash's 1,820 in beta 12) and the blocked Flinger's and Housing's.
  */
 export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
@@ -2725,7 +2725,7 @@ export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
   [118, true, [17640,34400,45000,58000,75500,90000], [], []],
   [119, true, [16000], [], []],
   [127, false, [1,1,1,1,1], [], []],
-  [128, false, [4000,14000,25000,43000,75000,130000], [], [200,300,520,780,1140,1500]],
+  [128, false, [4000,14000,25000,43000,75000,130000], [], [200,300,520,640,900,1200]],
   [129, false, [10000,16000,22000,28000,34000,48000], [
     [400000,400000,200000,200000,21600,[[14,1,7]]],
     [1000000,1000000,500000,500000,43200,[[14,1,8]]],
@@ -2759,8 +2759,8 @@ export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
 export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { 14: 6, 17: 3 };
 
 /**
- * The Compound's room by level while `INFERNO_NEXT` is off: Flash's, level 6
- * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ * The Compound's room by level before beta 14, Flash's: what a Compound from
+ * before the change keeps (`bunkerRoom`, transferRules.ts).
  */
 export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [200, 300, 520, 780, 1140, 1820];
 

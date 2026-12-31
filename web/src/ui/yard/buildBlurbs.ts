@@ -83,7 +83,7 @@ export const INFERNO_BUILD_BLURBS: Readonly<Record<number, string>> = {
   // Flash's Inferno never offered it (owner, 21 Nov 2026, beta 9): the Infernal Monster Lab.
   116: "Research secret abilities for your Inferno monsters.",
   // Beta 12: up to three, and every one adds to what a fling carries.
-  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 4 and a third at 7: you fling from all of them.",
+  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 4, a third at 7 and a fourth at 9: you fling from all of them.",
   129: "Creates an earthquake that does damage to all monsters in a certain area.",
   130: "Short-range tower with exploding shells that do splash damage.",
   132: "Fires bursts of molten rock that do massive damage.",

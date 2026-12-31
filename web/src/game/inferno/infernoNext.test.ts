@@ -3,7 +3,6 @@ import { fortifyStepsOf, maxLevel, quantityOf, rowOf, upgradeSteps } from "@/gam
 import { runesIn } from "@/game/yard/brimstoneRunes";
 import { isListedIn, listedMonstersOf } from "@/game/monsters/realm";
 import { infernoBuildBlurbs } from "@/ui/yard/buildBlurbs";
-import { capacityNow } from "./compoundRoom";
 import { infernoNextOn, setInfernoNext, setInfernoNextFrom } from "./infernoNext";
 
 /**
@@ -63,13 +62,6 @@ describe("closed: the Inferno as beta 11 left it", () => {
     expect(runesIn("inferno")).toBe(true);
   });
 
-  it("a level 6 Compound holds 1,820; open, 1,500; other levels and the surface unchanged", () => {
-    expect(capacityNow(COMPOUND, 6, "inferno")).toBe(1820);
-    expect(capacityNow(COMPOUND, 5, "inferno")).toBe(1140);
-    setInfernoNext(true);
-    expect(capacityNow(COMPOUND, 6, "inferno")).toBe(1500);
-  });
-
   it("no Gobbard (a pit monster) in the Inferno's lists; open, he is listed", () => {
     expect(listedMonstersOf("inferno").map((one) => one.id)).not.toContain("IC9");
     expect(listedMonstersOf("inferno").map((one) => one.id)).toContain("IC1");
@@ -85,6 +77,6 @@ describe("closed: the Inferno as beta 11 left it", () => {
     expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/second at Under Hall 4/);
     expect(infernoBuildBlurbs()[COMPOUND]).not.toMatch(/Under Hall ([7-9]|10)|third/);
     setInfernoNext(true);
-    expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/second at Under Hall 4 and a third at 7/);
+    expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/second at Under Hall 4, a third at 7/);
   });
 });

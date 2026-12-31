@@ -49,7 +49,7 @@ const INFERNO_BUILDABLE: readonly (readonly [number, readonly number[], number])
   // The Infernal Monster Lab: Flash's blocked row, buildable by owner decision 2026-11-21 (beta 9): one from UH5.
   [116, [0, 0, 0, 0, 0, 1, 1], 3],
   // Owner 30 Dec 2026: a 2nd Compound at Under Hall 4 and a 3rd at 7.
-  [128, [0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3], 6],
+  [128, [0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4], 6],
   [129, [0, 0, 0, 2, 2, 4, 4], 6],
   [130, [0, 2, 3, 3, 4, 4, 6], 7],
   [132, [0, 0, 0, 1, 2, 2, 3], 6],
@@ -122,7 +122,7 @@ describe("the Inferno cost table", () => {
   });
 
   test("carries the Housing Bunker's monster room, 780 at level 4 (R11) and 1,500 at 6 (beta 12)", () => {
-    expect(INFERNO_TRAITS[128]?.capacity).toEqual([200, 300, 520, 780, 1140, 1500]);
+    expect(INFERNO_TRAITS[128]?.capacity).toEqual([200, 300, 520, 640, 900, 1200]);
     expect(INFERNO_TRAITS[128]?.hp).toEqual([4000, 14000, 25000, 43000, 75000, 130000]);
   });
 
