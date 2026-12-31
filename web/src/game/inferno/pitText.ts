@@ -11,12 +11,15 @@ import { YARD_MARGIN, toIso, yardSize } from "@/game/yard/YardGrid";
 /**
  * The pit's drawn size, as a share of its picture's own (owner, desk pitsize1,
  * 30 Dec 2026: 45%, a bit bigger than the Under Hall). Its reach, its tap area
- * and its distance from the plot follow it.
+ * and the yard's margin follow it.
  */
 export const PIT_SIZE = 0.45;
 
-/** How far out from the plot's north edge the pit's middle stands, yard units. */
-export const PIT_OFFSET = 240 * PIT_SIZE;
+/**
+ * How far out from the plot's north edge the pit's middle stands, yard units
+ * (owner, 31 Dec 2026: 108 was too near the yard).
+ */
+export const PIT_OFFSET = 230;
 
 /**
  * The middle of the pit, yard units: outside the middle of the plot's north
@@ -35,9 +38,9 @@ const PIT_HEADROOM = 260;
 /**
  * The pit's picture reaches this far above its middle, world pixels (the
  * Cinder Rift files, `PitSprite.ts`: 535 x 420 world at full size, the middle
- * 232 down; its name sits just over it).
+ * 232 down).
  */
-export const PIT_ART_TOP = 236 * PIT_SIZE;
+const PIT_ART_TOP = 236 * PIT_SIZE;
 
 /** The pit's picture reaches this far to either side of its middle, world pixels. */
 const PIT_ART_HALF_WIDTH = 276 * PIT_SIZE;

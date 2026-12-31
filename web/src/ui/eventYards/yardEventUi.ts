@@ -205,10 +205,10 @@ const bonusNote = (bonus: number, baseid: string): string =>
 
 /** What waits in each of Brukkarg War's yards, on its card before the attack (the rules: `rules/brukkarg.ts`). */
 export const BRUKWAR_YARD_NOTES: readonly string[] = [
-  "Twin Teslas hit 2 monsters at once.",
-  `Burning Lasers set monsters on fire, and the Twin Teslas are back. ${mistNote("902")}`,
-  `2 ${ROOT_TOWER_NAME}s hold your monsters still, beside Twin Teslas and Burning Lasers. ${mistNote("903")}`,
-  `All 3 special towers, with 3 ${ROOT_TOWER_NAME}s. ${mistNote("904")}`,
+  "Twin Teslas hit 2 monsters at once. Traps hold the ground monsters that survive the blast.",
+  `Burning Lasers set monsters on fire, and the Twin Teslas and traps are back. ${mistNote("902")}`,
+  `2 ${ROOT_TOWER_NAME}s hold your monsters still, beside Twin Teslas, Burning Lasers and traps. ${mistNote("903")}`,
+  `All 3 special towers, with 3 ${ROOT_TOWER_NAME}s, and traps. ${mistNote("904")}`,
   `Your own yard as it held wave 25, scrambled and a level up, with ${COPY_ROOT_TOWERS["905"]} ${ROOT_TOWER_NAME}s! Its traps hold monsters too. ${mistNote("905")}`,
   bonusNote(1, "916"),
   bonusNote(2, "917"),

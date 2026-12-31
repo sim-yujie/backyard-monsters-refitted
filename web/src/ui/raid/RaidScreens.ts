@@ -753,7 +753,9 @@ export const raidResultPopup = (
   if (result.housedLost > 0) {
     const fact = element("span", "raid-result__fact kit-figure raid-result__fact--lost");
     fact.append(gameIcon("lost", { size: 24, decorative: true }), `−${result.housedLost} housed`);
-    fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`;
+    // On the Inferno yard they fight from their Compounds, so they can die with every Compound standing.
+    const how = result.inferno ? "lost defending your yard" : "lost with a fallen Housing";
+    fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} ${how}.`;
     fact.setAttribute("aria-label", fact.title);
     facts.push(fact);
   }

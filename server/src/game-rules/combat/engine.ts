@@ -2239,8 +2239,6 @@ interface Creep {
   stunUntil: number;
   /** Held by the roots of Root Tower `rootBy` until this tick: it does not walk (`rooted`). */
   rootUntil: number;
-  /** Those roots came from a trap, which is gone: they hold their time out. */
-  rootLoose: boolean;
   rootBy: number;
   /** A Fomor's Bubble on it: the damage it still soaks up, and the tick it pops. */
   shield: number;
@@ -2392,7 +2390,6 @@ const NO_ABILITIES = {
   scalesUntil: 0,
   stunUntil: 0,
   rootUntil: 0,
-  rootLoose: false,
   rootBy: -1,
   shield: 0,
   shieldUntil: 0,
@@ -9594,8 +9591,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /** Whether a Root Tower's roots hold this creep now; they let go if the tower falls. */
-  const rooted = (creep: Creep): boolean =>
-    creep.rootUntil > tick && (creep.rootLoose || (buildingOf(creep.rootBy)?.hp ?? 0) > 0);
+  const rooted = (creep: Creep): boolean => {
+    if (creep.rootUntil <= tick) return false;
+    // A trap is gone the moment it goes off (`fired`): its roots hold their time
+    // out. No field of its own on `Creep`: one more made every battle four times
+    // as slow on the server (31 Dec 2026).
+    const by = buildingOf(creep.rootBy);
+    return by !== null && (by.fired || by.hp > 0);
+  };
 
   /**
    * Whether a Root Tower may hold this creep: on foot, not Krampus, not
@@ -9610,15 +9613,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.hopStart < 0 &&
     (creep.rootBy < 0 || tick >= creep.rootUntil + ticks(ROOT_IMMUNE_SECONDS));
 
-  /**
-   * Holds a creep that {@link canRoot} to its spot: by a Root Tower, or
-   * `loose`, by a trap that is gone.
-   */
-  const root = (creep: Creep, by: number, loose: boolean): void => {
+  /** Holds a creep that {@link canRoot} to its spot, by a Root Tower or a trap. */
+  const root = (creep: Creep, by: number): void => {
     const share = creep.champion ? ROOT_CHAMPION_SHARE : 1;
     creep.rootUntil = tick + ticks(ROOT_HOLD_SECONDS * share);
     creep.rootBy = by;
-    creep.rootLoose = loose;
     const { ix, iy } = creep;
     visual.push({ kind: "root", tick, towerId: by, creepId: creep.id, ix, iy });
   };
@@ -9647,7 +9646,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     countShot(tower.report);
     const towerId = tower.building.id;
     for (const creep of caught) {
-      root(creep, towerId, false);
+      root(creep, towerId);
     }
   };
 
@@ -10561,7 +10560,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       dealt += damageCreep(hit.creep, trapBlast(trapDamageAt(building.type, hit.dist)));
       if (hit.creep.hp <= 0) kills += 1;
       else if (options.brukkarg?.rootTraps === true && canRoot(hit.creep)) {
-        root(hit.creep, building.id, true);
+        root(hit.creep, building.id);
       }
     }
     // A Heavy Trap's second pass, over the flyers at half (`BHEAVYTRAP.as:68-82`, issue #259).

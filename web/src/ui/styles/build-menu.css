@@ -1775,8 +1775,10 @@
 }
 
 /* The picture sits in the card's cream window, no slate box of its own;
-   square, so the name and count fit the wooden board under it. */
+   square, so the name and count fit the wooden board under it. Beside a card
+   with more words it grows with the window, so they stay on the board. */
 .kit .build-tile__picture {
+  flex: 1 0 auto;
   aspect-ratio: 1 / 1;
   margin-bottom: 4px;
   border-radius: 0;

@@ -383,6 +383,25 @@ describe("his traps", () => {
     for (const one of ticks) expect(Math.abs(one - 3 * TICKS_PER_SECOND)).toBeLessThanOrEqual(1);
   });
 
+  it("never hold a monster the blast kills", () => {
+    const battle = battleOf(traps(24), ROOTS);
+    battle.apply(fling({ C1: 20, C12: 1 }, 10, 10));
+    const rooted = new Set<number>();
+    const dead = new Set<number>();
+    run(battle, 5 * TICKS_PER_SECOND, () => {
+      for (const event of battle.recentEvents(battle.tick - 1)) {
+        if (event.kind === "root") rooted.add(event.creepId);
+      }
+      const alive = new Set(battle.creeps().map((creep) => creep.id));
+      for (const creep of held(battle)) expect(creep.hp).toBeGreaterThan(0);
+      for (const id of rooted) if (!alive.has(id)) dead.add(id);
+    });
+    // The Pokeys fall to the first blast; the D.A.V.E. outlives it and is held.
+    expect(battle.creeps()).toHaveLength(1);
+    expect(rooted.size).toBe(1);
+    expect(dead.size).toBe(0);
+  });
+
   it("hold a champion half as long", () => {
     const battle = battleOf(traps(117), ROOTS);
     battle.apply(champion(1, 10, 10));
@@ -405,10 +424,10 @@ describe("his traps", () => {
 describe("the table of yards", () => {
   it("keeps each power from the yard that first shows it (owner)", () => {
     expect(BRUKKARG_YARD_POWERS).toEqual({
-      "901": { twinTesla: true },
-      "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
-      "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
-      "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
+      "901": { twinTesla: true, rootTraps: true },
+      "902": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.02 },
+      "903": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.03 },
+      "904": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.04 },
       "905": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
       // The bonus yards (owner, 24 Dec 2026): exactly as the fifth.
       "916": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },

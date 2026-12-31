@@ -696,14 +696,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openPitAlert,
   },
   {
-    // Moloch's Pit's floors (beta 12): the title, the progress line and the
-    // next floor's Attack in sight; only the floors scroll.
+    // Moloch's Pit's floors (beta 12): the title and the next
+    // floor's Attack in sight; only the floors scroll.
     id: "pit-window",
     label: "Moloch's Pit",
     panel: ".pit-window",
     items: ".pit-floor",
     tabs: false,
-    inSight: ".pit-window__progress, .pit-floor__attack",
+    inSight: ".pit-floor__attack",
     open: openPitWindow,
   },
   {
