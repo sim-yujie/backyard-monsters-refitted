@@ -5,15 +5,16 @@ import type { ChangelogRelease } from "./types";
  * v2.0.0-beta.14: pictures in web/public/whats-new/beta14-*.webp (960x540,
  * 16:9), real in-game shots from a test copy of the database.
  *
- * moreUrl: the beta 14 Patreon post; the same link is in
+ * moreUrl: the site's Updates page, as the Patreon post was not published yet
+ * when beta 14 was made; the same link is in
  * docs/releases/v2.0.0-beta.14.md.
  */
 
 export const BETA_14: ChangelogRelease = {
   version: "2.0.0-beta.14",
   title: "Beta 14",
-  moreUrl: "PATREON_URL",
-  moreLabel: "Full details on Patreon",
+  moreUrl: "https://bymrevamped.com/changelog",
+  moreLabel: "Full details",
   cards: [
     {
       image: artUrl("/whats-new/beta14-pit.webp"),
