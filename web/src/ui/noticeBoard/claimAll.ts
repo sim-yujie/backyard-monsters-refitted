@@ -141,6 +141,7 @@ export const claimedAllLine = (claimed: number, granted: readonly GrantedReward[
     // The rewards are the main yard's, in the Inferno too.
     "surface",
   );
+  line.classList.add("claim-all-line");
   const krallen = grantedKrallenText(granted);
   if (krallen !== null) line.append(el("span", "events-claimed__more", krallen));
   return line;

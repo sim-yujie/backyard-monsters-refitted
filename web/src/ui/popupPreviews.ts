@@ -8,6 +8,7 @@ import type { LoginTip } from "@/game/loginPrompt/loginTips";
 import type { YardUiBinding } from "@/game/yard/YardStore";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { CHRISTMAS_GIFT_TYPE, GIFT_TRIBE } from "@/game/gift/christmasGift";
+import { askWontFit } from "@/ui/noticeBoard/claimAll";
 import { GiftLetter } from "@/ui/gift/GiftLetter";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
@@ -38,6 +39,12 @@ type Close = () => void;
 export const previewLevelUp = (modal: HTMLElement, level = 24, inferno = false): Close => {
   const popup = openLevelUp(modal, level, inferno);
   return () => popup.close();
+};
+
+/** The Notice Board's Claim All question, all four resources too many: `__claimAllAsk()`. */
+export const previewClaimAllAsk = (modal: HTMLElement): Close => {
+  void askWontFit(modal, { lost: { r1: 6_157_500, r2: 2_416_400, r3: 12_416_400, r4: 2_416_400 }, fitting: 3 });
+  return () => modal.querySelector<HTMLButtonElement>(".claim-all-ask__actions > .btn:last-child")?.click();
 };
 
 /** The Christmas present's letter (beta 13) to the longest name from the longest tribe: `__giftLetter()`. */

@@ -255,6 +255,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __trapLetter: (modal, held, horse) => previews.previewTrapLetter(modal, held, horse),
       __levelUp: (modal) => previews.previewLevelUp(modal),
       __whatsNew: (modal) => previews.previewWhatsNew(modal),
+      __claimAllAsk: (modal) => previews.previewClaimAllAsk(modal),
       __giftLetter: (modal) => previews.previewGiftLetter(modal),
       __announcement: (modal) => previews.previewAnnouncement(modal),
       __weekendPopup: (modal) => previews.previewWeekend(modal),
