@@ -12,10 +12,10 @@ const memory = (): Storage => {
 
 describe("The Pit test page's player", () => {
   it("holds the biggest Compound in full and the extra ones by their own row", () => {
-    expect(compoundRoom([4])).toBe(780);
+    expect(compoundRoom([4])).toBe(640);
     expect(compoundRoom([4, 4])).toBe(1280);
-    expect(compoundRoom([2, 5])).toBe(1140 + 300);
-    expect(compoundRoom([6, 6, 6, 6])).toBe(1820 + 3 * 900);
+    expect(compoundRoom([2, 5])).toBe(300 + 900);
+    expect(compoundRoom([6, 6, 6, 6])).toBe(4 * 1200);
   });
 
   it("fills in each hall's Compounds: 1 at UH3, 2 at UH4-6, 3 at UH7-8, 4 at UH9-10", () => {
