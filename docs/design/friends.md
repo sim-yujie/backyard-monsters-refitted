@@ -41,7 +41,8 @@ Settled on 2026-10-19. This document does not re-open them.
    speed-ups and repairs together). A friend can repair a given building once per damage.
 5. **The helper earns a small resource reward** for each of their first **5 helps a day** (owner,
    15 Nov 2026); later helps still go through but pay nothing.
-6. **Gifts:** a resource gift, taken from the sender's storage (owner, 7 Nov 2026), scaled to the sender's level; **each friend can get at most one
+6. **Gifts:** a resource gift, free for the sender (owner, 31 Dec 2026: "All gifts free"; from 7 Nov 2026 it was taken from
+   their storage), scaled to the sender's level; **each friend can get at most one
    gift a day from you.** Gifts must not be farmable with fake accounts.
 7. **Finding friends:** search by username; "Add friend" in the Map Room yard popup, in the alliance
    member list and on attack messages.
@@ -164,9 +165,8 @@ fine. A visit to someone who stopped being your friend meanwhile is refused at t
 
 ### 3.4 Gifts
 
-**Send gift** (on the bar card or the list) asks which resource: Twigs, Pebbles, Putty or Goo. The
-amount is taken from the sender's main yard; with too little of it the gift is refused (`notEnough`),
-and a gift that lapses uncollected is not given back. One gift per friend per day. The friend sees a notification and a count on
+**Send gift** (on the bar card or the list) asks which resource: Twigs, Pebbles, Putty or Goo. It
+costs the sender nothing (owner, 31 Dec 2026). One gift per friend per day. The friend sees a notification and a count on
 Friends; their **Gifts** tab lists waiting gifts with **Collect** (and **Collect all**) and **Send
 one back**. Collecting adds the resource to the main yard up to its storage cap; if there is not
 room for all of it, the button warns first. A gift waits 7 days, then lapses. A player can collect
@@ -175,16 +175,13 @@ button (and **Delete all** with 2 or more waiting), each with a short confirm: a
 nothing, uses none of the day's collects, and still counts as the sender's gift for that day.
 
 Owner, 13 Nov 2026 ("the friends window closes after sending to one friend"): the picker opens over
-the list and closes itself once the gift went, leaving the friend's button on **Sent**; a resource
-the sender holds less than one gift of is greyed (a tap says what it needs). **Gift all** (Friends
+the list and closes itself once the gift went, leaving the friend's button on **Sent**. **Gift all** (Friends
 window foot, Friends tab head) sends every friend who can take a gift today their first wish, or
 the sender's pick ("3 with no wish get:", starting on the resource held most; shown only when a
 friend has no wish) for friends with none. It opens
-on the plan (how many, the cost per resource, each friend's gift) and sends only on **Send to N**.
-Short of stock, a friend falls back to their next wish the sender can still afford, counting the
-batch's earlier gifts; with none, they are skipped ("Not sent: Max · not enough [goo]") and nothing
-is taken for them. Never a short gift. The window is never taller than the screen: the pick, the
-count and the cost stay on top, Cancel and Send at the bottom, and the friends between them scroll.
+on the plan (how many, each friend's gift) and sends only on **Send to N**.
+A friend who cannot take a gift any more by then is named ("Not sent: Max · already sent today"). The window is never taller than the screen: the pick
+and the count stay on top, Cancel and Send at the bottom, and the friends between them scroll.
 Send never has the focus when it opens, and a held Enter presses nothing in it or in the picker.
 
 ### 3.5 Attacking a friend
@@ -256,12 +253,13 @@ in the yard.
   is measured: it grows with their silos, packing and outposts. Taking the lower cap means a fake
   low-level account sends very little, and a big player cannot flood a beginner. Worked out and
   fixed when sent.
-- **Costs the sender** (owner, 7 Nov 2026): the amount is taken from the sender's main yard; with
-  too little of that resource the gift is refused (`notEnough`). A gift that lapses is not given back.
+- **Free for the sender** (owner, 31 Dec 2026: "All gifts free", single gifts and Gift all; this
+  replaces the 7 Nov 2026 rule that took the amount from their yard). Nothing in the sender's yard
+  moves, so sending neither locks nor catches it up, and works while it is under attack or being
+  raided. The unique key per sender, receiver and day is what stops a second gift.
 - **Gift all** (owner, 13 Nov 2026): the same gate, amount and one-a-day key per friend, planned and
-  sent in one transaction under the sender's yard lock (`controllers/friends/giftAll.ts`). The
-  confirm step's plan only reads (no lock, no yard catch-up, nothing written); the send catches the
-  yard up and plans again under the lock, so its answer is what really went. A confirmed friend who
+  sent in one transaction (`controllers/friends/giftAll.ts`). The
+  confirm step's plan only reads; the send plans again, so its answer is what really went. A confirmed friend who
   cannot take a gift any more is named in `skipped` (`giftSentToday`, or `cannotSend`). The work is
   a fixed number of queries and one insert, for 1 friend or 100. Sending
   does not look at the receiver's collects: a gift to a friend at their daily limit waits, as one
@@ -313,8 +311,8 @@ add lines to that file only. Answers use `{ error: 0, ... }` like the rest.
 | `GET /bm/friends/gifts` | — | `gifts: Gift[]`, `collectsLeft: n` |
 | `POST /bm/friends/gifts/collect` | `{ giftid }` or `{ all: true }` | `{ collected, resources }` |
 | `POST /bm/friends/gifts/delete` | `{ giftid }` or `{ all: true }` | `{ deleted, collectsLeft, giftsWaiting }` |
-| `GET /bm/friends/gift/cost` | `?userid=` | `{ amount, resources }` |
-| `POST /bm/friends/gifts/all/plan` | `{ fallback? }` | `{ fallback, noWish, gifts, skipped, cost, resources }`; reads only |
+| `GET /bm/friends/gift/cost` | `?userid=` | `{ size, amount }`: one gift's size; `amount` is always 0, for pages opened before gifts were free |
+| `POST /bm/friends/gifts/all/plan` | `{ fallback? }` | `{ fallback, noWish, gifts, skipped, cost, resources }`; reads only. `cost` is always zero and, with `resources`, only for older pages |
 | `POST /bm/friends/gifts/all` | `{ fallback?, userids? }` | the same, each gift with its `giftid` |
 | `POST /bm/friends/help` | `{ userid, buildingId, kind }` | `{ secondsSaved?, healed?, reward, rewardsLeft, building }` |
 | `POST /base/load` with `type: "help"` | `baseid` of the friend's main yard | the yard as `view` serves it, plus `help: { rewardsLeft, buildings: { [id]: { speedup?, repair? } } }`, each `true` or a reason |

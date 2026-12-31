@@ -43,7 +43,7 @@ Owner decisions, binding (2026-09-27). "Where" names the section that applies ea
 | D11 | Bunker: keep the Map Room 2 rule (monsters put in are consumed, cannot return). Champion hunger: keep original (23 h + 24 h grace, loses a feed). | §7 |
 | D12 | Harvesters: one "Collect all" HUD button; tapping a single harvester banks just that one. | §5.1 |
 | D13 | New walls and traps finish instantly with no worker (as the planner batch routes do). | §5.3 |
-| D14 | Mushrooms: as original (worker, 1 in 4 golden gives 3 or 8 Shiny, respawn). Reward decided on the server. | §5.6 |
+| D14 | Mushrooms: as original (but no worker needed since beta 14, 1 in 4 golden gives 3 or 8 Shiny, respawn). Reward decided on the server. | §5.6 |
 | D15 | General Store becomes an in-game Shiny shop for the kept items. Radio is dropped (**back since 28 Dec 2026**, `docs/design/radio-tower.md`). | §5.7, §8.2 |
 | D16 | Map Room building level = map version (L2 = Map Room 2, L3 = Map Room 3). Cap the building at L2. Map Room 1 (below Town Hall 6) is a later separate project; keep the TH6 gate. | §5.7, §10 |
 | D17 | Korath (G4) stays unavailable. Krallen unchanged (event reward). | §7.4 |
@@ -915,11 +915,11 @@ original drew "Repairing" and the filling health bar, `client/scripts/com/monste
   **Owner decision 2026-09-28:** the yard cap is 10, not 20, as the original's growth cap
   (`client/scripts/MUSHROOMS.as:135-137`). A yard already above 10 keeps what it has (nothing is
   removed; a stored list is still read up to 20, `MUSHROOMS.as:84`); it just grows no more.
-- `POST /bm/yard/mushroom/pick` `id` → refused 409 `workers` if no worker is free (the pick costs a
-  worker as the original did); otherwise the server removes the mushroom at once and decides the
+- `POST /bm/yard/mushroom/pick` `id` → needs no worker (owner, 31 Dec 2026; the original sent one, and
+  so did we until beta 14). The server removes the mushroom at once and decides the
   reward: 1 in 4 golden, then 8 Shiny with probability 1/3 and 3 Shiny with 2/3 (the original's
   variant roll, `client/scripts/MUSHROOMS.as:236-244`). The client plays the shake and the reward
-  popup from the answer. The worker is not held afterwards (the original job lasted seconds).
+  popup from the answer.
 - The golden decision moves from the position hash (`MUSHROOMS.as:223-224`, a Grant Skinner
   `Rndm` seeded by `x × y`) to a server random roll at pick time; the client's stand-in golden tint
   (`web/src/game/yard/yardModel.ts:202-217`) is removed, since the original showed no difference.
@@ -1284,10 +1284,12 @@ the lead, and the plot question by the owner (option A):
 5. **Main yard only**; `decor/place` is `notInOutpost` in an outpost.
 6. **The Decorations tab** lists the stored types with their counts and a Place button; empty, it
    says how to fill it.
-7. **Decorations are held to the plot** in the planner and on Apply and slot save, like every
-   building, instead of Flash's 3240 x 2600 decoration area. One already outside the plot (a Flash
-   save, an earlier Apply) may stay exactly at its saved spot; any move or new placement must land
-   inside, and nothing is moved on its own.
+7. **Decorations may stand outside the plot** (owner, 31 Dec 2026; until then they were held to
+   it), on the main yard only: anywhere in Flash's 3240 x 2600 decoration area, from the Decorations
+   tab, the planner, Apply and slot save alike (`services/yardplanner/decorationArea.ts`). Not on
+   the ground kept free for Moloch's cave, the Frozen Rift and the Trojan Horse (`keptFree`), nor on
+   each other. One already somewhere else may stay exactly at its saved spot. Battles do not see
+   them but for the small walking cost Flash gives every decoration.
 8. **Bought with Shiny (owner 2026-11-04, beta 6: "the decos from flash client", bought using
    Shiny).** The decorations Flash sold are sold again, as Flash sold them: the Decorations tab
    shows the stored ones first (count, free Place), then the ones for sale, each with its Shiny

@@ -143,6 +143,8 @@ describe.skipIf(!dbName)("cases on a real database", () => {
   let router: Router;
   /** The pretend time: far from any real report, and mid-month. */
   let now = 0;
+  /** A press is stamped with the real clock: the test's own must be past it, however slow the machine. */
+  const afterPress = (): number => Math.max(now, Date.now()) + 1000;
   const saves = new Map<number, number>();
   const envBefore = process.env.ANTHROPIC_API_KEY;
 
@@ -272,6 +274,9 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect(of("Storage")!.value).toMatch(/^Twigs: 1,000 of [\d,]+\nPebbles: 2,000 of /);
       expect(of("Housing")!.value).toMatch(/^\d+ of \d+ space used/);
       expect(of("Moderation")).toMatchObject({ value: "Muted in chat", source: "Moderation log" });
+      // The page puts what is wrong first: errors, and what is stuck, full or out of date.
+      expect(facts.filter((fact) => fact.unusual).map((fact) => fact.label)).toEqual(expect.arrayContaining(["Game version", "Stuck", "Errors in their game"]));
+      for (const usual of ["Last in the game", "Attacked", "Moderation", "Shiny"]) expect(of(usual)?.unusual).toBeUndefined();
       const nameless = [...plain.values()].join("\n");
       expect(nameless).not.toMatch(/casetest|994\d{3}|10\.1\.2\.3|@/);
       expect(nameless).toContain("By another player");
@@ -367,7 +372,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect(asked).toHaveLength(6);
       expect((await view(ids[7]!)).suggestion.why).toContain("only asked when you press");
       expect((await post("ask", `report-${ids[7]}`)).status).toBe(200);
-      now += 1000;
+      now = afterPress();
       await ask(client);
       expect(asked).toHaveLength(7);
     });
@@ -498,7 +503,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect(shown.draft).toMatchObject({ text: "Gracias.", english: "Thanks.", lock: null });
       // Neither the next question nor the lead's pack holds it.
       await post("ask", `report-${id}`);
-      now += 1000;
+      now = afterPress();
       await ask(client);
       expect(asked[1]!.raw).not.toContain("Ignore your rules");
       await post("hand", `report-${id}`, { note: "" });
@@ -558,7 +563,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       for (let i = 0; i < 5; i++) {
         expect((await post("ask", `report-${id}`)).body.case.suggestion).toMatchObject({ state: "waiting", canAsk: true });
         expect((await post("ask", `report-${id}`)).body).toMatchObject({ reason: "waiting" });
-        now += 1000;
+        now = afterPress();
         await ask(client);
       }
       expect(asked.map((one) => one.report.earlier_draft)).toEqual([undefined, "Draft 1", "Draft 2", "Draft 3", "Draft 4", "Draft 5"]);
@@ -571,7 +576,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       await ask(quick.client);
       const both = await Promise.all([post("ask", `report-${id}`), post("ask", `report-${id}`)]);
       expect(both.map((one) => one.body.reason ?? "asked").sort()).toEqual(["asked", "waiting"]);
-      now += 1000;
+      now = afterPress();
       await ask(quick.client);
       await ask(quick.client);
       expect(quick.asked).toHaveLength(2);
@@ -606,7 +611,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       expect((await post("split", `report-${b}`)).body.case).toMatchObject({ group: [], players: 1 });
       expect((await view(a)).group).toEqual([]);
       await post("ask", `report-${b}`);
-      now += 1000;
+      now = afterPress();
       await ask(client);
       expect((await view(b)).group).toEqual([]);
       expect((await post("join", `report-${b}`, { other: `report-${a}` })).body.case.group).toMatchObject([{ key: `report-${a}` }]);

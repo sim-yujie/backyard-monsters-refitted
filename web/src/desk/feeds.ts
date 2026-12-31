@@ -5,8 +5,9 @@ import {
   type ClosedDecision,
   type InboxPlayer,
   type PhotoCaseView,
+  type TicketStatus,
 } from "../admin/api";
-import { KIND_WORDS, STATUS_WORDS } from "../admin/discordWords";
+import { ANSWER_WORDS, answerOf, KIND_WORDS } from "../admin/discordWords";
 import { outcomeWords, rowWords } from "../admin/evidence";
 import { plural, statusWord } from "../admin/format";
 import type { SuggestionFilter, SuggestionLine, SuggestionSort } from "../admin/suggestions";
@@ -28,12 +29,17 @@ export interface CaseRow {
   readonly words: string;
   /** What it should be sorted by and shown with. */
   readonly at: string;
-  readonly status: string;
+  /** Null while it only waits for the owner, which an open list need not say. */
+  readonly status: string | null;
   /** Something the owner has not opened. */
   readonly news: string | null;
   /** The player sent a picture with it. */
   readonly photo?: boolean;
 }
+
+/** A new report, an open ticket and what else nobody has answered are the same to the owner. */
+export const WAITING = "Waiting";
+export const deskStatus = (status: TicketStatus): string => (status === "new" ? WAITING : statusWord(status));
 
 export const KIND_LABEL: Readonly<Record<RowKind, string>> = { game: "In-game report", discord: "Discord ticket", chat: "Chat", photo: "Photo", alliance: "Alliance", idea: "Suggestion" };
 
@@ -47,7 +53,7 @@ export const reportRow = (report: BugReportSummary): CaseRow => {
     who: report.username,
     words: discord ? ["Bug", report.username].filter(Boolean).join(", ") : report.userid === null ? "Sent while signed out" : (report.username ?? `#${report.userid}`),
     at: report.createdAt,
-    status: statusWord(report.status),
+    status: report.status === "new" ? null : deskStatus(report.status),
     news: report.unreadReplies > 0 ? "Player answered" : report.discordNews ? "New on Discord" : null,
     photo: report.hasPicture,
   };
@@ -61,7 +67,7 @@ export const ticketRow = (ticket: Ticket): CaseRow => ({
   who: ticket.player?.username ?? null,
   words: [ticket.kind ? KIND_WORDS[ticket.kind] : "The bot has not read it", ticket.player?.username].filter(Boolean).join(", "),
   at: ticket.changedAt ?? ticket.openedAt,
-  status: ticket.closedAt ? "Closed" : "Open",
+  status: ticket.closedAt ? "Closed" : null,
   news: null,
 });
 
@@ -73,7 +79,7 @@ export const chatRow = (player: InboxPlayer): CaseRow => ({
   who: player.username ?? `#${player.userid}`,
   words: `${player.username ?? `#${player.userid}`}. ${rowWords(player)}`,
   at: player.latestAt,
-  status: "Needs your answer",
+  status: null,
   news: null,
 });
 
@@ -99,7 +105,7 @@ export const photoRow = (view: PhotoCaseView): CaseRow => ({
   who: view.username ?? `#${view.userid}`,
   words: `Reported by ${plural(view.reporters.length, "player")}${view.hidden && !view.closed ? ", hidden for now" : ""}`,
   at: view.closed?.at ?? view.lastReportAt ?? "",
-  status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : "Needs your answer",
+  status: view.closed ? PHOTO_OUTCOME[view.closed.outcome] : null,
   news: null,
 });
 
@@ -111,12 +117,12 @@ export const allianceRow = (report: AllianceReport): CaseRow => ({
   who: null,
   words: `Reported by ${plural(report.reports, "player")}${report.reasons[0] ? `: ${titleOf(report.reasons[0], 60)}` : ""}`,
   at: report.last_at,
-  status: "Needs your answer",
+  status: null,
   news: null,
 });
 
 export const ideaRow = (line: SuggestionLine): CaseRow => {
-  const status = line.posts.find((post) => post.status !== null)?.status ?? null;
+  const answer = line.posts.map(answerOf).find((one) => one !== null);
   return {
     key: `idea-${line.key}`,
     kind: "idea",
@@ -125,7 +131,7 @@ export const ideaRow = (line: SuggestionLine): CaseRow => {
     who: null,
     words: `${plural(line.players, "player")} asked${line.reactions ? `, ${plural(line.reactions, "reaction")}` : ""}`,
     at: line.posts[0]?.postedAt ?? "",
-    status: status ? STATUS_WORDS[status] : line.posts.some((post) => post.done) ? "Done" : "Needs your answer",
+    status: answer ? ANSWER_WORDS[answer] : null,
     news: null,
   };
 };
@@ -348,7 +354,7 @@ export class OpenCases {
       who: ticket.player?.username ?? null,
       words: ticket.summary,
       at: ticket.changedAt ?? ticket.openedAt ?? "",
-      status: "Open",
+      status: null,
       news: null,
     }));
   }

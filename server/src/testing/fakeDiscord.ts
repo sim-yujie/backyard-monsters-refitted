@@ -36,6 +36,7 @@ export const TAGS: DiscordTag[] = [
   { id: "900000000000000013", name: "planned" },
   { id: "900000000000000014", name: "Under Review" },
   { id: "900000000000000015", name: "Chat" },
+  { id: "900000000000000019", name: "Done" },
   { id: "900000000000000016", name: "Monsters" },
 ];
 const letters = (name: string): string => name.toLowerCase().replace(/[^a-z]/g, "");

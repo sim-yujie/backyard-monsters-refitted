@@ -11,12 +11,12 @@ import {
   type StoragePlacement,
 } from "../../schemas/YardPlannerSchemas.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
+import { areaProblem } from "./decorationArea.js";
 import type { UsedTrap } from "./firedTraps.js";
 import {
   overlaps,
   rectOf,
   sweepOverlaps,
-  withinBounds,
   type FootprintRect,
 } from "./layoutGeometry.js";
 
@@ -153,9 +153,9 @@ export const checkNodesOwned = (
 
 /**
  * Whether `node` is a decoration left exactly where the save has it. One of
- * those may stay outside the plot (owner decision 2026-09-29, #128): the
- * Flash planner's larger decoration area put some there, and nothing moves
- * them on its own. Moving one, or placing a new one, must land inside.
+ * those may stay wherever it is, on ground kept free too: nothing moves a
+ * decoration on its own. Moving one, or placing a new one, follows
+ * `decorationArea.ts`.
  */
 const decorationUnmoved = (node: LayoutNode, saved: BuildingDataMap | null | undefined): boolean => {
   if (!footprintOf(node.t).decoration) return false;
@@ -169,10 +169,11 @@ const decorationUnmoved = (node: LayoutNode, saved: BuildingDataMap | null | und
 };
 
 /**
- * Checks positions: inside the plot for `expansion`, and no two footprints on
- * the same cells. Mushrooms are not obstacles: Apply moves any a building
+ * Checks positions: inside the plot for `expansion` (a decoration on the main
+ * yard: in the larger area round it, `decorationArea.ts`), and no two
+ * footprints on the same cells. Mushrooms are not obstacles: Apply moves any a building
  * lands on (#263). With `saved` (the caller's `buildingdata`) a decoration at
- * its saved spot is not held to the plot. Footprints are `kind`'s: the
+ * its saved spot is not held to either. Footprints are `kind`'s: the
  * Inferno's Under Hall and Academy are bigger than the main yard's.
  */
 export const checkNodePlacement = (
@@ -182,11 +183,13 @@ export const checkNodePlacement = (
   kind: YardKind = "main"
 ): void => {
   const outside: number[] = [];
+  const keptFree: number[] = [];
   const placed: { id: number; rect: FootprintRect }[] = [];
 
   for (const node of nodes) {
     const rect = rectOf(node.t, node.x, node.y, kind);
-    if (!withinBounds(rect, expansion) && !decorationUnmoved(node, saved)) outside.push(node.id);
+    const problem = areaProblem(node.t, rect, expansion, kind);
+    if (problem && !decorationUnmoved(node, saved)) (problem === "keptFree" ? keptFree : outside).push(node.id);
     placed.push({ id: node.id, rect });
   }
 
@@ -196,6 +199,14 @@ export const checkNodePlacement = (
         outside.length === 1 ? " does" : "s do"
       } not fit inside your yard (${listIds(outside)}).`,
       { outOfBounds: outside.slice(0, MAX_LISTED), expansion }
+    );
+  }
+  if (keptFree.length > 0) {
+    throw layoutInvalidErr(
+      `${keptFree.length} decoration${
+        keptFree.length === 1 ? " stands" : "s stand"
+      } on a spot that has to stay free (${listIds(keptFree)}).`,
+      { keptFree: keptFree.slice(0, MAX_LISTED) }
     );
   }
 
@@ -210,8 +221,8 @@ export const checkNodePlacement = (
 
 /**
  * Checks the decorations a layout takes out of storage (#128): each a
- * decoration, inside the plot (no exception: none of them has a spot yet),
- * clear of every node and of each other (a mushroom moves, #263). Refusals name them
+ * decoration, where one may stand (`decorationArea.ts`; no exception: none of
+ * them has a spot yet), clear of every node and of each other (a mushroom moves, #263). Refusals name them
  * by their place in `fromStorage`. Whether storage holds them is Apply's
  * check, once it knows what the same Apply puts in.
  */
@@ -229,11 +240,19 @@ export const checkStoragePlacements = (
   }
 
   const rects = placements.map((one) => rectOf(one.t, one.x, one.y, kind));
-  const outside = rects.flatMap((rect, index) => (withinBounds(rect, expansion) ? [] : [index]));
+  const problems = placements.map((one, index) => areaProblem(one.t, rects[index]!, expansion, kind));
+  const outside = problems.flatMap((problem, index) => (problem === "outOfBounds" ? [index] : []));
   if (outside.length > 0) {
     throw layoutInvalidErr(
       `${outside.length} decoration${outside.length === 1 ? " does" : "s do"} not fit inside your yard.`,
       { fromStorageOutOfBounds: outside.slice(0, MAX_LISTED), expansion }
+    );
+  }
+  const keptFree = problems.flatMap((problem, index) => (problem === "keptFree" ? [index] : []));
+  if (keptFree.length > 0) {
+    throw layoutInvalidErr(
+      `${keptFree.length} decoration${keptFree.length === 1 ? " stands" : "s stand"} on a spot that has to stay free.`,
+      { fromStorageKeptFree: keptFree.slice(0, MAX_LISTED) }
     );
   }
 

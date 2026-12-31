@@ -8,12 +8,6 @@ import { deriveHousingCapacity } from "../monsters/transferRules.js";
 import { buildGates, type BuildSave } from "../yard/build.js";
 import { catchUpYard } from "../yard/catchUp.js";
 import { planUpgradeAction, type UpgradeActionSave } from "../yard/upgrade.js";
-import {
-  COMPOUND_GRANT_KEY,
-  COMPOUND_GRANT_SECONDS,
-  grantCompoundExpansion,
-  hasLevelSixCompound,
-} from "./compoundGrant.js";
 import { infernoTribeFlingCapacity } from "./infernoTribes.js";
 
 /**
@@ -77,22 +71,23 @@ const mayBuild = (type: number, hall: number, have: number): boolean | [string, 
 };
 
 describe("how many of each the yard may hold, Under Hall 6 to 10", () => {
-  test("Compounds: 1 at Under Hall 1-6, 2 at 7-8, 3 at 9-10", () => {
-    expect(mayBuild(COMPOUND, 6, 0)).toBe(true);
-    expect(mayBuild(COMPOUND, 6, 1)).toBe(false);
-    expect(mayBuild(COMPOUND, 7, 1)).toBe(true);
-    expect(mayBuild(COMPOUND, 8, 2)).toBe(false);
-    expect(mayBuild(COMPOUND, 9, 2)).toBe(true);
-    expect(mayBuild(COMPOUND, 10, 3)).toBe(false);
+  test("Compounds: 1 at Under Hall 1-3, 2 at 4-6, 3 at 7-8, 4 at 9-10", () => {
+    expect(mayBuild(COMPOUND, 3, 1)).toBe(false);
+    expect(mayBuild(COMPOUND, 4, 1)).toBe(true);
+    expect(mayBuild(COMPOUND, 6, 2)).toBe(false);
+    expect(mayBuild(COMPOUND, 7, 2)).toBe(true);
+    expect(mayBuild(COMPOUND, 8, 3)).toBe(false);
+    expect(mayBuild(COMPOUND, 9, 3)).toBe(true);
+    expect(mayBuild(COMPOUND, 10, 4)).toBe(false);
   });
 
-  test("the refusal names the next Under Hall that allows one more, and none past three", () => {
-    const at6 = refusal(() => buildGates(inferno(6, many(COMPOUND, 1)), { type: COMPOUND, x: 0, y: 0 }));
-    expect(at6?.[1].limit).toEqual({ have: 1, allowed: 1, next: 7 });
-    const at8 = refusal(() => buildGates(inferno(8, many(COMPOUND, 2)), { type: COMPOUND, x: 0, y: 0 }));
-    expect(at8?.[1].limit).toEqual({ have: 2, allowed: 2, next: 9 });
-    const at10 = refusal(() => buildGates(inferno(10, many(COMPOUND, 3)), { type: COMPOUND, x: 0, y: 0 }));
-    expect(at10?.[1].limit).toEqual({ have: 3, allowed: 3, next: null });
+  test("the refusal names the next Under Hall that allows one more, and none past four", () => {
+    const at3 = refusal(() => buildGates(inferno(3, many(COMPOUND, 1)), { type: COMPOUND, x: 0, y: 0 }));
+    expect(at3?.[1].limit).toEqual({ have: 1, allowed: 1, next: 4 });
+    const at6 = refusal(() => buildGates(inferno(6, many(COMPOUND, 2)), { type: COMPOUND, x: 0, y: 0 }));
+    expect(at6?.[1].limit).toEqual({ have: 2, allowed: 2, next: 7 });
+    const at10 = refusal(() => buildGates(inferno(10, many(COMPOUND, 4)), { type: COMPOUND, x: 0, y: 0 }));
+    expect(at10?.[1].limit).toEqual({ have: 4, allowed: 4, next: null });
   });
 
   test("Resource Pods: 5 at Under Hall 6, 6 at 7-8, 7 at 9-10", () => {
@@ -187,118 +182,95 @@ describe("Block levels 4 and 5", () => {
 });
 
 describe("the Compound's room", () => {
-  test("level 6 holds 1,500; levels 1-5 as Flash", () => {
-    expect(INFERNO_TRAITS[COMPOUND]?.capacity).toEqual([200, 300, 520, 780, 1140, 1500]);
+  test("one room for every Compound of a level (owner, 31 Dec 2026)", () => {
+    expect(INFERNO_TRAITS[COMPOUND]?.capacity).toEqual([200, 300, 520, 640, 900, 1200]);
   });
 
-  test("three level 6 Compounds house 4,500, and 5,625 with Housing Expansion", () => {
-    const buildingData = many(COMPOUND, 3, 6);
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(4500);
-    expect(deriveHousingCapacity({ buildingData, inferno: true, housingExpansionActive: true })).toBe(5625);
+  test("every Compound at its hall's best: 520 / 1,280 / 1,800 / 2,400 / 3,600 / 4,800, and a quarter more with Housing Expansion", () => {
+    const at = (count: number, level: number) => deriveHousingCapacity({ buildingData: many(COMPOUND, count, level), inferno: true });
+    expect([at(1, 3), at(2, 4), at(2, 5), at(2, 6), at(3, 6), at(4, 6)]).toEqual([520, 1280, 1800, 2400, 3600, 4800]);
+    expect(deriveHousingCapacity({ buildingData: many(COMPOUND, 4, 6), inferno: true, housingExpansionActive: true })).toBe(6000);
+  });
+});
+
+describe("a Compound from before beta 14 keeps its old room (`kl`)", () => {
+  const old = (level: number, kl: number, extra: object = {}) => ({ "1": { id: 1, t: COMPOUND, X: 0, Y: 0, l: level, kl, ...extra } as never });
+  const room = (buildingData: object, more: object = {}) => deriveHousingCapacity({ buildingData: buildingData as never, inferno: true, ...more });
+
+  test("alone it holds what it held, 780 / 1,140 / 1,820, a quarter more with Housing Expansion, and flings it", () => {
+    expect([room(old(4, 4)), room(old(5, 5)), room(old(6, 6))]).toEqual([780, 1140, 1820]);
+    expect(room(old(6, 6), { housingExpansionActive: true })).toBe(2275);
+    expect(infernoTribeFlingCapacity(old(6, 6))).toBe(1820);
+  });
+
+  test("a second Compound never makes the room smaller, and the old room ends once both hold more", () => {
+    const both = [1, 2, 3, 4, 5, 6].map((level) => room({ ...old(6, 6), ...many(COMPOUND, 1, level, 200) }));
+    expect(both).toEqual([1820, 1820, 1820, 1840, 2100, 2400]);
+  });
+
+  test("an upgrade that was running gives the new level's old room only once it is done", () => {
+    expect(room(old(5, 6, { cU: 3600 }))).toBe(1140);
+    expect(room(old(6, 6))).toBe(1820);
+  });
+
+  test("an upgrade started later does not raise the old room", () => {
+    expect(room(old(5, 4))).toBe(900);
+    expect(room(old(6, 4))).toBe(1200);
+  });
+
+  test("too damaged to house, it keeps nothing", () => {
+    expect(room({ ...old(6, 6), ...many(COMPOUND, 1, 4, 200) }, { healthData: { "1": 0 } })).toBe(640);
+  });
+
+  test("on the yard's catch-up an army of 1,800 stays; without the mark it is thinned", () => {
+    const caughtUp = (compound: object) => {
+      const save = {
+        type: BaseType.INFERNO,
+        savetime: NOW - 3600,
+        buildingdata: { "100": { id: 100, t: HALL, X: -65, Y: -65, l: 6 }, ...compound },
+        buildinghealthdata: {},
+        storedata: {},
+        monsters: { saved: NOW - 3600, housed: { IC1: 120 } as Record<string, number> },
+        academy: {},
+      };
+      catchUpYard(save as never, NOW);
+      return save.monsters.housed.IC1;
+    };
+    expect(caughtUp(old(6, 6))).toBe(120);
+    expect(caughtUp(many(COMPOUND, 1, 6))).toBe(80);
   });
 });
 
 describe("what one fling carries: every Compound together", () => {
   test("one Compound at each level flings its room", () => {
     expect([1, 2, 3, 4, 5, 6].map((l) => infernoTribeFlingCapacity(many(COMPOUND, 1, l)))).toEqual([
-      200, 300, 520, 780, 1140, 1500,
+      200, 300, 520, 640, 900, 1200,
     ]);
   });
 
-  test("three level 6 Compounds fling 4,500", () => {
-    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6))).toBe(4500);
+  test("three level 6 Compounds fling 3,600", () => {
+    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6))).toBe(3600);
   });
 
   test("Compounds of different levels add up", () => {
-    expect(infernoTribeFlingCapacity({ ...many(COMPOUND, 1, 6, 100), ...many(COMPOUND, 1, 4, 200) })).toBe(2280);
+    expect(infernoTribeFlingCapacity({ ...many(COMPOUND, 1, 6, 100), ...many(COMPOUND, 1, 4, 200) })).toBe(1840);
   });
 
-  test("Housing Expansion raises the fling by a quarter, to 5,625 at most", () => {
+  test("Housing Expansion raises the fling by a quarter, to 4,500 with three", () => {
     const storedata = { EXHI: { q: 1, s: NOW - 60, e: NOW + 60 } };
-    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), storedata, NOW)).toBe(5625);
-    expect(infernoTribeFlingCapacity(many(COMPOUND, 1, 4), storedata, NOW)).toBe(975);
+    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), storedata, NOW)).toBe(4500);
+    expect(infernoTribeFlingCapacity(many(COMPOUND, 1, 4), storedata, NOW)).toBe(800);
   });
 
   test("an expansion that has run out, or no clock, adds nothing", () => {
     const storedata = { EXHI: { q: 1, s: NOW - 120, e: NOW - 60 } };
-    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), storedata, NOW)).toBe(4500);
-    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), { EXHI: { e: NOW + 60 } })).toBe(4500);
+    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), storedata, NOW)).toBe(3600);
+    expect(infernoTribeFlingCapacity(many(COMPOUND, 3, 6), { EXHI: { e: NOW + 60 } })).toBe(3600);
   });
 
   test("a Compound still being built counts for none", () => {
     const building = { ...many(COMPOUND, 1, 6, 100), "200": { id: 200, t: COMPOUND, X: 0, Y: 0, l: 0, cB: 900 } as never };
-    expect(infernoTribeFlingCapacity(building)).toBe(1500);
+    expect(infernoTribeFlingCapacity(building)).toBe(1200);
     expect(infernoTribeFlingCapacity({})).toBe(0);
-  });
-});
-
-describe("the level 6 Compound grant: 14 days of Housing Expansion, once", () => {
-  test("a level 6 holder gets EXHI for 14 days from now, and the yard is marked", () => {
-    const save = { buildingdata: many(COMPOUND, 1, 6), storedata: {} };
-    expect(grantCompoundExpansion(save, NOW)).toBe(true);
-    expect(save.storedata).toEqual({
-      EXHI: { q: 1, s: NOW, e: NOW + COMPOUND_GRANT_SECONDS },
-      [COMPOUND_GRANT_KEY]: { at: NOW, q: 1 },
-    });
-    expect(COMPOUND_GRANT_SECONDS).toBe(14 * DAY);
-  });
-
-  test("a second run grants nothing more, even later", () => {
-    const save = { buildingdata: many(COMPOUND, 1, 6), storedata: {} };
-    grantCompoundExpansion(save, NOW);
-    const after = structuredClone(save.storedata);
-    expect(grantCompoundExpansion(save, NOW)).toBe(false);
-    expect(grantCompoundExpansion(save, NOW + 30 * DAY)).toBe(false);
-    expect(save.storedata).toEqual(after);
-  });
-
-  test("a yard without one is marked too, so a level 6 built later gets nothing", () => {
-    const save = { buildingdata: many(COMPOUND, 1, 5), storedata: {} };
-    expect(grantCompoundExpansion(save, NOW)).toBe(false);
-    expect(save.storedata).toEqual({ [COMPOUND_GRANT_KEY]: { at: NOW, q: 0 } });
-    save.buildingdata = many(COMPOUND, 1, 6);
-    expect(grantCompoundExpansion(save, NOW + DAY)).toBe(false);
-    expect((save.storedata as Record<string, unknown>).EXHI).toBeUndefined();
-  });
-
-  test("a running EXHI is lengthened by 14 days from its end", () => {
-    const save = { buildingdata: many(COMPOUND, 1, 6), storedata: { EXHI: { q: 1, s: NOW - 3600, e: NOW + 3600 } } };
-    grantCompoundExpansion(save, NOW);
-    expect((save.storedata as Record<string, unknown>).EXHI).toEqual({
-      q: 1,
-      s: NOW - 3600,
-      e: NOW + 3600 + COMPOUND_GRANT_SECONDS,
-    });
-  });
-
-  test("an upgrade to level 6 that was paid for and still runs counts", () => {
-    expect(hasLevelSixCompound({ "1": { id: 1, t: COMPOUND, X: 0, Y: 0, l: 5, cU: 3600 } as never })).toBe(true);
-    expect(hasLevelSixCompound({ "1": { id: 1, t: COMPOUND, X: 0, Y: 0, l: 5 } as never })).toBe(false);
-    expect(hasLevelSixCompound({ "1": { id: 1, t: COMPOUND, X: 0, Y: 0, l: 4, cU: 3600 } as never })).toBe(false);
-  });
-
-  test("on the yard's catch-up: an army of 1,800 (120 IC1 at 15 each) in one level 6 Compound is kept, not culled", () => {
-    const save = {
-      type: BaseType.INFERNO,
-      savetime: NOW - 3600,
-      buildingdata: { "1": { id: 1, t: HALL, X: -65, Y: -65, l: 6 }, ...many(COMPOUND, 1, 6) },
-      buildinghealthdata: {},
-      storedata: {},
-      monsters: { saved: NOW - 3600, housed: { IC1: 120 } },
-      academy: {},
-    };
-    catchUpYard(save as never, NOW);
-    expect((save.storedata as Record<string, unknown>)[COMPOUND_GRANT_KEY]).toEqual({ at: NOW, q: 1 });
-    expect(save.monsters.housed).toEqual({ IC1: 120 });
-
-    // Without the grant the same army would be over the new 1,500 and thinned.
-    const marked = {
-      ...structuredClone(save),
-      storedata: { [COMPOUND_GRANT_KEY]: { at: NOW, q: 0 } },
-      monsters: { saved: NOW - 3600, housed: { IC1: 120 } },
-      savetime: NOW - 3600,
-    };
-    catchUpYard(marked as never, NOW);
-    expect((marked.monsters.housed as Record<string, number>).IC1).toBe(100);
   });
 });

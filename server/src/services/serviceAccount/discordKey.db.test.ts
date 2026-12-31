@@ -234,7 +234,7 @@ describe.skipIf(!dbName)("the lead's Discord commands", () => {
   });
 
   test("a wrong command says so", async () => {
-    for (const args of [["tag", "1", "planned"], ["check", "now"], ["built", "set", "x", "open"], ["built", "--show", "all"], ["ideas", "--show", "done"]]) {
+    for (const args of [["tag", "1", "planned"], ["check", "now"], ["built", "set", "x", "open"], ["built", "--show", "all"], ["ideas", "--show", "loved"]]) {
       expect((await run(...args)).code).toBe(2);
     }
   });

@@ -1,4 +1,4 @@
-import { CHAT_SOCKET_LIMITS, SPAM_LIMITS } from "../config/SpamLimitConfig.js";
+import { CHAT_SOCKET_LIMITS, SPAM_LIMITS, type SpamLimit } from "../config/SpamLimitConfig.js";
 import type { SocketData } from "./chatState.js";
 
 type ServerWebSocket<T> = import("bun").ServerWebSocket<T>;
@@ -58,33 +58,35 @@ export const clearLoginDeadline = (ws: ServerWebSocket<SocketData>) => {
 };
 
 /**
- * Alliance chat lines said per player in the current window. Kept by player
- * rather than on the connection so reconnecting does not start a new count.
+ * An hourly allowance per player, kept by player rather than on the connection
+ * so reconnecting does not start a new count. Expired windows are swept as
+ * they are met.
  */
-const allianceLines = new Map<number, { count: number; resetAt: number }>();
+const perPlayer = ({ max, minutes }: SpamLimit) => {
+  const windows = new Map<number, { count: number; resetAt: number }>();
+
+  return (userId: number, now: number = Date.now()): boolean => {
+    let window = windows.get(userId);
+
+    if (!window || window.resetAt <= now) {
+      for (const [id, other] of windows) if (other.resetAt <= now) windows.delete(id);
+
+      window = { count: 0, resetAt: now + minutes * 60_000 };
+      windows.set(userId, window);
+    }
+
+    if (window.count >= max) return false;
+
+    window.count += 1;
+    return true;
+  };
+};
 
 /**
  * Counts one alliance chat line against the player's hourly limit (issue #323)
- * and says whether it may go out. Expired windows are swept as they are met.
- *
- * @param {number} userId - The player saying the line.
- * @param {number} now - The current time in ms.
- * @returns {boolean} False when the player is over the limit.
+ * and says whether it may go out.
  */
-export const takeAllianceLine = (userId: number, now: number = Date.now()): boolean => {
-  const { max, minutes } = SPAM_LIMITS.allianceChat;
+export const takeAllianceLine = perPlayer(SPAM_LIMITS.allianceChat);
 
-  let window = allianceLines.get(userId);
-
-  if (!window || window.resetAt <= now) {
-    for (const [id, other] of allianceLines) if (other.resetAt <= now) allianceLines.delete(id);
-
-    window = { count: 0, resetAt: now + minutes * 60_000 };
-    allianceLines.set(userId, window);
-  }
-
-  if (window.count >= max) return false;
-
-  window.count += 1;
-  return true;
-};
+/** Counts one pin or unpin in alliance chat against the player's hourly limit (beta 14). */
+export const takePinChange = perPlayer(SPAM_LIMITS.alliancePin);

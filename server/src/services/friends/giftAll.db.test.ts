@@ -8,10 +8,9 @@ import { memoryRedis } from "../../testing/memoryRedis.js";
 
 /**
  * Gift all (owner, 13 Nov 2026) against a real Postgres: the plan writes
- * nothing; the send gives each friend who can take a gift their first
- * affordable wish (or the sender's pick), takes exactly that from the
- * sender, skips the rest without a short gift, keeps the one-a-day key, and
- * two sends at once never send twice. Also `GET /bm/friends/gift/cost`.
+ * nothing; the send gives each friend who can take a gift their first wish
+ * (or the sender's pick), takes nothing from the sender (owner, 31 Dec 2026),
+ * keeps the one-a-day key, and two sends at once never send twice. Also `GET /bm/friends/gift/cost`.
  *
  * Opt-in: runs only when FRIENDS_TEST_DB names a throwaway database with the
  * `bym` schema and the friends migrations applied, and refuses the shared
@@ -153,7 +152,7 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
         { userid: F4, username: "zz_ga_4", resource: "r2", amount: AMOUNT, wish: 0 },
       ],
       skipped: [],
-      cost: { r1: 0, r2: 2 * AMOUNT, r3: AMOUNT, r4: AMOUNT },
+      cost: { r1: 0, r2: 0, r3: 0, r4: 0 },
       resources: { r1: 1000, r2: 5000, r3: 1000, r4: 1000 },
       noWish: 2,
     });
@@ -179,15 +178,16 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(new Set(answer.gifts.map((gift: any) => gift.resource))).toEqual(new Set(["r3"]));
   });
 
-  test("sending takes exactly the plan's cost, one gift each, with a notice, and the list says Sent", async () => {
+  test("sending takes nothing from the sender, one gift each, with a notice, and the list says Sent", async () => {
     await setHeld({ r1: 1000, r2: 5000, r3: 1000, r4: 1000 });
     await wish(F1, "r4,r1");
     const answer = await sendAll();
     expect(answer.gifts).toHaveLength(4);
     expect(answer.gifts.every((gift: any) => Number.isInteger(gift.giftid))).toBe(true);
-    expect(answer.cost).toEqual({ r1: 0, r2: 3 * AMOUNT, r3: 0, r4: AMOUNT });
-    expect(answer.resources).toEqual({ r1: 1000, r2: 5000 - 3 * AMOUNT, r3: 1000, r4: 1000 - AMOUNT });
-    expect(await held()).toMatchObject(answer.resources);
+    // Both stay for pages opened before gifts were free.
+    expect(answer.cost).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
+    expect(answer.resources).toEqual({ r1: 1000, r2: 5000, r3: 1000, r4: 1000 });
+    expect(await held()).toEqual(answer.resources);
     expect(await giftRows()).toEqual([
       { to_userid: F1, resource: "r4", amount: AMOUNT },
       { to_userid: F2, resource: "r2", amount: AMOUNT },
@@ -205,24 +205,19 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(await held()).toMatchObject(answer.resources);
   });
 
-  test("short of stock: the next affordable wish, counting earlier gifts; else skipped, never a short gift", async () => {
-    // Goo for one gift only; Twigs for one more; no Pebbles.
-    await setHeld({ r1: AMOUNT, r2: 0, r3: 0, r4: AMOUNT + 10 });
+  test("an empty store leaves nobody out: every friend gets their first wish", async () => {
+    await setHeld({ r1: 0, r2: 0, r3: 0, r4: 0 });
     await wish(F1, "r4");
     await wish(F2, "r4,r1");
-    await wish(F3, "r4,r1");
-    // F4 has no wish and gets the pick, Pebbles, which the sender has none of.
     const answer = await sendAll({ fallback: "r2" });
     expect(answer.gifts.map((gift: any) => [gift.userid, gift.resource, gift.wish])).toEqual([
       [F1, "r4", 1],
-      [F2, "r1", 2],
+      [F2, "r4", 1],
+      [F3, "r2", 0],
+      [F4, "r2", 0],
     ]);
-    expect(answer.skipped).toEqual([
-      { userid: F3, username: "zz_ga_3", reason: "notEnough", lacking: ["r4", "r1"], amount: AMOUNT },
-      { userid: F4, username: "zz_ga_4", reason: "notEnough", lacking: ["r2"], amount: AMOUNT },
-    ]);
-    expect(await held()).toMatchObject({ r1: 0, r2: 0, r3: 0, r4: 10 });
-    expect((await giftRows()).map((row) => row.to_userid)).toEqual([F1, F2]);
+    expect(answer.skipped).toEqual([]);
+    expect(await held()).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
   });
 
   test("sends to the confirmed friends only", async () => {
@@ -238,10 +233,10 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     const answer = await sendAll({ fallback: "r1" }, T0 + 5);
     expect(answer.gifts.map((gift: any) => gift.userid)).toEqual([F2, F3, F4]);
     expect(answer.skipped).toEqual([]);
-    expect(await held()).toMatchObject({ r1: 5000 - 4 * AMOUNT });
+    expect(await held()).toMatchObject({ r1: 5000, r2: 5000 });
   });
 
-  test("a confirmed friend gifted since the plan is said as already sent, and not paid for", async () => {
+  test("a confirmed friend gifted since the plan is said as already sent", async () => {
     await setHeld({ r1: 5000, r2: 5000, r3: 5000, r4: 5000 });
     const shown = await plan({ fallback: "r1" });
     expect(shown.gifts.map((gift: any) => gift.userid)).toEqual(OPEN);
@@ -249,7 +244,7 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     const answer = await sendAll({ fallback: "r1", userids: OPEN }, T0 + 5);
     expect(answer.gifts.map((gift: any) => gift.userid)).toEqual([F1, F2, F4]);
     expect(answer.skipped).toEqual([{ userid: F3, username: "zz_ga_3", reason: "giftSentToday", lacking: [], amount: 0 }]);
-    expect(await held()).toMatchObject({ r1: 5000 - 4 * AMOUNT });
+    expect(await held()).toMatchObject({ r1: 5000, r2: 5000 });
   });
 
   test("a receiver who has collected all they can today is still sent one (it waits, as a single gift does)", async () => {
@@ -266,39 +261,22 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(collect).toBe("collectLimit");
   });
 
-  test("two sends at once send each gift once and take it once", async () => {
+  test("two sends at once send each gift once", async () => {
     await setHeld({ r1: 5000, r2: 5000, r3: 5000, r4: 5000 });
     const [first, second] = await Promise.all([sendAll({ fallback: "r1" }), sendAll({ fallback: "r1" })]);
     expect(first.gifts.length + second.gifts.length).toBe(4);
     expect(await giftRows()).toHaveLength(4);
-    expect(await held()).toMatchObject({ r1: 5000 - 4 * AMOUNT });
+    expect(await held()).toMatchObject({ r1: 5000, r2: 5000 });
   });
 
-  test("refused while the sender's yard is under attack", async () => {
-    await setHeld({ r1: 5000, r2: 5000, r3: 5000, r4: 5000 });
+  test("works while the sender's yard is under attack, the plan and the send", async () => {
     await sql(`UPDATE bym.save SET attackid = 1, attacks = ? WHERE userid = ?`, [
       JSON.stringify([{ starttime: Math.floor(Date.now() / 1000) }]),
       S,
     ]);
-    const reason = await sendAll().then(
-      () => "not refused",
-      (err: any) => err.data?.reason ?? String(err)
-    );
-    expect(reason).toBe("underAttack");
-    expect(await giftRows()).toEqual([]);
-  });
-
-  test("the plan is refused under attack too", async () => {
-    await setHeld({ r1: 5000, r2: 5000, r3: 5000, r4: 5000 });
-    await sql(`UPDATE bym.save SET attackid = 1, attacks = ? WHERE userid = ?`, [
-      JSON.stringify([{ starttime: Math.floor(Date.now() / 1000) }]),
-      S,
-    ]);
-    const reason = await plan().then(
-      () => "not refused",
-      (err: any) => err.data?.reason ?? String(err)
-    );
-    expect(reason).toBe("underAttack");
+    expect((await plan()).gifts).toHaveLength(4);
+    expect((await sendAll()).gifts).toHaveLength(4);
+    expect(await giftRows()).toHaveLength(4);
   });
 
   test("the plan only reads: hours after the last save it leaves the yard row untouched, and never waits for its lock", async () => {
@@ -329,7 +307,7 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
       { userid: F2, username: "zz_ga_2", reason: "cannotSend", lacking: [], amount: 0 },
       { userid: F3, username: "", reason: "cannotSend", lacking: [], amount: 0 },
     ]);
-    expect(await held()).toMatchObject({ r1: 5000 - 2 * AMOUNT });
+    expect(await held()).toMatchObject({ r1: 5000, r2: 5000 });
     expect((await giftRows()).map((row) => row.to_userid)).toEqual([F1, F4]);
   });
 
@@ -343,7 +321,7 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(again.cost).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
     expect(again.skipped.map((skip: any) => [skip.userid, skip.reason])).toEqual(OPEN.map((userid) => [userid, "giftSentToday"]));
     expect(await giftRows()).toHaveLength(4);
-    expect(await held()).toMatchObject({ r1: 5000 - 3 * AMOUNT, r2: 5000 - AMOUNT });
+    expect(await held()).toMatchObject({ r1: 5000, r2: 5000 });
   });
 
   test("gifts count towards Gift Machine, one a friend a day, one at a time or all together (beta 13)", async () => {
@@ -358,23 +336,9 @@ describe.skipIf(!dbName)("Gift all on a real database (owner, 13 Nov 2026)", () 
     expect(await gifts()).toBe(OPEN.length);
   });
 
-  test("only the resources a gift was taken from are written", async () => {
-    // A yard row with no Putty or Goo entry at all: the send must not invent them.
-    await setHeld({ r1: 5000, r2: 40 });
-    const answer = await sendAll({ fallback: "r1" });
-    expect(answer.gifts).toHaveLength(4);
-    expect(answer.resources).toEqual({ r1: 5000 - 4 * AMOUNT, r2: 40, r3: 0, r4: 0 });
-    const stored = await held();
-    expect(stored.r1).toBe(5000 - 4 * AMOUNT);
-    expect(stored.r2).toBe(40);
-    expect("r3" in stored).toBe(false);
-    expect("r4" in stored).toBe(false);
-  });
-
-  test("the cost of one gift and what the sender holds", async () => {
-    await setHeld({ r1: 7, r2: 8, r3: 9, r4: 10 });
+  test("one gift's size, and nothing for an older page to grey", async () => {
     const answer = (await giftCostAnswer(em() as never, as(S), { userid: String(F1) })) as any;
-    expect(answer).toEqual({ error: 0, amount: AMOUNT, resources: { r1: 7, r2: 8, r3: 9, r4: 10 } });
+    expect(answer).toEqual({ error: 0, size: AMOUNT, amount: 0 });
     const stranger = await giftCostAnswer(em() as never, as(F1), { userid: String(F2) }).catch((err: any) => err.data?.reason);
     expect(stranger).toBe("notFriends");
   });

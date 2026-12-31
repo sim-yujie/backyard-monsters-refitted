@@ -128,7 +128,7 @@ export interface RaidView {
   /** In the fight: when it started, and the earliest finish the server takes. */
   readonly startedAt?: number;
   readonly finishFrom?: number;
-  /** The threat it comes at (beta 10); absent for a raid that has none (Trojan, Moloch, older). */
+  /** The threat it comes at (beta 10); absent for a raid that has none (Trojan, the emergence and pit raids, older). */
   readonly threat?: number;
   /** How many sides it lands from (beta 10); absent 1. */
   readonly sides?: number;
@@ -562,11 +562,14 @@ const infernoRaidOnPing = async (
   if (due !== null) return undefined;
 
   const seed = newSeed();
+  const schedule = readSchedule(yard.aiattacks);
   const plan = planInfernoRaid({
     buildingdata: yard.buildingdata ?? {},
     buildinghealthdata: yard.buildinghealthdata ?? null,
     resources: purse as RaidFightInput["resources"],
     infernoLevel: (await takeForcedInfernoLevel(user.userid)) ?? infernoYardLevel(yard),
+    threat: schedule.threat,
+    preference: schedule.attackPreference,
     seed,
   });
   if (!plan) return undefined;
@@ -596,12 +599,13 @@ const infernoRaidOnPing = async (
     const other = await readOpenRaid(user.userid);
     return other ? raidView(other) : undefined;
   }
-  logger.info("Inferno raid {id} warned for userid {userid}: Inferno level {level}", {
+  logger.info("Inferno raid {id} warned for userid {userid}: Inferno level {level}, threat {threat}", {
     event: "inferno-raid-warning",
     userid: user.userid,
     id: raid.id,
     level: plan.infernoLevel,
-    step: plan.step,
+    threat: plan.threat,
+    style: plan.style,
     seed,
     bearing: plan.bearing,
     army: JSON.stringify(plan.army),
@@ -1145,7 +1149,13 @@ const settleRaid = async (
         const landed = landInfernoRaid(
           main,
           locked,
-          { id: raid.id, tribe: raid.tribe, startedAt: raid.startedAt ?? now, outcome },
+          {
+            id: raid.id,
+            tribe: raid.tribe,
+            startedAt: raid.startedAt ?? now,
+            outcome,
+            ...(typeof planOf(raid).threat === "number" ? { threat: planOf(raid).threat } : {}),
+          },
           now
         );
         await keepLandedResult(user.userid, landed).catch((err: unknown) =>
@@ -1404,17 +1414,19 @@ export const forceFrostRaid = (
  * `infernoRaidForceAllowed`: off on live): Moloch's next Inferno raid is due
  * now, as {@link makeRaidDue} makes a surface raid due, on the Inferno row's
  * own schedule. It still opens only on a ping from the Inferno yard with the
- * Planner closed and the yard whole. Null when the player has no Inferno yard.
+ * Planner closed and the yard whole. `threat` sets the Inferno row's threat
+ * first. Null when the player has no Inferno yard.
  */
 export const forceInfernoRaid = async (
   em: EntityManager,
   userid: number,
   now: number,
-  level?: number
-): Promise<{ nextAttack: number; infernoLevel: number } | null> => {
-  const forced = await forceInfernoRaidDue(em, userid, now);
+  level?: number,
+  threat?: number
+): Promise<{ nextAttack: number; infernoLevel: number; threat: number } | null> => {
+  const forced = await forceInfernoRaidDue(em, userid, now, threat);
   if (!forced) return null;
-  // The hook may size the raid for another Inferno level, for testing the ladder's rows.
+  // The hook may plan the raid for another Inferno level, for testing its monsters.
   if (level !== undefined && Number.isFinite(level) && level >= 0) {
     await redis.setex(infernoLevelForceKey(userid), 10 * 60, String(Math.floor(level)));
     return { ...forced, infernoLevel: Math.floor(level) };
@@ -1425,8 +1437,9 @@ export const forceInfernoRaid = async (
 const forceInfernoRaidDue = (
   em: EntityManager,
   userid: number,
-  now: number
-): Promise<{ nextAttack: number; infernoLevel: number } | null> =>
+  now: number,
+  threat?: number
+): Promise<{ nextAttack: number; infernoLevel: number; threat: number } | null> =>
   em.transactional(async (tx) => {
     const main = await tx.findOne(
       Save,
@@ -1441,7 +1454,8 @@ const forceInfernoRaidDue = (
       { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
     );
     if (!locked || locked.type !== BaseType.INFERNO || locked.userid !== userid) return null;
-    const { lastOpenedAt: _lastOpenedAt, ...schedule } = readSchedule(locked.aiattacks);
+    const { lastOpenedAt: _lastOpenedAt, ...kept } = readSchedule(locked.aiattacks);
+    const schedule = { ...kept, ...(threat !== undefined ? { threat: clampThreat(threat) } : {}) };
     locked.aiattacks = scheduleColumn({
       ...schedule,
       attackPreference: readSchedule(main.aiattacks).attackPreference,
@@ -1450,5 +1464,5 @@ const forceInfernoRaidDue = (
       nextAttack: now,
     });
     await tx.flush();
-    return { nextAttack: now, infernoLevel: infernoYardLevel(locked) };
+    return { nextAttack: now, infernoLevel: infernoYardLevel(locked), threat: schedule.threat };
   });

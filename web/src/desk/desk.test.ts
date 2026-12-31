@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SESSION_STORAGE_KEY } from "@/config";
 import { boot, type DeskApp } from "./app";
-import { gate } from "./places";
-import { readRoute } from "./route";
+import { gate, plainDoubt } from "./places";
+import type { SuggestionLine } from "../admin/suggestions";
+import { readRoute, sectionOf } from "./route";
 
 /** The new dashboard as the owner uses it: what a change from the server may and may not do to the page. */
 
@@ -31,6 +32,12 @@ const detail = () => ({
   notesChangedAt: null, changes: [], thread, cannotReply: null, awards: [], discord: null,
 });
 
+const IDEA: SuggestionLine = {
+  key: "g1", title: "Longer nights", players: 1, reactions: 3, inGame: null, note: "",
+  posts: [{ threadId: "55", title: "Longer nights", url: "https://discord.com/channels/1/55", postedAt: "2026-12-01T00:00:00Z", category: "Social", status: "planned", done: false, archived: false, reactions: 3, state: "read", suggested: null }],
+};
+let idea = IDEA;
+
 const answer = (call: Call): unknown => {
   const at = call.path.replace(/^.*\/admin/, "");
   if (!owner) return undefined;
@@ -43,17 +50,53 @@ const answer = (call: Call): unknown => {
   if (at === "/players/42/page") {
     return {
       player: {
-        userid: 42, username: "Maze", bot: false, gameTeam: false, joinedAt: null, lastSeenAt: null, look: null, country: null, alliance: null, discordTag: null, emailMasked: "m•••@e•••.com",
+        userid: 42, username: "Maze", picture: { pic: "/avatars/owl.webp", photo: null }, bot: false, gameTeam: false, joinedAt: null, lastSeenAt: null, look: null, country: null, alliance: null, discordTag: null, emailMasked: "m•••@e•••.com",
         device: null, visits: [], yard: null, errors: [], shinyGiven: [],
       },
     };
   }
+  if (at === "/discordbot") return { bot: { on: true, notSetUp: null } };
+  if (at === "/discordbot/suggestions") return { lines: [idea], counts: {}, more: false };
+  if (at === "/discordbot/suggestions/55/tag") {
+    idea = { ...idea, posts: [{ ...idea.posts[0]!, status: null, done: true }] };
+    return {};
+  }
+  if (at === "/discordbot/suggestions/g1/note") {
+    idea = { ...idea, note: String(call.body!["note"]) };
+    return {};
+  }
+  if (at === "/inbox") return { players: chatOpen ? [OPEN_CHAT] : [], counts: { all: chatOpen ? 1 : 0, reports: 0, filter: 0, slurs: 0 }, nextOffset: null };
+  if (at === "/chatflags") return { players: [], nextOffset: null };
+  if (at === "/inbox/closed") return { decisions: CLOSED_CHATS, nextOffset: null, count: 3 };
+  if (at === "/chatcases/3" || at === "/chatcases/5") return { case: chatCaseOf(at.endsWith("3") ? 3 : 5, at.endsWith("3") ? "you smell of goo" : "new words"), award: { each: 25, first: 50 } };
   return Response.json({ error: "not in this test" }, { status: 500 });
+};
+
+let chatOpen = false;
+const chatCaseOf = (id: number, words: string) => ({
+  id, status: "dismissed", reported: { userid: 42, username: "Maze", banned: false, muted: false, gameTeam: false }, reports: 1, closed: null,
+  messages: [{ id, channel: "world", message: words, ts: id * 1000, verified: true, reporters: [8], snapshot: { source: "log", lines: [{ userid: 8, name: "Pip", text: "stop it", at: 1 }, { userid: 42, name: "Maze", text: words, at: 2, reported: true }] } }],
+  reporters: [{ userid: 8, username: "Pip", at: "2026-12-28T08:00:00Z", first: true, late: false, award: null }],
+});
+const closedChat = (more: object) => ({
+  userid: 42, username: "Maze", closedAt: "2026-12-29T08:00:00Z", closedBy: 9, closedByName: "Owner", caseId: null, outcome: "dismiss", hours: null, note: null,
+  messages: 1, reportedMessages: 1, reports: 1, uniqueReporters: 1, alsoReported: 0, filterOnlyLines: 0, preview: { text: "the first words", source: "report" }, flagLines: [], ...more,
+});
+const CLOSED_CHATS = [
+  closedChat({ caseId: 3 }),
+  closedChat({ closedAt: "2026-12-28T08:00:00Z", outcome: "warn", flagLines: [{ id: 1, channel: "world", message: "a caught word", shown: "a ****** word", words: ["caught"], severity: "swear", rule: "word", at: "2026-12-28T07:00:00Z", ts: 500 }] }),
+  closedChat({ closedAt: "2026-12-27T08:00:00Z", caseId: 4 }),
+];
+const OPEN_CHAT = {
+  userid: 42, username: "Maze", banned: false, muted: false, gameTeam: false, caseId: 5, reportedMessages: 1, reports: 1, uniqueReporters: 1, filterLines: 0, filterOnlyLines: 0, messages: 1, flagsUpTo: null,
+  oldestAt: "2026-12-30T08:00:00Z", newestAt: "2026-12-30T08:00:00Z", preview: { text: "new words", source: "report" },
 };
 
 beforeEach(() => {
   calls = [];
+  idea = IDEA;
   owner = true;
+  chatOpen = false;
   status = "new";
   thread = [];
   hasPicture = false;
@@ -109,6 +152,70 @@ describe("the new dashboard", () => {
     expect(document.body.textContent).toContain("Not found");
     expect(document.querySelector("nav")).toBeNull();
     expect(calls.map((call) => call.path.replace(/^.*\/admin/, ""))).toEqual(["/me"]);
+  });
+
+  it("lights Suggestions in the menu on a suggestion, never Cases (owner, 30 Dec)", async () => {
+    const lit = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>(".nav [aria-current]")].map((one) => one.dataset["key"]);
+    await start("#/cases?show=ideas");
+    expect(lit()).toEqual(["nav-ideas"]);
+    expect(document.querySelector("h1")?.textContent).toBe("Suggestions");
+    for (const [hash, section] of [
+      ["#/case/idea-g1", "ideas"],
+      ["#/cases?show=ideas.planned", "ideas"],
+      ["#/case/report-7", "cases"],
+      ["#/cases?show=closed", "cases"],
+      ["#/player/2503", "players"],
+      ["#/more/ideas", "more"],
+      ["#/now", "now"],
+    ] as const) expect(sectionOf(readRoute(hash)), hash).toBe(section);
+  });
+
+  it("changes an answered suggestion to Done, and keeps the owner's note", async () => {
+    await start("#/case/idea-g1");
+    const key = (name: string) => document.querySelector<HTMLElement>(`[data-key="${name}"]`)!;
+    expect(document.body.textContent).toContain("Your answer is “Planned”");
+    expect(key("tag-ask").hasAttribute("disabled")).toBe(true);
+    key("tag-done").click();
+    await settle();
+    key("tag-ask").click();
+    await settle();
+    key("tag-yes").click();
+    await settle();
+    expect(calls.filter((call) => call.path.endsWith("/tag")).map((call) => call.body)).toEqual([{ status: "done", was: "planned" }]);
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Your answer is “Done”"), 3_000);
+
+    const box = document.querySelector<HTMLTextAreaElement>("#note")!;
+    box.value = "With the chat rework";
+    box.dispatchEvent(new Event("input"));
+    await settle();
+    key("note-save").click();
+    await settle();
+    expect(calls.filter((call) => call.path.endsWith("/note")).map((call) => call.body)).toEqual([{ note: "With the chat rework" }]);
+    expect(document.querySelector('[data-key="note-save"]')).toBeNull();
+    expect(box.value).toBe("With the chat rework");
+  });
+
+  it("shows what the player wrote on a closed chat report (owner, 30 Dec)", async () => {
+    await start("#/case/chat-42");
+    const cases = [...document.querySelectorAll(".closedcase")].map((one) => one.textContent);
+    expect(cases).toHaveLength(3);
+    expect(cases[0]).toContain("you smell of goo");
+    expect(cases[0]).toContain("stop it");
+    expect(cases[1]).toContain("Warned");
+    expect(cases[1]).toContain("a caught word");
+    // A case that cannot be read still shows its first line, and does not take the page with it.
+    expect(cases[2]).toContain("the first words");
+    expect(cases[2]).toContain("could not be read");
+  });
+
+  it("keeps an open chat report first, with the words of earlier ones folded beside it", async () => {
+    chatOpen = true;
+    await start("#/case/chat-42");
+    expect(document.querySelector(".closedcase")).toBeNull();
+    expect(document.querySelector(".evidence")?.textContent).toContain("new words");
+    const folded = document.querySelector<HTMLDetailsElement>('[data-key^="wrote-3-"]')!;
+    expect(folded.open).toBe(false);
+    expect(folded.textContent).toContain("you smell of goo");
   });
 
   it("shows a player's words as text, never as a page", async () => {
@@ -200,6 +307,39 @@ describe("the new dashboard", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: SESSION_STORAGE_KEY }));
     expect(document.body.textContent).toContain("Not found");
     expect(document.body.textContent).not.toContain("Maze");
+  });
+
+  it("shows the kind's own icon in a list, says nothing of a report that only waits, and the player's picture on the case", async () => {
+    await start("#/cases?show=game");
+    const row = document.querySelector(".wait li")!;
+    expect(row.querySelector("img")!.getAttribute("src")).toContain("/ui/icons/mail-64.webp");
+    expect(row.querySelector(".end")!.textContent).not.toMatch(/New|Waiting|Open/);
+    app!.live.stop();
+    app!.open.stop();
+    await start("#/case/report-7");
+    expect(document.querySelector(".pcard img.face")!.getAttribute("src")).toContain("/avatars/owl.webp");
+    expect([...document.querySelectorAll(".status option")].map((one) => one.textContent)).toEqual(["Waiting", "Working on it", "Fixed", "Won't fix"]);
+  });
+
+  it("puts the player and the status under the heading where there is no room beside the case", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await start("#/case/report-7");
+    expect(document.querySelector(".chead")!.nextElementSibling!.querySelector(".status select")).not.toBeNull();
+    expect(document.querySelector(".side .status")).toBeNull();
+    expect(document.querySelector(".side #note")).not.toBeNull();
+  });
+
+  it("says itself which colours it uses when it follows the device, and saves no choice", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("dark"), addEventListener: () => undefined, removeEventListener: () => undefined }));
+    await start("");
+    expect(document.documentElement.dataset["theme"]).toBe("dark");
+    expect(localStorage.getItem("bymr-admin-theme")).toBeNull();
+  });
+
+  it("names no server setting outside More > helpers", () => {
+    expect(plainDoubt("The Discord bot is off: not set up (DISCORD_BOT_TOKEN is empty).")).toBe("The Discord bot is off: not set up.");
+    expect(plainDoubt("The Discord bot is off: ANTHROPIC_API_KEY is empty.")).toBe("The Discord bot is off: a setting on the server is missing or wrong.");
+    expect(plainDoubt("The bot could not read 2 tickets.")).toBe("The bot could not read 2 tickets.");
   });
 
   it("says so when it cannot tell whether a release is safe", () => {

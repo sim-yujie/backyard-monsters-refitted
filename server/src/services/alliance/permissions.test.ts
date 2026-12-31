@@ -22,6 +22,7 @@ describe("alliance permission table", () => {
         AllianceAction.EDIT_AD,
         AllianceAction.SUGGESTED_MEMBERS,
         AllianceAction.VIEW_MEMBER_ACTIVITY,
+        AllianceAction.PIN_MESSAGE,
       ].sort()
     );
   });

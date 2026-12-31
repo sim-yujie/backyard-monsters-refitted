@@ -9,7 +9,6 @@ import {
   type FootprintRect,
 } from "../yardplanner/layoutGeometry.js";
 import { withUsedTraps } from "../yardplanner/firedTraps.js";
-import { busyWorkers, workerCount } from "../yardplanner/workers.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
 
 /**
@@ -421,15 +420,14 @@ export const rollReward = (random: Random, odds: number = GOLDEN_ODDS): { golden
 /**
  * Picks one mushroom: `POST /bm/yard/mushroom/pick`.
  *
- * The pick needs a free worker, as the original's did (`MUSHROOMS.PickWorker`,
- * `:197-206`, queues it like a build job); the job lasted a few seconds, so
- * the worker is not held afterwards. The mushroom goes at once and the reward
- * is rolled here.
+ * The pick needs no worker (owner, 31 Dec 2026): mushrooms and every hunt's
+ * finds can be picked while all workers build. The original queued it like a
+ * build job (`MUSHROOMS.PickWorker`, `:197-206`). The mushroom goes at once
+ * and the reward is rolled here.
  *
- * Refuses `400 badRequest` for an index the list does not have, `409 moved`
- * when the client named a position and the mushroom at that index is not
- * there (its copy of the list is stale), and `409 workers` when every worker
- * is busy.
+ * Refuses `400 badRequest` for an index the list does not have, and
+ * `409 moved` when the client named a position and the mushroom at that index
+ * is not there (its copy of the list is stale).
  *
  * @param save - The caught-up main yard.
  * @param id - The mushroom's index in `mushrooms.l`.
@@ -455,12 +453,6 @@ export const planMushroomPick = (
       id,
       at: { x, y },
     });
-  }
-
-  const total = workerCount(save.storedata);
-  const busy = busyWorkers(save.buildingdata);
-  if (busy >= total) {
-    throw yardRefusedErr("workers", "All your workers are busy.", { workers: { total, busy } });
   }
 
   const { golden, shiny } = rollReward(random, odds);

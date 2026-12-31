@@ -82,6 +82,8 @@ export type CellOpenSource =
   | "bookmark"
   /** An outpost in Find's list. */
   | "outpost"
+  /** X and Y typed in Find, then Go. */
+  | "coords"
   | "home"
   /** A message's "show on map". */
   | "mail"

@@ -3,8 +3,9 @@ import type { EntityManager } from "@mikro-orm/core";
 import type z from "zod";
 
 import type { User } from "../../database/models/user.model.js";
-import { KRALLEN_HUNT_GOALS, krallenHunt, withEventCoins, type EventDefinition } from "../../game-data/events/events.js";
+import { KRALLEN_HUNT_GOALS, krallenHunt, tierNeed, withEventCoins, type EventDefinition } from "../../game-data/events/events.js";
 import { monsterMadnessRun } from "../../game-data/events/monsterMadness.js";
+import { memoryRookieStore, useRookieStore } from "../../services/events/rookiePass.js";
 import { memoryProgressStore } from "../../services/events/progressStore.js";
 import { krallenAuraOn } from "../../services/events/krallenReward.js";
 import { memoryCoinStore, useCoinStore, type EventCoinStore } from "../../services/events/eventCoins.js";
@@ -841,5 +842,105 @@ describe("a battle event clear's prize: a Spurtz Cannon, a tier up or a crystal 
     expect((await pick("e-5", "crystal")).body.report).toMatchObject({ cannons: [3, 3], crystals: 1 });
     // Claimed once: the same clear again is refused, whatever the prize.
     expect(await pick("e-5", "crystal")).toMatchObject({ status: 409, body: { reason: "noClear" } });
+  });
+});
+
+describe("POST /bm/yard/events/claim-all", () => {
+  const LAUNCH = START - 30 * DAY;
+  let previousRookie: ReturnType<typeof useRookieStore>;
+  let previousCoins: EventCoinStore;
+  let coins: ReturnType<typeof memoryCoinStore>;
+  const claimAll = (body: unknown = {}) => call(actions.claimAll, body);
+  const claimed = (answer: YardAnswer) => (answer.body.report as { claimed: string[] }).claimed;
+
+  beforeEach(() => {
+    previousRookie = useRookieStore(memoryRookieStore(LAUNCH));
+    coins = memoryCoinStore();
+    previousCoins = useCoinStore(coins);
+  });
+  afterEach(() => {
+    useRookieStore(previousRookie);
+    useCoinStore(previousCoins);
+  });
+
+  test("takes today's calendar day and every tier reached, once", async () => {
+    await store.addToCounter(em as unknown as EntityManager, 2, "test-event", 12);
+    const answer = await claimAll();
+    expect(claimed(answer)).toEqual(["calendar:test-event", "tier:test-event:0", "tier:test-event:1"]);
+    expect(db.row!.resources).toMatchObject({ r1: 1_000, r2: 500 });
+    expect(db.row!.credits).toBe(105);
+    expect(db.row!.researchdata).toMatchObject({ b110: 1 });
+    expect(await claimAll()).toMatchObject({ status: 409, body: { reason: "nothingToClaim" } });
+    const progress = (await store.read(em as unknown as EntityManager, 2, ["test-event"])).get("test-event")!;
+    expect(progress).toMatchObject({ calendarDays: 1, claimedTiers: [0, 1] });
+  });
+
+  test("asks first when the day's resources do not fit, and records nothing", async () => {
+    await store.addToCounter(em as unknown as EntityManager, 2, "test-event", 3);
+    db.row = rowOf({ resources: { r1: 1e9, r2: 0, r3: 0, r4: 0 } });
+    expect(await claimAll()).toMatchObject({
+      body: { reason: "wontFit", lost: { r1: 1_000, r2: 0, r3: 0, r4: 0 }, ready: 2, fitting: 1 },
+    });
+    expect((await store.read(em as unknown as EntityManager, 2, ["test-event"])).get("test-event")).toMatchObject({
+      calendarDays: 0,
+      claimedTiers: [],
+    });
+    expect(claimed(await claimAll({ fit: "fits" }))).toEqual(["tier:test-event:0"]);
+    expect(claimed(await claimAll({ fit: "all" }))).toEqual(["calendar:test-event"]);
+  });
+
+  test("leaves a day that starts a store item to its own button", async () => {
+    for (let day = 0; day < 4; day += 1) {
+      at(START + day * DAY + 3600);
+      await claim();
+    }
+    at(START + 4 * DAY + 3600);
+    expect(await claimAll()).toMatchObject({ body: { reason: "nothingToClaim" } });
+    expect(db.row!.storedata).not.toHaveProperty("BST");
+    expect((await claim()).status).toBe(200);
+  });
+
+  test("the Krallen Hunt: her first mark and her aura together, by the goal the hunt began with", async () => {
+    const hunt = krallenHunt(2030, 1);
+    actions = eventsActions(store, [hunt]);
+    at(Date.UTC(2030, 0, 18) / 1000);
+    const need = hunt.ladder!.tiers.map((tier) => tierNeed(tier, 0));
+    // Reaches every mark at the starting goal.
+    await store.addToCounter(em as unknown as EntityManager, 2, hunt.id, Math.max(...need));
+    const answer = await claimAll();
+    expect(claimed(answer)).toEqual(hunt.ladder!.tiers.map((_, index) => `tier:${hunt.id}:${index}`));
+    expect(krallenAuraOn(db.row!.champion, Date.UTC(2030, 0, 18) / 1000)).toBe(true);
+  });
+
+  test("Monster Madness's clear waits for its own pick", async () => {
+    const run: EventDefinition = {
+      ...TEST_EVENT,
+      calendar: [],
+      ladder: { label: "Clears", tiers: [{ need: 1, rewards: [{ kind: "eventClear" }] }] },
+    };
+    actions = eventsActions(store, [run]);
+    await store.addToCounter(em as unknown as EntityManager, 2, run.id, 1);
+    expect(await claimAll()).toMatchObject({ body: { reason: "nothingToClaim" } });
+  });
+
+  test("the weekend check-in and the Rookie coupon come too, paid once", async () => {
+    const before: WeekendSettings = weekendSettings();
+    // Saturday 5 January 2030.
+    const saturday = START + 4 * DAY + 3600;
+    setWeekendSettings(DEFAULT_WEEKEND_SETTINGS);
+    at(saturday);
+    actions = eventsActions(store, []);
+    db.row = rowOf({
+      createtime: saturday - 7200,
+      savetime: saturday,
+      onboarding: { guide: { state: "done", endedAt: saturday - 600 } },
+    });
+    const answer = await claimAll();
+    expect(claimed(answer)).toEqual(["weekend", "rookie"]);
+    expect(answer.body.report).toMatchObject({ checkin: { day: 1, claimedToday: true } });
+    expect(await coins.balance(em as unknown as EntityManager, 2)).toBe(50);
+    expect(db.row!.storedata).toMatchObject({ FREESP2: { q: 1 } });
+    expect(await claimAll()).toMatchObject({ body: { reason: "nothingToClaim" } });
+    setWeekendSettings(before);
   });
 });

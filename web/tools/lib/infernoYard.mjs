@@ -1,11 +1,10 @@
 /**
- * The bigger Inferno yard (beta 12): the Under Hall to level 10, up to three
+ * The bigger Inferno yard (beta 12): the Under Hall to level 10, up to four
  * Compounds, more Resource Pods, and more and stronger walls.
  *
  * Owner, 5 Dec 2026 (desk card inferno-numbers, on the draft
- * `review-desk/drafts/inferno-numbers.md`): Compound level 6 holds 1,500
- * (Flash's 1,820) and a yard may hold 1 / 2 / 3 of them at Under Hall 1-6 /
- * 7-8 / 9-10; Under Hall 7-9 at the draft's 11M / 14M / 17M Bone and Coal and
+ * `review-desk/drafts/inferno-numbers.md`): more Compounds (their number
+ * and room as the owner settled them on 31 Dec, below); Under Hall 7-9 at the draft's 11M / 14M / 17M Bone and Coal and
  * Under Hall 10 at the Town Hall's 25M, with the Town Hall 7-10 times and
  * health; Resource Pods added so the 25M can be paid (a 6th Pod at Under Hall
  * 7 and a 7th at 9: 7 x 3,840,000 + 10,000 = 26,890,000); walls at the
@@ -50,14 +49,26 @@ export const UNDER_HALL_7_10 = [
 /** The Under Hall's health at levels 1-6 as Flash has it, which the extension follows. */
 export const UNDER_HALL_FLASH_HP = [4000, 8800, 20000, 42000, 94000, 200000];
 
-/** How many Compounds a yard may hold, by Under Hall level 0 to 10. */
-export const COMPOUND_QUANTITY = [0, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3];
+/**
+ * How many Compounds a yard may hold, by Under Hall level 0 to 10 (owner, 30
+ * Dec 2026: a second at 4 and a third at 7; 31 Dec: a fourth at 9; the second
+ * does not wait for `INFERNO_NEXT`).
+ */
+export const COMPOUND_QUANTITY = [0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4];
 
-/** Flash's Compound room by level (`INFERNOYARDPROPS.as:6067`), which this replaces. */
+/**
+ * Flash's Compound room by level (`INFERNOYARDPROPS.as:6067`), which this
+ * replaces. A Compound from before the change keeps it while the yard's
+ * Compounds do not hold more together (`bunkerRoom`, transferRules.ts).
+ */
 export const COMPOUND_FLASH_CAPACITY = [200, 300, 520, 780, 1140, 1820];
 
-/** The Compound's room by level: Flash's, with level 6 cut to 1,500. */
-export const COMPOUND_CAPACITY = [200, 300, 520, 780, 1140, 1500];
+/**
+ * The Compound's room by level, the same for every Compound of a yard (owner,
+ * 31 Dec 2026, desk infbal1). Every Compound at its hall's best level holds
+ * 1,280 / 1,800 / 2,400 / 3,600 / 4,800 at Under Hall 4 / 5 / 6 / 7 / 9.
+ */
+export const COMPOUND_CAPACITY = [200, 300, 520, 640, 900, 1200];
 
 /** How many Resource Pods a yard may hold, by Under Hall level 0 to 10. */
 export const RESOURCE_POD_QUANTITY = [0, 2, 2, 3, 4, 5, 5, 6, 6, 7, 7];
@@ -101,7 +112,7 @@ export const underHallHp = (flash, where) => {
 };
 
 /**
- * The Compound's room with level 6 at 1,500, from Flash's ladder.
+ * The Compound's room, after checking Flash's ladder is still the one it replaces.
  *
  * @param {number[]} flash - The ladder as the props table reads.
  * @param {string} where - For the error.

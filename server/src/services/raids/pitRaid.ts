@@ -69,7 +69,6 @@ export const planPitRaid = (seed: number, infernoLevel: number): PitRaidPlan => 
     inferno: true,
     pit: true,
     infernoLevel: Math.max(0, Math.floor(infernoLevel)),
-    step: 0,
     bearing: PIT_RAID_BEARING,
     targetId: 0,
     damageTaken: 0,

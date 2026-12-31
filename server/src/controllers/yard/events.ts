@@ -18,6 +18,8 @@ const actions = eventsActions(sqlProgressStore);
 export const eventsRoutes: YardRouteEntry[] = [
   { path: "events/calendar/claim", controller: yardRoute(actions.calendarClaim) },
   { path: "events/ladder/claim", controller: yardRoute(actions.ladderClaim) },
+  // The Notice Board's Claim All on its Events tab (`services/events/claimAll.ts`).
+  { path: "events/claim-all", controller: yardRoute(actions.claimAll) },
   // A battle event clear's prize, the Spurtz Cannon's next tier or a crystal (`clearPick.ts`).
   { path: "events/clear/pick", controller: yardRoute(clearPickAction()) },
   // The weekend event's daily check-in (`weekendCheckin.ts`).

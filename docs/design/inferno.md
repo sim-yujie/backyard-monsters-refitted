@@ -197,7 +197,7 @@ Buildable in the Inferno (`INFERNOYARDPROPS.as`, 135 ids; counts per Under Hall 
 | 21 | Sniper | 7 | [0,2,3,3,4,4,6] |
 | 24 | Booby trap | — | from UH2 [..8,15,20,28,35] |
 | 26 | Academy | 4 | UH3 + locker L2 |
-| 128 | Housing Bunker | 6 | capacity 200/300/520/780/1140/1820, range 500-650 |
+| 128 | Housing Bunker (Compound) | 6 | [0,1,1,1,2,2,2], 3 from UH7, 4 from UH9 (owner, 30 and 31 Dec 2026, was a second at UH7 and a third at UH9; the second does not wait for `INFERNO_NEXT`, the third does with UH7); capacity 200/300/520/640/900/1200 for every Compound (Flash 200/300/520/780/1140/1820; one from before beta 14 keeps its old room until all together hold more, `bunkerRoom`); range 500-650 |
 | 129 | Quake Tower | 6 | from UH3 [0,0,0,2,2,4,4] |
 | 130 | Inferno Cannon | 7 | as Sniper |
 | 132 | Magma Tower | 6 | from UH3 [0,0,0,1,2,2,3] |

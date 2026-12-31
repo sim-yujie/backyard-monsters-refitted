@@ -3,6 +3,7 @@ import z from "zod";
 
 import type { Save } from "../../database/models/save.model.js";
 import { logger } from "../../utils/logger.js";
+import { chooseClaims, ClaimAllSchema, coinLines, needsOwnButton, type ReadyClaim } from "../../services/events/claimAll.js";
 import { planGrant, type GrantedReward } from "../../services/events/grant.js";
 import { readQuestFacts } from "../../services/quests/facts.js";
 import { sqlHasFriend } from "../../services/quests/friends.js";
@@ -14,8 +15,10 @@ import {
   questsJson,
   swapDaily,
   updateQuests,
+  type QuestPeriod,
   type QuestRecord,
   type QuestRefusal,
+  type QuestResult,
 } from "../../services/quests/state.js";
 import { questsView, type QuestsView } from "../../services/quests/view.js";
 import { nextUtcMidnight } from "../../services/quests/period.js";
@@ -38,6 +41,9 @@ import { defineYardAction } from "./yardAction.js";
  * - `quests/claim { period, slot }`: one finished quest. `409 noSuchQuest`,
  *   `409 notDone`, `409 claimed`.
  * - `quests/bonus/claim { period }`: the all-done bonus. `409 bonusNotReady`, `409 bonusClaimed`.
+ * - `quests/claim-all { fit }`: all of the above that is ready, in one go
+ *   (`services/events/claimAll.ts`): each claimed and recorded as its own
+ *   claim is. `409 nothingToClaim`, `409 wontFit`, `409 nothingFits`.
  * - `quests/swap { slot }`: the free daily swap, to a kind the player can
  *   still do today: whether a friend can take a gift and a player's yard is
  *   in reach are read now (`services/quests/facts.ts`). `409 noSwapsLeft`,
@@ -62,6 +68,8 @@ export interface QuestsReport {
   granted?: GrantedReward[];
   /** The login day claimed, 1-7. */
   day?: number;
+  /** Claim All: what was claimed (`login`, `daily:0`, `bonus:weekly`). */
+  claimed?: string[];
 }
 
 /** Whether the player has a friend to help or gift; a stand-in for tests. */
@@ -89,6 +97,41 @@ const current = (save: Save, now: number, hasFriend?: boolean): QuestRecord =>
 
 const viewOf = (save: Save, now: number): QuestsView => questsView(current(save, now), now);
 
+/** One line per login claim, so "when did I claim day N?" can be answered from the log (owner, 13 Nov 2026). */
+const logLogin = (userid: number, day: number, shiny: number, total: number): void =>
+  logger.info(`Quests: ${userid} claimed login day ${day} (+${shiny} Shiny, ${total} days in all)`);
+
+/** A reward Claim All can take: `take` marks it claimed on the record so far. */
+interface QuestClaim extends ReadyClaim {
+  /** The daily or weekly quest or bonus; the login card has none. */
+  readonly period?: QuestPeriod;
+  readonly quest?: boolean;
+  readonly take: (record: QuestRecord) => QuestResult<unknown>;
+}
+
+/** Everything on the Today tab that can be claimed now: the login day, finished quests, all-done bonuses. */
+const readyClaims = (record: QuestRecord, now: number): QuestClaim[] => {
+  const claims: QuestClaim[] = [];
+  const login = claimLogin(record, now);
+  if (login.ok) {
+    claims.push({ key: "login", rewards: [{ kind: "shiny", amount: login.value.shiny }], take: (to) => claimLogin(to, now) });
+  }
+  for (const period of ["daily", "weekly"] as const) {
+    for (const { slot } of record[period]?.quests ?? []) {
+      const quest = claimQuest(record, period, slot);
+      if (!quest.ok || needsOwnButton(quest.value.rewards)) continue;
+      const take = (to: QuestRecord) => claimQuest(to, period, slot);
+      claims.push({ key: `${period}:${slot}`, period, quest: true, rewards: quest.value.rewards, take });
+    }
+    const bonus = claimBonus(record, period);
+    if (bonus.ok) {
+      const take = (to: QuestRecord) => claimBonus(to, period);
+      claims.push({ key: `bonus:${period}`, period, rewards: [{ kind: "shiny", amount: bonus.value.shiny }], take });
+    }
+  }
+  return claims;
+};
+
 export const questsActions = (hasFriend: HasFriend = sqlHasFriend) => ({
   state: defineYardAction({
     schema: QuestsStateSchema,
@@ -106,10 +149,7 @@ export const questsActions = (hasFriend: HasFriend = sqlHasFriend) => ({
     run: ({ save, user, now }) => {
       const result = claimLogin(current(save, now), now);
       if (!result.ok) return refuse(result.reason, { nextAt: nextUtcMidnight(now) });
-      // One line per claim, so "when did I claim day N?" can be answered from the log (owner, 13 Nov 2026).
-      logger.info(
-        `Quests: ${user.userid} claimed login day ${result.value.day} (+${result.value.shiny} Shiny, ${result.record.login.total} days in all)`,
-      );
+      logLogin(user.userid, result.value.day, result.value.shiny, result.record.login.total);
       const plan = planGrant(save, [{ kind: "shiny", amount: result.value.shiny }], now);
       const report: QuestsReport = { quests: questsView(result.record, now), granted: plan.granted, day: result.value.day };
       return {
@@ -150,6 +190,38 @@ export const questsActions = (hasFriend: HasFriend = sqlHasFriend) => ({
         report,
         grantShiny: plan.grantShiny,
         slices: { ...plan.slices, dailyquests: questsJson(result.record) },
+      };
+    },
+  }),
+
+  claimAll: defineYardAction({
+    schema: ClaimAllSchema,
+    run: async ({ save, user, body, now, em }) => {
+      let record = current(save, now);
+      const claims = chooseClaims(save, readyClaims(record, now), body.fit);
+      for (const claim of claims) {
+        const result = claim.take(record);
+        if (!result.ok) return refuse(result.reason);
+        record = result.record;
+        // Recorded as each single claim records it.
+        if (claim.key === "login") {
+          const { day, shiny } = result.value as { day: number; shiny: number };
+          logLogin(user.userid, day, shiny, record.login.total);
+        }
+        if (claim.quest && claim.period === "daily") await creditDailyQuest(em, user.userid, now);
+      }
+      const plan = planGrant(save, claims.flatMap((claim) => claim.rewards), now);
+      const report: QuestsReport = {
+        quests: questsView(record, now),
+        granted: plan.granted,
+        claimed: claims.map((claim) => claim.key),
+      };
+      return {
+        report,
+        credit: plan.credit,
+        grantShiny: plan.grantShiny,
+        grantCoins: coinLines(claims, () => "quest"),
+        slices: { ...plan.slices, dailyquests: questsJson(record) },
       };
     },
   }),

@@ -115,9 +115,11 @@ const WINTER_EDGE_LIGHT = { width: 2.5, color: 0xffffff, alpha: 0.55, alignment:
 /**
  * How far past the world's edge the grass runs, in world pixels, so a view
  * zoomed out to fit a wide window, or panned to the margin, still stands on
- * grass rather than on the page background.
+ * grass rather than on the page background. A tall phone zoomed right out sees
+ * 7,400 px top to bottom, and more to one side with a decoration at the far
+ * end of its area (`cameraReach.ts`).
  */
-const GROUND_MARGIN = 2_000;
+const GROUND_MARGIN = 5_000;
 
 /**
  * How the ground treats the plot edge.

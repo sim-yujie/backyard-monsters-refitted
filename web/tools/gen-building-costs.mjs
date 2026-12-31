@@ -410,6 +410,14 @@ if (!radio) throw new Error(`YARD_PROPS.as: no Radio Tower (${RADIO_TOWER}) entr
 radio.steps = [{ ...radio.steps[0], re: re14(2) }];
 radio.quantity = radio.quantity.map((allowed, hall) => (hall < 2 ? 0 : allowed));
 
+/** A fourth Laser Tower and a fourth Tesla Tower at Town Hall 10 (owner, 31 Dec 2026); Flash stops at three. */
+const TOP_HALL = 10;
+for (const type of [23, 25]) {
+  const tower = entries.find((one) => one.id === type);
+  if (tower?.quantity[TOP_HALL] !== 3) throw new Error(`YARD_PROPS.as: tower ${type} does not stop at three`);
+  tower.quantity[TOP_HALL] = 4;
+}
+
 /* ── This project's own decorations ───────────────────────────────────────────
  *
  * Decorations Flash never had (owner, 10 Nov 2026: the six autumn ones, "merge
@@ -847,7 +855,7 @@ for (const [table, file, steps] of [
   if (!compound || compound.steps.length !== 6) throw new Error("INFERNOYARDPROPS.as: the Compound (128) no longer has 6 levels");
   compound.quantity = [...INFERNO_YARD.COMPOUND_QUANTITY];
   compound.capacity = INFERNO_YARD.compoundCapacity(compound.capacity, `INFERNOYARDPROPS.as:${compound.line}`);
-  compound.biggerYard = "3 from Under Hall 9, level 6 holds 1,500 (beta 12)";
+  compound.biggerYard = "2 from Under Hall 4, 3 from 7, 4 from 9; one room for every Compound (beta 14)";
 
   const pod = infernos.find((one) => one.id === INFERNO_YARD.RESOURCE_POD);
   if (!pod || !pod.stats) throw new Error("INFERNOYARDPROPS.as: the Resource Pod (6) has no capacity ladder");
@@ -1073,7 +1081,7 @@ ${costRows(infernos, "INFERNOYARDPROPS.as")}
 /**
  * \`[type, blocked, hp, fortify, capacity]\`, one per Inferno row, in the shape of
  * {@link OUTPOST_TRAIT_ROWS}. \`capacity\` is the Housing Bunker's (the
- * Compound's) monster room (\`[200, 300, 520, 780, 1140, 1500]\`, level 6 cut from
+ * Compound's) monster room (\`[200, 300, 520, 640, 900, 1200]\`, level 6 cut from
  * Flash's 1,820 in beta 12) and the blocked Flinger's and Housing's.
  */
 export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
@@ -1091,8 +1099,8 @@ export const INFERNO_TOPS_BEFORE_NEXT: Readonly<Record<number, number>> = { ${Ob
   .join(", ")} };
 
 /**
- * The Compound's room by level while \`INFERNO_NEXT\` is off: Flash's, level 6
- * at 1,820 (owner, 18 Dec 2026: kept until the bigger yard opens).
+ * The Compound's room by level before beta 14, Flash's: what a Compound from
+ * before the change keeps (\`bunkerRoom\`, transferRules.ts).
  */
 export const COMPOUND_CAPACITY_BEFORE_NEXT: readonly number[] = [${INFERNO_YARD.COMPOUND_FLASH_CAPACITY.join(", ")}];
 
@@ -1115,9 +1123,10 @@ const header = `/**
  * each entry in \`_yardProps\` (declared at :9), with the Map Room 2 price
  * changes from \`GLOBAL.changeNotMaproom3SpecificBuildings()\`
  * (\`client/scripts/GLOBAL.as:615-714\`) applied on top, because this project
- * runs Map Room 2 as the default overworld. Two rows are this project's own
- * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113)
- * needs Town Hall 2 (\`docs/design/yard-buildings.md\` §5.7). Types 201 and up are this
+ * runs Map Room 2 as the default overworld. Four rows are this project's own
+ * decisions: the Map Room (11) stops at level 2, the Radio Tower (113)
+ * needs Town Hall 2 (\`docs/design/yard-buildings.md\` §5.7), and Town Hall 10
+ * allows a fourth Laser Tower (23) and Tesla Tower (25). Types 201 and up are this
  * project's own decorations, which Flash never had. Regenerate with
  * \`node tools/gen-building-costs.mjs\` from \`web/\`.
  *
@@ -1269,17 +1278,21 @@ export const INFERNO_TRAITS: Record<number, OutpostTraits> = Object.fromEntries(
   ])
 );
 
+/** The highest Under Hall while \`INFERNO_NEXT\` is off. */
+const HALLS_BEFORE_NEXT = INFERNO_TOPS_BEFORE_NEXT[14] ?? 6;
+
 /**
  * {@link INFERNO_COSTS} cut at {@link INFERNO_TOPS_BEFORE_NEXT}: the Inferno's
  * table while the server's \`INFERNO_NEXT\` switch is off (beta 12 ships the
  * bigger yard hidden, owner 18 Dec 2026). No Under Hall 7 and no Block 4, so
  * every path that prices a step (upgrade, Shiny, walls, planner, catch-up)
- * refuses them.
+ * refuses them; the counts stop there too, so no refusal names a hidden hall.
  */
 export const INFERNO_COSTS_BEFORE_NEXT: Record<number, BuildingCost> = Object.fromEntries(
   Object.entries(INFERNO_COSTS).map(([type, row]) => {
     const top = INFERNO_TOPS_BEFORE_NEXT[Number(type)];
-    return [type, top === undefined ? row : { ...row, costs: row.costs.slice(0, top) }];
+    const quantity = row.quantity.slice(0, HALLS_BEFORE_NEXT + 1);
+    return [type, { ...row, quantity, ...(top === undefined ? {} : { costs: row.costs.slice(0, top) }) }];
   })
 );
 

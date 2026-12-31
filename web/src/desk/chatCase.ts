@@ -34,18 +34,35 @@ interface Reading {
   readonly row: InboxPlayer | null;
   readonly chatCase: ChatCaseView | null;
   readonly flags: readonly FlagLine[];
-  readonly closed: readonly ClosedDecision[];
+  readonly closed: readonly ClosedReading[];
 }
+
+/** An earlier decision, and what the player wrote. `null`: the lines could not be read just now. */
+export interface ClosedReading {
+  readonly decision: ClosedDecision;
+  readonly lines: readonly EvidenceLine[] | null;
+}
+
+/** The lines of a decision: its case's reported lines and the word filter's lines it closed. */
+const readClosed = async (decision: ClosedDecision): Promise<ClosedReading> => {
+  try {
+    const chatCase = decision.caseId === null ? null : (await fetchChatCase(decision.caseId)).case;
+    return { decision, lines: mergeEvidence(chatCase, decision.flagLines) };
+  } catch {
+    return { decision, lines: null };
+  }
+};
 
 const readChat = async (userid: number): Promise<Reading> => {
   const [inbox, flags, closed] = await Promise.all([fetchInbox({ userid }), fetchChatFlags({ userid, lines: 50 }), fetchClosed({ userid })]);
   const row = inbox.players[0] ?? null;
   const caseId = row?.caseId ?? null;
+  const [chatCase, earlier] = await Promise.all([caseId === null ? null : fetchChatCase(caseId).then((one) => one.case), Promise.all(closed.decisions.map(readClosed))]);
   return {
     row,
-    chatCase: caseId === null ? null : (await fetchChatCase(caseId)).case,
+    chatCase,
     flags: flags.players.find((one) => one.userid === userid)?.lines ?? [],
-    closed: closed.decisions,
+    closed: earlier,
   };
 };
 
@@ -160,7 +177,8 @@ export class ChatCase implements Screen {
       this.frame.body("said").replaceChildren(this.lines.element, this.news.element);
       this.frame.body("know").replaceChildren(this.facts.element);
       this.frame.body("fix").replaceChildren(this.result, this.formBox, this.scope.element);
-      this.frame.side.replaceChildren(this.card.element, h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "Earlier decisions"), this.history.element));
+      this.frame.who.replaceChildren(this.card.element);
+      this.frame.side.replaceChildren(h("details", { attrs: { "data-key": "history" } }, h("summary", {}, "Earlier decisions"), this.history.element));
     }
     this.shown = reading;
     this.waiting = null;
@@ -168,7 +186,7 @@ export class ChatCase implements Screen {
   }
 
   private get name(): string {
-    return this.shown?.row?.username ?? this.player.page.value?.username ?? `#${this.userid}`;
+    return this.shown?.row?.username ?? this.player.page.value?.username ?? this.shown?.closed[0]?.decision.username ?? `#${this.userid}`;
   }
 
   private draw(): void {
@@ -180,8 +198,10 @@ export class ChatCase implements Screen {
       title: row?.preview ? `“${titleOf(row.preview.text)}”` : `Chat of ${this.name}`,
       from: row ? `${this.name}, ${rowWords(row)}, since ${when(row.oldestAt)}` : `${this.name}. Nothing is open for this player.`,
     });
-    this.lines.show([lines, row === null], () => [
-      lines.length ? h("ul", { class: "evidence" }, ...lines.map((line) => evidenceItem(line, this.userid))) : quiet(row ? "The lines are not kept any more." : "No open reports or caught lines."),
+    // Nothing open: what the player wrote before is the report, newest decision first.
+    const past = row ? [] : closed;
+    this.lines.show([lines, row === null, past], () => past.length ? past.map((one) => closedItem(one, this.userid)) : [
+      lines.length ? evidenceList(lines, this.userid) : quiet(row ? "The lines are not kept any more." : "Nothing was reported or caught in the last 30 days."),
       lines.some((line) => isPrivateMessage(line.channel)) ? quiet(PRIVATE_WORDS) : null,
     ]);
     const more = this.waiting?.row && row ? this.waiting.row.messages - row.messages : 0;
@@ -189,7 +209,7 @@ export class ChatCase implements Screen {
       this.waiting ? [btn(more > 0 ? `${plural(more, "new line")}. Show ${more === 1 ? "it" : "them"}` : "Something new was reported. Show it", () => this.show(this.waiting!), { look: "pill", key: "show-news" })] : [],
     );
     const facts: Fact[] = row
-      ? [{ title: "Reported by", value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter", links: (chatCase?.reporters ?? []).slice(0, 8).map((one) => ({ href: playerHash(one.userid), words: `Open ${one.username ?? `#${one.userid}`}` })) }]
+      ? [{ title: "Reported by", main: true, value: chatCase?.reporters.length ? reportedByWords(chatCase.reporters) : "Nobody: the word filter caught it", source: "Chat reports and the word filter", links: (chatCase?.reporters ?? []).slice(0, 8).map((one) => ({ href: playerHash(one.userid), words: `Open ${one.username ?? `#${one.userid}`}` })) }]
       : [];
     this.facts.show([...facts, ...this.player.facts(this.key)], this.player.loading);
     if (row && !row.gameTeam) {
@@ -202,13 +222,13 @@ export class ChatCase implements Screen {
       this.formBox.replaceChildren(...(row?.gameTeam ? [quiet("A game team account cannot be warned, paused or banned.")] : []));
     }
     this.scope.show([row && !row.gameTeam ? scopeOf(row) : null], () => (row && !row.gameTeam ? [quiet(`${scopeWords(scopeOf(row))}.`)] : []));
-    this.card.show([this.name, this.player.page.value], () => playerCard(this.player.page.value, { userid: this.userid, username: this.name }));
+    this.card.show([this.name, this.player.page.value], () => playerCard(this.desk, this.player.page.value, { userid: this.userid, username: this.name }));
     this.history.show([closed], () => [
       closed.length
         ? h(
             "ul",
             { class: "log" },
-            ...closed.map((one) => h("li", {}, h("small", {}, time(one.closedAt), one.closedByName ? `, ${one.closedByName}` : null), h("strong", {}, outcomeWords(one)), one.note ? h("span", {}, ` ${one.note}`) : null, one.caseId !== null && one.outcome !== "dismiss" ? h("p", {}, linkBtn("Thank the reporters", () => void this.thank(one.caseId!).then((form) => { this.result.replaceChildren(form); form.scrollIntoView({ block: "center" }); }), `thank-${one.caseId}`)) : null)),
+            ...closed.map(({ decision: one, lines: wrote }) => h("li", {}, h("small", {}, time(one.closedAt), one.closedByName ? `, ${one.closedByName}` : null), h("strong", {}, outcomeWords(one)), one.note ? h("span", {}, ` ${one.note}`) : null, row && wrote?.length ? wroteFold(one, wrote, this.userid) : null, one.caseId !== null && one.outcome !== "dismiss" ? h("p", {}, linkBtn("Thank the reporters", () => void this.thank(one.caseId!).then((form) => { this.result.replaceChildren(form); form.scrollIntoView({ block: "center" }); }), `thank-${one.caseId}`)) : null)),
           )
         : quiet("None."),
     ]);
@@ -218,7 +238,7 @@ export class ChatCase implements Screen {
         ? { step: "said", small: "Next step", words: "Read what is new", go: "Go to the report" }
         : row && !row.gameTeam
           ? { step: "fix", small: "Next step", words: "Your decision", go: "Go to your decision" }
-          : { step: null, small: "All done", words: closed[0] && !row ? outcomeWords(closed[0]) : "Nothing to decide" },
+          : { step: null, small: "All done", words: closed[0] && !row ? outcomeWords(closed[0].decision) : "Nothing to decide" },
     );
   }
 
@@ -258,6 +278,28 @@ export class ChatCase implements Screen {
     }
   }
 }
+
+const evidenceList = (lines: readonly EvidenceLine[], userid: number): HTMLElement => h("ul", { class: "evidence" }, ...lines.map((line) => evidenceItem(line, userid)));
+
+const closedKey = (decision: ClosedDecision): string => `${decision.caseId ?? "filter"}-${decision.closedAt}`;
+
+/** What the player wrote, folded, under an earlier decision while something newer is open. */
+const wroteFold = (decision: ClosedDecision, lines: readonly EvidenceLine[], userid: number): HTMLElement =>
+  h("details", { attrs: { "data-key": `wrote-${closedKey(decision)}` } }, h("summary", {}, "What they wrote"), evidenceList(lines, userid));
+
+/** A closed report: what was decided, and what the player wrote. */
+export const closedItem = ({ decision, lines }: ClosedReading, userid: number): HTMLElement =>
+  h(
+    "section",
+    { class: "closedcase", attrs: { "data-key": `closed-${closedKey(decision)}` } },
+    h("p", {}, h("strong", {}, outcomeWords(decision)), " ", h("small", {}, time(decision.closedAt))),
+    lines?.length
+      ? evidenceList(lines, userid)
+      : lines === null
+        ? h("div", {}, decision.preview ? h("p", { class: "pre words" }, decision.preview.text) : null, quiet("The rest could not be read just now. Load the page again to see it."))
+        : quiet("The lines are not kept any more."),
+    lines?.some((line) => isPrivateMessage(line.channel)) ? quiet(PRIVATE_WORDS) : null,
+  );
 
 const evidenceItem = (line: EvidenceLine, userid: number): HTMLElement => {
   const around = line.reported?.message.snapshot.lines ?? [];

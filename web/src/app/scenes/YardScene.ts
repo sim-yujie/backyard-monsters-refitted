@@ -124,6 +124,8 @@ import { nameOf, WALL_TYPES } from "@/game/yard/buildingCosts";
 import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
+import { cameraReach } from "@/game/yard/cameraReach";
+import { isDecoration } from "@/game/yard/planner/placement";
 import { YardLink } from "@/api/yardSocket";
 import { fixedWorkSource, type WorkSource } from "@/game/yard/buildingWork";
 import { withVisitChanges } from "@/game/yard/visitChanges";
@@ -663,6 +665,8 @@ export class YardScene implements Scene {
   private giftLetter: GiftLetter | null = null;
   /** A new building in hand, and the bar that says what it is; null otherwise. */
   private placement: BuildPlacement | null = null;
+  /** The camera goes all over the ground a decoration may stand on ({@link letRoam}). */
+  private roaming = false;
   private placementBar: PlacementBar | null = null;
   /**
    * The foreign cell this visit is looking at, or null for the player's own
@@ -1396,7 +1400,7 @@ export class YardScene implements Scene {
 
     this.renderer.setView(view);
     this.compare?.setView(view);
-    camera.setBounds(this.renderer.worldSize());
+    this.boundCamera();
     this.applyZoomLimits(this.viewportWidth, this.viewportHeight);
     camera.centreOn(this.renderer.yardToWorld(focus.x, focus.y));
     camera.dirty = true;
@@ -1853,8 +1857,9 @@ export class YardScene implements Scene {
    * geometric centre — which in a wide yard can be empty grass.
    */
   private startCamera(yard: Yard, context: SceneContext): void {
+    this.roaming = false;
     const camera = new Camera({
-      bounds: { width: yard.bounds.width, height: yard.bounds.height },
+      bounds: cameraReach(yard),
       maxZoom: MAX_ZOOM,
       minZoom: 0.05,
       zoom: OPENING_ZOOM,
@@ -3383,6 +3388,7 @@ export class YardScene implements Scene {
       }),
     });
     this.placement = placement;
+    if (isDecoration(type)) this.letRoam();
 
     // In the middle of the view, so a touch screen has something to tap.
     const middle = camera.screenToWorld({
@@ -3468,6 +3474,7 @@ export class YardScene implements Scene {
       this.renderer.show(yard);
       this.minimap?.refreshBuildings();
     }
+    this.letRoam();
     // The planner takes the whole screen; chat steps aside until it closes.
     this.chat?.setOpen(false);
     this.chat?.setHidden(true);
@@ -4450,6 +4457,8 @@ export class YardScene implements Scene {
     // A mushroom a building landed on comes back somewhere else, and pops up there (#263).
     this.renderer.show(shown, { popNewMushrooms: true });
     if (before && before.expansionLevel !== yard.expansionLevel) this.onPlotResized(before, yard);
+    // A decoration put down, moved or taken away outside the plot changes how far the camera goes.
+    this.boundCamera();
     this.renderer.setLife(yardLifeOf(store.save, yard));
     this.minimap?.refreshBuildings();
     this.hud?.setResources(store.resources, store.credits);
@@ -4472,6 +4481,25 @@ export class YardScene implements Scene {
     }
   }
 
+  /** Keeps the camera over the view's world: in the isometric one, as far as a decoration stands or may be put. */
+  private boundCamera(): void {
+    const yard = this.yard;
+    if (!yard) return;
+    const flat = this.renderer.view === YardView.BLUEPRINT;
+    this.camera?.setBounds(flat ? this.renderer.worldSize() : cameraReach(yard, this.roaming));
+  }
+
+  /**
+   * A decoration may be put down now, from the Build window or in the Yard
+   * Planner: the camera goes all over the area it may stand in. It stays so
+   * until the yard is left, so nothing jerks the view back once it is down.
+   */
+  private letRoam(): void {
+    if (this.roaming || this.yard?.kind !== "main" || this.yard.wild) return;
+    this.roaming = true;
+    this.boundCamera();
+  }
+
   /**
    * More Yardage (`ENL`, §8.2) was bought: the plot, and the world around it,
    * are bigger, and every world point moved with the plot's centre
@@ -4481,7 +4509,7 @@ export class YardScene implements Scene {
   private onPlotResized(before: Yard, after: Yard): void {
     const camera = this.camera;
     if (!camera) return;
-    camera.setBounds({ width: after.bounds.width, height: after.bounds.height });
+    camera.setBounds(cameraReach(after, this.roaming));
     camera.setPosition(
       camera.position.x + after.bounds.originX - before.bounds.originX,
       camera.position.y + after.bounds.originY - before.bounds.originY,

@@ -15,7 +15,7 @@ export const DISCORD_USAGE = `
   discord critical <ticket id> solved|not-critical --note "..."
   discord finding <ticket id> --file <file> | --text "..." | --clear
                               facts and proposed fix, for the owner on the dashboard (plain text, 1500 characters)
-  discord ideas [--show open|all|planned|under-review|not-doing|already-exists] [--newest]
+  discord ideas [--show open|all|planned|under-review|not-doing|already-exists|done|noted] [--newest]
   discord built [--show built|already-there|open|not-doing|unclear]
                               the record of every idea, most wanted first
   discord built set <record id> in-game --version <13.4> [--on <2026-12-24>] [--note "..."]
@@ -147,7 +147,7 @@ const finding = async (args: readonly string[], deps: ClientDeps): Promise<numbe
 const ideas = async (args: readonly string[], deps: ClientDeps): Promise<number> => {
   const given = options(args, ["--show"], ["--newest"]);
   const show = under(given["--show"] ?? "open");
-  if (!["open", "all", "planned", "under_review", "not_doing", "already_exists"].includes(show)) throw new Wrong("--show wants open, all or a status.", 2);
+  if (!["open", "all", "planned", "under_review", "not_doing", "already_exists", "done", "noted"].includes(show)) throw new Wrong("--show wants open, all or a status.", 2);
   const { items, more } = await pages<SuggestionLine>(deps, `/discord/ideas?filter=${show}&sort=${given["--newest"] ? "newest" : "wanted"}`, "lines", 6);
   deps.say(WARNING);
   deps.say(`Ideas (${spaced(show)}): ${items.length}${more ? ", the first of more" : ""}. The owner sets tags on the dashboard.`);
@@ -158,6 +158,8 @@ const ideas = async (args: readonly string[], deps: ClientDeps): Promise<number>
       `${line.key}  ${line.title}`,
       `  ${line.players} asked, ${line.reactions} reactions, ${line.posts.length} post${line.posts.length === 1 ? "" : "s"}${tags.length ? `, tagged ${tags.join(" and ")}` : ""}${line.inGame ? `, ${line.inGame.asked ? "built in" : "in the game since"} ${line.inGame.version}` : ""}`,
       ...(advice ? [`  recommended: ${advice.status ? spaced(advice.status) : "not sure"}${advice.version ? ` since ${advice.version}` : ""}. ${advice.reason}`] : []),
+      // An older server sends none.
+      ...(line.note ? [`  the owner's note: ${line.note.replace(/\s*\n\s*/g, " / ")}`] : []),
       `  ${line.posts[0]!.url}`,
     ]);
   }

@@ -627,7 +627,7 @@ export class PlannerSession {
     return {
       x,
       y,
-      problem: check.reason === PlaceBlock.BOUNDS ? "outOfBounds" : "overlap",
+      problem: check.reason === PlaceBlock.OCCUPIED ? "overlap" : "outOfBounds",
       blockedBy: check.blockedBy,
     };
   };

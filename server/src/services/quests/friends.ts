@@ -49,8 +49,7 @@ export const sqlHasFriend = async (em: EntityManager, userid: number, now: numbe
 /**
  * Whether `userid` (level 5+) can still send a gift today (`controllers/friends/gift.ts`):
  * a friend of level 5+, friends long enough, with a main yard, and not yet
- * sent one by `userid` this UTC day (the gift's `gift_day`, `helpDayOf`). What the gift costs is not read: the
- * player's resources come back over the day.
+ * sent one by `userid` this UTC day (the gift's `gift_day`, `helpDayOf`).
  */
 export const sqlCanGiftToday = async (em: EntityManager, userid: number, now: number): Promise<boolean> => {
   const [me] = await sql(em).execute<LevelRow[]>(

@@ -230,6 +230,7 @@ export class MapRoomUi {
     this.navPanel = new NavPanel({
       onHome: () => went(handlers.onHome),
       onRefresh: handlers.onRefresh,
+      onGoTo: (x, y) => went(() => handlers.onJump({ col: x, row: y }, "coords")),
       onJump: (x, y) => went(() => handlers.onJump({ col: x, row: y }, "outpost")),
       onBookmarkJump: (bookmark) => went(() => handlers.onJump({ col: bookmark.x, row: bookmark.y }, "bookmark")),
       onBookmarkAdd: handlers.onBookmarkAdd,

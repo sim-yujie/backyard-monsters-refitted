@@ -412,6 +412,13 @@ describe("Apply and decoration storage (#128)", () => {
     expect(mainSave.researchdata).toEqual({});
   });
 
+  test("a stored decoration may be put down outside the plot's line (31 Dec 2026)", async () => {
+    mainSave.researchdata = { b28: 1 };
+    const data = JSON.stringify({ version: 2, expansion: 0, nodes: [HALL_NODE], fromStorage: [{ t: FLAG, x: 900, y: 600 }] });
+    expect((await run(applyLayout, { data })).status).toBe(200);
+    expect(Object.values(main())).toContainEqual(expect.objectContaining({ t: FLAG, X: 900, Y: 600 }));
+  });
+
   test("refusals write nothing: not stored, outside the plot, on a building, not a decoration", async () => {
     mainSave.researchdata = { b28: 1 };
     const before = structuredClone(mainSave);
@@ -422,7 +429,8 @@ describe("Apply and decoration storage (#128)", () => {
     expect(
       (await attempt([{ t: FLAG, x: 200, y: 200 }, { t: FLAG, x: -200, y: 200 }])).body
     ).toMatchObject({ fromStorageNotInStorage: [1] });
-    expect((await attempt([{ t: FLAG, x: 900, y: 0 }])).body).toMatchObject({ fromStorageOutOfBounds: [0] });
+    expect((await attempt([{ t: FLAG, x: 1610, y: 0 }])).body).toMatchObject({ fromStorageOutOfBounds: [0] });
+    expect((await attempt([{ t: FLAG, x: -70, y: -1200 }])).body).toMatchObject({ fromStorageKeptFree: [0] });
     expect((await attempt([{ t: FLAG, x: 0, y: 0 }])).body).toMatchObject({ fromStorageOverlapping: [0] });
     expect((await attempt([{ t: 20, x: 200, y: 200 }])).body).toMatchObject({ fromStorageNotDecoration: [0] });
     expect(mainSave.buildingdata).toEqual(before.buildingdata);

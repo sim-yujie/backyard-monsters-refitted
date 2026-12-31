@@ -810,13 +810,14 @@ export class YardBuildings {
    * Where each building still shown is drawn, in world pixels: its footprint
    * (moved with it by the planner) and every sprite of it now visible, the
    * tall art, the strips, the shadow and the fortification. Hidden buildings
-   * (stored, concealed) give nothing. For the yard picture's framing
-   * (`yardSnapshot.ts`), so call it after a `draw` that culled nothing.
+   * (stored, concealed) and any `skip` names give nothing. For the yard
+   * picture's framing (`yardSnapshot.ts`), so call it after a `draw` that
+   * culled nothing.
    */
-  drawnBoxes(): Rect[] {
+  drawnBoxes(skip?: (building: YardBuilding) => boolean): Rect[] {
     const boxes: Rect[] = [];
     for (const view of this.views) {
-      if (view.hidden) continue;
+      if (view.hidden || skip?.(view.building)) continue;
       const box = view.building.box;
       const sprites: (Sprite | null)[] = [view.top, view.shadow, ...view.anims.map((layer) => layer.sprite)];
       if (view.fort) sprites.push(view.fort.back, view.fort.front);

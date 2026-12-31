@@ -9,7 +9,7 @@ import { revealEmail, type PlayerPageView } from "./calls";
 import { caseLinks, jobWords, PlayerReading, recordWords } from "./facts";
 import { DecisionForm, type Choice, type Decision } from "./forms";
 import { type Desk, type Screen, type Topics } from "./frame";
-import { errorBox, ic, link, linkBtn, quiet, reasonOf, Region, skeleton, time, when } from "./parts";
+import { errorBox, face, gameIcon, ic, link, linkBtn, quiet, reasonOf, Region, skeleton, time, when } from "./parts";
 import { checksPart } from "./playerChecks";
 import { RepairPanel, repairList } from "./repair";
 import { playerHash } from "./route";
@@ -142,7 +142,7 @@ export class PlayerScreen implements Screen {
     const player = page.value;
     if (!this.head.element.isConnected && this.element.isConnected) this.element.replaceChildren(this.head.element, this.sum.element, h("div", { class: "folds" }, ...Object.values(this.parts).map((part) => part.element)));
     this.title = player.username;
-    this.desk.opened(player.userid, player.username);
+    this.desk.opened(player.userid, player.username, player.picture);
     this.drawHead(player);
     this.sum.show([record.value && recordWords(record.value), player.yard?.jobs.length, player.yard?.damaged, player.yard?.protectedUntil], () => [
       h(
@@ -204,8 +204,8 @@ export class PlayerScreen implements Screen {
 
   private drawHead(player: PlayerPageView): void {
     const { yard } = player;
-    this.head.show([player.username, yard?.level, yard?.townHall, yard?.shiny, player.lastSeenAt, player.alliance, player.discordTag, player.look, player.device, player.country, this.email, player.emailMasked, player.bot, player.gameTeam], () => [
-      h("span", { class: "face huge", attrs: { "aria-hidden": "true" } }, ([...player.username][0] ?? "?").toUpperCase()),
+    this.head.show([player.username, player.picture, yard?.level, yard?.townHall, yard?.shiny, player.lastSeenAt, player.alliance, player.discordTag, player.look, player.device, player.country, this.email, player.emailMasked, player.bot, player.gameTeam], () => [
+      face(player.userid, player.picture, "huge"),
       h(
         "div",
         {},
@@ -250,7 +250,7 @@ export class PlayerScreen implements Screen {
         ? h(
             "div",
             {},
-            h("ul", { class: "res" }, ...RESOURCES.map(([key, word]) => h("li", {}, h("small", {}, word), h("strong", {}, count(yard.resources[key]))))),
+            h("ul", { class: "res" }, ...RESOURCES.map(([key, word]) => h("li", {}, gameIcon(`resicons/modern/${key}`), h("small", {}, word), h("strong", {}, count(yard.resources[key]))))),
             h("h3", { class: "h3" }, yard.jobs.length ? "Being built" : "Nothing is being built"),
             yard.jobs.length ? h("ul", { class: "log" }, ...yard.jobs.map((job) => h("li", {}, jobWords(job)))) : null,
             quiet(`${plural(yard.buildings, "building")}${yard.damaged ? `, ${count(yard.damaged)} damaged` : ""}. Map Room ${yard.mapRoom}. As last saved, ${when(yard.savedAt)}: a job finishes when the yard is next opened.`),

@@ -69,8 +69,9 @@ URL (`URL.createObjectURL`), since an `<img src>` cannot send the header.
 | `POST /api/:apiVersion/admin/serviceaccount` | body `{ mode: "off" \| "suggest" \| "on" }`; answers as the GET; `400` for anything else |
 | `GET /api/:apiVersion/admin/discordbot` | `{ bot: { on, notSetUp, live, waiting, spent } }` (docs/design/discord-bot.md) |
 | `POST /api/:apiVersion/admin/discordbot` | body `{ on: true \| false }`; answers as the GET; `400` for anything else |
-| `GET /api/:apiVersion/admin/discordbot/suggestions?filter=&sort=&offset=` | `{ lines, counts, more }`, 50 a page; `filter`: `open` (default), `all` or a status; `sort`: `wanted` (default) or `newest` |
-| `POST /api/:apiVersion/admin/discordbot/suggestions/:id/tag` | body `{ status: "not_doing" \| "already_exists" \| "planned" \| "under_review" }`: puts that tag on the post on Discord; `409` with a `reason` when it cannot |
+| `GET /api/:apiVersion/admin/discordbot/suggestions?filter=&sort=&offset=` | `{ lines, counts, more }`, 50 a page; `filter`: `open` (default), `all`, a status, `done` or `noted` (the owner wrote a note); `sort`: `wanted` (default) or `newest` |
+| `POST /api/:apiVersion/admin/discordbot/suggestions/:id/tag` | body `{ status: "not_doing" \| "already_exists" \| "planned" \| "under_review" \| "done", was }`: puts that tag on the post on Discord in place of the answer it had (`was`, null for none); its topic tags stay; `409` with a `reason` when it cannot |
+| `POST /api/:apiVersion/admin/discordbot/suggestions/:id/note` | body `{ note }` (at most 4,000 characters); `:id` is the line's `key`: the owner's private note on the idea, never sent to Discord |
 | `POST /api/:apiVersion/admin/discordbot/suggestions/:id/apart` | takes the post off its line, for good |
 | `GET /api/:apiVersion/admin/discordbot/tickets?offset=` | `{ tickets, more }`: Discord tickets that are no bugs, 50 a page |
 

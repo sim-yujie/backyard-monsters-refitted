@@ -8,6 +8,7 @@ import {
   raidFrequencyPopup,
   raidResultPopup,
   spottedLine,
+  THREAT_HINT,
 } from "./RaidScreens";
 import { spokenText } from "@/ui/resourceIcon";
 
@@ -462,9 +463,9 @@ describe("Moloch's raid on the Inferno yard (beta 11)", () => {
     return { modal, content, view: new RaidYardUi({ modal, content, ...actions }) };
   };
   const inferno = (over: Partial<RaidView> = {}): RaidView =>
-    raid({ tribe: "Inferno", inferno: true, monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20 }, sides: 4, champion: { t: 4, l: 6 }, ...over });
+    raid({ tribe: "Inferno", inferno: true, monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20 }, threat: 11, sides: 4, champion: { t: 4, l: 6 }, ...over });
 
-  it("the alert: the Inferno title, Moloch's name and portrait, Inferno monsters, Korath, no threat", () => {
+  it("the alert: the Inferno title, Moloch's name and portrait, Inferno monsters, Korath, the Inferno's threat", () => {
     const t = ui();
     t.view.render({ kind: "alert", raid: inferno(), secondsLeft: 265 }, null);
     const alert = t.modal.querySelector(".raid-alert")!;
@@ -475,10 +476,22 @@ describe("Moloch's raid on the Inferno yard (beta 11)", () => {
     expect(alert.querySelector(".raid-alert__lead")!.textContent).toBe("135 Inferno monsters are coming!");
     expect(alert.querySelector<HTMLImageElement>(".raid-alert__splash")!.src).toContain("portrait_moloch");
     expect(alert.querySelector(".raid-alert__champion")!.textContent).toBe("ChampionKorathLv 6");
-    expect(alert.querySelector(".raid-alert__threat")).toBeNull();
+    const threat = alert.querySelector(".raid-alert__threat")!;
+    expect(threat.textContent).toContain("11");
+    expect(threat.getAttribute("title")).toBe(THREAT_HINT);
     expect(alert.querySelector(".raid-alert__sides")!.textContent).toBe("4 sides");
     expect(alert.textContent).not.toContain("wild");
     t.view.destroy();
+  });
+
+  it("no threat pill at threat 0, nor on the pit raid (no threat)", () => {
+    const { threat: _threat, ...bare } = inferno();
+    for (const over of [{ threat: 0 }, { pit: true as const }]) {
+      const t = ui();
+      t.view.render({ kind: "alert", raid: { ...bare, ...over }, secondsLeft: 265 }, null);
+      expect(t.modal.querySelector(".raid-alert__threat")).toBeNull();
+      t.view.destroy();
+    }
   });
 
   it("the top bar and the lock name Moloch and the Inferno yard", () => {
@@ -508,13 +521,11 @@ describe("Moloch's raid on the Inferno yard (beta 11)", () => {
     expect(said).toContain("Sulfur");
   });
 
-  it("the frequency pop-up: Moloch's taunt, and only how often", () => {
+  it("the frequency pop-up: Moloch's taunt, and the surface's choices, which size his raids too", () => {
     const popup = raidFrequencyPopup("Inferno", true, () => undefined);
     expect(popup.element.textContent).toContain("I'm simply testing your defences.");
     expect(popup.element.textContent).toContain("How often should raids come back?");
-    expect(popup.element.textContent).toContain("Every 2 days");
-    expect(popup.element.textContent).not.toContain("Bigger raids");
-    expect(popup.element.textContent).toContain("Come back sooner.");
-    expect(popup.element.textContent).not.toContain("Bring more monsters");
+    expect(popup.element.textContent).toContain("Bigger raids, every 2 days");
+    expect(popup.element.textContent).toContain("Bring more monsters next time.");
   });
 });

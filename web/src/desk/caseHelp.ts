@@ -34,6 +34,9 @@ const itemised = (text: string): Child[] => {
   return [h("p", { class: "big" }, first!), rest.length > 1 ? h("ul", { class: "points" }, ...rest.map((one) => h("li", {}, one))) : rest.length ? h("p", {}, rest[0]!) : null];
 };
 
+/** The facts that say something is in order, when the server does not call them unusual. */
+const FINE_WORDS: Readonly<Record<string, string>> = { errors: "no errors were recorded", "stuck-none": "nothing is stuck", storage: "storage is not full", version: "the game is the live version" };
+
 /** A fact that is errors. A report's own line holds its place and the player's clock in its words. */
 const errorBody = (errors: NonNullable<ServerFact["errors"]>): HTMLElement => {
   const others = Math.max(...errors.map((one) => one.others));
@@ -128,9 +131,20 @@ export class CaseHelp {
   /** The server's numbered facts; null when they could not be read. */
   facts(): Fact[] | null {
     const cause = this.view?.suggestion.cause;
-    // What the cause rests on and what is stuck; the rest is a press away.
-    const main = (id: string, n: number): boolean => cause != null && (cause.facts.some((one) => one.n === n) || (id.startsWith("stuck-") && id !== "stuck-none"));
-    return this.view?.facts.map(({ id, label, value, errors, source, at }, i) => ({ id, title: label, value: id === "seen" && at ? when(at) : value, restless: id === "seen", main: main(id, i + 1), ...(errors?.length && { body: () => errorBody(errors) }), source: at && id !== "seen" ? `${source}, ${when(at)}` : source })) ?? null;
+    const facts = this.view?.facts;
+    const errors = facts?.some((fact) => fact.errors?.length) ?? false;
+    // What is out of the ordinary and what the cause rests on; the rest is a press away.
+    const main = (unusual: boolean | undefined, n: number): boolean => unusual === true || (cause?.facts.some((one) => one.n === n) ?? false);
+    const fine = (id: string): string | undefined => (id === "errors" && errors ? undefined : FINE_WORDS[id]);
+    return facts?.map(({ id, label, value, errors, source, at, unusual }, i) => ({ id, title: label, value: id === "seen" && at ? when(at) : value, restless: id === "seen", main: main(unusual, i + 1), ...(!unusual && fine(id) && { fine: fine(id)! }), ...(errors?.length && { body: () => errorBody(errors) }), source: at && id !== "seen" ? `${source}, ${when(at)}` : source })) ?? null;
+  }
+
+  /** "Storage", or "Attacked, 2 of 3" when others have that title too. */
+  private factName(n: number): string {
+    const facts = this.view?.facts ?? [];
+    const label = facts[n - 1]?.label ?? `Fact ${n}`;
+    const same = facts.flatMap((fact, i) => (fact.label === label ? [i + 1] : []));
+    return same.length > 1 ? `${label}, ${same.indexOf(n) + 1} of ${same.length}` : label;
   }
 
   /** One press for the server; its answer is the case as it is then. */
@@ -199,7 +213,7 @@ export class CaseHelp {
     const { suggestion } = view;
     const { cause, check } = suggestion;
     const shown = suggestion.askedAt !== null;
-    const moved = cause?.facts.filter(({ n, changed }) => changed && n !== null).map(({ n }) => n) ?? [];
+    const moved = cause?.facts.flatMap(({ n, changed }) => (changed && n !== null ? [n] : [])) ?? [];
     const lost = cause?.facts.some(({ n }) => n === null);
     return [
       view.finding ? h("div", { class: "found" }, h("h3", {}, "What Claude found in the code"), h("p", { class: "pre" }, view.finding)) : null,
@@ -208,10 +222,10 @@ export class CaseHelp {
             cause ? `Claude's suggestion, ${cause.sure}` : "Claude's suggestion",
             ...itemised(cause ? cause.text : "The facts do not show a cause."),
             cause?.facts.length
-              ? h("p", { class: "rests" }, "Based on ", ...cause.facts.flatMap(({ n }) => (n === null ? [] : [n])).flatMap((n, i) => [i ? ", " : null, linkBtn(`fact ${n}`, () => this.deps.facts.point(n), `rests-${n}`)]))
+              ? h("p", { class: "rests" }, "Based on ", ...cause.facts.flatMap(({ n }) => (n === null ? [] : [n])).flatMap((n, i) => [i ? ", " : null, linkBtn(this.factName(n), () => this.deps.facts.point(n), `rests-${n}`)]))
               : null,
             moved.length || lost
-              ? h("p", { class: "care-note" }, [moved.length ? `${moved.length === 1 ? `Fact ${moved[0]} has` : `Facts ${moved.join(" and ")} have`} changed since.` : null, lost ? "A fact it rests on is gone since." : null].filter(Boolean).join(" "))
+              ? h("p", { class: "care-note" }, [moved.length ? `${moved.map((n) => this.factName(n)).join(" and ")} changed since.` : null, lost ? "A fact it rests on is gone since." : null].filter(Boolean).join(" "))
               : null,
             check ? h("p", {}, h("strong", {}, "To make sure: "), check) : null,
             h("small", {}, "Worked out ", time(suggestion.askedAt)),

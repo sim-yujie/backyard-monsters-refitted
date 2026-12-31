@@ -221,6 +221,11 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     );
     const allianceId = await alliance("pq", p, [q]);
     await sql(`INSERT INTO bym.alliance_message (alliance_id, user_id, body, created_at) VALUES (?, ?, 'gg', now())`, [allianceId, p]);
+    // Q pinned P's message in the alliance's chat.
+    await sql(
+      `INSERT INTO bym.alliance_pin (alliance_id, message_id, author_id, body, said_at, pinned_by, pinned_at) VALUES (?, 1, ?, 'gg', now(), ?, now())`,
+      [allianceId, p, q]
+    );
 
     const pq = await mail(p, q);
     const qr = await mail(q, r);
@@ -332,6 +337,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       "mail threads (no one else will read)": 2,
       truces: 1,
       "alliance chat messages": 1,
+      "alliance chat pins of their words (taken off)": 1,
       notifications: 1,
       "anti-cheat report": 1,
       "Map Room 1 neighbour lists": 1,
@@ -421,6 +427,8 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       trucestate: null,
     });
 
+    // Their pinned words are gone from its chat.
+    expect(await one(`SELECT rev, author_id, body FROM bym.alliance_pin WHERE alliance_id = ?`, [allianceId])).toEqual({ rev: 2, author_id: null, body: null });
     // The alliance passes to Q.
     expect(await one<{ leader_userid: number; leader_name: string }>(`SELECT leader_userid, leader_name FROM bym.alliance WHERE id = ?`, [allianceId])).toEqual({
       leader_userid: q,

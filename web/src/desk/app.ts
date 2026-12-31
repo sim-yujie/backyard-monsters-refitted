@@ -5,7 +5,7 @@ import { adoptNewerSignIn, failureKind, fetchMe } from "../admin/api";
 import { h, type Child } from "../admin/dom";
 import { showNotFound } from "../admin/notFound";
 import { applyTheme, readTheme } from "../admin/theme";
-import { mintTicket } from "./calls";
+import { mintTicket, type PlayerPic } from "./calls";
 import { AllianceCase } from "./allianceCase";
 import { ChatCase } from "./chatCase";
 import { countWords, OpenCases } from "./feeds";
@@ -15,11 +15,11 @@ import { LiveLine, type LiveState, type Topic } from "./live";
 import { btn, errorBox, ic, opening, Region, type IconName } from "./parts";
 import { MoreScreen } from "./more/menu";
 import { makePage } from "./more/index";
-import { CasesScreen, NowScreen, PlayersScreen } from "./places";
+import { CasesScreen, NowScreen, PlayersScreen, type Lately } from "./places";
 import { PhotoCase } from "./photoCase";
 import { PlayerScreen } from "./player";
 import { ReportCase } from "./reportCase";
-import { caseHash, readRoute, type Route } from "./route";
+import { caseHash, casesHash, readRoute, sectionOf, type Route, type Section } from "./route";
 import { PlayerSearch } from "./search";
 import { TicketCase } from "./ticketCase";
 
@@ -29,22 +29,31 @@ import { TicketCase } from "./ticketCase";
  * the live line says what changed, and what is on screen reads itself again.
  */
 
-const NAV: readonly (readonly ["now" | "cases" | "players" | "more", string, IconName])[] = [
-  ["now", "Now", "now"],
-  ["cases", "Cases", "cases"],
-  ["players", "Players", "players"],
-  ["more", "More", "more"],
+const NAV: readonly (readonly [Section, string, string, IconName])[] = [
+  ["now", "Now", "#/now", "now"],
+  ["cases", "Cases", "#/cases", "cases"],
+  ["ideas", "Suggestions", casesHash("ideas"), "idea"],
+  ["players", "Players", "#/players", "players"],
+  ["more", "More", "#/more", "more"],
 ];
 const LATELY_KEY = "bymr-desk-lately";
 /** A blink of the line is not worth a banner. */
 const BANNER_AFTER_MS = 3_000;
 
-const LIVE_WORDS: Readonly<Record<LiveState, string>> = { connecting: "Connecting", live: "Live", lost: "Not live", off: "Not live", out: "Signed out" };
+const LIVE_WORDS: Readonly<Record<LiveState, string>> = { connecting: "Connecting", live: "Connected", lost: "Not connected", off: "Not connected", out: "Signed out" };
 
-const lately = (): { userid: number; username: string }[] => {
+const deviceDark = (): MediaQueryList | undefined => window.matchMedia?.("(prefers-color-scheme: dark)");
+const isDark = (): boolean => {
+  const choice = readTheme();
+  return choice === "auto" ? (deviceDark()?.matches ?? false) : choice === "dark";
+};
+/** The page always says which colours it uses, also when it follows the device: so desk.css holds the dark ones once. Nothing is saved. */
+const showTheme = (): void => applyTheme(isDark() ? "dark" : "light", false);
+
+const lately = (): Lately[] => {
   try {
     const list = JSON.parse(sessionStorage.getItem(LATELY_KEY) ?? "[]") as unknown;
-    return Array.isArray(list) ? list.filter((one): one is { userid: number; username: string } => Number.isInteger(one?.userid) && typeof one?.username === "string") : [];
+    return Array.isArray(list) ? list.filter((one): one is Lately => Number.isInteger(one?.userid) && typeof one?.username === "string") : [];
   } catch {
     return [];
   }
@@ -68,7 +77,7 @@ export class DeskApp implements Desk {
   private readonly alarm = new Region(h("div", { class: "alarm", attrs: { "aria-live": "assertive" } }));
   private readonly pic = h("dialog", { attrs: { id: "pic", "aria-label": "Picture" } });
   private readonly search = new PlayerSearch("Player or page", true);
-  private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("sun", 20));
+  private readonly themeButton = h("button", { class: "iconbtn", attrs: { type: "button" }, onClick: () => this.turnTheme() }, ic("moon", 20));
   /** Critical cases the owner has seen in the list, so a new one stands out. */
   private knownCriticals: Set<string> | null = null;
   private freshCritical: string | null = null;
@@ -115,6 +124,10 @@ export class DeskApp implements Desk {
       if (event.target === this.pic) this.pic.close();
     });
     this.wordTheme();
+    deviceDark()?.addEventListener?.("change", () => {
+      showTheme();
+      this.wordTheme();
+    });
     window.addEventListener("hashchange", () => this.goTo(true));
     document.addEventListener("keydown", (event) => this.key(event));
     window.addEventListener("online", () => this.live.again());
@@ -152,13 +165,14 @@ export class DeskApp implements Desk {
     if (!this.pic.open) this.pic.showModal();
   }
 
-  opened(userid: number, username: string): void {
+  opened(userid: number, username: string, picture?: PlayerPic): void {
     // The screen knows its player now: hear that player's own actions too.
     queueMicrotask(() => this.live.look(this.screen?.look?.() ?? 0));
     const list = lately();
-    if (list[0]?.userid === userid && list[0].username === username) return;
+    const known = picture ?? list.find((one) => one.userid === userid)?.picture;
+    if (list[0]?.userid === userid && list[0].username === username && JSON.stringify(list[0].picture) === JSON.stringify(known)) return;
     try {
-      sessionStorage.setItem(LATELY_KEY, JSON.stringify([{ userid, username }, ...list.filter((one) => one.userid !== userid)].slice(0, 12)));
+      sessionStorage.setItem(LATELY_KEY, JSON.stringify([{ userid, username, ...(known && { picture: known }) }, ...list.filter((one) => one.userid !== userid)].slice(0, 12)));
     } catch {
       // Blocked storage: the list is only a shortcut.
     }
@@ -244,8 +258,7 @@ export class DeskApp implements Desk {
       if (fresh) this.freshCritical = fresh;
       if (this.freshCritical && (!now.has(this.freshCritical) || this.route.place === "now" || this.isOpen(this.freshCritical))) this.freshCritical = null;
     }
-    const count = countWords(this.open.waiting);
-    this.drawNav(this.open.ready ? count : null);
+    this.drawNav({ cases: this.open.ready ? countWords(this.open.waiting) : null, ideas: this.open.ideas.state === "new" ? null : countWords([this.open.ideas]) });
     this.drawAlarm();
     this.screen?.casesChanged?.();
   }
@@ -269,18 +282,19 @@ export class DeskApp implements Desk {
     );
   }
 
-  private drawNav(count: string | null): void {
-    const at = this.route.place === "case" ? "cases" : this.route.place === "player" ? "players" : this.route.place;
-    this.nav.show([at, count], () =>
-      NAV.map(([id, words, icon]) =>
-        h(
+  private drawNav(counts: Partial<Record<Section, string | null>>): void {
+    const at = sectionOf(this.route);
+    this.nav.show([at, counts], () =>
+      NAV.map(([id, words, href, icon]) => {
+        const count = counts[id];
+        return h(
           "a",
-          { attrs: { href: `#/${id}`, "data-key": `nav-${id}`, ...(at === id ? { "aria-current": "page" } : {}) } },
+          { attrs: { href, "data-key": `nav-${id}`, ...(at === id ? { "aria-current": "page" } : {}) } },
           ic(icon, 20),
           h("span", {}, words),
-          id === "cases" && count !== null && count !== "0" ? h("b", { class: "count" }, count, h("span", { class: "sr" }, " open")) : null,
-        ),
-      ),
+          count && count !== "0" ? h("b", { class: "count" }, count, h("span", { class: "sr" }, " open")) : null,
+        );
+      }),
     );
   }
 
@@ -356,23 +370,19 @@ export class DeskApp implements Desk {
   }
 
   private turnTheme(): void {
-    applyTheme(this.dark() ? "light" : "dark");
+    applyTheme(isDark() ? "light" : "dark");
     this.wordTheme();
   }
 
-  private dark(): boolean {
-    const choice = readTheme();
-    return choice === "auto" ? (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false) : choice === "dark";
-  }
-
   private wordTheme(): void {
-    this.themeButton.setAttribute("aria-label", this.dark() ? "Use light colours" : "Use dark colours");
+    this.themeButton.replaceChildren(ic(isDark() ? "sun" : "moon", 20));
+    this.themeButton.setAttribute("aria-label", isDark() ? "Use light colours" : "Use dark colours");
   }
 }
 
 /** Only the owner gets past here: anyone else sees what any unknown address shows. */
 export const boot = async (): Promise<DeskApp | null> => {
-  applyTheme(readTheme(), false);
+  showTheme();
   if (!restoreStoredSession()) {
     showNotFound();
     return null;

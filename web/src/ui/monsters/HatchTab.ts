@@ -11,6 +11,7 @@ import {
   type HccOutpostRow,
   type HccPresetSendReport,
   type HccPresetStack,
+  type TakenStacks,
 } from "@/api/yardHatchery";
 import { yardApi } from "@/api/yard";
 import type { BaseLoadResponse } from "@/api/types";
@@ -35,6 +36,7 @@ import {
   queuedCount,
   queueRefund,
   readHatchYard,
+  takeOut,
   secondsOf,
   STACK_SIZE,
   type AddPreview,
@@ -105,10 +107,10 @@ const hatchRushChip = (): (Node | string)[] => {
  *   a tap or an arrow key chooses one, and the choice is remembered per
  *   yard (`hatcheryTabs.ts`).
  * - **The line** of the chosen hatchery: the monster hatching now (picture, time
- *   left, progress; a tap cancels it for its goo at once, and holding it
- *   keeps cancelling the next one, one request at a time), then one
- *   slot per waiting stack with its ×N (a tap takes one out; holding counts
- *   more out and sends them in one request on release), as many slots
+ *   left, progress; a tap cancels it for its goo, and holding it keeps
+ *   cancelling the next one), then one slot per waiting stack with its ×N
+ *   (a tap takes one out; holding counts more out, on into the stacks that
+ *   slide into the slot; either hold is one request on release), as many slots
  *   as the hatchery's level allows (`1 + level`), and the next locked slot
  *   saying the upgrade that opens it. With an HCC, one row of each
  *   hatchery's monster in production and the shared queue's seven slots
@@ -220,7 +222,10 @@ const finishText = (block: FinishBlock, words: MonsterWords): string =>
     housingFull: `${words.housing} full`,
   })[block];
 
-/** A held `−` on a waiting stack: the stack, by its 1-based slot and monster, and how many are counted out. */
+/**
+ * A held slot: a waiting stack by its 1-based slot, or 0 for the monster `target` hatches
+ * now, the monster there when the press began, and how many are counted out.
+ */
 interface Taking {
   readonly target: HatchTarget;
   readonly slot: number;
@@ -262,6 +267,26 @@ const ownSlices = (save: BaseLoadResponse): HccPeekYard => {
 
 const queueOf = (yard: HatchYard, target: HatchTarget): readonly QueueStack[] =>
   target === "hcc" ? yard.shared : (yard.hatcheries.find((one) => one.id === target)?.queue ?? []);
+
+/** What a box shows but for its count: a hold redraws the box only when this changes. */
+const looks = (box: HTMLElement): string =>
+  [
+    box.className.replace(" hatch-slot--taking", ""),
+    box.dataset["waiting"] ?? "",
+    box.querySelector(".hatch-slot__adding")?.textContent ?? "",
+  ].join("|");
+
+/** The monster in a slot (0 = hatching now), or null. */
+const monsterAt = (yard: HatchYard, target: HatchTarget, slot: number): string | null =>
+  slot > 0
+    ? (queueOf(yard, target)[slot - 1]?.[0] ?? null)
+    : (yard.hatcheries.find((one) => one.id === target)?.monster ?? null);
+
+/** The held slot's place now: one earlier when the front stack went into a hatchery since the press. */
+const slotNow = (yard: HatchYard, { target, slot, monster }: Taking): number =>
+  slot > 1 && monsterAt(yard, target, slot) !== monster && monsterAt(yard, target, slot - 1) === monster
+    ? slot - 1
+    : slot;
 
 /** Where the chosen batch would land, as the slots draw it. */
 interface SlotPreview {
@@ -318,8 +343,8 @@ export class HatchTab implements MonstersTab {
   private selected: string | null = null;
   private count = DEFAULT_COUNT;
   /**
-   * A held `−` on a waiting stack: how many it has counted out so far. The
-   * slot shows them gone at once; one request takes them out on release.
+   * A held slot: how many it has counted out so far. The queue shows them
+   * gone at once ({@link drawTaking}); one request takes them out on release.
    */
   private taking: Taking | null = null;
   /** The queue (a hatchery, or `hcc`) waiting on "Clear 44?". */
@@ -1154,6 +1179,7 @@ export class HatchTab implements MonstersTab {
     if (yard.hcc) {
       this.showTabs(null);
       this.lines.replaceChildren(this.hccLine(yard, preview));
+      this.drawTaking();
       return;
     }
     // Several hatcheries are tabs (owner, 28 Oct): only the chosen one's line is drawn.
@@ -1162,6 +1188,7 @@ export class HatchTab implements MonstersTab {
     const line = this.hatcheryLine(yard, chosen, tabs.length > 0, preview, added);
     this.showTabs(tabs.length > 0 ? this.keptStrip(tabs, chosen.id) : null);
     this.lines.replaceChildren(line);
+    this.drawTaking();
   }
 
   /**
@@ -1483,11 +1510,12 @@ export class HatchTab implements MonstersTab {
       `${compact ? `${where}: ` : ""}${nameOf(monster)} hatching now. Cancel it and get the ${this.gooOf(monster)} back`,
     );
     button.title = `Cancel ${nameOf(monster)} (hold for more)`;
-    // Nothing on the press itself: a cancel reaches the server at once, and a
-    // finger that only meant to scroll the row must not cost a monster.
+    button.dataset["waiting"] = monster;
+    // Nothing on the press itself: a finger that only meant to scroll the row
+    // must not make the card flicker to the next monster.
     holdPress(
       button,
-      { step: () => this.cancelStep(hatchery.id), end: () => undefined },
+      { step: () => this.takeStep(hatchery.id, 0), end: (cancelled) => void this.takeEnd(cancelled) },
       { stepOnPress: false },
     );
     this.plainButtons.push(button);
@@ -1619,8 +1647,8 @@ export class HatchTab implements MonstersTab {
   /**
    * A waiting stack: ×N, the monster, and a tap takes one out
    * (`HATCHERYPOPUP.as:300-319`); holding it counts more out, faster the
-   * longer it is held, and the release sends them in one request (owner,
-   * 12 Nov 2026).
+   * longer it is held and on into the next stacks as they slide in, and the
+   * release sends them in one request (owner, 12 Nov and 30 Dec 2026).
    */
   private stackSlot(
     target: HatchTarget,
@@ -1628,21 +1656,18 @@ export class HatchTab implements MonstersTab {
     slot: number,
     preview: SlotPreview | null,
   ): HTMLElement {
-    const [id, waiting] = stack;
-    const taking = this.taking;
-    const taken =
-      taking && taking.target === target && taking.slot === slot && taking.monster === id ? taking.count : 0;
-    const count = Math.max(0, waiting - taken);
+    const [id, count] = stack;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `hatch-slot${taken > 0 ? " hatch-slot--taking" : ""}`;
+    button.className = "hatch-slot";
     button.dataset["slot"] = String(slot);
+    button.dataset["waiting"] = id;
     button.dataset["focusKey"] = `slot-${String(target)}-${slot}`;
     const name = nameOf(id);
     button.setAttribute("aria-label", `${name}, ${count} waiting. Take one out and get its ${this.gooOf(id)} back`);
     button.title = `Take ${plural(name, 2)} out (hold for more)`;
     holdPress(button, {
-      step: () => this.takeStep(target, slot, id),
+      step: () => this.takeStep(target, slot),
       end: (cancelled) => void this.takeEnd(cancelled),
     });
     this.plainButtons.push(button);
@@ -2299,34 +2324,105 @@ export class HatchTab implements MonstersTab {
     });
   }
 
-  private async runRemove(target: HatchTarget, slot: number, count: number | "all"): Promise<void> {
-    const result = await this.act.remove(target, slot, count);
-    this.report(result, (report) => [
-      `${slot === 0 ? "Cancelled" : "Took out"} ${formatAmount(report.removed)} ${plural(nameOf(report.monster), report.removed)}`,
-      ...refundWords(report),
-    ]);
+  private async runRemove(target: HatchTarget, slot: number, count: number, stacks: TakenStacks): Promise<void> {
+    // Several stacks are named one by one, so the server takes only what was shown going.
+    const result = await (stacks.length > 1
+      ? this.act.remove(target, slot, count, stacks)
+      : this.act.remove(target, slot, count));
+    this.report(result, (report) => {
+      const each = Object.entries(report.monsters ?? { [report.monster]: report.removed });
+      const words = each.map(([id, n]) => `${formatAmount(n)} ${plural(nameOf(id), n)}`);
+      const last = words.pop();
+      return [
+        `${slot === 0 ? "Cancelled" : "Took out"} ${words.length > 0 ? `${words.join(", ")} and ` : ""}${last}`,
+        ...refundWords(report),
+      ];
+    });
   }
 
   /**
-   * One step of a held (or tapped) waiting stack: one more counted out, drawn
-   * on the slot in place so the held button stays under the finger. False
-   * when the stack has no more to give, or the slot no longer holds it.
+   * One step of a held (or tapped) slot: one more counted out and shown gone.
+   * A stack that runs out makes way for the next, which the hold goes on
+   * with, as in the original (`HATCHERYCCPOPUP.as:415-433`; owner, 30 Dec
+   * 2026). False when nothing is left there.
    */
-  private takeStep(target: HatchTarget, slot: number, monster: string): boolean {
+  private takeStep(target: HatchTarget, slot: number): boolean {
     const taking = this.taking;
     if (taking && (taking.target !== target || taking.slot !== slot)) return false;
-    const stack = this.yard ? queueOf(this.yard, target)[slot - 1] : undefined;
-    if (!stack || stack[0] !== monster) return false;
-    const count = (taking?.count ?? 0) + 1;
-    if (count > stack[1]) return false;
-    this.taking = { target, slot, monster, count };
-    const button = this.element.querySelector<HTMLElement>(`[data-focus-key="slot-${String(target)}-${slot}"]`);
-    if (button) {
-      button.classList.add("hatch-slot--taking");
-      const badge = button.querySelector(".hatch-slot__count");
-      if (badge) badge.textContent = `×${stack[1] - count}`;
-    }
-    return count < stack[1];
+    if (!this.yard || this.hatcheryBusy()) return false;
+    const monster = taking?.monster ?? monsterAt(this.yard, target, slot);
+    if (!monster) return false;
+    const next: Taking = { target, slot, monster, count: (taking?.count ?? 0) + 1 };
+    // One more than asked says whether the next step will find anything.
+    const { taken } = takeOut(this.yard, target, slotNow(this.yard, next), next.count + 1);
+    if (taken < next.count) return false;
+    this.taking = next;
+    this.drawTaking();
+    return taken > next.count;
+  }
+
+  /**
+   * Shows the queue without what the hold has counted out so far. Slot by
+   * slot in place: only the numbers change while a slot keeps its monster, and
+   * the held button itself always stays in the page, under the finger.
+   */
+  private drawTaking(): void {
+    const taking = this.taking;
+    const yard = this.yard;
+    if (!taking || !yard) return;
+    const slot = slotNow(yard, taking);
+    const line = this.lines.querySelector(".hatch-line");
+    if (!line) return;
+    const left = takeOut(yard, taking.target, slot, taking.count).yard;
+    // The monster a cancel starts has its whole time to go.
+    const after: HatchYard = slot > 0 ? left : { ...left, hatcheries: left.hatcheries.map((one) => {
+      if (one.id !== taking.target || !one.works) return one;
+      if (!one.monster) return { ...one, state: "idle", endsAt: null };
+      const seconds = secondsOf(one.monster, yard.levels[one.monster] ?? 1);
+      return { ...one, state: "producing", endsAt: this.store.now() + seconds };
+    }) };
+    const { clocks, totals, plainButtons } = this;
+    this.clocks = [];
+    this.totals = [];
+    this.plainButtons = [];
+    const row = this.selectedRow();
+    const added =
+      row?.state.kind === "ready" && this.target !== null && this.count > 0
+        ? previewAdd(after, this.target, row.monster.id, this.count)
+        : null;
+    const preview = row && added ? slotPreview(row.monster.id, added) : null;
+    const chosen = after.hatcheries.find((one) => one.id === this.target) ?? after.hatcheries[0]!;
+    const drawn = after.hcc ? this.hccLine(after, preview) : this.hatcheryLine(after, chosen, false, preview, null);
+    const boxes = (of: Element) => [...of.querySelectorAll<HTMLElement>(".hatch-now, .hatch-slot")];
+    const fresh = boxes(drawn);
+    const held = taking.slot === 0 ? `now-${taking.target}` : `slot-${String(taking.target)}-${slot}`;
+    boxes(line).forEach((old, at) => {
+      const box = fresh[at];
+      if (!box) return;
+      const isHeld = old.dataset["focusKey"] === held;
+      if (looks(old) === looks(box)) {
+        const count = old.querySelector(".hatch-slot__count");
+        const now = box.querySelector(".hatch-slot__count")?.textContent;
+        if (count && now && count.textContent !== now) {
+          count.textContent = now;
+          const label = box.getAttribute("aria-label");
+          if (label) old.setAttribute("aria-label", label);
+        }
+      } else if (isHeld) {
+        old.className = box.className;
+        old.title = box.title;
+        old.setAttribute("aria-label", box.getAttribute("aria-label") ?? "Empty");
+        if (box.dataset["waiting"]) old.dataset["waiting"] = box.dataset["waiting"];
+        else delete old.dataset["waiting"];
+        old.replaceChildren(...box.childNodes);
+      } else {
+        old.replaceWith(box);
+      }
+      if (isHeld && taking.slot > 0) old.classList.add("hatch-slot--taking");
+    });
+    this.clocks = [...clocks, ...this.clocks].filter((one) => one.node.isConnected);
+    this.totals = totals;
+    this.plainButtons = [...plainButtons, ...this.plainButtons].filter((one) => one.isConnected);
   }
 
   /**
@@ -2343,31 +2439,15 @@ export class HatchTab implements MonstersTab {
       this.render();
       return;
     }
-    const queue = queueOf(readHatchYard(this.store.save, this.store.now()), taking.target);
-    let slot = taking.slot;
-    if (queue[slot - 1]?.[0] !== taking.monster && queue[slot - 2]?.[0] === taking.monster) slot -= 1;
-    const stack = queue[slot - 1];
-    if (!stack || stack[0] !== taking.monster) {
+    const yard = readHatchYard(this.store.save, this.store.now());
+    const slot = slotNow(yard, taking);
+    const { taken, stacks } = takeOut(yard, taking.target, slot, taking.count);
+    if (taken === 0 || (slot > 0 && stacks[0]?.[0] !== taking.monster)) {
       this.render();
       return;
     }
-    // The slot keeps showing them gone until the answer redraws it.
-    await this.runRemove(taking.target, slot, Math.min(taking.count, stack[1]));
-  }
-
-  /**
-   * One step of a held (or tapped) monster hatching now: cancels it. While
-   * the last cancel is still with the server the hold waits; each answer
-   * starts the next monster, which the next step cancels.
-   */
-  private cancelStep(hatcheryId: number): boolean {
-    if (this.hatcheryBusy()) return true;
-    const hatchery = readHatchYard(this.store.save, this.store.now()).hatcheries.find(
-      (one) => one.id === hatcheryId,
-    );
-    if (!hatchery?.monster) return false;
-    void this.runRemove(hatcheryId, 0, 1);
-    return true;
+    // The queue keeps showing them gone until the answer redraws it.
+    await this.runRemove(taking.target, slot, taken, stacks);
   }
 
   private async runClear(target: HatchTarget): Promise<void> {

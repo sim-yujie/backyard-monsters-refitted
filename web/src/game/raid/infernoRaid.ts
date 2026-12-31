@@ -41,24 +41,6 @@ export const INFERNO_POOR_DEFENCE = {
 } as const;
 export const INFERNO_STOLEN_LABEL = "Moloch took";
 
-/** The frequency popup's taunt and question: the one choice times both yards' raids. */
+/** The frequency popup's taunt and question: the one choice times and sizes both yards' raids. */
 export const INFERNO_TAUNT = "I'm simply testing your defences. I'll be back!";
 export const INFERNO_FREQUENCY_QUESTION = "How often should raids come back?";
-
-/**
- * The three answers' hints on the Inferno: only how often. Moloch's raids
- * are sized by the Inferno level alone (owner, 4 Dec 2026), so "Bigger
- * raids" would be wrong here.
- */
-/**
- * "Bring more monsters next time." would promise a bigger army too: on the
- * Inferno the first answer only asks for them sooner (neon r2; the owner may
- * reword it on the desk).
- */
-export const INFERNO_MORE_LABEL = "“Come back sooner.”";
-
-export const INFERNO_FREQUENCY_HINTS: Readonly<Record<"more" | "same" | "less", string>> = {
-  more: "Every 2 days",
-  same: "Every 3 days",
-  less: "Every 4 days",
-};

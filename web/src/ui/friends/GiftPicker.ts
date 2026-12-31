@@ -1,6 +1,5 @@
-import { friendRefusal, friendsApi, type FriendsApi, type Gift, type GiftCost, type GiftResource } from "@/api/friends";
+import { friendRefusal, friendsApi, type FriendsApi, type Gift, type GiftResource } from "@/api/friends";
 import { friendsStore as sharedStore, type FriendsStore } from "@/game/friends/friendsStore";
-import { playerPool } from "@/game/friends/friendsView";
 import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
 import { RESOURCE_KEYS, resourceAmount, resourceIcon, resourceName } from "@/ui/resourceIcon";
@@ -12,9 +11,10 @@ import "./friends.css";
  * The gift picker (`docs/design/friends.md` §3.4, issue #375): "Send gift"
  * on the friends bar's card, a friend's row or a waiting gift's "Send one
  * back" opens it. The player picks Twigs, Pebbles, Putty or Goo; the server
- * works out the amount (3% of the lower of the two storage caps) and takes
- * it from the sender's yard (owner, 7 Nov 2026). One gift per friend per day: once sent, the store
- * marks the friend so every "Send gift" button turns off.
+ * works out the amount (3% of the lower of the two storage caps). It costs
+ * the sender nothing (owner, 31 Dec 2026: "All gifts free"). One gift per
+ * friend per day: once sent, the store marks the friend so every "Send gift"
+ * button turns off.
  *
  * Gift wishes (#391; reworked for the owner, 7 Nov): the friend's wishes are
  * ranked. Their first wish is the big main plate, the others under it, each
@@ -27,9 +27,7 @@ import "./friends.css";
  * friend"): the picker opens over the list it came from and closes itself a
  * moment after the gift went, so the player is straight back on the list
  * with that friend's button saying "Sent". On opening it asks what one gift
- * to this friend is worth (`giftCost`) and greys out each resource the
- * player holds less of; pressing a greyed one says what it needs instead of
- * sending.
+ * to this friend is worth (`giftSize`) and says it over the choices.
  */
 
 export const GIFT_TEXT = {
@@ -37,22 +35,16 @@ export const GIFT_TEXT = {
   // Short (owner, 18 Dec 2026: "too wordy"): who it goes to; the size line and the four plates say the rest.
   lead: (name: string): string => `To ${name}`,
   sending: "Sending…",
-  /**
-   * "Sent to Bob · [putty] −300": the name in words, the gift as its icon and
-   * amount, red with a minus as it left the yard (owner, 28 Oct).
-   */
+  /** "Sent to Bob · [putty] 300": the name in words, the gift as its icon and amount. */
   sent: (gift: Gift, name: string): HTMLElement => {
     const line = document.createElement("span");
-    line.append(`Sent to ${name} · `, resourceAmount(gift.resource, gift.amount, { change: "loss", realm: "surface" }));
+    line.append(`Sent to ${name} · `, resourceAmount(gift.resource, gift.amount, { realm: "surface" }));
     return line;
   },
   cancel: "Cancel",
   done: "Done",
-  /** "Gift: 691,500": one gift's size, the same in every resource. */
-  size: (amount: number): string => `Gift: ${formatAmount(amount)}`,
-  /** On a greyed choice: what the gift needs and what the player has. */
-  short: (resource: GiftResource, need: number, have: number): string =>
-    `Not enough ${resourceName(resource, "surface")}: need ${formatAmount(need)}, you have ${formatAmount(have)}`,
+  /** "Free gift: 691,500": one gift's size, the same in every resource; free, as it once cost the sender. */
+  size: (amount: number): string => `Free gift: ${formatAmount(amount)}`,
   /** The line over the choices when the friend wished for one resource only. */
   wishedOnly: (name: string, resource: GiftResource): string => `${name} wants ${resourceName(resource, "surface")} only`,
   /**
@@ -111,8 +103,6 @@ export class GiftPicker {
   private readonly size = make("p", "gift-picker__size");
   private sent: Gift | null = null;
   private busy = false;
-  /** One gift's size and what the player holds, once known; each choice short of it is greyed. */
-  private cost: GiftCost | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(target: GiftTarget, options: GiftPickerOptions = {}) {
@@ -204,11 +194,7 @@ export class GiftPicker {
     choice.dataset["resource"] = key;
     choice.append(resourceIcon(key, { decorative: true, realm: "surface" }));
     if (named) choice.append(make("span", "gift-picker__name", resourceName(key, "surface")));
-    choice.addEventListener("click", () => {
-      const short = this.shortOf(key);
-      if (short) this.status.set(GIFT_TEXT.short(key, short.need, short.have), "error");
-      else void this.send(key);
-    });
+    choice.addEventListener("click", () => void this.send(key));
     this.choices.set(key, choice);
     return choice;
   }
@@ -220,50 +206,21 @@ export class GiftPicker {
   mount(container: HTMLElement): this {
     this.popup.mount(container);
     this.choices.values().next().value?.focus();
-    void this.loadCost();
+    void this.loadSize();
     return this;
   }
 
-  /** Asks what one gift is worth and greys what the player cannot afford; a failure leaves every choice open. */
-  async loadCost(): Promise<void> {
+  /** Asks what one gift is worth and says it over the choices; a failure leaves the line out. */
+  async loadSize(): Promise<void> {
+    let size: number;
     try {
-      this.cost = await this.api.giftCost(this.target.userid);
+      size = await this.api.giftSize(this.target.userid);
     } catch {
       return;
     }
-    if (this.sent || this.cost.amount <= 0) return;
-    this.size.textContent = GIFT_TEXT.size(this.cost.amount);
+    if (this.sent || size <= 0) return;
+    this.size.textContent = GIFT_TEXT.size(size);
     this.size.hidden = false;
-    this.markShort();
-  }
-
-  /** What the player holds of `key`: the yard on screen when there is one, else the server's figure. */
-  private heldOf(key: GiftResource): number {
-    const live = playerPool()?.read()?.resources[key];
-    return typeof live === "number" ? live : (this.cost?.resources[key] ?? 0);
-  }
-
-  /** What a gift in `key` needs and what the player has, when the player has too little; null otherwise. */
-  private shortOf(key: GiftResource): { need: number; have: number } | null {
-    if (!this.cost || this.cost.amount <= 0) return null;
-    const have = Math.floor(this.heldOf(key));
-    return have < this.cost.amount ? { need: this.cost.amount, have } : null;
-  }
-
-  /** Greys each choice the player cannot afford: still pressable (a tap says why), but not sent. */
-  private markShort(): void {
-    for (const [key, choice] of this.choices) {
-      const short = this.shortOf(key);
-      choice.classList.toggle("is-short", short !== null);
-      if (short) {
-        choice.setAttribute("aria-disabled", "true");
-        choice.title = GIFT_TEXT.short(key, short.need, short.have);
-      } else {
-        choice.removeAttribute("aria-disabled");
-        if (choice.classList.contains("gift-picker__other")) choice.title = resourceName(key, "surface");
-        else choice.removeAttribute("title");
-      }
-    }
   }
 
   /** Sends the gift in `resource`; a refusal is said and the picker stays open. */
@@ -290,8 +247,6 @@ export class GiftPicker {
       this.status.set(GIFT_TEXT.sent(gift, this.target.username));
       this.cancel.textContent = GIFT_TEXT.done;
       this.cancel.focus();
-      // The gift left the player's storage: the yard on screen reads it fresh.
-      playerPool()?.refresh();
       this.options.onSent?.(gift);
       // Back to the list it came from (owner, 13 Nov 2026), once the "Sent" line has been seen.
       const wait = this.options.closeAfterSentMs === undefined ? GIFT_PICKER_CLOSE_MS : this.options.closeAfterSentMs;
