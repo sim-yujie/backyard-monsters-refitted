@@ -62,5 +62,32 @@ export const maze: Idea = {
         p.trap([0, r + 3], [2, r + 5], [-2, r + 5], [0, r + 7]);
       },
     },
+    {
+      name: "switchback",
+      idea: "One long way in that turns back on itself three times.",
+      answer: "Every turn is under fire from the next lane. Break straight through the back wall instead, right behind the Under Hall.",
+      from: 16,
+      draw: (p) => {
+        const s = p.pick(1, -1);
+        p.ring(-19, -19, 19, 20);
+        p.hall = [0, -13];
+        p.compound([-9.25, -13]);
+        p.compound([9.25, -13]);
+        for (const [i, y] of [-7, 2, 11].entries()) {
+          const way = i % 2 ? -s : s;
+          p.wall([-19 * way, y], [13 * way, y]);
+          p.trap([16 * way, y], [16 * way, y + 2], [15 * way, y - 2]);
+          for (const [k, x] of [-15.5, -11, -6.75, -2.25, 2.25, 6.75, 11].entries()) p.post((k * 2 + i) % 5, [S, B, M, Q][(k + i) % 4]!, [x * way, y + 3]);
+        }
+        p.gate([-17 * s, 20], [-13 * s, 20]);
+        p.trap([-15 * s, 20], [-14 * s, 22], [-16 * s, 24]);
+        p.repeat(mirrorX, 2, () => {
+          p.post(1, S, [15.75, -15.5]);
+          p.post(4, M, [15.75, -11.25]);
+          p.town(1, [20.5, -19], [20.5, 20], [1, 0]);
+        });
+        p.town(0, [-19, -20.5], [19, -20.5], [0, -1]);
+      },
+    },
   ],
 };

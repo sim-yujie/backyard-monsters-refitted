@@ -18,7 +18,8 @@ export const cross: Idea = {
           const neck = notch ? 3 : 5;
           p.wall([neck, tip], [neck, tip - 3], [5, tip - 3], [5, 5], [-5, 5], [-5, tip - 3], [-neck, tip - 3], [-neck, tip]);
           if (i !== open) p.wall([neck, tip], [-neck, tip]);
-          const guard = (i - open + 4) % 4 === 2;
+          // One Compound: in the arm across from the gate. Two: in the arms beside it.
+          const guard = p.guards > 1 ? (i - open + 4) % 2 === 1 : (i - open + 4) % 4 === 2;
           if (guard) p.compound([0, 9.75]);
           else {
             p.post(0, i % 2 ? Q : M, [2.25, 7.75]);

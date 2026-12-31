@@ -1,4 +1,4 @@
-import { B, M, Q, S, mirrorX, opposite, type Idea } from "../board.js";
+import { B, M, Q, S, mirrorX, mirrorY, opposite, type Idea } from "../board.js";
 
 export const road: Idea = {
   name: "road",
@@ -71,6 +71,30 @@ export const road: Idea = {
         });
         for (let y = end; y > -2; y -= 3) p.trap([-2, y], [2, y], [0, y - 1]);
         p.town(1, [-w, -14.5], [w, -14.5], [0, -1]);
+      },
+    },
+    {
+      name: "jaws",
+      idea: "Two long jaws of guns, and the Under Hall down the throat.",
+      answer: "Do not walk into the mouth. Break into one jaw from the outside, or come from behind the throat.",
+      from: 16,
+      draw: (p) => {
+        const bite = p.pick([-12, -4, 4, 12], [-8, 0, 8, 16]);
+        p.hall = [-26, 0];
+        p.repeat(mirrorY, 2, (k) => {
+          p.ring(-20, 6, 20, 16);
+          p.wall([-20, 10], [-33, 10], [-33, 0]);
+          for (const x of bite) p.wall([x, 6], [x, 4]);
+          p.compound([-15.25, 11]);
+          for (const [i, x] of [-8.75, -4.5, -0.25, 4, 8.25, 12.5, 17].entries()) {
+            p.post(i % 3, [S, M, B][(i + k) % 3]!, [x, 8.75]);
+            p.post(3 + (i % 3), [Q, S, B, M][(i + k) % 4]!, [x, 13.25]);
+          }
+          p.post(1, S, [-28, 6.25]);
+          p.post(4, M, [-23.75, 6.25]);
+          p.town(0, [-20, 17.5], [20, 17.5], [0, 1]);
+          for (let x = -14; x <= 18; x += 4) p.trap([x, 2], [x + 2, 0]);
+        });
       },
     },
   ],
