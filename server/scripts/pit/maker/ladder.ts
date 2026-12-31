@@ -27,7 +27,7 @@ export const LADDER: readonly Request[] = [
   { floor: 17, idea: "decoy/false-front", seed: 2 },
   { floor: 18, idea: "keep/moat" },
   { floor: 19, idea: "decoy/shells", seed: 2 },
-  { floor: 20, idea: "palace/throne", seed: 3, magma: true },
+  { floor: 20, idea: "palace/throne", seed: 3 },
   { floor: 21, idea: "fork/comb" },
   { floor: 22, idea: "pyramid/tiers" },
   { floor: 23, idea: "camps/three" },
@@ -37,7 +37,7 @@ export const LADDER: readonly Request[] = [
   { floor: 27, idea: "decoy/shells" },
   { floor: 28, idea: "minefield/belt" },
   { floor: 29, idea: "long-fort/wagons" },
-  { floor: 30, idea: "thin-side/breach", seed: 2 },
+  { floor: 30, idea: "thin-side/breach", seed: 6 },
   { floor: 31, idea: "wings/butterfly" },
   { floor: 32, idea: "wedge/arrow", seed: 2 },
   { floor: 33, idea: "maze/switchback" },
@@ -47,7 +47,7 @@ export const LADDER: readonly Request[] = [
   { floor: 37, idea: "vaults/honeycomb" },
   { floor: 38, idea: "terraces/steps" },
   { floor: 39, idea: "road/jaws" },
-  { floor: 40, idea: "keep/round" },
+  { floor: 40, idea: "keep/round", seed: 4 },
 ];
 
 /** What a floor gets when nothing is asked for: the ladder's own, or the next idea in turn, never a neighbour's. */

@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { gauntletYards } from "../../../src/game-data/tribes/inferno/gauntlet/index.js";
 import { bandFor, BANDS, NEWCOMER, wantedFor } from "../plan.js";
 import { clearFloor, effortOf } from "../player.js";
-import { COMPOUND, fourArmsOneWay, HALL, levelCap, mapOf, problemsOf, TOWERS, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
-import { COMPOUND_ROOM, hallFor, LAST_FLOOR, roomOf, rowFor, TABLE } from "../table.js";
+import { COMPOUND, fourArmsOneWay, HALL, HARVESTERS, levelCap, mapOf, problemsOf, TOWERS, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
+import { COMPOUND_ROOM, hallFor, HEALTHY, HEALTHY_FLOORS, LAST_FLOOR, roomOf, rowFor, TABLE } from "../table.js";
 import { build } from "./build.js";
 import { fileSource, gameYard, indexSource, pitYardOf, savedIdea } from "./gameFile.js";
 import { DESIGNS } from "./ideas/index.js";
@@ -34,6 +34,19 @@ describe("the floors in the game", () => {
 
   test.each(saved.map((one) => [one.floor, one] as const))("floor %i keeps the rules", (_, yard) => {
     expect(problemsOf(yard)).toEqual([]);
+  });
+
+  test.each(saved.filter(({ floor }) => HEALTHY_FLOORS.includes(floor)).map((one) => [one.floor, one] as const))("floor %i has a healthy mix: fewer towers than resource buildings, and no type over its share", (floor, yard) => {
+    const count = (type: number) => yard.buildings.filter(([t]) => t === type).length;
+    const [towers, resources] = [TOWERS, HARVESTERS].map((types) => types.reduce((sum, type) => sum + count(type), 0)) as [number, number];
+    const { mix, towers: types } = rowFor(floor);
+    expect(towers).toBeLessThan(resources);
+    expect(towers).toBeLessThanOrEqual(mix!.towers);
+    expect(resources).toBe(mix!.resources);
+    expect(Math.max(...HARVESTERS.map(count)) - Math.min(...HARVESTERS.map(count))).toBeLessThanOrEqual(1);
+    // Two types can only share evenly.
+    if (types.length > 2) for (const type of TOWERS) expect([type, count(type) <= Math.ceil(towers * 0.4)]).toEqual([type, true]);
+    expect(count(132)).toBeLessThanOrEqual(Math.ceil(towers * 0.25));
   });
 
   test("neighbours never share an idea", () => {
@@ -108,11 +121,12 @@ describe("the maker", () => {
 });
 
 describe("the table", () => {
-  test("has one row for every floor, and no column ever goes down", () => {
-    expect(TABLE[0]!.from).toBe(1);
-    for (const [i, now] of TABLE.entries()) {
+  test.each([["old", TABLE], ["healthy", HEALTHY]] as const)("%s: has one row for every floor, and no column ever goes down", (_, table) => {
+    expect(table[0]!.from).toBe(1);
+    expect(table.at(-1)!.to).toBe(LAST_FLOOR);
+    for (const [i, now] of table.entries()) {
       expect(now.to).toBeGreaterThanOrEqual(now.from);
-      const before = TABLE[i - 1];
+      const before = table[i - 1];
       if (!before) continue;
       expect(now.from).toBe(before.to + 1);
       for (const column of ["towerLevel", "rune", "monsterLevel", "lab"] as const) expect([now.from, column, now[column] >= before[column]]).toEqual([now.from, column, true]);
@@ -120,6 +134,7 @@ describe("the table", () => {
       expect(now.compounds.length).toBeGreaterThanOrEqual(before.compounds.length);
       expect(roomOf(now.compounds)).toBeGreaterThanOrEqual(roomOf(before.compounds));
       expect(hallFor(now.from)).toBeGreaterThanOrEqual(hallFor(before.to));
+      if (now.mix && before.mix) expect([now.mix.towers >= before.mix.towers, now.mix.resources >= before.mix.resources, now.mix.towers < now.mix.resources]).toEqual([true, true, true]);
     }
   });
 
@@ -132,8 +147,7 @@ describe("the table", () => {
   });
 
   test("asks nothing its Under Hall does not allow", () => {
-    for (let floor = 1; floor <= LAST_FLOOR; floor++) {
-      const row = rowFor(floor);
+    for (let floor = 1; floor <= LAST_FLOOR; floor++) for (const row of [TABLE, HEALTHY].map((table) => table.find(({ to }) => floor <= to)!)) {
       for (const type of row.towers) expect([floor, type, levelCap(type, hallFor(floor)) >= row.towerLevel]).toEqual([floor, type, true]);
       expect([floor, levelCap(COMPOUND, hallFor(floor)) >= row.compounds[0]!]).toEqual([floor, true]);
     }
@@ -158,7 +172,7 @@ describe("the plan", () => {
   test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place, but no type goes missing", () => {
     const named = DESIGNS.get("keep/moat")!;
     const kinds = (ground: number) => {
-      const { yard } = build(named, 20, 1, { power: 0.8, ground });
+      const { yard } = build(named, 18, 1, { power: 0.8, ground });
       const n = (...types: number[]) => yard.buildings.filter(([t]) => types.includes(t)).length;
       return { walkers: n(129, 130), all: n(21, 129, 130, 132), walls: n(WALL) };
     };
@@ -188,6 +202,17 @@ describe("the checker", () => {
     expect(wrong({ buildings: level(COMPOUND, 3) })).toContain("Compounds of level 3, the table says 2");
     expect(wrong({ buildings: without(130) })).toContain("no Blast Tower, the table says at least one");
     expect(wrong({ buildings: good.buildings.map((one): PitBuilding => (one[0] === 130 ? [132, 1, one[2], one[3]] : one)) })).toContain("a Magma Tower, the table says none");
+  });
+
+  test("refuses too many towers, too few resource buildings and too many of one tower", () => {
+    const mixed = build(DESIGNS.get("palace/throne")!, 20, 3, { power: 1 }).yard;
+    const change = (from: number, to: number, n: number) => mixed.buildings.map((one): PitBuilding => (one[0] === from && n-- > 0 ? [to, one[1], one[2], one[3]] : one));
+    expect(problemsOf(mixed)).toEqual([]);
+    expect(problemsOf({ ...mixed, buildings: change(130, 132, 4) }).join("\n")).toContain("towers are Magma Towers, at most 25%");
+    expect(problemsOf({ ...mixed, buildings: change(2, 1, 3) }).join("\n")).toContain("spread them evenly");
+    const bare = problemsOf({ ...mixed, buildings: mixed.buildings.filter(([t]) => t !== 1 && t !== 2) }).join("\n");
+    expect(bare).toContain("there must be fewer towers");
+    expect(bare).toContain("12 resource buildings, the table says 24");
   });
 
   test("knows what an Under Hall does not allow yet", () => {

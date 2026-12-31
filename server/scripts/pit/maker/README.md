@@ -23,6 +23,15 @@ The maker may tune only the number of towers and which posts they stand on, the 
 the walls' level, traps, and how full the Compounds are. When that is not enough, it refuses the floor. `--nearest` makes the closest
 yard anyway: tell the owner how far off it is, and which cell of the table would have to change.
 
+## The healthy mix
+
+The floors in `HEALTHY_FLOORS` (`table.ts`) follow the newer `HEALTHY` rows: at most so many towers, exactly so many resource
+buildings, always fewer towers than resource buildings, the four resource types evenly, no tower type over 40% (Magma 25%; a floor
+with only two types shares half and half). Spare gun posts inside the walls get resource buildings. The checker and the tests refuse
+anything else. Difficulty comes from the towers' level first, then the number of towers (from half the row's up), how full the
+Compounds are, traps and the walls' level. To make more floors from these rows, add them to `HEALTHY_FLOORS` and run
+`make.ts --ladder <from-to> --out <folder> --save`; a drawing that no longer fits asks for another seed or idea in `ladder.ts`.
+
 ## How it works
 
 1. **The board** (`board.ts`): a design draws walls and marks places in blocks of 20, one motif repeated under turns and

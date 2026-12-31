@@ -74,6 +74,9 @@ const MIXES: readonly Pick<Knobs, "ground" | "magma">[] = [
   { ground: 1 }, { ground: 0.75 }, { ground: 0.5 }, { ground: 1, magma: true }, { ground: 0.5, magma: true }, { ground: 0 }, { ground: 0, magma: true },
 ];
 
+/** With a healthy mix the types' shares are fixed; `ground` 0 only shifts them towards the guns that hit flyers. */
+const HEALTHY_MIXES: typeof MIXES = [{ ground: 1 }, { ground: 0 }];
+
 /** `say` hears every yard it tries: a floor can take half an hour. */
 export const makeFloor = (request: Request, say: (what: string) => void = () => {}): Made => {
   const { floor, harder = 0, seed = 1 } = request;
@@ -100,7 +103,7 @@ export const makeFloor = (request: Request, say: (what: string) => void = () => 
   };
   // As drawn first; fewer guns that only hit walkers when the player without flyers would get stuck.
   const cap = levelCap(WALL, hallFor(floor));
-  const mixes = MIXES.filter(({ magma }) => (magma || !request.magma) && (!magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132))));
+  const mixes = rowFor(floor).mix ? HEALTHY_MIXES : MIXES.filter(({ magma }) => (magma || !request.magma) && (!magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132))));
   for (const mix of mixes) {
     const called = `ground guns ${mix.ground}${mix.magma ? ", Magma" : ""}`;
     const about = (step: number) => {
