@@ -375,7 +375,7 @@ describe("an event yard's landing", () => {
       const landed = await land(id);
       expect(landed).toMatchObject({ won: true, beaten: 5, total: 5, bonus: index + 1 });
       expect(landed.bonusOpen).toBe(index < 2 ? index + 2 : undefined);
-      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 });
       paid.push(landed.prizes);
     }
     expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }]]);

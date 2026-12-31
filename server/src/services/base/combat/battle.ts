@@ -1,3 +1,4 @@
+import type { BrukkargPowers } from "../../../game-rules/combat/brukkarg.js";
 import type { CombatTargetKind } from "../../../game-rules/combat/index.js";
 import { TRAP_TYPES as RULES_TRAP_TYPES } from "../../../game-rules/combat/damagePercent.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
@@ -375,6 +376,17 @@ const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd029
 const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "67961ef58a34fea3", "263b5454c9a18c59", "a5846452f7f1bcf1"];
 
 /**
+ * The older rules versions under which Brukkarg's traps already hold monsters
+ * (`BrukkargPowers.rootTraps`, owner, 31 Dec 2026, beta 14). None yet: up to
+ * 13.12's `a5846452f7f1bcf1` they only blast. When a later change moves the
+ * version again, list the one it replaces here.
+ */
+const ROOT_TRAPS_RULES: readonly string[] = [];
+
+/** Brukkarg's powers as an attack from before his traps held anyone fought them. */
+const withoutRootTraps = ({ rootTraps: _later, ...powers }: BrukkargPowers): BrukkargPowers => powers;
+
+/**
  * The older rules versions that already fight Krallen by patch 8.6's rules
  * (no Mode, Flash's route and turns): 8.6's own, `cf287596a22ae2e0`, and
  * beta 9's with them, `22d6196bc811ac42`, and every version that keeps
@@ -523,7 +535,10 @@ export const battleReplayInput = ({
     ...(frostmaw === true && { frostmaw: true }),
     // Brukkarg's towers and mist only in an attack started under these rules:
     // an older page's screen showed ordinary towers.
-    ...(brukkarg && brukkargPowers && { brukkarg }),
+    // His traps hold monsters only under exactly these rules (31 Dec 2026).
+    ...(brukkarg && brukkargPowers && {
+      brukkarg: session?.rules === RULES_VERSION || stampIn(ROOT_TRAPS_RULES) ? brukkarg : withoutRootTraps(brukkarg),
+    }),
     ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.
