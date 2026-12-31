@@ -112,10 +112,8 @@
 
 /* ── Moloch's Pit: the map and the sealed pit's note ─────────────────────── */
 
-/* The progress line lies on the patchwork. Its own font: the display face
-   is wider and would push the pips onto a second row (the
-   window then ran 24 px past a 694x768 iPad split screen). */
-.pit-window.kit .pit-window__count {
+/* The line once every floor is cleared lies on the patchwork, in its own font. */
+.pit-window.kit .pit-window__progress {
   color: var(--kit-ink);
   text-shadow: var(--kit-stroke-text);
 }

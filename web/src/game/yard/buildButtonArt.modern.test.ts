@@ -20,12 +20,15 @@ const MODERN = fileURLToPath(new URL("../../../../server/public/assets/buildingb
 
 const KINDS: readonly YardKind[] = ["main", "outpost", "inferno"];
 
+/** Inferno types with no new look there that still have a picture (`INFERNO_PICTURE_FROM`, `jobs.ts`). */
+const INFERNO_PAINTED: ReadonlySet<number> = new Set([9, 10]);
+
 const menuTypes = (kind: YardKind): number[] => catalogueFor(kind).flatMap((category) => category.types);
 
 describe("the build menu's Modern pictures", () => {
   it.each(KINDS)("a picture for every %s-yard building with a new look, and only those", (kind) => {
     for (const type of menuTypes(kind)) {
-      const looks = newLookFor(type, 1, kind) !== null;
+      const looks = newLookFor(type, 1, kind) !== null || (kind === "inferno" && INFERNO_PAINTED.has(type));
       expect(modernButtonFile(type, kind) !== null, `type ${type}: run web/tools/build-pictures/make.py`).toBe(looks);
     }
   });
@@ -62,9 +65,13 @@ describe("the build menu's Modern pictures", () => {
     expect(buildPicture(16, "inferno", true).url).toBe(buttonUrl(16, "inferno"));
   });
 
-  it("an Inferno building with no Inferno look of its own keeps its Inferno button", () => {
-    // The main yard's 3D Monster Juicer is not shown in an Inferno yard.
-    expect(buildPicture(9, "inferno", false)).toEqual({ url: buttonUrl(9, "inferno"), modern: false });
+  it("the Inferno's Monster Juicer and Yard Planner have a picture with no ground of its own", () => {
+    for (const type of [9, 10]) {
+      const picture = buildPicture(type, "inferno", false);
+      expect(picture.modern).toBe(true);
+      expect(picture.url).toMatch(new RegExp(`/modern/${type}\\.inferno\\.[0-9a-f]{8}\\.webp$`));
+      expect(buildPicture(type, "inferno", true)).toEqual({ url: buttonUrl(type, "inferno"), modern: false });
+    }
   });
 
   it("the Inferno's painted Academy and Housing Bunker have Modern pictures of their own", () => {
