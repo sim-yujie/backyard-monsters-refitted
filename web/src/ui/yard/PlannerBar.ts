@@ -1,5 +1,6 @@
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { PlannerTool, type PlannerLineState, type PlannerState } from "@/game/yard/planner/PlannerSession";
+import type { PlannerWallsState, WallMode } from "@/game/yard/planner/wallMode";
 import { gameIcon } from "@/ui/gameIcon";
 import { YardView } from "@/game/yard/YardRenderer";
 import { attachPopover } from "@/ui/Popover";
@@ -128,6 +129,8 @@ export interface PlannerBarActions {
   onLineClear?: () => void;
   /** The wall line's ✓ Place: put the green Blocks down. */
   onLinePlace?: () => void;
+  /** Row or Single was picked while walls are in hand (owner, 31 Dec 2026). */
+  onWallMode?: (mode: WallMode) => void;
 }
 
 /**
@@ -493,6 +496,10 @@ export class PlannerBar {
   private readonly putBack: HTMLButtonElement;
   /* The wall line's controls (owner, 16 Nov 2026), shown only while one is drawn. */
   private readonly line: HTMLElement;
+  /** Row / Single, beside the line's controls: shown while walls are in hand. */
+  private readonly wallModes: HTMLElement;
+  private readonly wallModeButtons: ReadonlyMap<WallMode, HTMLButtonElement>;
+  private readonly wallsLeft: HTMLElement;
   private readonly lineTipText: HTMLElement;
   private readonly lineCounts: HTMLElement;
   private readonly lineUndo: HTMLButtonElement;
@@ -784,6 +791,30 @@ export class PlannerBar {
     this.line.append(this.lineTipText, this.lineCounts, this.lineUndo, this.lineClear, this.linePlace);
 
     /*
+     * Row / Single (owner, 31 Dec 2026): how the walls in hand go down. Out
+     * for both ways, so it stands beside the line's group, not in it.
+     */
+    this.wallModes = document.createElement("div");
+    this.wallModes.className = "planner-bar__wall-modes";
+    this.wallModes.setAttribute("role", "group");
+    this.wallModes.setAttribute("aria-label", "How walls are placed");
+    this.wallModes.hidden = true;
+    const wallMode = (mode: WallMode, label: string, title: string): [WallMode, HTMLButtonElement] => {
+      const element = button(label, title, "btn btn--ghost planner-bar__wall-mode");
+      element.addEventListener("click", () => actions.onWallMode?.(mode));
+      this.wallModes.append(element);
+      return [mode, element];
+    };
+    this.wallModeButtons = new Map([
+      wallMode("row", "Row", "Draw walls in rows, corner to corner"),
+      wallMode("single", "Single", "Place one wall at a time"),
+    ]);
+    this.wallsLeft = document.createElement("span");
+    this.wallsLeft.className = "planner-bar__walls-left";
+    this.wallsLeft.setAttribute("role", "status");
+    this.wallsLeft.hidden = true;
+
+    /*
      * The same Store the toolbar has, as a chip on a phone's bottom bar while
      * something is selected: a phone's top bar has no Store and no Delete
      * key, so this is its only way to store. A desktop never shows it (the
@@ -863,7 +894,15 @@ export class PlannerBar {
         this.apply,
       );
       this.actionRow = actionRow;
-      this.actionBar.append(this.storeChip, this.putBack, this.line, spacer(), actionRow);
+      this.actionBar.append(
+        this.storeChip,
+        this.putBack,
+        this.wallModes,
+        this.wallsLeft,
+        this.line,
+        spacer(),
+        actionRow,
+      );
     }
 
     /* ── The phone-only controls (#45), mounted by `setLayout` ────────── */
@@ -1210,6 +1249,7 @@ export class PlannerBar {
     this.putBack.hidden = this.readOnly || !(state.carrying || state.line);
     if (this.readOnly) return;
     this.renderLine(state.line);
+    this.renderWalls(state.walls);
 
     this.setStoreEnabled(state.selectionCount);
     // Nothing to store while something is already in hand, and the chip would
@@ -1280,6 +1320,27 @@ export class PlannerBar {
     this.linePlace.disabled = line.place === 0;
     this.linePlace.textContent = line.place > 0 ? `✓ Place ${line.place}` : "✓ Place";
     this.linePlace.setAttribute("aria-label", line.place > 0 ? `Place ${line.place} walls` : "Place");
+  }
+
+  /**
+   * The Row / Single switch, up while walls are in hand either way. Single
+   * says how many are left; Put back reads Done, as for a line: the walls
+   * already down stay.
+   */
+  private renderWalls(walls: PlannerWallsState | null): void {
+    const single = walls?.mode === "single";
+    this.wallModes.hidden = walls === null;
+    this.wallsLeft.hidden = !single;
+    this.actionBar.classList.toggle("planner-bar--walls", walls !== null);
+    this.actionBar.classList.toggle("planner-bar--corners", (this.lineShown?.anchors ?? 0) > 0);
+    if (!walls) return;
+    for (const [mode, element] of this.wallModeButtons) {
+      element.setAttribute("aria-pressed", String(mode === walls.mode));
+    }
+    if (!single) return;
+    this.wallsLeft.textContent = `${walls.left} left`;
+    this.putBack.textContent = "Done";
+    this.putBack.title = this.touch ? "Stop placing walls" : "Stop placing walls (Esc or right-click)";
   }
 
   /**

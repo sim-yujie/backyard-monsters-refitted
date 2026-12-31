@@ -2747,6 +2747,41 @@ html[data-hud="new"]:not(#_) .overlay__layer:has(> .planner-bar) > .hud {
   min-width: 96px;
 }
 
+/* ── Row / Single for walls (owner, 31 Dec 2026) ────────────────────────── */
+
+.planner-bar__wall-modes {
+  display: inline-flex;
+  flex: none;
+}
+
+:is(.planner-bar__wall-modes, .planner-bar__walls-left)[hidden] {
+  display: none;
+}
+
+.planner-bar__wall-mode {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.planner-bar__walls-left {
+  color: var(--colour-text);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+/* A phone, one wall at a time: the row the line has (above). */
+.planner-bar--bottom[data-layout].planner-bar--walls .planner-bar__actions,
+.planner-bar--bottom[data-layout].planner-bar--walls > .planner-bar__put-back {
+  display: none;
+}
+
+/* Upright, a line's counts and buttons need the whole row: ✗ brings the
+   switch back, and corners cannot be lost by a slip of the thumb. */
+.planner-bar--bottom[data-layout="portrait"].planner-bar--corners > .planner-bar__wall-modes {
+  display: none;
+}
+
 /* ── Locked Yard Planner tools (owner, beta 8; astra, direction B) ───────
  *
  * Without a built Yard Planner in the yard, several tools stay on screen
