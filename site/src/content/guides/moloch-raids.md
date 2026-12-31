@@ -15,8 +15,10 @@ Wild tribes raid your main yard. Down in the Inferno, **Moloch** raids your **In
 
 ## When a raid comes
 
-- Your choice of **2**, **3** or **4** days applies to both yards. The Inferno keeps its own clock. You also need to visit it at least **4 times** after the last raid.
-- You must be in your **Inferno yard**, with the planner closed and your buildings repaired. Bought protection holds off the raid.
+- After each raid you choose if the next ones come every **2**, **3** or **4** days. The choice is for both yards, but the Inferno counts its own days.
+- You also need to visit your Inferno yard at least **4 times** after the last raid.
+- You must be in your **Inferno yard**, with the **Yard Planner** closed and your buildings repaired.
+- No raid comes while protection you bought is running.
 - Never while a raid on your main yard is open.
 
 ## The alert
@@ -26,11 +28,11 @@ The **Inferno Monster Alert** shows Moloch's army and the sides it comes from.
 - **Engage now:** the fight starts at once.
 - **Prepare defences:** you get 5 minutes to get ready first.
 
-Leave the game during the fight and the raid is called off.
+Leave the game during the fight and the raid is cancelled.
 
 ## How big a raid is
 
-The size follows what stands in your Inferno yard. A bigger yard gets a bigger raid. Your **Inferno level** decides which monsters can come.
+The size depends on what stands in your Inferno yard. A bigger yard gets a bigger raid. Your **Inferno level** decides which monsters can come.
 
 Moloch's raids also have their own **Threat**, from **0** to **20**. It is separate from the Threat on your main yard, and everyone starts at 0.
 
@@ -40,16 +42,16 @@ Moloch's raids also have their own **Threat**, from **0** to **20**. It is separ
 | Threat | New this step |
 | --- | --- |
 | 1 | 10% more monsters |
-| 2 | 2 timed drops |
+| 2 | Raiders land in 2 groups, one after another |
 | 4 | Raiders come from 2 sides |
 | 8 | 3 sides |
 | 10 | A wild **Korath**, level 1 |
 | 12 | 4 sides |
-| 14 | 4 drops |
-| 18 | 5 drops |
+| 14 | Raiders land in 4 groups, one after another |
+| 18 | Raiders land in 5 groups, one after another |
 | 19 | Korath reaches level 6. Twice as many monsters as at Threat 0 |
 
-Raiders still in your yard leave 3 minutes after the last drop. Korath leaves after 2 minutes if he has not fallen. Moloch's monsters fight at your own **Inferno Academy** levels.
+Raiders still in your yard leave 3 minutes after the last group lands. Korath leaves after 2 minutes if he has not fallen. Moloch's monsters fight at your own **Inferno Academy** levels.
 
 ## What is at stake
 
@@ -66,4 +68,4 @@ Raiders still in your yard leave 3 minutes after the last drop. Korath leaves af
 
 - After a raid, Moloch asks how often to come back. Bigger raids come every 2 days, the same size every 3 days, and smaller ones every 4 days. The choice is for your main yard's raids too.
 - While Moloch's raid is on, other players can't attack your Inferno yard.
-- Upgrade your Inferno towers and traps to hold more of your yard.
+

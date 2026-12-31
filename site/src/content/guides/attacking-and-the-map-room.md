@@ -40,7 +40,7 @@ With a **Catapult** you can also throw Twigs, Pebbles, Putty or Goo. A **Goo Jam
 Quit an attack or close the game, and the battle ends there. Only what happened up to that moment counts.
 
 - If you lose your connection and the page is still open, you can come back until the attack's time is up: 8 minutes after it started, or 10 with Declare War.
-- You can start a new attack only when the result of your last one is in.
+- You can start a new attack only when the result of your last one is ready.
 - A **Repeat attack** always plays to its end.
 
 <span id="tips-for-your-first-raids"></span>

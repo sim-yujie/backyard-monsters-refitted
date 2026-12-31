@@ -65,6 +65,6 @@ After an attack, **Repair now** in the repairman’s window starts all repairs f
 
 Open **Layout** to move buildings in the Yard Planner. Try keeping your Silos inside the range of your towers.
 
-On your main yard, decorations can stand outside the line. Buildings, walls and traps stay inside.
+On your main yard, you can place decorations outside the yard's line. Buildings, walls and traps stay inside.
 
 [How to upgrade a whole wall](/guides/upgrade-many-walls/)

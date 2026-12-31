@@ -47,12 +47,12 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-compounds.webp"),
       title: "A second Compound",
-      text: "Build it at Under Hall 4. New Compounds of levels 4 to 6 hold less than before. The ones you have keep their old room for now.",
+      text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. One you already have keeps its old room until all your Compounds together hold more.",
     },
     {
       image: artUrl("/whats-new/beta14-raids.webp"),
       title: "Moloch's raids",
-      text: "Their size now follows what stands in your Inferno yard. Their Threat starts at 0: it goes up when you keep 90% of the yard, and down when you don't.",
+      text: "Their size now depends on what stands in your Inferno yard. Their Threat starts at 0: it goes up when you keep 90% of the yard, and down when you don't.",
     },
     {
       image: artUrl("/whats-new/beta14-leave.webp"),
@@ -77,7 +77,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-decor.webp"),
       title: "Decorations outside the line",
-      text: "On your main yard, decorations can stand outside the line. You can also pick mushrooms while all your workers are busy.",
+      text: "On your main yard, you can place decorations outside the yard's line. You can also pick mushrooms while all your workers are busy.",
     },
     {
       image: artUrl("/whats-new/beta14-pin.webp"),

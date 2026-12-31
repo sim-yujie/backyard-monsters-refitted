@@ -25,7 +25,7 @@ Tap your HCC on the yard, then **Upgrade**. The cost is the same amount of Twigs
 | 2 | 10 stacks of 20 | 4 | None |
 | 3 | 10 stacks of 30 | 6 | Runs them from home |
 
-New monsters first fill a stack of the same kind that has room. Then a new stack starts. To cancel monsters, tap a stack, or hold it to cancel many. The hold goes on into the next stack.
+New monsters first fill a stack of the same kind that has room. Then a new stack starts. To cancel one monster, tap a stack. To cancel many, press and hold it. Keep holding, and the next stack is cancelled too.
 
 ## 2. Save a preset
 
