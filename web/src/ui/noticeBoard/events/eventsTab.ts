@@ -22,7 +22,8 @@ import { gameIcon } from "@/ui/gameIcon";
 import { harderMark } from "@/ui/waves/harderMark";
 import { YARD_GATE_EVERY } from "@/ui/waves/WaveScreens";
 import { closeBigView, openBig, openBigView, type BigView } from "../bigView";
-import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "../contract";
+import { CLAIM_ALL, needsOwnButton } from "../claimAll";
+import { registerBoardTab, type BoardContext, type BoardTab, type ClaimAllOffer, type PosterSpec } from "../contract";
 import {
   posterBody,
   posterButton,
@@ -830,12 +831,42 @@ const follow = (ctx: BoardContext): void => {
 const showingEvents = (ctx: BoardContext): boolean =>
   ctx.mounts.overlay.modal.querySelector('.nb[data-tab="events"]') !== null;
 
+/** How many rewards the tab's Claim All would take: calendar days, ladder tiers, the weekend check-in, the Rookie coupon. */
+export const eventsReady = (view: Extract<EventsPanelView, { kind: "list" }>): number => {
+  const events = view.events.filter((event) => event.status !== "upcoming");
+  const days = events.filter(
+    ({ calendar }) => calendar?.canClaim === true && !needsOwnButton(calendar.days[calendar.claimed] ?? []),
+  ).length;
+  const tiers = events.reduce(
+    (sum, event) =>
+      sum + payingClaimableTiers(event).filter((index) => !needsOwnButton(event.ladder?.tiers[index]?.rewards ?? [])).length,
+    0,
+  );
+  const checkin = view.weekend?.checkin && !view.weekend.checkin.claimedToday ? 1 : 0;
+  const rookie = view.rookiePass?.ready === true && view.now < view.rookiePass.nextDayAt ? 1 : 0;
+  return days + tiers + checkin + rookie;
+};
+
+const eventsClaimAll = (): ClaimAllOffer | null => {
+  const source = eventsSource();
+  const view = source?.view();
+  const press = source?.options.onClaimAll;
+  if (view?.kind !== "list" || !press) return null;
+  return {
+    ready: eventsReady(view),
+    sending: view.claiming === CLAIM_ALL,
+    disabled: view.claiming !== null || view.weekend?.checkingIn === true,
+    press,
+  };
+};
+
 export const eventsTab: BoardTab = {
   id: "events",
   label: "Events",
   icon: "event",
   takesOver: ["weekend", "waveIntro"],
   emptyLine: "No event is on right now. Check back soon!",
+  claimAll: eventsClaimAll,
   posters: (ctx) => {
     follow(ctx);
     const source = eventsSource();

@@ -1,5 +1,5 @@
 import { actionKey, startReadOr, type YardActionResult, type YardStore } from "@/game/yard/YardStore";
-import type { EventReward, GrantedReward } from "./events";
+import type { ClaimFit, EventReward, GrantedReward } from "./events";
 import { post } from "./http";
 import type { YardResponse } from "./types";
 
@@ -11,6 +11,7 @@ import type { YardResponse } from "./types";
  *   POST /api/:apiVersion/bm/yard/quests/login/claim   {}               today's login card day
  *   POST /api/:apiVersion/bm/yard/quests/claim         { period, slot } one finished quest
  *   POST /api/:apiVersion/bm/yard/quests/bonus/claim   { period }       the all-done bonus
+ *   POST /api/:apiVersion/bm/yard/quests/claim-all     { fit }          all of the above that is ready
  *   POST /api/:apiVersion/bm/yard/quests/swap          { slot }         the free daily swap
  *
  * Every answer carries the yard state (the store merges what a claim paid)
@@ -75,6 +76,8 @@ export interface QuestsReport {
   granted?: GrantedReward[];
   /** The login day claimed, 1-7. */
   day?: number;
+  /** Claim All: what was claimed (`login`, `daily:0`, `bonus:weekly`). */
+  claimed?: string[];
 }
 
 export const questsState = (): Promise<YardResponse<QuestsReport>> =>
@@ -92,6 +95,10 @@ export const claimQuest = (period: QuestPeriod, slot: number): Promise<YardRespo
 export const claimQuestBonus = (period: QuestPeriod): Promise<YardResponse<QuestsReport>> =>
   post<YardResponse<QuestsReport>>(`${QUESTS_PATH}/bonus/claim`, { period });
 
+/** Everything ready on the Today tab. Refusals: 409 `nothingToClaim`, `wontFit { lost, ready, fitting }`, `nothingFits`. */
+export const claimAllQuests = (fit: ClaimFit): Promise<YardResponse<QuestsReport>> =>
+  post<YardResponse<QuestsReport>>(`${QUESTS_PATH}/claim-all`, { fit });
+
 /** Refusals: 409 `noSwapsLeft`, `cannotSwap`, `nothingToSwapTo`, `noSuchQuest`. */
 export const swapQuest = (slot: number): Promise<YardResponse<QuestsReport>> =>
   post<YardResponse<QuestsReport>>(`${QUESTS_PATH}/swap`, { slot });
@@ -102,6 +109,7 @@ export interface QuestsApi {
   claimLogin: typeof claimLogin;
   claim: typeof claimQuest;
   claimBonus: typeof claimQuestBonus;
+  claimAll: typeof claimAllQuests;
   swap: typeof swapQuest;
 }
 
@@ -110,6 +118,7 @@ export const questsApi: QuestsApi = {
   claimLogin,
   claim: claimQuest,
   claimBonus: claimQuestBonus,
+  claimAll: claimAllQuests,
   swap: swapQuest,
 };
 
@@ -118,6 +127,7 @@ export const QuestsKey = {
   LOGIN: actionKey("quests", "login"),
   claim: (period: QuestPeriod, slot: number): string => actionKey("quests", `${period}:${slot}`),
   bonus: (period: QuestPeriod): string => actionKey("quests", `bonus:${period}`),
+  ALL: actionKey("quests", "all"),
   swap: (slot: number): string => actionKey("quests", `swap:${slot}`),
 } as const;
 
@@ -126,6 +136,7 @@ export interface QuestsActions {
   claimLogin(): Promise<YardActionResult<QuestsReport>>;
   claim(period: QuestPeriod, slot: number): Promise<YardActionResult<QuestsReport>>;
   claimBonus(period: QuestPeriod): Promise<YardActionResult<QuestsReport>>;
+  claimAll(fit: ClaimFit): Promise<YardActionResult<QuestsReport>>;
   swap(slot: number): Promise<YardActionResult<QuestsReport>>;
 }
 
@@ -153,5 +164,6 @@ export const questsActions = (
   claimLogin: () => store.run({ key: QuestsKey.LOGIN, send: () => api.claimLogin() }),
   claim: (period, slot) => store.run({ key: QuestsKey.claim(period, slot), send: () => api.claim(period, slot) }),
   claimBonus: (period) => store.run({ key: QuestsKey.bonus(period), send: () => api.claimBonus(period) }),
+  claimAll: (fit) => store.run({ key: QuestsKey.ALL, send: () => api.claimAll(fit) }),
   swap: (slot) => store.run({ key: QuestsKey.swap(slot), send: () => api.swap(slot) }),
 });

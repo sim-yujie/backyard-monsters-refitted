@@ -10,6 +10,7 @@ const make = () => {
   const nav = new NavPanel({
     onHome: vi.fn(),
     onJump: vi.fn(),
+    onGoTo: vi.fn(),
     onRefresh: vi.fn(),
     onBookmarkJump: vi.fn(),
     onBookmarkAdd,
@@ -66,7 +67,8 @@ describe("NavPanel own-outpost buttons (beta 7)", () => {
     const nav = new NavPanel({
       onHome: vi.fn(),
       onJump,
-      onRefresh: vi.fn(),
+      onGoTo: vi.fn(),
+    onRefresh: vi.fn(),
       onBookmarkJump: vi.fn(),
       onBookmarkAdd: vi.fn(),
       onBookmarkRemove: vi.fn(),

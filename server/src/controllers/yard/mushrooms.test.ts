@@ -127,22 +127,21 @@ describe("POST /bm/yard/mushroom/pick", () => {
     expect(db.row).toMatchObject({ credits: 13 });
   });
 
-  test("no free worker: 409 workers, nothing written", async () => {
+  test("every worker busy: the pick lands all the same (owner, 31 Dec 2026)", async () => {
     db.row = rowOf({
       buildingdata: {
         "0": { id: 0, t: 14, x: 0, y: 0, X: 0, Y: 0, l: 3 },
         "1": { id: 1, t: 20, x: 0, y: 0, X: 300, Y: 300, l: 1, cU: 5000 },
       },
     });
-    const before = structuredClone(db.row);
 
-    const answer = await pick({ id: 0 }, sequence(0.1));
+    const answer = await pick({ id: 0 }, sequence(0.1, 0.5));
 
     expect(answer).toMatchObject({
-      status: 409,
-      body: { reason: "workers", workers: { total: 1, busy: 1 } },
+      status: 200,
+      body: { credits: 18, workers: { total: 1, busy: 1 }, report: { golden: true, shiny: 8 } },
     });
-    expect(db.row).toEqual(before);
+    expect(db.row).toMatchObject({ credits: 18, mushrooms: { l: [[5, -300, 40]] } });
   });
 
   test("a malformed id is 400; a stale position is 409 moved", async () => {

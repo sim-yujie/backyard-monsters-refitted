@@ -113,8 +113,6 @@ export const NO_GIFT_ALL: GiftAllResult = {
   noWish: 0,
   gifts: [],
   skipped: [],
-  cost: { r1: 0, r2: 0, r3: 0, r4: 0 },
-  resources: { r1: 0, r2: 0, r3: 0, r4: 0 },
 };
 
 type FriendsApiWishes = Parameters<FriendsApi["setWishes"]>[0];
@@ -147,7 +145,7 @@ export const fixtureApi = (
     search: answer("search", []),
     suggestions: answer("suggestions", []),
     sendGift: answer("sendGift", null),
-    giftCost: answer("giftCost", { amount: 0, resources: { r1: 0, r2: 0, r3: 0, r4: 0 } }),
+    giftSize: answer("giftSize", 0),
     giftAllPlan: answer("giftAllPlan", NO_GIFT_ALL),
     giftAll: answer("giftAll", NO_GIFT_ALL),
     gifts: answer("gifts", { gifts: [], collectsLeft: 10, wishes: [] }),

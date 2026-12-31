@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import { fixtureApi, fixtureFriend, fixtureGift, fixtureList } from "@/game/friends/friendsFixture";
 import { FriendsStore } from "@/game/friends/friendsStore";
-import { setPlayerPool } from "@/game/friends/friendsView";
 import { setResourceRealm } from "@/ui/resourceIcon";
 import { choiceOrder, GIFT_PICKER_CLOSE_MS, GIFT_TEXT, GiftPicker } from "./GiftPicker";
 
@@ -50,7 +49,7 @@ describe("the gift picker", () => {
       const realms = [...document.querySelectorAll(".gift-picker__choice .res-icon")].map((icon) => (icon as HTMLElement).dataset["realm"]);
       expect(realms).toEqual(["surface", "surface", "surface", "surface"]);
       await picker.send("r3");
-      expect(picker.statusText).toBe("Sent to Bob · Putty 300 lost");
+      expect(picker.statusText).toBe("Sent to Bob · Putty 300");
     } finally {
       setResourceRealm("surface");
     }
@@ -60,40 +59,13 @@ describe("the gift picker", () => {
     const { picker, store, calls, onSent } = await setup();
     await picker.send("r3");
     expect(calls).toContainEqual(["sendGift", 7, "r3"]);
-    // A gift sent is a loss: red with a minus (owner, 28 Oct).
-    expect(picker.statusText).toBe("Sent to Bob · Putty 300 lost");
+    // Free for the sender (owner, 31 Dec 2026): a plain amount, not a loss.
+    expect(picker.statusText).toBe("Sent to Bob · Putty 300");
     expect(store.friends[0]!.giftSentToday).toBe(true);
     expect(onSent).toHaveBeenCalledOnce();
     expect(choice("r1").disabled).toBe(true);
     await picker.send("r1");
     expect(calls.filter(([method]) => method === "sendGift")).toHaveLength(1);
-  });
-
-  it("asks the yard on screen for its resources fresh once a gift went (it came out of storage)", async () => {
-    const refresh = vi.fn();
-    const clear = setPlayerPool({ read: () => null, refresh });
-    try {
-      const { picker } = await setup();
-      await picker.send("r3");
-      expect(refresh).toHaveBeenCalledOnce();
-    } finally {
-      clear();
-    }
-  });
-
-  it("says when the player has too little of a resource, and lets them pick another", async () => {
-    const refresh = vi.fn();
-    const clear = setPlayerPool({ read: () => null, refresh });
-    try {
-      const { picker, store } = await setup({ sendGift: refused("notEnough") });
-      await picker.send("r1");
-      expect(picker.statusText).toBe("You don't have enough of that to send. Pick another.");
-      expect(choice("r2").disabled).toBe(false);
-      expect(store.friends[0]!.giftSentToday).toBe(false);
-      expect(refresh).not.toHaveBeenCalled();
-    } finally {
-      clear();
-    }
   });
 
   it("resolves closed with the gift when it closes", async () => {
@@ -209,43 +181,23 @@ describe("the choices' look", () => {
   });
 });
 
-describe("what the player cannot afford (owner, 13 Nov 2026)", () => {
-  const cost = { amount: 300, resources: { r1: 100, r2: 5000, r3: 300, r4: 0 } };
-
-  it("greys each resource held short of one gift, shows the gift's size, and a press says why instead of sending", async () => {
-    const { picker, calls } = await setup({ giftCost: cost });
-    await picker.loadCost();
+describe("the picker's size line and presses", () => {
+  it("says what one gift is worth, and greys nothing (gifts are free)", async () => {
+    const { picker } = await setup({ giftSize: 300 });
+    await picker.loadSize();
     expect(document.querySelector(".gift-picker__size")?.textContent).toBe(GIFT_TEXT.size(300));
-    const short = ["r1", "r2", "r3", "r4"].filter((key) => choice(key).classList.contains("is-short"));
-    expect(short).toEqual(["r1", "r4"]);
-    expect(choice("r1").getAttribute("aria-disabled")).toBe("true");
-    expect(choice("r1").title).toBe(GIFT_TEXT.short("r1", 300, 100));
-    choice("r1").click();
-    await Promise.resolve();
-    expect(picker.statusText).toBe(GIFT_TEXT.short("r1", 300, 100));
-    expect(calls.some(([method]) => method === "sendGift")).toBe(false);
-    // Exactly enough is enough.
-    choice("r3").click();
-    await vi.waitFor(() => expect(calls.some(([method]) => method === "sendGift")).toBe(true));
-  });
-
-  it("reads the yard on screen before the server's figure", async () => {
-    const undo = setPlayerPool({ read: () => ({ resources: { r1: 9000, r4: 0 }, caps: null }), refresh: () => {} });
-    try {
-      const { picker } = await setup({ giftCost: cost });
-      await picker.loadCost();
-      expect(choice("r1").classList.contains("is-short")).toBe(false);
-      expect(choice("r4").classList.contains("is-short")).toBe(true);
-    } finally {
-      undo();
+    for (const key of ["r1", "r2", "r3", "r4"]) {
+      expect(choice(key).disabled).toBe(false);
+      expect(choice(key).getAttribute("aria-disabled")).toBeNull();
     }
   });
 
-  it("leaves every choice open when the cost cannot be read", async () => {
-    const { picker } = await setup({ giftCost: new Error("down") });
-    await picker.loadCost();
-    expect(document.querySelectorAll(".gift-picker .is-short")).toHaveLength(0);
+  it("leaves the size out when it cannot be read; every choice still sends", async () => {
+    const { picker, calls } = await setup({ giftSize: new Error("down") });
+    await picker.loadSize();
     expect((document.querySelector(".gift-picker__size") as HTMLElement).hidden).toBe(true);
+    choice("r1").click();
+    await vi.waitFor(() => expect(calls.some(([method]) => method === "sendGift")).toBe(true));
   });
 
   it("a held Enter (the press that opened the picker) does not send the focused choice", async () => {

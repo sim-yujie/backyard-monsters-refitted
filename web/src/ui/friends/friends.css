@@ -1020,23 +1020,13 @@
   cursor: not-allowed;
 }
 
-/* One gift's size over the choices (owner, 13 Nov 2026), and a resource the
-   player holds too little of: greyed and flat, still pressable so a tap says
-   what it needs (a disabled button would say nothing on a phone). */
+/* One gift's size over the choices (owner, 13 Nov 2026). */
 .gift-picker__size {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: 700;
   text-align: center;
   opacity: 0.85;
-}
-
-.gift-picker .is-short,
-:root[data-skin] .panel .gift-picker .is-short {
-  filter: grayscale(1);
-  opacity: 0.45;
-  box-shadow: none;
-  cursor: not-allowed;
 }
 
 /* ── Gift all (owner, 13 Nov 2026) ─────────────────────────────────────── */
@@ -1087,7 +1077,7 @@
     0 2px 3px var(--colour-art-shadow);
 }
 
-/* "[gift] 7 friends" over the cost: "-1,387,800 [putty] -691,500 [goo]". */
+/* "[gift] Free gifts for 7 friends", over the list. */
 .gift-all__summary {
   display: grid;
   justify-items: center;
@@ -1114,17 +1104,8 @@
   text-align: center;
 }
 
-.gift-all__cost {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  font-weight: 700;
-}
-
 /* The window is never taller than the screen (9 friends or 100, a phone on
-   its side): the pick, the count and the cost stay at the top, Cancel and
+   its side): the pick and the count stay at the top, Cancel and
    Send at the bottom, and only the friends between them scroll. The body
    itself scrolls only if even that cannot fit. */
 .popup-backdrop > .panel.gift-all {
@@ -1231,29 +1212,15 @@
   max-width: 50%;
 }
 
-.gift-all__lack {
-  width: 20px;
-  height: auto;
-}
-
 .gift-all__send[hidden] {
   display: none;
 }
 
-/* A phone on its side (844x390): the count and the cost share one line and
-   the gaps tighten, so three friends show between the top and the buttons. */
+/* A phone on its side (844x390): the gaps tighten, so three friends show between the top and the buttons. */
 @media (max-height: 500px) {
   .takeover-dialog.gift-all > .panel__body {
     gap: var(--space-2);
     padding-block: var(--space-2);
-  }
-
-  .gift-all__summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-1) var(--space-4);
   }
 
   .gift-all__count {

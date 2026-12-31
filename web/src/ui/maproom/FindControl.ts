@@ -4,11 +4,12 @@ import type { NavPanel } from "./NavPanel";
 
 /**
  * "Find" (#176, R-MR2-Map-A): one button in the corner where the Navigate
- * panel used to stand open. It opens that panel — home and outposts, the
- * bookmarks, the minimap — and closes it again, so the map is clear until
- * the player wants to go somewhere. No coordinate jump and no world map
- * view (issue #332): fog of war means most of the world is nothing the
- * player can see.
+ * panel used to stand open. It opens that panel — go to X and Y, home and
+ * outposts, the bookmarks, the minimap — and closes it again, so the map is
+ * clear until the player wants to go somewhere. The coordinate jump came back
+ * on 31 Dec 2026 (owner; `CoordSearch.ts`): it reveals nothing, land the
+ * player cannot see stays under the fog. There is still no view of the whole
+ * world (issue #332).
  */
 
 export class FindControl {
@@ -29,7 +30,7 @@ export class FindControl {
 
     this.toggle = button("mr2-tool mr2-find__button kit win-maproom");
     this.toggle.setAttribute("aria-expanded", "false");
-    this.toggle.setAttribute("aria-label", "Find a place: bookmarks, outposts");
+    this.toggle.setAttribute("aria-label", "Find a place: X and Y, bookmarks, outposts");
     this.toggle.append(
       icon("search", 20, "map-icon"),
       el("span", "mr2-tool__label", "Find"),

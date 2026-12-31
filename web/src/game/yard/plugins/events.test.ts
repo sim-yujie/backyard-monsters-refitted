@@ -513,6 +513,24 @@ describe("Events: claims raise no toast for what the bar shows (owner, 13 Nov 20
     expect(notices.element.childElementCount).toBe(before);
   });
 
+  it("Claim All: one request, one notice, the prizes merged and the list read again", async () => {
+    const { door, notices, mounts } = await setup([hunt(30)]);
+    const mergeWrite = vi.fn();
+    (mounts.store as unknown as { mergeWrite: unknown }).mergeWrite = mergeWrite;
+    const inside = door as unknown as { actions: EventsActions; api: EventsApi; claimAll(): Promise<void> };
+    const claimAll = vi.fn(async () => ({
+      ok: true as const,
+      report: { claimed: ["tier:halloween-2026:0", "tier:halloween-2026:1"], granted: [{ kind: "shiny" as const, amount: 10 }], rewards: { crystals: 1 } },
+      completed: [],
+    }));
+    inside.actions.claimAll = claimAll;
+    await Promise.all([inside.claimAll(), inside.claimAll()]);
+    expect(claimAll.mock.calls).toEqual([["ask"]]);
+    expect(notices.element.textContent).toContain("2 rewards claimed");
+    expect(mergeWrite).toHaveBeenCalledWith({ rewards: { crystals: 1 } });
+    expect(inside.api.list).toHaveBeenCalledTimes(2);
+  });
+
   it("a calendar day with a decoration still names the decoration", async () => {
     const event = daily([[{ kind: "resources", amounts: { r1: 10_000 } }, { kind: "decoration", type: 41, count: 1 }]]);
     const { door, notices } = await setup([event]);

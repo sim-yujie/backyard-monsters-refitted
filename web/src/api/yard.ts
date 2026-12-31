@@ -132,10 +132,10 @@ export const shopBuy = (
   );
 
 /**
- * Picks a mushroom with a free worker: `id` is its place in `mushrooms.l`,
+ * Picks a mushroom (no worker needed): `id` is its place in `mushrooms.l`,
  * `x`/`y` where the client saw it, so a stale list is refused rather than a
  * different mushroom picked. The server rolls the reward (golden one in four,
- * one in ten for a turkey in the turkey hunt: 3 or 8 Shiny). Refusals: 400 `badRequest`, `moved`, `workers`.
+ * one in ten for a turkey in the turkey hunt: 3 or 8 Shiny). Refusals: 400 `badRequest`, `moved`.
  */
 export const pickMushroom = (
   id: number,

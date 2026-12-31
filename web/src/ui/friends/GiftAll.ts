@@ -1,6 +1,5 @@
 import { friendRefusal, friendsApi, type FriendsApi, type GiftAllResult, type GiftResource } from "@/api/friends";
 import { friendsStore as sharedStore, type FriendsStore } from "@/game/friends/friendsStore";
-import { playerPool } from "@/game/friends/friendsView";
 import { formatAmount } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -17,14 +16,12 @@ import "./friends.css";
  * - Each friend gets their first wish; a friend with no wish gets the
  *   resource picked beside "3 with no wish get:", which starts on the one
  *   the player holds most of. The row shows only when a friend has no wish.
- * - It opens on the plan (`giftAllPlan`): how many friends, each friend and
- *   what they get, the total per resource, and who is left out because the
- *   store runs short (they fall back to their next wish first). Nothing goes
- *   until **Send to 9** is pressed.
+ * - It costs the sender nothing (owner, 31 Dec 2026: "All gifts free").
+ * - It opens on the plan (`giftAllPlan`): how many friends, and each friend
+ *   and what they get. Nothing goes until **Send to 9** is pressed.
  * - The send (`giftAll`) goes to the friends the player saw and no one else;
- *   the server plans it again under the yard's lock, so the answer is what
- *   really went. Each sent friend's "Send gift" turns to "Sent".
- * - The pick, the count and the cost stay at the top and Cancel and Send at
+ *   the server plans it again, so the answer is what really went. Each sent friend's "Send gift" turns to "Sent".
+ * - The pick and the count stay at the top and Cancel and Send at
  *   the bottom; only the friends between them scroll, however many there are.
  * - Nothing is focused on Send when it opens, and a held Enter presses
  *   nothing, so a stray Enter cannot send gifts unseen.
@@ -40,10 +37,9 @@ export const GIFT_ALL_TEXT = {
   fallbackGroup: "For friends with no wish",
   fallbackTitle: (resource: GiftResource): string => `Friends with no wish get ${resourceName(resource, "surface")}`,
   loading: "Working it out…",
-  friends: (count: number): string => (count === 1 ? "1 friend" : `${formatAmount(count)} friends`),
+  friends: (count: number): string => (count === 1 ? "A free gift for 1 friend" : `Free gifts for ${formatAmount(count)} friends`),
   none: "No friends can take a gift from you today.",
   notSent: "Not sent",
-  notEnough: "not enough",
   alreadySent: "already sent today",
   cannotSend: "can't take a gift now",
   noneSent: "No gifts sent",
@@ -180,7 +176,7 @@ export class GiftAll {
     for (const [resource, tile] of this.picks) tile.setAttribute("aria-pressed", String(resource === key));
   }
 
-  /** Draws a plan (or, `sent`, what went): the count and cost, each friend's gift, who is left out. */
+  /** Draws a plan (or, `sent`, what went): the count, each friend's gift, who is left out. */
   private show(result: GiftAllResult, sent: boolean): void {
     this.markPick(result.fallback);
     const count = result.gifts.length;
@@ -197,11 +193,7 @@ export class GiftAll {
         ),
       );
     }
-    const cost = make("p", "gift-all__cost");
-    for (const key of RESOURCE_KEYS) {
-      if (result.cost[key] > 0) cost.append(resourceAmount(key, result.cost[key], { change: "loss", realm: "surface" }));
-    }
-    this.summary.replaceChildren(head, ...(cost.childElementCount > 0 ? [cost] : []));
+    this.summary.replaceChildren(head);
 
     this.list.replaceChildren(
       ...result.gifts.map((gift) => {
@@ -217,7 +209,7 @@ export class GiftAll {
     );
     this.list.hidden = result.gifts.length === 0;
 
-    // "Not sent: Max · not enough [goo]".
+    // "Not sent: Max · already sent today".
     this.skipped.replaceChildren();
     if (result.skipped.length > 0) {
       this.skipped.append(make("p", "gift-all__skipped-head", `${GIFT_ALL_TEXT.notSent}:`));
@@ -225,19 +217,8 @@ export class GiftAll {
       for (const skip of result.skipped) {
         const line = make("li", "gift-all__skip");
         line.dataset["userid"] = String(skip.userid);
-        line.append(make("span", "gift-all__name", skip.username), " · ");
-        if (skip.reason === "giftSentToday") {
-          line.append(GIFT_ALL_TEXT.alreadySent);
-        } else if (skip.reason === "cannotSend") {
-          line.append(GIFT_ALL_TEXT.cannotSend);
-        } else {
-          line.append(`${GIFT_ALL_TEXT.notEnough} `);
-          for (const key of skip.lacking) {
-            const icon = resourceIcon(key, { realm: "surface" });
-            icon.classList.add("gift-all__lack");
-            line.append(icon);
-          }
-        }
+        const why = skip.reason === "giftSentToday" ? GIFT_ALL_TEXT.alreadySent : GIFT_ALL_TEXT.cannotSend;
+        line.append(make("span", "gift-all__name", skip.username), " · ", why);
         lines.append(line);
       }
       this.skipped.append(lines);
@@ -279,7 +260,6 @@ export class GiftAll {
       this.show({ ...result, skipped }, true);
       this.cancel.textContent = GIFT_ALL_TEXT.done;
       this.cancel.focus();
-      playerPool()?.refresh();
       this.options.onSent?.(result);
     } catch (caught) {
       this.status.set(friendRefusal(caught).message, "error");
