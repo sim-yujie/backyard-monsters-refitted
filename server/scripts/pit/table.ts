@@ -1,5 +1,5 @@
 /**
- * Moloch's Pit from the top down (owner, 31 Dec 2026): one table says what gets
+ * The Cinder Pit from the top down (owner, 31 Dec 2026): one table says what gets
  * stronger as players go deeper. Every column is exact and never goes down from
  * one floor to the next. The maker may only tune what is not in here: how many
  * towers, on which posts, the mix of the allowed types, walls, traps, and how
