@@ -99,9 +99,9 @@ describe("6 Nov UI check: phone faults", () => {
     const strip = String.raw`\.chat-box\.chat-box--open:has\(> \.chat-box__player:not\(\[hidden\]\)\)`;
     // The room may shrink to one line (not the usual 80px) and drops the profiles branch's fixed reserve.
     expect(chat).toMatch(new RegExp(String.raw`${strip} > \.chat-box__lines \{\s*min-height: 32px;\s*max-height: none;\s*\}`));
-    // Room tabs and the English line step aside while the strip shows.
+    // Room tabs, the English line and the pinned message step aside while the strip shows.
     expect(chat).toMatch(
-      new RegExp(String.raw`${strip} > :is\(\.chat-box__rooms, \.chat-box__rule\) \{\s*display: none;\s*\}`),
+      new RegExp(String.raw`${strip} > :is\(\.chat-box__rooms, \.chat-box__rule, \.chat-box__pin\) \{\s*display: none;\s*\}`),
     );
     // It lies over the dock.
     expect(chat).toMatch(new RegExp(String.raw`${strip} \{\s*z-index: 2;\s*\}`));
