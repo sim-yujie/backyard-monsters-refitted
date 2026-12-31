@@ -5,7 +5,7 @@ import { artPath } from "@/artUrl";
 import { setClassicLook } from "@/game/classicLook";
 import { ROOT_TOWER_NAME, ROOT_TOWER_TYPE } from "@/game/combat/rules/brukkarg";
 import { ArtState, buildingName, resolveArt } from "./buildingArt";
-import { brukkargFlagOf } from "./brukkargFlag";
+import { brukkargTintsOf } from "./brukkargTint";
 
 const onDisk = (url: string): boolean => existsSync(resolve(__dirname, "../../../../server/public", artPath(url).replace(/^\//, "")));
 
@@ -28,14 +28,15 @@ describe("the Strangler Vine's pictures", () => {
   });
 });
 
-describe("Brukkarg's flag", () => {
-  it("stands on his Twin Teslas and Burning Lasers only", () => {
-    const twin = brukkargFlagOf(25, { twinTesla: true })!;
-    const burn = brukkargFlagOf(23, { burningLaser: true })!;
-    expect(onDisk(twin.image.url)).toBe(true);
-    expect(onDisk(burn.image.url)).toBe(true);
-    expect(brukkargFlagOf(25, { burningLaser: true })).toBeNull();
-    expect(brukkargFlagOf(20, { twinTesla: true, burningLaser: true })).toBeNull();
-    expect(brukkargFlagOf(25, undefined)).toBeNull();
+describe("Brukkarg's green towers", () => {
+  it("are his Twin Teslas and Burning Lasers only, in the same green", () => {
+    const twin = brukkargTintsOf(25, { twinTesla: true })!;
+    expect(twin).toHaveLength(4);
+    expect(brukkargTintsOf(23, { burningLaser: true })).toEqual(twin);
+    for (const tint of twin) expect((tint >> 8) & 0xff).toBeGreaterThan(Math.max(tint >> 16, tint & 0xff));
+    expect(brukkargTintsOf(25, { burningLaser: true })).toBeNull();
+    expect(brukkargTintsOf(23, { twinTesla: true })).toBeNull();
+    expect(brukkargTintsOf(20, { twinTesla: true, burningLaser: true })).toBeNull();
+    expect(brukkargTintsOf(25, undefined)).toBeNull();
   });
 });
