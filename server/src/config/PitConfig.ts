@@ -90,18 +90,18 @@ export const PIT_WIN_DAMAGE = 90;
  * once in all: what the attacks on it take, and the rest when it is cleared.
  * It rises evenly from a band's `first` floor to its `last`.
  *
- * PROPOSED 30 Dec 2026, the owner's to approve, with the plan of twenty floors
- * for each Under Hall. One floor pays at most about 40% of what the usual yard
- * of its hall can store (Under Hall 4: 1.57M, 5: 7.2M, 6: 17.3M of each),
- * because what does not fit in the storage is lost. Nobody has an Under Hall 7
- * yet, so floors 61 and up are guesses.
+ * Floors 11 to 20 pay 1.5M to 2.5M (owner, 31 Dec 2026, desk pitfloors2: "as
+ * before"), more than the usual Under Hall 4 yard can store (1.57M of each), so
+ * part of it is lost for most players. Floors 21 and up are still PROPOSED:
+ * never less than the floor before, and nobody has an Under Hall 7 yet, so 61
+ * and up are guesses.
  */
 export const PIT_FLOOR_LOOT_BANDS: readonly { readonly upTo: number; readonly first: number; readonly last: number }[] = [
   { upTo: 5, first: 100_000, last: 200_000 },
   { upTo: 10, first: 240_000, last: 360_000 },
-  { upTo: 15, first: 400_000, last: 520_000 },
-  { upTo: 20, first: 545_000, last: 625_000 },
-  { upTo: 40, first: 750_000, last: 2_800_000 },
+  { upTo: 15, first: 1_500_000, last: 1_900_000 },
+  { upTo: 20, first: 2_000_000, last: 2_500_000 },
+  { upTo: 40, first: 2_550_000, last: 2_950_000 },
   { upTo: 60, first: 3_000_000, last: 6_900_000 },
   { upTo: 80, first: 7_000_000, last: 9_000_000 },
   { upTo: 100, first: 9_200_000, last: 12_000_000 },
