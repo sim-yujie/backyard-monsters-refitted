@@ -126,7 +126,7 @@ describe("Inferno yard editor: saving", () => {
   test("a save body names a kind, a number in range and a known start", () => {
     expect(parseInfernoSaveBody(body()).success).toBe(true);
     expect(parseInfernoSaveBody(body({ buildingdata: JSON.stringify(body().buildingdata) })).success).toBe(true);
-    expect(parseInfernoSaveBody(body({ n: 61 })).success).toBe(false);
+    expect(parseInfernoSaveBody(body({ n: 301 })).success).toBe(false);
     expect(parseInfernoSaveBody(body({ slot: "molochTier", n: 61 })).success).toBe(true);
     expect(parseInfernoSaveBody(body({ n: 0 })).success).toBe(false);
     expect(parseInfernoSaveBody(body({ slot: "kozu" })).success).toBe(false);

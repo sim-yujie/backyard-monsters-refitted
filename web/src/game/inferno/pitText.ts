@@ -8,8 +8,15 @@ import { YARD_MARGIN, toIso, yardSize } from "@/game/yard/YardGrid";
  * draws and words what it answered.
  */
 
+/**
+ * The pit's drawn size, as a share of its picture's own (owner, desk pitsize1,
+ * 30 Dec 2026: 45%, a bit bigger than the Under Hall). Its reach, its tap area
+ * and its distance from the plot follow it.
+ */
+export const PIT_SIZE = 0.45;
+
 /** How far out from the plot's north edge the pit's middle stands, yard units. */
-export const PIT_OFFSET = 240;
+export const PIT_OFFSET = 240 * PIT_SIZE;
 
 /**
  * The middle of the pit, yard units: outside the middle of the plot's north
@@ -27,13 +34,13 @@ const PIT_HEADROOM = 260;
 
 /**
  * The pit's picture reaches this far above its middle, world pixels (the
- * Cinder Rift files, `PitSprite.ts`: 535 x 420 world, the middle 232 down;
- * its name sits just over it).
+ * Cinder Rift files, `PitSprite.ts`: 535 x 420 world at full size, the middle
+ * 232 down; its name sits just over it).
  */
-export const PIT_ART_TOP = 236;
+export const PIT_ART_TOP = 236 * PIT_SIZE;
 
 /** The pit's picture reaches this far to either side of its middle, world pixels. */
-const PIT_ART_HALF_WIDTH = 276;
+const PIT_ART_HALF_WIDTH = 276 * PIT_SIZE;
 
 /**
  * The Inferno yard's margin while the pit shows: enough for the pit, which
@@ -78,32 +85,28 @@ export const shortAmount = (value: number): string => {
 
 /**
  * What a milestone gives, by the id the server sends: Gobbard (IC9, the
- * owner's pick for new Inferno monster 1, 12 Dec 2026) and the Pit Lantern
- * (no art yet).
+ * owner's pick for new Inferno monster 1, 12 Dec 2026).
  */
 const MILESTONE_NAMES: Readonly<Record<string, string>> = {
   IC9: "Gobbard, a new Inferno monster",
-  pitLantern: "the Pit Lantern decoration",
 };
 
 /** Short names for the pit map's cards and Gobbard's cage. */
 const MILESTONE_SHORT: Readonly<Record<string, string>> = {
   IC9: "Gobbard",
-  pitLantern: "Pit Lantern",
 };
 
-/** What a milestone pays besides Shiny, short ("Gobbard", "Pit Lantern"), or null. */
+/** What a milestone pays besides Shiny, short ("Gobbard", "10% more storage"), or null. */
 export const milestoneName = (milestone: NonNullable<PitFloorView["milestone"]>): string | null => {
-  const id = milestone.monster ?? milestone.decoration;
-  if (!id) return null;
-  return MILESTONE_SHORT[id] ?? (milestone.monster ? "New monster" : "Decoration");
+  if (milestone.monster) return MILESTONE_SHORT[milestone.monster] ?? "New monster";
+  return milestone.storage ? `${milestone.storage}% more storage` : null;
 };
 
-/** A milestone's words: "25 Shiny + the Pit Lantern". */
+/** A milestone's words: "100 Shiny + 10% more Inferno storage for good". */
 export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>): string => {
   const parts = [`${milestone.shiny} Shiny`];
   if (milestone.monster) parts.push(MILESTONE_NAMES[milestone.monster] ?? "a new Inferno monster");
-  if (milestone.decoration) parts.push(MILESTONE_NAMES[milestone.decoration] ?? "a decoration");
+  if (milestone.storage) parts.push(`${milestone.storage}% more Inferno storage for good`);
   return parts.join(" + ");
 };
 

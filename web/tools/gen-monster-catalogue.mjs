@@ -496,9 +496,9 @@ const infernoRows = INFERNO.map((id) => {
 /*
  * The revamp's own Inferno monsters, with no Flash original (beta 12): written
  * here by hand, after the Flash roster. Gobbard (IC9) is Moloch's Pit's floor
- * 10 reward (owner, 12-13 Dec 2026, `server/src/config/PitConfig.ts`
+ * 20 reward (owner, 12-13 Dec 2026, `server/src/config/PitConfig.ts`
  * PIT_MONSTER_1): `pitFloor` says the pit unlocks it, so the Strongbox never
- * sells it (`resource`/`time` 0) and lists it as "Clear Moloch's Pit floor 10".
+ * sells it (`resource`/`time` 0) and lists it as "Clear Moloch's Pit floor 20".
  * Level 1 only for now (an empty academy ladder). Hatch and housing from the
  * server's `monsterStats.ts`, like every Inferno row's balance.
  */
@@ -512,7 +512,7 @@ const REVAMP_INFERNO = [
     order: 2,
     index: 9,
     level: 1,
-    pitFloor: 10,
+    pitFloor: 20,
     decided: "beta 12, owner, 13 Dec 2026",
   },
 ];
@@ -912,7 +912,7 @@ ${rows.map(monsterRow).join("\n")}
 
 /**
  * The Inferno roster, \`IC1\`..\`IC9\`: unlocked in the Inferno's Monster Locker
- * (Gobbard, IC9, by clearing Moloch's Pit floor 10 instead) and trained in its
+ * (Gobbard, IC9, by clearing Moloch's Pit floor 20 instead) and trained in its
  * Academy for Sulfur, hatched in its Incubators for Magma.
  */
 export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [

@@ -441,7 +441,7 @@ export const MONSTER_CATALOGUE: readonly MonsterEntry[] = [
 
 /**
  * The Inferno roster, `IC1`..`IC9`: unlocked in the Inferno's Monster Locker
- * (Gobbard, IC9, by clearing Moloch's Pit floor 10 instead) and trained in its
+ * (Gobbard, IC9, by clearing Moloch's Pit floor 20 instead) and trained in its
  * Academy for Sulfur, hatched in its Incubators for Magma.
  */
 export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
@@ -606,7 +606,7 @@ export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
     cResource: [90000],
     cTime: [1800],
     cStorage: [80],
-    pitFloor: 10,
+    pitFloor: 20,
   },
 ];
 

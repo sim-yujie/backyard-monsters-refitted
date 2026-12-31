@@ -67,8 +67,8 @@ describe("monsterCatalogue", () => {
     expect(INFERNO_MONSTER_CATALOGUE.map((entry) => entry.id)).toEqual(
       Array.from({ length: 9 }, (_, k) => `IC${k + 1}`)
     );
-    // Gobbard is Moloch's Pit's floor 10 reward, level 1 only.
-    expect(monsterEntry("IC9")?.pitFloor).toBe(10);
+    // Gobbard is Moloch's Pit's floor 20 reward, level 1 only.
+    expect(monsterEntry("IC9")?.pitFloor).toBe(20);
     expect(trainingStep("IC9", 1)).toBeUndefined();
     expect(monsterEntry("IC5")?.resource).toBe(614400);
     expect(monsterEntry("IC7")?.level).toBe(3);

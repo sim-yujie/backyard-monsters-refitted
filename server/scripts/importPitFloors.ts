@@ -1,4 +1,7 @@
 /**
+ * No longer used for the floors in the game: since 29 Dec 2026 the yard maker
+ * (`scripts/pit/maker`) makes them, and running this would overwrite them.
+ *
  * Makes Moloch's Pit floors 1-10 (Gauntlet yards 401-410) from real player
  * Inferno yards (helper pit-r3, owner 13 Dec 2026, desk pit-pick2: "We have
  * so many good player yards now. Cant you learn from them?"), the way the

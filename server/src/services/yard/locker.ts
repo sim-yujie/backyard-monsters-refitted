@@ -229,7 +229,7 @@ export const obtainableOrThrow = (monster: string, realm: MonsterRealm = "surfac
  * obtainable; `409 alreadyUnlocked` already in `lockerdata`;
  * `409 unlockRunning {monster}` another unlock (or this one) is running;
  * `409 pitMonster {floor}` a monster only Moloch's Pit unlocks (beta 12:
- * Gobbard, IC9, at floor 10; `pitFloor` in the catalogue, paid by the pit's
+ * Gobbard, IC9, at floor 20; `pitFloor` in the catalogue, paid by the pit's
  * landing, `pitLanding.ts`);
  * `409 noLocker` no finished Monster Locker; `409 lockerBusy {id}` the Locker
  * is being upgraded (owner, 24 Nov 2026; Flash allowed it);
