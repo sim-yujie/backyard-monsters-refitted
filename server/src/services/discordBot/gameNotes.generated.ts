@@ -976,7 +976,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["13.12","Behind the scenes","Better tools for the team to follow support tickets and suggestions from Discord."],
   ["13.12","Behind the scenes","If the email address of your account is changed, we tell you by email."],
   ["13.12","Behind the scenes","The privacy page now says what we keep about Discord tickets and repairs, and what Claude, the AI that helps us, gets to see."],
-  ["13.13","Art","The flag on Brukkarg's Twin Teslas now says \"x2\"."],
+  ["13.13","Art","Brukkarg's Twin Teslas and Burning Lasers are now green instead of carrying a flag."],
   ["13.13","Art","Frostmaw's towers have plain metal plates and clear crystals at their highest look."],
 ];
 
@@ -1208,5 +1208,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
-  ["13.13","2026-12-31T13:56:54Z"],
+  ["13.13","2026-12-31T14:24:54Z"],
 ];
