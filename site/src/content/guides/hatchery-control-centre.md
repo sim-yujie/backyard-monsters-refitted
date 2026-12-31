@@ -4,7 +4,7 @@ description: A longer queue, presets you send with one tap, and at level 3, your
 topic: Monsters and champions
 order: 11
 icon: /images/guides/hcc-card.webp
-updated: 2026-12-25
+updated: 2027-01-01
 ---
 
 The **Hatchery Control Centre** (HCC) runs all your Hatcheries from one queue. It now goes up to **level 3**.
@@ -24,6 +24,8 @@ Tap your HCC on the yard, then **Upgrade**. The cost is the same amount of Twigs
 | 1 | 7 stacks of 20 | 2 | None |
 | 2 | 10 stacks of 20 | 4 | None |
 | 3 | 10 stacks of 30 | 6 | Runs them from home |
+
+New monsters first fill a stack of the same kind that has room. Then a new stack starts. To cancel monsters, tap a stack, or hold it to cancel many. The hold goes on into the next stack.
 
 ## 2. Save a preset
 
