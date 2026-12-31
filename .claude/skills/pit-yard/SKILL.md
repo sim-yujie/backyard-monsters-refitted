@@ -5,6 +5,8 @@ description: Use when the owner asks for a yard for the Cinder Pit (the Inferno 
 
 # A yard for the Cinder Pit
 
+**No hate symbols (owner, 31 Dec 2026):** follow notes/decisions/no-hate-symbols.md for every shape, mark and wall layout (swastika, SS or paired bolts, cross in a ring, rune letters...). Put the rule in every brief and prompt, and check the result large, at game size, mirrored, turned, and repeated side by side.
+
 The maker is `server/scripts/pit/maker/` (its README explains it). Work in a worktree, from `server/`. One floor takes 10 seconds to half an hour (later floors are slower); run it in the background, at most eight at once.
 
 ## From the owner's words to a command
