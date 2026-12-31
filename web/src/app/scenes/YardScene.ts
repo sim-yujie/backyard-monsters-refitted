@@ -124,6 +124,7 @@ import { nameOf, WALL_TYPES } from "@/game/yard/buildingCosts";
 import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
+import { CameraGlide } from "@/game/cameraGlide";
 import { cameraReach } from "@/game/yard/cameraReach";
 import { isDecoration } from "@/game/yard/planner/placement";
 import { YardLink } from "@/api/yardSocket";
@@ -210,7 +211,7 @@ import { AllianceDoor } from "@/ui/alliance/AllianceDoor";
 import { ReportsDoor } from "@/ui/moderation/ReportsDoor";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { WorldChatBox } from "@/ui/chat/WorldChatBox";
-import { centredLayout, closeCentreWindow, onCentreWindowOpen, openCentreWindow } from "@/ui/centreWindow";
+import { centredLayout, closeCentreWindow, onCentreWindowOpen, openCentreWindow, type SideRoom } from "@/ui/centreWindow";
 import { openCountryPrompt } from "@/ui/chat/CountryPrompt";
 import { supportReminder } from "@/game/support/supportReminder";
 import { quietLogin, setQuietLoginFrom } from "@/game/quietLogin";
@@ -273,7 +274,7 @@ import { boardHoldsScreen, whenScreenFree } from "@/game/noticeBoard/startupGate
 import { isPopupOver } from "@/ui/Popup";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
-import { footprintBox } from "@/game/yard/YardGrid";
+import { footprintBox, type Point, type Rect } from "@/game/yard/YardGrid";
 import { OBSERVATORY_TYPE } from "@/game/yard/recycle";
 import { opensRadio } from "@/game/radio/radioTower";
 import { openRadioWindow } from "@/ui/radio/RadioWindow";
@@ -667,6 +668,10 @@ export class YardScene implements Scene {
   private placement: BuildPlacement | null = null;
   /** The camera goes all over the ground a decoration may stand on ({@link letRoam}). */
   private roaming = false;
+  /** Extra ground at the right the camera may show while a building's card stands there, world px ({@link makeRoom}). */
+  private cardRoom = 0;
+  /** The yard sliding out from under a card, or back. */
+  private glide: CameraGlide | null = null;
   private placementBar: PlacementBar | null = null;
   /**
    * The foreign cell this visit is looking at, or null for the player's own
@@ -784,9 +789,15 @@ export class YardScene implements Scene {
         this.select(building);
         return true;
       };
-      // And to find them: every building's id, type, level and name.
+      // And to find them: every building's id, type, level, name and its middle on the canvas now.
       (window as unknown as { __yardBuildings?: () => unknown[] }).__yardBuildings = () =>
-        (this.yard?.buildings ?? []).map(({ id, type, level, name }) => ({ id, type, level, name }));
+        (this.yard?.buildings ?? []).map(({ id, type, level, name, centreX, centreY }) => ({
+          id,
+          type,
+          level,
+          name,
+          at: this.camera?.worldToScreen({ x: centreX, y: centreY }) ?? null,
+        }));
       // And to go to another of the player's yards: the Inferno, an outpost.
       (window as unknown as { __yardOpen?: (target: OwnYardTarget) => void }).__yardOpen = (target) =>
         this.openOwnYard(target);
@@ -1226,6 +1237,8 @@ export class YardScene implements Scene {
     this.input = null;
     this.camera?.detach();
     this.camera = null;
+    this.glide = null;
+    this.cardRoom = 0;
 
     this.minimap?.destroy();
     this.minimap = null;
@@ -1273,6 +1286,10 @@ export class YardScene implements Scene {
     const camera = this.camera;
 
     if (camera && this.yardView) this.driftYardView(camera, deltaSeconds);
+    if (camera && this.glide?.running) {
+      this.glide.step(deltaSeconds);
+      camera.dirty = true;
+    }
     if (camera) {
       if (camera.dirty) {
         camera.dirty = false;
@@ -2219,6 +2236,7 @@ export class YardScene implements Scene {
 
     if (!building) {
       const open = this.panel !== null;
+      this.dropRoom();
       this.buildingWindow?.close(true);
       this.renderer.setWindowBuilding(null);
       this.panel?.close();
@@ -2279,6 +2297,7 @@ export class YardScene implements Scene {
       onClose: () => this.select(null),
       openJob: (id, next) => this.openMonsters(id, next),
       spotOf: (one) => this.spotOf(one),
+      makeRoom: (room) => this.makeRoom(room),
     }).mount(context.overlay.content);
     this.panel.setHosted(true);
     if (this.panel.element.parentElement !== this.buildingWindow.upgradeSlot) {
@@ -2290,7 +2309,51 @@ export class YardScene implements Scene {
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
   }
 
-  /** Where a building stands on the page now, left to right in px (its small card opens at the side clear of it). */
+  /** How far the camera may go: the yard's own reach, and past its right edge while a card stands there. */
+  private reach(yard: Yard): Rect {
+    const reach = cameraReach(yard, this.roaming);
+    return { ...reach, width: reach.width + this.cardRoom };
+  }
+
+  /**
+   * A building's card stands at the right (owner, 31 Dec 2026: always there):
+   * the yard slides left until the building is clear of it. A building near
+   * the plot's right corner needs ground past the camera's edge for that.
+   */
+  private makeRoom({ shift, taken }: SideRoom): void {
+    const { camera, yard } = this;
+    if (!camera || !yard || shift <= 0) return;
+    // The tap that opened the card may still be easing the camera.
+    camera.settle();
+    this.cardRoom = Math.max(this.cardRoom, taken / camera.zoom);
+    this.slideTo({ x: camera.position.x + shift / camera.zoom, y: camera.position.y });
+  }
+
+  /** The card is gone: back to the camera's own reach, sliding when it stands past it. */
+  private dropRoom(): void {
+    if (!this.camera || this.cardRoom === 0) return;
+    this.cardRoom = 0;
+    this.slideTo(this.camera.position);
+  }
+
+  /** Slides the camera to the nearest spot to `spot` it may stand at; its bounds rest on the way, so nothing jumps. */
+  private slideTo(spot: Point): void {
+    const { camera } = this;
+    if (!camera) return;
+    const held = { ...camera.position };
+    const { x, y } = spot;
+    this.boundCamera();
+    camera.setPosition(x, y);
+    const to = { ...camera.position };
+    camera.dirty = true;
+    if (to.x === held.x && to.y === held.y) return;
+    camera.setBounds(null);
+    camera.setPosition(held.x, held.y);
+    this.glide ??= new CameraGlide(camera);
+    this.glide.start(to, prefersReducedMotion(), () => this.boundCamera());
+  }
+
+  /** Where a building stands on the page now, left to right in px (its small card stands clear of it). */
   private spotOf(building: YardBuilding): { readonly left: number; readonly right: number } | null {
     const { camera, context } = this;
     if (!camera || !context) return null;
@@ -4486,7 +4549,7 @@ export class YardScene implements Scene {
     const yard = this.yard;
     if (!yard) return;
     const flat = this.renderer.view === YardView.BLUEPRINT;
-    this.camera?.setBounds(flat ? this.renderer.worldSize() : cameraReach(yard, this.roaming));
+    this.camera?.setBounds(flat ? this.renderer.worldSize() : this.reach(yard));
   }
 
   /**
@@ -4509,7 +4572,7 @@ export class YardScene implements Scene {
   private onPlotResized(before: Yard, after: Yard): void {
     const camera = this.camera;
     if (!camera) return;
-    camera.setBounds(cameraReach(after, this.roaming));
+    camera.setBounds(this.reach(after));
     camera.setPosition(
       camera.position.x + after.bounds.originX - before.bounds.originX,
       camera.position.y + after.bounds.originY - before.bounds.originY,

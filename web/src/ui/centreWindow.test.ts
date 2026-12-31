@@ -18,7 +18,7 @@ import {
   fitSideWindow,
   onCentreWindowOpen,
   openCentreWindow,
-  pickSide,
+  shiftClear,
   SIDE_EDGE_GAP,
   standAtSide,
 } from "./centreWindow";
@@ -608,31 +608,19 @@ describe("Small building cards at the side (owner, 22 Dec 2026)", () => {
     expect(fitSideWindow(screen, 448, [board, map], "right", { top: 90, minHeight: 600 }).bottom).toBe(CENTRE_MIN_BOTTOM);
   });
 
-  it("the right, unless that covers the building and the left covers less of it", () => {
-    const insets = { left: 20, right: 100 };
-    expect(pickSide(1366, 448, insets, { left: 300, right: 420 })).toBe("right");
-    expect(pickSide(1366, 448, insets, { left: 700, right: 800 })).toBe("right");
-    expect(pickSide(1366, 448, insets, { left: 900, right: 1000 })).toBe("left");
-    // A narrow iPad, where both cover some of it: the side that covers less; a tie stays right.
-    expect(pickSide(768, 400, insets, { left: 380, right: 480 })).toBe("left");
-    expect(pickSide(768, 400, insets, { left: 300, right: 400 })).toBe("right");
+  it("moves a building it would cover left until it is clear, and no other (owner, 31 Dec 2026)", () => {
+    // A 448px card 100px in from the right of 1366: it starts at 818.
+    expect(shiftClear(1366, 448, 100, 0, { left: 300, right: 420 })).toBe(0);
+    expect(shiftClear(1366, 448, 100, 0, { left: 700, right: 790 })).toBe(0);
+    expect(shiftClear(1366, 448, 100, 0, { left: 900, right: 1000 })).toBe(210);
+    // A narrow iPad: never past the left end of the yard in sight.
+    expect(shiftClear(768, 400, 100, 60, { left: 200, right: 400 })).toBe(112);
+    expect(shiftClear(768, 400, 100, 60, { left: 70, right: 400 })).toBe(0);
   });
 
-  it("the open World chat keeps the left, and with nothing to go by it is the right", () => {
-    const layer = document.createElement("div");
-    layer.getBoundingClientRect = () => new DOMRect(0, 0, 1366, 768);
+  it("always stands at the right", () => {
     const element = document.createElement("section");
-    Object.defineProperty(element, "offsetWidth", { value: 448 });
-    layer.append(element);
-    document.body.append(layer);
-    standAtSide(element, null);
-    expect(element.dataset["side"]).toBe("right");
-    standAtSide(element, { left: 1100, right: 1200 });
-    expect(element.dataset["side"]).toBe("left");
-    const chat = document.createElement("section");
-    chat.className = "chat-box chat-box--open";
-    layer.append(chat);
-    standAtSide(element, { left: 1100, right: 1200 });
+    standAtSide(element);
     expect(element.dataset["side"]).toBe("right");
   });
 

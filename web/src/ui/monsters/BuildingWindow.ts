@@ -2,7 +2,7 @@ import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { YardChangeReason, type YardChange, type YardUiBinding } from "@/game/yard/YardStore";
 import type { Yard, YardBuilding } from "@/game/yard/yardModel";
-import { centreWindow, clearSide, standAtSide, type CentreWindow } from "@/ui/centreWindow";
+import { centreWindow, clearSide, sideRoom, standAtSide, type CentreWindow, type SideRoom } from "@/ui/centreWindow";
 import { buildPicture } from "@/game/yard/buildButtonArt";
 import { gameIcon } from "@/ui/gameIcon";
 import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
@@ -31,7 +31,8 @@ import { jobFor } from "./tabs";
  * building card (`monster-window.css`). A phone shows it as a full-screen sheet.
  *
  * On a computer and an iPad the card alone (Upgrade, or a building with no
- * job) stands at the side, the building it is about in sight; the jobs open
+ * job) stands at the right, and the yard slides over when the building it is
+ * about would be under it (owner, 31 Dec 2026); the jobs open
  * in the middle (owner, 22 Dec 2026, `centreWindow.ts` `standAtSide`).
  *
  * The window stays its building's: on a Hatchery's Hatch tab the player can
@@ -109,8 +110,10 @@ export interface BuildingWindowOptions {
    * some"): the scene opens the window of the building that does it.
    */
   readonly openJob: (id: MonstersTabId, focus?: MonstersFocus) => void;
-  /** Where a building stands on the page now, left to right in px, so its card opens beside it; null off the screen. */
+  /** Where a building stands on the page now, left to right in px; null off the screen. */
   readonly spotOf?: (building: YardBuilding) => { readonly left: number; readonly right: number } | null;
+  /** The card stands at the right: slide the yard so its building stays in sight. */
+  readonly makeRoom?: (room: SideRoom) => void;
 }
 
 export class BuildingWindow {
@@ -124,6 +127,7 @@ export class BuildingWindow {
   private readonly onClose: () => void;
   private readonly openJob: BuildingWindowOptions["openJob"];
   private readonly spotOf: BuildingWindowOptions["spotOf"];
+  private readonly makeRoom: BuildingWindowOptions["makeRoom"];
   private readonly panel: Panel;
   private readonly centre: CentreWindow;
   private readonly jobButton: HTMLButtonElement;
@@ -155,6 +159,7 @@ export class BuildingWindow {
     this.onClose = options.onClose;
     this.openJob = options.openJob;
     this.spotOf = options.spotOf;
+    this.makeRoom = options.makeRoom;
     this.panel = new Panel({ title: "", className: "monsters-screen building-window", closable: false });
     this.element = this.panel.element;
     this.element.hidden = true;
@@ -321,8 +326,11 @@ export class BuildingWindow {
     this.upgradeSlot.hidden = tab !== "upgrade";
     if (tab === "job") clearSide(this.element);
     else if (switched || this.cardOf !== this.building?.id) {
-      // The small card stands beside its building (owner, 22 Dec 2026); it keeps its side while it is open.
-      standAtSide(this.element, (this.building && this.spotOf?.(this.building)) ?? null);
+      // The small card stands at the right, its building in sight beside it (owner, 22 and 31 Dec 2026).
+      standAtSide(this.element);
+      const spot = this.building && this.spotOf?.(this.building);
+      const room = spot ? sideRoom(this.element, spot) : null;
+      if (room) this.makeRoom?.(room);
     }
     this.cardOf = tab === "upgrade" ? (this.building?.id ?? null) : null;
     if (switched) this.centre.opened();
