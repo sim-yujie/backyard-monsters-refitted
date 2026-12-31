@@ -290,6 +290,12 @@
   min-width: 0;
 }
 
+/* Over the painted plates: a solid box with a light edge, so it reads as a place to type. */
+.map-goto .map-coord-input {
+  border-color: rgb(255 255 255 / 45%);
+  background-color: #0d141b;
+}
+
 .map-goto__name {
   font-weight: 700;
 }
