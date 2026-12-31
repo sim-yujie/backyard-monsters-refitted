@@ -40,6 +40,8 @@ export const bastions: Idea = {
           p.trap([c + h + 2, c + h + 2], [c + h + 2, c], [c, c + h + 2]);
           if (link) p.wall([-5, 23], [-5, 22], [5, 22], [5, 23]);
           p.town(0, [-8.5, 10.25], [8.5, 10.25], [0, 1]);
+          // Only when the four pockets are full.
+          p.town(1, [c + h + 1.5, c - h], [c + h + 1.5, c + h], [1, 0]);
           p.trap([0, link ? 24 : 21], [-4, link ? 24 : 21], [4, link ? 24 : 21]);
         });
       },

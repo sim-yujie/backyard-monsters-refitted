@@ -38,6 +38,6 @@ The maker is `server/scripts/pit/maker/` (its README explains it). Work in a wor
 
 ## Into the game
 
-Repeat the chosen command with `--save`. It writes `server/src/game-data/tribes/inferno/gauntlet/yard-NN.ts` and the index, in the Inferno yard editor's own format, so the owner can still change it there. `--save` overwrites: a floor the owner changed in the editor is lost, so ask first. Put the choice in `maker/ladder.ts` (idea, seed, harder, nearest, magma), then run `bun test --isolate ./scripts/pit ./src/services/inferno/pit.test.ts ./src/services/inferno/pitFloors.test.ts`.
+Repeat the chosen command with `--save`. It writes `server/src/game-data/tribes/inferno/gauntlet/yard-NN.ts` and the index, in the Inferno yard editor's own format, so the owner can still change it there. `--save` overwrites: a floor the owner changed in the editor is lost, so ask first. Put the choice in `maker/ladder.ts` (idea, seed, harder, nearest), then run `bun test --isolate ./scripts/pit ./src/services/inferno/pit.test.ts ./src/services/inferno/pitFloors.test.ts`.
 
 A new floor opens to players only when `PIT_FLOORS_OPEN` and its milestone in `server/src/config/PitConfig.ts` say so. Those numbers are the owner's (`review-desk/drafts/inferno-numbers.md`); never make them up.

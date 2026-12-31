@@ -16,10 +16,9 @@ export const keep: Idea = {
         p.ring(-r, -r, r, r);
         p.repeat(turn, 4, (i) => {
           for (let x = 0; x < d; x++) p.wall([x, d - x], [x, d - x - 1]);
-          p.post(0, i % 2 ? S : M, [0, 6.5]);
-          p.post(2, S, [0, 10.75]);
-          if (p.size >= 3) p.post(5, i % 2 ? M : S, [5.75, 5.75]);
-          else p.trap([6, 6], [5, 8], [8, 5]);
+          // A square of guns round the Under Hall. One gun on each side alone would draw a cross inside the walls.
+          p.post(0, i % 2 ? S : M, [2.25, 6.25], [-2.25, 6.25]);
+          p.post(2, i % 2 ? M : S, [5.75, 5.75]);
           p.trap([3, 9], [-3, 9], [2, 13], [-2, 13]);
           const room = (i + corner) % 4;
           if (room === 0) {
@@ -91,35 +90,6 @@ export const keep: Idea = {
         const side = x - (horn ? 6 : 0);
         p.town(0, [-side, -y - 1.5], [side, -y - 1.5], [0, -1]);
         if (t >= 3) p.repeat(mirrorX, 2, () => p.town(2, [4, y + 1.5], [side, y + 1.5], [0, 1]));
-      },
-    },
-    {
-      name: "round",
-      idea: "A round keep inside a round fortress, with no gate in either.",
-      answer: "It is as strong on every side, except where a Compound stands: there are no guns behind it. Break in there.",
-      from: 16,
-      draw: (p) => {
-        const flat = p.pick(9, 11);
-        const round = (r: number, a: number) => p.repeat(turn, 4, () => {
-          p.wall([-a, r], [a, r]);
-          for (let k = 0; k < r - a; k++) p.wall([a + k, r - k], [a + k + 1, r - k], [a + k + 1, r - k - 1]);
-        });
-        round(21, flat);
-        round(7, 4);
-        p.compound([-14, 0]);
-        p.compound([14, 0]);
-        p.repeat(mirrorX, 2, (a) => p.repeat(mirrorY, 2, (b) => {
-          p.post(0, S, [2.25, 9.75], [11.25, 13.25]);
-          p.post(1, a === b ? M : B, [11, 9]);
-          p.post(2, a === b ? Q : M, [6.75, 11.5]);
-          p.post(3, B, [2.25, 14]);
-          p.post(4, S, [6.75, 15.75]);
-          p.post(5, a === b ? B : Q, [15.5, 8]);
-          p.post(6, M, [2.25, 18.25]);
-          p.trap([20, 14], [18, 15], [15, 18], [14, 20], [20, 17], [17, 20]);
-        }));
-        p.repeat(mirrorY, 2, () => p.town(0, [-14, 22.5], [14, 22.5], [0, 1]));
-        p.repeat(mirrorX, 2, () => p.town(1, [22.5, -14], [22.5, 14], [1, 0]));
       },
     },
   ],
