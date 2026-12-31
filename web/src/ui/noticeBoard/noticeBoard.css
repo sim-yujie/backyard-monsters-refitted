@@ -113,7 +113,8 @@
   width: min(1180px, calc(100vw - 40px));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  /* The two 1fr sides keep the tabs in the middle: they do not move when the strip comes and goes. */
+  grid-template-columns: 1fr auto 1fr auto;
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "title tabs strip close"
@@ -148,7 +149,7 @@
  * posters keep their two rows on a 768px-high screen. An upright iPad and an
  * upright phone (room to spare): under the posters.
  */
-.nb__strip { grid-area: strip; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 10px 14px 8px 0; }
+.nb__strip { grid-area: strip; display: flex; align-items: center; justify-content: flex-end; min-width: 0; padding: 10px 14px 8px 0; }
 .nb__strip[hidden] { display: none; }
 
 @media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
@@ -161,7 +162,27 @@
       "strip strip strip";
   }
 
-  .nb__strip { padding: 10px 0 0; }
+  .nb__strip { justify-content: center; padding: 10px 0 0; }
+}
+
+/* Claim All, beside the tab's small line when it has one. */
+.nb__strip { gap: 10px; }
+.nb-claim-all { flex: none; min-height: 44px; padding-inline: 18px; white-space: nowrap; }
+
+/* Claim All's notice pays many kinds at once: every picture and figure on one row, wrapping whole. */
+.claim-all-line { gap: 6px 12px; }
+.claim-all-line .events-reward { flex-flow: row nowrap; align-items: center; align-self: center; gap: 4px; white-space: nowrap; }
+
+/* "Storage is too full": what would be lost, then the three answers. */
+.claim-all-ask { text-align: center; }
+.claim-all-ask__lost { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; }
+/* What would be lost is the point of the question: large, on a light plate so the red reads. */
+.claim-all-ask__lost .nb-res { padding: 4px 12px 4px 8px; border-radius: 999px; background: #fff3d6; font-size: 20px; text-shadow: none; }
+.claim-all-ask__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.claim-all-ask__actions > .btn { min-width: 0; min-height: 44px; justify-content: center; white-space: nowrap; }
+.claim-all-ask__actions > .btn--primary { grid-column: 1 / -1; }
+@media (max-width: 456px) {
+  .claim-all-ask__actions { grid-template-columns: 1fr; }
 }
 
 .nb-steps {
@@ -980,7 +1001,7 @@ button.nb-quest__front:disabled { cursor: progress; }
 
   .nb__title { display: none; }
   .nb__dots { display: flex; padding: 8px 0 10px; }
-  .nb__strip { padding: 10px 10px 0; }
+  .nb__strip { justify-content: center; padding: 10px 10px 0; }
 
   .nb__tabs {
     justify-content: flex-start;

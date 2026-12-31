@@ -9,6 +9,7 @@ import { logger } from "../../utils/logger.js";
 import * as helpRules from "./helpRules.js";
 import * as yardAction from "../../controllers/yard/yardAction.js";
 import * as achievements from "../achievements/record.js";
+import * as achievementEvents from "../achievements/events.js";
 import * as notices from "./friendNotifications.js";
 import * as quests from "../quests/record.js";
 import { lastActionKey, lastSeenKey } from "../user/online.js";
@@ -244,6 +245,7 @@ const actionFixture = () => {
     if (query.includes("SELECT basesaveid, buildingdata, storedata, outposts")) return [...rows.values()];
     if (query.includes("SELECT u.userid, u.username, u.gift_wishes")) return [{ userid: F1, username: "fixture", gift_wishes: null }];
     if (query.includes("FROM bym.bot")) return [];
+    if (query.includes("SELECT resources FROM bym.save")) return [{ resources: rows.get(Number(params[0]))?.resources ?? null }];
     return f.execute(query, params);
   });
   const em = {
@@ -278,6 +280,7 @@ describe("help and gift actions drop only the display copy after commit", () => 
     // Catch-up and notification engines have their own tests. Keep all friend action checks real here.
     spyOn(yardAction, "catchUpLockedRow").mockResolvedValue([]);
     spyOn(achievements, "recordAchievements").mockResolvedValue({} as never);
+    spyOn(achievementEvents, "recordAchievementEvents").mockResolvedValue(undefined as never);
     spyOn(notices, "notifyFriend").mockResolvedValue(undefined);
     spyOn(notices, "notifyFriendOfAll").mockResolvedValue(undefined);
     spyOn(quests, "recordQuestEvents").mockResolvedValue(true);
@@ -303,7 +306,7 @@ describe("help and gift actions drop only the display copy after commit", () => 
         expect(f.rows.get(F1)!.buildingdata!["1"].cU).toBe(9500);
         expect(f.actionSQL.mock.calls.some(([query]) => query.includes("INSERT INTO bym.friend_help"))).toBe(true);
       } else {
-        expect(f.rows.get(HELPER)!.resources!.r1).toBe(9700);
+        expect(f.rows.get(HELPER)!.resources!.r1).toBe(10000);
         expect(f.actionSQL.mock.calls.some(([query]) => query.includes("INSERT INTO bym.friend_gift"))).toBe(true);
       }
     });

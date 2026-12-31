@@ -1,12 +1,18 @@
+import type { EntityManager } from "@mikro-orm/core";
 import z from "zod";
 
+import type { Save } from "../../database/models/save.model.js";
+import { KRALLEN_MAX_LEVEL } from "../../game-data/events/eventRewards.js";
 import { eventById, tierNeed, type EventDefinition } from "../../game-data/events/events.js";
+import { chooseClaims, ClaimAllSchema, coinLines, needsOwnButton, type ReadyClaim } from "../../services/events/claimAll.js";
 import { recordClear } from "../../services/events/eventClears.js";
 import { planGrant, type GrantedReward } from "../../services/events/grant.js";
 import { krallenStartLevel } from "../../services/events/krallenPenalty.js";
 import { krallenLevelOf } from "../../services/events/krallenReward.js";
 import { liveEvents } from "../../services/events/liveEvents.js";
 import { NO_PROGRESS, type EventProgressStore } from "../../services/events/progressStore.js";
+import { ROOKIE_REWARD, rookieState, rookieStatus, rookieStore } from "../../services/events/rookiePass.js";
+import { checkInWeekend, weekendCheckinState, type WeekendCheckinState } from "../../services/events/weekendCoins.js";
 import {
   claimsUntil,
   eventWindow,
@@ -41,6 +47,12 @@ import { defineYardAction } from "./yardAction.js";
  *   at her top level is claimed and pays nothing (`granted` says
  *   `raised: false`).
  *
+ * - `events/claim-all { fit }`: every reward on the Notice Board's Events tab
+ *   that is ready, in one go (`services/events/claimAll.ts`): calendar days,
+ *   ladder tiers, the weekend check-in and the Rookie Pass's coupon, each
+ *   recorded as its own claim is. Left out: a timed store item and a prize
+ *   to pick. `409 nothingToClaim`, `409 wontFit`, `409 nothingFits`.
+ *
  * The report says which day or tier was paid and what each reward came to
  * (`granted`; resources after the storage cap).
  */
@@ -67,6 +79,89 @@ export interface LadderClaimReport {
   /** The yard's `rewards` after the claim, when it paid into them. */
   rewards?: Record<string, unknown>;
 }
+
+export interface EventsClaimAllReport {
+  /** What was claimed: `calendar:<event>`, `tier:<event>:<index>`, `weekend`, `rookie`. */
+  claimed: string[];
+  granted: GrantedReward[];
+  /** The yard's `rewards` after the claims, when they paid into them. */
+  rewards?: Record<string, unknown>;
+  /** The weekend check-in after it, when it was claimed: the card redraws from it. */
+  checkin?: WeekendCheckinState | null;
+}
+
+/** A reward Claim All can take: `take` records it, or answers false when it is gone. */
+interface EventClaim extends ReadyClaim {
+  readonly take: (em: EntityManager) => Promise<boolean>;
+  /** The coins are paid by `take` itself (the weekend check-in). */
+  readonly paysItself?: boolean;
+}
+
+/** Everything the Events tab could claim now, in one read of the player's progress. */
+const readyEventClaims = async (
+  em: EntityManager,
+  store: EventProgressStore,
+  events: readonly EventDefinition[],
+  save: Save,
+  userid: number,
+  now: number
+): Promise<EventClaim[]> => {
+  const claims: EventClaim[] = [];
+  const open = events.flatMap((event) => {
+    const window = eventWindow(event, now);
+    const status = statusAt(window, now);
+    const active = status === "active";
+    return active || (status === "past" && now < claimsUntil(event, window)) ? [{ event, active }] : [];
+  });
+  const krallenNow = krallenLevelOf(save.champion);
+  const progressOf = await store.read(em, userid, open.map(({ event }) => event.id));
+  for (const { event, active } of open) {
+    const progress = progressOf.get(event.id) ?? NO_PROGRESS;
+    const calendar = event.calendar ?? [];
+    const day = calendar[progress.calendarDays];
+    const today = utcDay(now);
+    if (active && day && !(progress.calendarLast !== null && progress.calendarLast >= today) && !needsOwnButton(day.rewards)) {
+      claims.push({
+        key: `calendar:${event.id}`,
+        rewards: day.rewards,
+        take: async (tx) => (await store.claimCalendarDay(tx, userid, event.id, today, calendar.length)) !== null,
+      });
+    }
+    // Her level when the hunt began, read once: a mark claimed here must not raise the next one's goal.
+    const level = krallenStartLevel(event, progress, krallenNow);
+    let krallen = krallenNow > 0;
+    (event.ladder?.tiers ?? []).forEach((tier, index) => {
+      const need = tierNeed(tier, level);
+      if (progress.claimedTiers.includes(index) || progress.counter < need || needsOwnButton(tier.rewards)) return;
+      // At her top a mark that pays only her would be spent on nothing, and her aura waits for her (`needsKrallen`).
+      const paysHer = tier.rewards.some((reward) => reward.kind === "krallen");
+      if (krallenNow >= KRALLEN_MAX_LEVEL && tier.rewards.every((reward) => reward.kind === "krallen")) return;
+      if (!krallen && !paysHer && tier.rewards.some((reward) => reward.kind === "krallenAura")) return;
+      krallen ||= paysHer;
+      claims.push({
+        key: `tier:${event.id}:${index}`,
+        rewards: tier.rewards,
+        take: (tx) => store.claimTier(tx, userid, event.id, index, need),
+      });
+    });
+  }
+  const checkin = await weekendCheckinState(em, userid, now);
+  if (checkin && !checkin.claimedToday) {
+    claims.push({
+      key: "weekend",
+      rewards: [{ kind: "eventCoins", amount: checkin.amount }],
+      paysItself: true,
+      take: async (tx) => (await checkInWeekend(tx, userid, now)).refused === undefined,
+    });
+  }
+  if (rookieStatus(await rookieState(em, userid, save, now), now)?.ready) {
+    claims.push({ key: "rookie", rewards: ROOKIE_REWARD, take: (tx) => rookieStore().claim(tx, userid, "coupon", now) });
+  }
+  return claims;
+};
+
+/** The coin log's reason for a claim, as the single claims write it. */
+const coinReasonOf = (key: string): string => (key.startsWith("calendar:") ? "calendar" : "ladder");
 
 /**
  * The event, on now, or the refusal. `claims`: a ladder claim, which an event
@@ -193,6 +288,32 @@ export const eventsActions = (store: EventProgressStore, fixed?: readonly EventD
         credit: plan.credit,
         grantShiny: plan.grantShiny,
         grantCoins: { amount: plan.grantCoins, reason: "ladder" },
+        slices: plan.slices,
+      };
+    },
+  }),
+
+  claimAll: defineYardAction({
+    schema: ClaimAllSchema,
+    run: async ({ save, user, body, now, em }) => {
+      const ready = await readyEventClaims(em, store, eventsNow(fixed), save, user.userid, now);
+      const taken: EventClaim[] = [];
+      for (const claim of chooseClaims(save, ready, body.fit)) {
+        // Only what was recorded just now is paid.
+        if (await claim.take(em)) taken.push(claim);
+      }
+      const plan = planGrant(save, taken.flatMap((claim) => claim.rewards), now);
+      const report: EventsClaimAllReport = {
+        claimed: taken.map((claim) => claim.key),
+        granted: plan.granted,
+        ...(plan.slices.rewards && { rewards: plan.slices.rewards }),
+        ...(taken.some((claim) => claim.key === "weekend") && { checkin: await weekendCheckinState(em, user.userid, now) }),
+      };
+      return {
+        report,
+        credit: plan.credit,
+        grantShiny: plan.grantShiny,
+        grantCoins: coinLines(taken.filter((claim) => !claim.paysItself), coinReasonOf),
         slices: plan.slices,
       };
     },

@@ -1,7 +1,6 @@
 import type { MushroomPickReport } from "@/api/types";
 import type { YardRefusal } from "@/api/yard";
 import { noteHuntCount, PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
-import { freeWorkers } from "./workers";
 import type { YardActionResult, YardStoreAction, YardStoreReader } from "./YardStore";
 import type { YardMushroom } from "./yardModel";
 
@@ -15,9 +14,8 @@ import type { YardMushroom } from "./yardModel";
  * 13 Nov 2026): the mushroom shakes for
  * {@link SHAKE_MS}, then `POST /bm/yard/mushroom/pick` goes out and the
  * server decides the reward; the answer removes the mushroom and says what
- * it gave. A refusal (every worker busy, a stale list) stops the shake and
- * says why. The free-worker check runs before the shake too, so a busy yard
- * does not shake for nothing.
+ * it gave. A refusal (a stale list) stops the shake and says why.
+ * No worker is needed (owner, 31 Dec 2026): a pick works while all are busy.
  *
  * Nothing here draws: the scene hands in a {@link MushroomPickView} (the
  * renderer's shake, the notices, the reward popup) and the store.
@@ -118,8 +116,8 @@ const refuse = (reason: string, message: string): YardRefusal => ({
 });
 
 /**
- * Why the store's own state already says no, or null. The server's rules, in
- * its order: the mushroom must still be in the yard, and a worker must be free.
+ * Why the store's own state already says no, or null. The server's
+ * rule: the mushroom must still be in the yard. No worker is needed.
  */
 export const pickRefusal = (
   store: Pick<YardStoreReader, "yard">,
@@ -128,7 +126,6 @@ export const pickRefusal = (
   if (indexOfMushroom(store.yard.mushrooms, spot) < 0) {
     return refuse("moved", "That mushroom is not there any more.");
   }
-  if (freeWorkers(store.yard) === 0) return refuse("workers", "All your workers are busy.");
   return null;
 };
 

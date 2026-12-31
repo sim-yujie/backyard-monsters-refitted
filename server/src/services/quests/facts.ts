@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
+import { infernoConfig } from "../../config/InfernoConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import { AttackPermission, MapRoom2, MapRoomCell, MapRoomVersion } from "../../enums/MapRoom.js";
 import { mainYardRange, outpostRange } from "../../game-rules/maproom/range.js";
@@ -38,6 +39,10 @@ import { questsJson, readQuests, type QuestSave } from "./state.js";
  *     the Flinger levels (`flingerLevelsNow`). The alliance's extra cell of
  *     reach is left out, so a yard only it reaches does not count.
  *   - Map Room 3: attacks are closed (`mapRoom3ClosedErr`), so never.
+ *   - Any Map Room, when nothing above is in reach: the player's own Inferno
+ *     yard with a neighbour on its kept list ({@link sqlInfernoAttackable},
+ *     one row by its key), since an attack on a player's Inferno yard counts
+ *     too (owner, 31 Dec 2026). The list is not searched again here.
  *   Online players and truces block an attack for a while only; they are not
  *   read.
  *
@@ -70,6 +75,8 @@ export interface QuestFactsSave extends QuestSave {
   worldid?: string | null;
   homebase?: readonly (string | number)[] | null;
   outposts?: readonly OutpostEntry[] | null;
+  /** The base id of their Inferno yard, 0 or absent without one. */
+  baseid_inferno?: number | null;
   flinger?: number;
   points?: string;
   basevalue?: string;
@@ -227,12 +234,40 @@ export const sqlMr1Attackable = async (em: EntityManager, save: QuestFactsSave, 
   return found.length > 0;
 };
 
-/** Whether the player has a player's yard to attack today, by their own Map Room. */
+// --- The Inferno ----------------------------------------------------------------
+
+/**
+ * Whether the Inferno map's kept list names another player. Everyone on it was
+ * within the level range when it was made (or is owed revenge), and the map
+ * searches again by itself when it runs thin (`infernoNeighbours.ts`).
+ */
+export const sqlInfernoAttackable = async (em: EntityManager, save: QuestFactsSave): Promise<boolean> => {
+  if (!(Number(save.baseid_inferno) > 0) || !infernoConfig.enabled) return false;
+  const [row] = await sql(em).execute<{ neighbors: NeighbourData[] | string | null }[]>(
+    `SELECT neighbors FROM bym.maproom_inferno WHERE userid = ?`,
+    [save.userid]
+  );
+  const kept = typeof row?.neighbors === "string" ? (JSON.parse(row.neighbors) as NeighbourData[]) : row?.neighbors;
+  return (kept ?? []).some((entry) => Number(entry?.userid) > 0 && Number(entry.userid) !== save.userid);
+};
+
+// --- Any Map Room ---------------------------------------------------------------
+
+/** Whether the player has a player's yard to attack today, by their own Map Room or in the Inferno. */
 export const sqlAttackable = async (
   em: EntityManager,
   save: QuestFactsSave,
   now: number,
   flingers: FlingerLevels = flingerLevelsNow
+): Promise<boolean> =>
+  (await sqlOverworldAttackable(em, save, now, flingers)) || (await sqlInfernoAttackable(em, save));
+
+/** The Overworld's half of {@link sqlAttackable}. */
+const sqlOverworldAttackable = async (
+  em: EntityManager,
+  save: QuestFactsSave,
+  now: number,
+  flingers: FlingerLevels
 ): Promise<boolean> => {
   const hasMapRoom = Object.values(save.buildingdata ?? {}).some((building) => Number(building?.t) === MAP_ROOM_TYPE);
   if (!hasMapRoom) return false;

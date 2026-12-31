@@ -805,6 +805,16 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openPopupPreview(page, "__radioOffer", ".radio-window"),
   },
   {
+    // The Notice Board's Claim All, when storage is too full (beta 14): the three answers always in sight.
+    id: "claim-all-ask",
+    label: "Claim All question, four resources lost",
+    panel: ".claim-all-ask",
+    items: null,
+    tabs: false,
+    inSight: ".claim-all-ask .panel__title, .claim-all-ask__lost, .claim-all-ask__actions > .btn",
+    open: (page) => openPopupPreview(page, "__claimAllAsk", ".claim-all-ask"),
+  },
+  {
     id: "gift-letter",
     label: "Christmas present's letter",
     panel: ".gift-letter",

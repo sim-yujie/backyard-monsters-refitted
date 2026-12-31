@@ -16,9 +16,6 @@ const plan = (extra: Partial<GiftAllResult> = {}): GiftAllResult => ({
     { userid: 1, username: "Ann", resource: "r4", amount: 100, wish: 1 },
     { userid: 2, username: "Bo", resource: "r3", amount: 200, wish: 0 },
   ],
-  skipped: [{ userid: 3, username: "Max", reason: "notEnough", lacking: ["r4", "r1"], amount: 100 }],
-  cost: { r1: 0, r2: 0, r3: 200, r4: 100 },
-  resources: { r1: 50, r2: 0, r3: 9000, r4: 100 },
   ...extra,
 });
 
@@ -43,29 +40,26 @@ const pick = (key: string) => document.querySelector<HTMLButtonElement>(`.gift-a
 afterEach(() => document.body.replaceChildren());
 
 describe("Gift all", () => {
-  it("opens on the plan: how many, the cost per resource, each friend's gift and who is left out", async () => {
+  it("opens on the plan: how many and each friend's gift, with no price (gifts are free)", async () => {
     const { calls } = await setup();
     expect(calls.filter(([method]) => method === "giftAllPlan")).toEqual([["giftAllPlan", undefined]]);
-    expect(document.querySelector(".gift-all__count")?.textContent).toBe("2 friends");
-    expect(document.querySelectorAll(".gift-all__cost .res-amount")).toHaveLength(2);
+    expect(document.querySelector(".gift-all__count")?.textContent).toBe("Free gifts for 2 friends");
+    expect(document.querySelectorAll(".gift-all__summary .res-amount")).toHaveLength(0);
     const rows = [...document.querySelectorAll(".gift-all__row")].map((row) => row.querySelector(".gift-all__name")!.textContent);
     expect(rows).toEqual(["Ann", "Bo"]);
     expect(document.querySelector('.gift-all__row[data-userid="1"] .wish-mark')).not.toBeNull();
     expect(document.querySelector('.gift-all__row[data-userid="2"] .wish-mark')).toBeNull();
-    const skip = document.querySelector('.gift-all__skip[data-userid="3"]')!;
-    expect(skip.textContent).toContain("Max");
-    expect(skip.textContent).toContain(GIFT_ALL_TEXT.notEnough);
-    expect(skip.querySelectorAll(".gift-all__lack")).toHaveLength(2);
+    expect(document.querySelector<HTMLElement>(".gift-all__skipped")!.hidden).toBe(true);
     expect(send().textContent).toBe(GIFT_ALL_TEXT.send(2));
     expect(send().disabled).toBe(false);
     // The no-wish pick starts on the server's (the most held), and says how many it is for.
     expect(pick("r3").getAttribute("aria-pressed")).toBe("true");
     expect(fallbackRow().hidden).toBe(false);
     expect(fallbackRow().textContent).toContain(GIFT_ALL_TEXT.fallback(1));
-    // The friends and the left out share the one box that scrolls; the buttons stay outside it.
+    // The friends are in the one box that scrolls; the buttons stay outside it.
     const scroll = document.querySelector<HTMLElement>(".gift-all__scroll")!;
     expect(scroll.hidden).toBe(false);
-    expect(scroll.querySelectorAll(".gift-all__row, .gift-all__skip")).toHaveLength(3);
+    expect(scroll.querySelectorAll(".gift-all__row")).toHaveLength(2);
     expect(scroll.contains(send())).toBe(false);
     // Nothing went yet.
     expect(calls.some(([method]) => method === "giftAll")).toBe(false);
@@ -82,8 +76,7 @@ describe("Gift all", () => {
     const sent: GiftAllResult = {
       ...plan(),
       gifts: [plan().gifts[0]!],
-      skipped: [{ userid: 2, username: "Bo", reason: "giftSentToday", lacking: [], amount: 200 }],
-      cost: { r1: 0, r2: 0, r3: 0, r4: 100 },
+      skipped: [{ userid: 2, username: "Bo", reason: "giftSentToday" }],
     };
     const { view, store, calls, onSent } = await setup({ giftAll: sent });
     await view.send();
@@ -91,8 +84,6 @@ describe("Gift all", () => {
     expect(store.friends.filter((friend) => friend.giftSentToday).map((friend) => friend.userid)).toEqual([1, 2]);
     expect(document.querySelector(".gift-all__count")?.textContent).toBe(GIFT_ALL_TEXT.sent(1));
     expect(document.querySelector('.gift-all__skip[data-userid="2"]')?.textContent).toContain(GIFT_ALL_TEXT.alreadySent);
-    // The plan's own skip is still listed.
-    expect(document.querySelector('.gift-all__skip[data-userid="3"]')).not.toBeNull();
     expect(send().hidden).toBe(true);
     expect(onSent).toHaveBeenCalledWith(sent);
     // A second press sends nothing more.
@@ -159,10 +150,9 @@ describe("Gift all", () => {
       ...plan(),
       gifts: [],
       skipped: [
-        { userid: 1, username: "Player 1", reason: "cannotSend", lacking: [], amount: 0 },
-        { userid: 2, username: "Bo", reason: "giftSentToday", lacking: [], amount: 0 },
+        { userid: 1, username: "Player 1", reason: "cannotSend" },
+        { userid: 2, username: "Bo", reason: "giftSentToday" },
       ],
-      cost: { r1: 0, r2: 0, r3: 0, r4: 0 },
     };
     const { view, store } = await setup({ giftAll: sent });
     await view.send();
@@ -172,13 +162,12 @@ describe("Gift all", () => {
     expect(dropped.textContent).toContain(GIFT_ALL_TEXT.cannotSend);
     // Only the one who really has a gift today is marked.
     expect(store.friends.filter((friend) => friend.giftSentToday).map((friend) => friend.userid)).toEqual([2]);
-    expect(document.querySelector(".gift-all__cost")).toBeNull();
   });
 
   it("a refusal is said and Send can be pressed again", async () => {
     const refused = new ApiError("refused", {
       status: 409,
-      details: { message: "refused", status: 409, data: { reason: "underAttack" } },
+      details: { message: "refused", status: 409, data: { reason: "rateLimited" } },
     });
     const { view } = await setup({ giftAll: refused });
     await view.send();

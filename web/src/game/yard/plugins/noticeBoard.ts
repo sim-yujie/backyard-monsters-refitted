@@ -27,6 +27,7 @@ import {
   type BoardTabId,
   type ClaimOutcome,
 } from "@/ui/noticeBoard/contract";
+import { CLAIM_ALL, claimedAllLine, sendClaimAll } from "@/ui/noticeBoard/claimAll";
 import { NoticeBoard } from "@/ui/noticeBoard/NoticeBoard";
 import { registerPlaceholderTabs } from "@/ui/noticeBoard/placeholderTabs";
 import {
@@ -249,6 +250,28 @@ export class NoticeBoardDoor implements BoardContext {
 
   claimBonus(period: QuestPeriod): Promise<ClaimOutcome> {
     return this.claim(bonusClaimKey(period), () => this.questActions.claimBonus(period));
+  }
+
+  /** Today's Claim All: one request, the "won't fit" question if it is needed, one notice. */
+  async claimAll(): Promise<void> {
+    if (this.sending !== null) return;
+    this.sending = CLAIM_ALL;
+    this.changed();
+    const result = await sendClaimAll(this.mounts.overlay.modal, (fit) => this.questActions.claimAll(fit));
+    this.sending = null;
+    if (this.destroyed) return;
+    if (result?.ok) {
+      this.questsView = result.report.quests;
+      this.mounts.notices.show(QUESTS_NOTICE, claimedAllLine(result.report.claimed?.length ?? 0, result.report.granted ?? []), {
+        level: "info",
+        timeoutMs: 6_000,
+      });
+    } else if (result) {
+      this.mounts.notices.show(QUESTS_NOTICE, refusalText(result.refusal), { timeoutMs: 6_000 });
+      // Claimed in another tab, or a new day: draw what is true now.
+      void this.load();
+    }
+    this.changed();
   }
 
   swapQuest(slot: number): Promise<ClaimOutcome> {

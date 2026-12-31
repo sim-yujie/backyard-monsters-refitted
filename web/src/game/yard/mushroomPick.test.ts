@@ -162,13 +162,11 @@ describe("mushroomZIndex (owner bug, 28 Oct 2026)", () => {
 });
 
 describe("local checks", () => {
-  it("a mushroom no longer in the list is refused as moved; a busy worker as workers", () => {
+  it("a mushroom no longer in the list is refused as moved; busy workers never stop a pick", () => {
     const yard = readYard(loadWith());
     expect(pickRefusal({ yard }, { x: 300, y: 100 })).toBeNull();
     expect(pickRefusal({ yard }, { x: 1, y: 1 })?.reason).toBe("moved");
-    expect(pickRefusal({ yard: readYard(loadWith(true)) }, { x: 300, y: 100 })?.reason).toBe(
-      "workers",
-    );
+    expect(pickRefusal({ yard: readYard(loadWith(true)) }, { x: 300, y: 100 })).toBeNull();
   });
 
   it("looks the index up by where the mushroom stands", () => {
@@ -319,27 +317,28 @@ describe("MushroomPicker", () => {
     expect(presentsFound(1250)).toBe("1,250 presents found.");
   });
 
-  it("no free worker: says so at once, no shake, nothing sent", async () => {
+  it("every worker busy: shakes and picks all the same", async () => {
     const save = loadWith(true);
-    const pickMushroom = vi.fn();
+    const pickMushroom = vi.fn(() => Promise.resolve(answer(save, 0)));
     const store = storeOf(save, pickMushroom);
     const { view, calls } = viewSpy();
     const time = handTimers();
 
-    await new MushroomPicker(store, view, { timers: time.timers }).pick(store.yard.mushrooms[0]!);
+    const done = new MushroomPicker(store, view, { timers: time.timers }).pick(store.yard.mushrooms[0]!);
+    time.fire();
+    await done;
 
-    expect(calls).toEqual(["refused All your workers are busy."]);
-    expect(time.due).toHaveLength(0);
-    expect(pickMushroom).not.toHaveBeenCalled();
+    expect(calls).toEqual(["shake 300,100", "stop 300,100"]);
+    expect(pickMushroom).toHaveBeenCalledWith(0, 300, 100);
   });
 
   it("a server refusal stops the shake and says why", async () => {
     const save = loadWith();
     const { ApiError } = await import("@/api/http");
-    const refused = new ApiError("All your workers are busy.", {
+    const refused = new ApiError("That mushroom is not there any more.", {
       status: 409,
-      code: "All your workers are busy.",
-      body: { error: "All your workers are busy.", reason: "workers" },
+      code: "That mushroom is not there any more.",
+      body: { error: "That mushroom is not there any more.", reason: "moved" },
     });
     const store = storeOf(save, vi.fn(() => Promise.reject(refused)));
     const { view, calls } = viewSpy();
@@ -351,6 +350,6 @@ describe("MushroomPicker", () => {
     await done;
     await flush();
 
-    expect(calls).toEqual(["shake 100,-300", "stop 100,-300", "refused All your workers are busy."]);
+    expect(calls).toEqual(["shake 100,-300", "stop 100,-300", "refused That mushroom is not there any more."]);
   });
 });

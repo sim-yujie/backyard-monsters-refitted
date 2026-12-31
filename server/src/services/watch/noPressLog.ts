@@ -62,7 +62,7 @@ export const TRAIL_PARAMS = {
 } as const;
 
 const PRESS_KINDS: ReadonlySet<string> = new Set(["m1", "m0", "t", "s"]);
-const OPEN_SOURCES: ReadonlySet<string> = new Set(["click", "minimap", "bookmark", "outpost", "home", "mail", "back", "test"]);
+const OPEN_SOURCES: ReadonlySet<string> = new Set(["click", "minimap", "bookmark", "outpost", "coords", "home", "mail", "back", "test"]);
 const OPEN_VIAS: ReadonlySet<string> = new Set(["k", "p", "-"]);
 
 export interface Trail {

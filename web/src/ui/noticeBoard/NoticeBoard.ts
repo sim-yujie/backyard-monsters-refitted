@@ -1,4 +1,5 @@
 import { el } from "@/ui/dom";
+import { claimAllButton } from "./claimAll";
 import { gameIcon } from "@/ui/gameIcon";
 import { isPhoneLayout } from "@/ui/phoneLayout";
 import { isPopupOver } from "@/ui/Popup";
@@ -42,7 +43,7 @@ export class NoticeBoard {
   private readonly tabsRow: HTMLElement;
   private readonly track: HTMLElement;
   private readonly dots: HTMLElement;
-  /** The tab's small line under the posters ({@link BoardTab.strip}). */
+  /** The tab's Claim All ({@link BoardTab.claimAll}) and its small line ({@link BoardTab.strip}). */
   private readonly strip: HTMLElement;
   private readonly tabButtons = new Map<BoardTabId, HTMLButtonElement>();
   private readonly previousFocus: Element | null;
@@ -189,9 +190,9 @@ export class NoticeBoard {
     }
     this.posters = tab.posters(this.ctx);
     this.track.setAttribute("aria-label", tab.label);
-    const line = tab.strip?.(this.ctx) ?? null;
-    this.strip.replaceChildren(...(line ? [line] : []));
-    this.strip.hidden = line === null;
+    const strip = [claimAllButton(tab.claimAll?.(this.ctx) ?? null), tab.strip?.(this.ctx) ?? null].filter((one) => one !== null);
+    this.strip.replaceChildren(...strip);
+    this.strip.hidden = strip.length === 0;
     if (this.posters.length === 0) {
       const empty = el("div", "nb__empty");
       empty.append(el("p", "nb__empty-line", tab.emptyLine ?? "Nothing pinned up here right now."));

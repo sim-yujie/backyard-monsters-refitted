@@ -135,6 +135,8 @@ export interface EventsPanelOptions {
   /** The Rookie Pass card's Claim. */
   onClaimRookie?(): void;
   onRegisterDominion?(startsAt: number): void;
+  /** The Notice Board's Claim All on its Events tab. */
+  onClaimAll?(): void;
   /** The starter checklist's "Join the Discord" (the link opens the invite). */
   onChecklistDiscord?(): void;
   /** The weekend card pressed: its pop-up (`openWeekendPopup`). */

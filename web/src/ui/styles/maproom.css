@@ -271,6 +271,63 @@
   box-shadow: var(--focus-ring);
 }
 
+/* Go to X and Y, at the top of the Find panel (CoordSearch.ts). */
+.map-goto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+:root .map-panel .map-goto .map-row {
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+}
+
+.map-goto__field {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+/* Over the painted plates: a solid box with a light edge, so it reads as a place to type. */
+.map-goto .map-coord-input {
+  border-color: rgb(255 255 255 / 45%);
+  background-color: #0d141b;
+}
+
+.map-goto__name {
+  font-weight: 700;
+}
+
+.map-goto .map-row > .btn {
+  flex: 0 0 auto;
+  min-width: 56px;
+}
+
+.map-goto .map-coord-input[aria-invalid="true"] {
+  border-color: var(--colour-danger);
+}
+
+:root .map-panel .map-goto .map-goto__problem {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--colour-danger);
+}
+
+/* Fingers: a full-size target, and 16px so an iPhone does not zoom the page in on the box. */
+@media (pointer: coarse) {
+  .map-goto .map-coord-input,
+  .map-goto .map-row > .btn {
+    min-height: 44px;
+  }
+
+  .map-goto .map-coord-input {
+    font-size: 16px;
+  }
+}
+
 /* ── Definition list used by the cell inspector ─────────────────────────── */
 
 .cell-facts {

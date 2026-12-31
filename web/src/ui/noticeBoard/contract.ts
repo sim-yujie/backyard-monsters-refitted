@@ -95,6 +95,11 @@ export interface BoardTab {
    * posters (added 15 Dec 2026: Today's unread alerts), or absent for none.
    */
   count?(ctx: BoardContext): number;
+  /**
+   * The tab's Claim All (added 31 Dec 2026: one button per tab), or null when
+   * it has none. The board shows the button in its strip from two rewards up.
+   */
+  claimAll?(ctx: BoardContext): ClaimAllOffer | null;
   /** The login pop-ups this tab replaces with its posters ({@link LoginPopupId}). */
   readonly takesOver?: readonly LoginPopupId[];
   /** The line on an empty tab. */
@@ -116,6 +121,17 @@ export interface AlertsFeed {
   load(): Promise<void>;
   /** Marks one read, several (a merged row), or all of them. */
   markRead(id: number | readonly number[] | "all"): Promise<void>;
+}
+
+/** A tab's Claim All as the board draws it (`claimAll.ts`). */
+export interface ClaimAllOffer {
+  /** How many rewards one press would take. */
+  readonly ready: number;
+  /** This press is being sent. */
+  readonly sending: boolean;
+  /** Any claim of the tab is being sent. */
+  readonly disabled: boolean;
+  readonly press: () => void;
 }
 
 /** The result of a claim made from a poster: null when it worked, else the refusal's words. */
@@ -145,7 +161,7 @@ export interface BoardContext {
   isNew(key: string | null | undefined): boolean;
   /** Marks poster keys seen (sent to the server; the button's count follows at once). The board marks the shown tab's keys itself. */
   markSeen(keys: readonly string[]): void;
-  /** The key of the claim being sent (`login`, `daily:0`, `weekly:1`, `bonus:daily`, `swap:2`), or null. */
+  /** The key of the claim being sent (`login`, `daily:0`, `weekly:1`, `bonus:daily`, `swap:2`, `all`), or null. */
   claiming(): string | null;
   /** Today's login card day. */
   claimLogin(): Promise<ClaimOutcome>;
@@ -153,6 +169,8 @@ export interface BoardContext {
   claimQuest(period: QuestPeriod, slot: number): Promise<ClaimOutcome>;
   /** The all-done bonus. */
   claimBonus(period: QuestPeriod): Promise<ClaimOutcome>;
+  /** Everything ready on the Today tab in one go (added 31 Dec 2026); it asks first when some would not fit. */
+  claimAll(): Promise<void>;
   /** Swaps a daily quest for another: the one free swap a day (added 15 Dec 2026). */
   swapQuest(slot: number): Promise<ClaimOutcome>;
   /** The player's alerts (added 15 Dec 2026). */
