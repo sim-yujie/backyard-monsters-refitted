@@ -49,8 +49,8 @@ export const pitBaseidOf = (floor: number): string => String(PIT_FIRST_BASEID + 
 
 /**
  * `PIT_PLAYTEST=on`, for the owner's test game only (this branch, never live):
- * every floor with a yard file is open, any of them may be attacked at any
- * time, and the monsters come home after each attack.
+ * every floor with a yard file is open and any of them may be attacked at any
+ * time. The monsters sent are spent, as in the real game (owner, 31 Dec 2026).
  */
 export const pitPlaytest = (): boolean => isSwitchOn(process.env.PIT_PLAYTEST);
 
