@@ -27,8 +27,8 @@ import type { ApiEnvelope, BaseLoadResponse } from "./types";
  *   `POST /bm/friends/gifts/collect { giftid } | { all: true }` (WP8),
  *   `POST /bm/friends/gifts/delete { giftid } | { all: true }` (owner, 9 Nov 2026),
 *   `POST /bm/friends/wishes { wishes }` (#391).
- * - `GET  /bm/friends/gift/cost ?userid=`: one gift to them, and what the
- *   player holds (owner, 13 Nov 2026: the picker greys what is too dear).
+ * - `GET  /bm/friends/gift/cost ?userid=`: what one gift to them is
+ *   worth. Gifts cost the sender nothing (owner, 31 Dec 2026).
  * - `POST /bm/friends/gifts/all/plan { fallback? }` and
  *   `POST /bm/friends/gifts/all { fallback?, userids? }`: Gift all, its
  *   confirm step's plan and the send (owner, 13 Nov 2026).
@@ -220,34 +220,21 @@ export interface GiftsList {
   readonly wishes: readonly GiftResource[];
 }
 
-/** `GET /bm/friends/gift/cost`: one gift to a friend, and what the player's yard held when last saved. */
-export interface GiftCost {
-  /** What one gift to them is worth, the same in every resource. */
-  readonly amount: number;
-  readonly resources: Readonly<Record<GiftResource, number>>;
-}
-
 /** One gift in a Gift all. */
 export interface GiftAllGift {
   readonly userid: number;
   readonly username: string;
   readonly resource: GiftResource;
   readonly amount: number;
-  /** Which of their wishes it is, 1 to 3; 0 when they had none (the player's pick). */
+  /** 1 when it is their first wish; 0 when they had none (the player's pick). */
   readonly wish: number;
 }
 
-/**
- * A friend Gift all leaves out: the store ran short, or (sending) a gift to
- * them already went today, or they cannot take one any more.
- */
+/** A friend the send leaves out: a gift to them already went today, or they cannot take one any more. */
 export interface GiftAllSkip {
   readonly userid: number;
   readonly username: string;
-  readonly reason: "notEnough" | "giftSentToday" | "cannotSend";
-  /** What they would have taken, best first; none of it affordable. */
-  readonly lacking: readonly GiftResource[];
-  readonly amount: number;
+  readonly reason: "giftSentToday" | "cannotSend";
 }
 
 /** The Gift all plan, or what it sent. */
@@ -258,10 +245,6 @@ export interface GiftAllResult {
   readonly noWish: number;
   readonly gifts: readonly GiftAllGift[];
   readonly skipped: readonly GiftAllSkip[];
-  /** What the gifts take, per resource. */
-  readonly cost: Readonly<Record<GiftResource, number>>;
-  /** What the player's yard holds: before (a plan) or after (a send). */
-  readonly resources: Readonly<Record<GiftResource, number>>;
 }
 
 /** `POST /bm/friends/gifts/collect`. */
@@ -373,7 +356,6 @@ export type FriendRefusalReason =
   | "tooNew"
   | "dailyCap"
   | "giftSentToday"
-  | "notEnough"
   | "collectLimit"
   | "notFriends"
   | "helpersFull"
@@ -444,7 +426,6 @@ export const REFUSAL_TEXT: Readonly<Record<FriendRefusalReason, string>> = {
   tooNew: `Not yet: friends for ${FRIEND_GATES.friendshipAgeHours} hours and each player level ${FRIEND_GATES.minLevel}.`,
   dailyCap: "You have done that as many times as you can today.",
   giftSentToday: "You have already sent this friend a gift today.",
-  notEnough: "You don't have enough of that to send. Pick another.",
   collectLimit: "You have collected as many gifts as you can today. The rest will wait.",
   notFriends: "You are not friends with this player any more.",
   helpersFull: "Enough friends have already helped with this.",
@@ -550,12 +531,6 @@ const amounts = (value: unknown): ResourceAmounts => {
   return out;
 };
 
-/** All four resources, each a whole number, zero when missing. */
-const giftAmountsOf = (value: unknown): Record<GiftResource, number> => {
-  const raw = record(value);
-  return { r1: count(raw["r1"]), r2: count(raw["r2"]), r3: count(raw["r3"]), r4: count(raw["r4"]) };
-};
-
 const giftResourceOf = (value: unknown): GiftResource | null =>
   typeof value === "string" && GIFT_RESOURCES.has(value) ? (value as GiftResource) : null;
 
@@ -611,12 +586,8 @@ export const giftAllOf = (raw: Record<string, unknown>): GiftAllResult => ({
     userid: id(skip["userid"]),
     username: text(skip["username"], `Player ${id(skip["userid"])}`),
     // A reason this client does not know reads as the plain "cannot take a gift now".
-    reason: skip["reason"] === "giftSentToday" || skip["reason"] === "notEnough" ? skip["reason"] : "cannotSend",
-    lacking: wishesOf(skip["lacking"]),
-    amount: count(skip["amount"]),
+    reason: skip["reason"] === "giftSentToday" ? "giftSentToday" : "cannotSend",
   })),
-  cost: giftAmountsOf(raw["cost"]),
-  resources: giftAmountsOf(raw["resources"]),
 });
 
 /** At most this many gift wishes (#391; the server's `MAX_GIFT_WISHES`). */
@@ -732,8 +703,8 @@ export interface FriendsApi {
   /** Alliance mates who are not friends yet. */
   suggestions(): Promise<PlayerResult[]>;
   sendGift(userid: number, resource: GiftResource): Promise<Gift | null>;
-  /** One gift to this friend, and what the player holds. */
-  giftCost(userid: number): Promise<GiftCost>;
+  /** What one gift to this friend is worth, the same in every resource. */
+  giftSize(userid: number): Promise<number>;
   /** What Gift all would send now; friends with no wish get `fallback` (the most held when left out). */
   giftAllPlan(fallback?: GiftResource): Promise<GiftAllResult>;
   /** Sends Gift all, to the friends in `userids` only (those the player confirmed). */
@@ -811,9 +782,9 @@ export const friendsApi: FriendsApi = {
     const answer = await postJson<Answer>(GIFT_PATH, { userid, resource });
     return answer["gift"] ? giftOf(record(answer["gift"])) : null;
   },
-  async giftCost(userid) {
+  async giftSize(userid) {
     const answer = await get<Answer>(GIFT_COST_PATH, { userid: String(userid) });
-    return { amount: count(answer["amount"]), resources: giftAmountsOf(answer["resources"]) };
+    return count(answer["size"]);
   },
   async giftAllPlan(fallback) {
     return giftAllOf(await postJson<Answer>(GIFT_ALL_PLAN_PATH, fallback ? { fallback } : {}));
