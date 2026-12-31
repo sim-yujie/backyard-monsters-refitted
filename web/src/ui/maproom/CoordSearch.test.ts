@@ -60,6 +60,7 @@ describe("CoordSearch", () => {
     y.value = "1";
     go();
     expect(problem.textContent).toBe("X and Y go from 0 to 799.");
+    expect([x, y].map((box) => box.getAttribute("aria-invalid"))).toContain("true");
     expect(onGo).not.toHaveBeenCalled();
     x.dispatchEvent(new InputEvent("input", { inputType: "insertText" }));
     expect(problem.hidden).toBe(true);

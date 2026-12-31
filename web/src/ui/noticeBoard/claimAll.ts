@@ -71,7 +71,7 @@ export const askWontFit = (container: HTMLElement, { lost, fitting }: WontFit): 
     amounts.append(
       ...LOST_KEYS.flatMap((key) => {
         const amount = lost[key] ?? 0;
-        return amount > 0 ? [resourceChip(key, `\u2212${shortAmount(amount)}`, "lost")] : [];
+        return amount > 0 ? [resourceChip(key, shortAmount(amount), "lost")] : [];
       }),
     );
     const note = el("p", "u-muted", fitting > 0 ? CLAIM_ALL_TEXT.note : CLAIM_ALL_TEXT.nothingFits);

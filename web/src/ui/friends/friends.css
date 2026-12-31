@@ -1077,7 +1077,7 @@
     0 2px 3px var(--colour-art-shadow);
 }
 
-/* "[gift] 7 friends", over the list. */
+/* "[gift] Free gifts for 7 friends", over the list. */
 .gift-all__summary {
   display: grid;
   justify-items: center;

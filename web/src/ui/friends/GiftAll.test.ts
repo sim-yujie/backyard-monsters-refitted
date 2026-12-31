@@ -43,7 +43,7 @@ describe("Gift all", () => {
   it("opens on the plan: how many and each friend's gift, with no price (gifts are free)", async () => {
     const { calls } = await setup();
     expect(calls.filter(([method]) => method === "giftAllPlan")).toEqual([["giftAllPlan", undefined]]);
-    expect(document.querySelector(".gift-all__count")?.textContent).toBe("2 friends");
+    expect(document.querySelector(".gift-all__count")?.textContent).toBe("Free gifts for 2 friends");
     expect(document.querySelectorAll(".gift-all__summary .res-amount")).toHaveLength(0);
     const rows = [...document.querySelectorAll(".gift-all__row")].map((row) => row.querySelector(".gift-all__name")!.textContent);
     expect(rows).toEqual(["Ann", "Bo"]);

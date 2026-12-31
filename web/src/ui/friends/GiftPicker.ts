@@ -43,8 +43,8 @@ export const GIFT_TEXT = {
   },
   cancel: "Cancel",
   done: "Done",
-  /** "Gift: 691,500": one gift's size, the same in every resource. */
-  size: (amount: number): string => `Gift: ${formatAmount(amount)}`,
+  /** "Free gift: 691,500": one gift's size, the same in every resource; free, as it once cost the sender. */
+  size: (amount: number): string => `Free gift: ${formatAmount(amount)}`,
   /** The line over the choices when the friend wished for one resource only. */
   wishedOnly: (name: string, resource: GiftResource): string => `${name} wants ${resourceName(resource, "surface")} only`,
   /**

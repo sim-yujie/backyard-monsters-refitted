@@ -58,7 +58,7 @@ describe("one press", () => {
     const send = vi.fn().mockResolvedValueOnce(wontFit()).mockResolvedValueOnce(ok);
     const done = sendClaimAll(box(), send);
     await vi.waitFor(() => expect(document.querySelector(".claim-all-ask")).not.toBeNull());
-    expect(document.querySelector(".claim-all-ask__lost")!.textContent).toBe("−1.2M");
+    expect(document.querySelector(".claim-all-ask__lost")!.textContent).toBe("1.2M");
     press(label);
     expect(await done).toBe(ok);
     expect(send.mock.calls).toEqual([["ask"], [fit]]);

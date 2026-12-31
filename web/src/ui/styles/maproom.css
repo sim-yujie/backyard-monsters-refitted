@@ -280,6 +280,7 @@
 
 :root .map-panel .map-goto .map-row {
   flex-wrap: nowrap;
+  gap: var(--space-2);
 }
 
 .map-goto__field {
@@ -305,7 +306,11 @@
   min-width: 56px;
 }
 
-.map-goto__problem {
+.map-goto .map-coord-input[aria-invalid="true"] {
+  border-color: var(--colour-danger);
+}
+
+:root .map-panel .map-goto .map-goto__problem {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--colour-danger);

@@ -37,7 +37,7 @@ export const GIFT_ALL_TEXT = {
   fallbackGroup: "For friends with no wish",
   fallbackTitle: (resource: GiftResource): string => `Friends with no wish get ${resourceName(resource, "surface")}`,
   loading: "Working it out…",
-  friends: (count: number): string => (count === 1 ? "1 friend" : `${formatAmount(count)} friends`),
+  friends: (count: number): string => (count === 1 ? "A free gift for 1 friend" : `Free gifts for ${formatAmount(count)} friends`),
   none: "No friends can take a gift from you today.",
   notSent: "Not sent",
   alreadySent: "already sent today",

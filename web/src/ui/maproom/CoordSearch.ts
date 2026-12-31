@@ -100,6 +100,9 @@ export class CoordSearch {
   private say(problem: string | null): void {
     this.problem.textContent = problem ?? "";
     this.problem.hidden = problem === null;
+    // Which box to put right.
+    for (const input of [this.x, this.y])
+      input.setAttribute("aria-invalid", String(problem !== null && "problem" in readCoords(input.value, "0")));
   }
 }
 
