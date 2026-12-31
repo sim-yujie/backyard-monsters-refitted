@@ -11,6 +11,7 @@ import { keep } from "./keep.js";
 import { longFort } from "./longFort.js";
 import { maze } from "./maze.js";
 import { minefield } from "./minefield.js";
+import { palace } from "./palace.js";
 import { pyramid } from "./pyramid.js";
 import { road } from "./road.js";
 import { shield } from "./shield.js";
@@ -21,7 +22,7 @@ import { vaults } from "./vaults.js";
 import { wedge } from "./wedge.js";
 import { wings } from "./wings.js";
 
-export const IDEAS: readonly Idea[] = [bait, shield, fork, vaults, cross, spiral, camps, road, maze, keep, bastions, decoy, thinSide, minefield, islands, terraces, wedge, longFort, wings, pyramid, chain];
+export const IDEAS: readonly Idea[] = [bait, shield, fork, vaults, cross, spiral, camps, road, maze, keep, bastions, decoy, thinSide, minefield, islands, terraces, wedge, longFort, wings, pyramid, chain, palace];
 
 export interface Named { readonly idea: Idea; readonly design: Design }
 
