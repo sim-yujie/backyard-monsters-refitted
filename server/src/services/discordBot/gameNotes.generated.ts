@@ -1019,7 +1019,8 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","Connect Discord","The goal Fan-Tastic then pays 100 Shiny, once."],
   ["14","Connect Discord","Your Discord account must be at least 7 days old."],
   ["14","Also","You cannot apply a layout in the Yard Planner while your main yard is attacked or raided."],
-  ["14","Also","Clearer pictures of two kinds of tower: the flag on Brukkarg's Twin Teslas now says \"x2\", and Frostmaw's towers have plain plates and crystals at thei"],
+  ["14","Also","Clearer pictures: Brukkarg's Twin Teslas and Burning Lasers are now green instead of carrying a flag."],
+  ["14","Also","Frostmaw's towers have plain plates and crystals at their highest level."],
 ];
 
 /** What each release put right, for the dashboard's cases (services/cases). */
@@ -1250,5 +1251,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
-  ["14","2026-12-31T14:31:08Z"],
+  ["14","2026-12-31T14:31:51Z"],
 ];

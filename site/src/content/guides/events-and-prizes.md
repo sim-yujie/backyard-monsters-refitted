@@ -37,7 +37,7 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
   - What his Catapult breaks is **repaired for free** the moment the wave ends. Damage from his monsters takes the usual repair time.
 - **He talks to you** after waves 5, 10, 15 and 20. Answer him with trash talk, and his monsters are one level and one Lab rank higher until he talks again. There is no extra prize, so do it only for fun.
 - **Beat a yard with 90% damage.** Taking down the Town Hall alone is not enough. Damage stays for a day, so you can attack again. His champion stays hurt too.
-- **Special towers**, only in his yards. The first two fly Brukkarg's flag:
+- **Special towers**, only in his yards. The first two are green:
   - **Twin Tesla:** hits 2 monsters at once, for 60% damage each. In every yard.
   - **Burning Laser:** sets monsters on fire for 4 seconds. From yard 2.
   - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds, champions half as long. Flying monsters are safe, and a Goo Jam stops it. It starts in yard 3, with one more in each later yard.
