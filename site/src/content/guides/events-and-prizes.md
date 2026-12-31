@@ -41,7 +41,6 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
   - **Twin Tesla:** hits 2 monsters at once, for 60% damage each. In every yard.
   - **Burning Laser:** sets monsters on fire for 4 seconds. From yard 2.
   - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds, champions half as long. Flying monsters are safe, and a Goo Jam stops it. It starts in yard 3, with one more in each later yard.
-- **Traps hold monsters too**, in all his yards. Ground monsters that survive the blast are held still for 3 seconds, champions half as long. Flying monsters are safe.
 - **Poison mist** covers every yard from yard 2. Every 10 seconds your monsters and champions lose 2% of their health in yard 2, 3% in yard 3, 4% in yard 4 and 2.5% in yard 5 and the bonus yards. **Slimeattikus** is immune.
 - **Yard 5 is a copy of your own yard:** towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in. Your traps come along too. The copy is made the moment you win wave 25.
 - **The 3 bonus yards** are optional and need no more waves. Each is a copy of another player's yard with its towers swapped around, one Town Hall level above yours where possible. Its towers are 1 level higher in the first, 2 in the second and 3 in the third.
