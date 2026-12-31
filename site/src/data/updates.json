@@ -443,7 +443,7 @@
     {
       "image": "/images/updates/beta14-pit.webp",
       "title": "Moloch's Pit",
-      "text": "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open his pit: 40 floors with loot, Shiny and Gobbard, a new Inferno monster."
+      "text": "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open his pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open."
     },
     {
       "image": "/images/updates/beta14-underhall.webp",
@@ -499,6 +499,11 @@
       "image": "/images/updates/beta14-discord.webp",
       "title": "Connect Discord",
       "text": "Tap your picture to link your Discord account and join our server. The goal Fan-Tastic then pays 100 Shiny, once."
+    },
+    {
+      "image": "/images/updates/beta14-radio.webp",
+      "title": "Radio Tower",
+      "text": "Build it from Town Hall 2 and connect Discord. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day."
     }
   ]
 }

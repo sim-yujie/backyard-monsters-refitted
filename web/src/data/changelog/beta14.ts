@@ -1,5 +1,5 @@
 import { artUrl } from "@/artUrl";
-import type { ChangelogCard, ChangelogRelease } from "./types";
+import type { ChangelogRelease } from "./types";
 
 /**
  * v2.0.0-beta.14: pictures in web/public/whats-new/beta14-*.webp (960x540,
@@ -9,41 +9,27 @@ import type { ChangelogCard, ChangelogRelease } from "./types";
  * docs/releases/v2.0.0-beta.14.md.
  */
 
-/** Part A, for the server's `INFERNO_NEXT` on. Off at release: delete this list and its line in `cards`. */
-const PART_A: readonly ChangelogCard[] = [
-  {
-    image: artUrl("/whats-new/beta14-pit.webp"),
-    title: "Moloch's Pit",
-    text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open his pit: 40 floors with loot, Shiny and Gobbard, a new Inferno monster.",
-  },
-  {
-    image: artUrl("/whats-new/beta14-underhall.webp"),
-    title: "Under Hall 7 to 10",
-    text: "The Inferno yard grows: a third and a fourth Compound, more Resource Pods and Blocks, and Block levels 4 and 5.",
-  },
-  {
-    image: artUrl("/whats-new/beta14-runes.webp"),
-    title: "Brimstone runes",
-    text: "From Under Hall 7, carve runes into your Under Hall, Resource Pods and Inferno towers. They get up to 100% more health and slow attackers near them.",
-  },
-];
-
-/** Part B, for Connect Discord on. Off at release: delete this list and its line in `cards`. */
-const PART_B: readonly ChangelogCard[] = [
-  {
-    image: artUrl("/whats-new/beta14-discord.webp"),
-    title: "Connect Discord",
-    text: "Tap your picture to link your Discord account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
-  },
-];
-
 export const BETA_14: ChangelogRelease = {
   version: "2.0.0-beta.14",
   title: "Beta 14",
   moreUrl: "PATREON_URL",
   moreLabel: "Full details on Patreon",
   cards: [
-    ...PART_A,
+    {
+      image: artUrl("/whats-new/beta14-pit.webp"),
+      title: "Moloch's Pit",
+      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open his pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open.",
+    },
+    {
+      image: artUrl("/whats-new/beta14-underhall.webp"),
+      title: "Under Hall 7 to 10",
+      text: "The Inferno yard grows: a third and a fourth Compound, more Resource Pods and Blocks, and Block levels 4 and 5.",
+    },
+    {
+      image: artUrl("/whats-new/beta14-runes.webp"),
+      title: "Brimstone runes",
+      text: "From Under Hall 7, carve runes into your Under Hall, Resource Pods and Inferno towers. They get up to 100% more health and slow attackers near them.",
+    },
     {
       image: artUrl("/whats-new/beta14-compounds.webp"),
       title: "A second Compound",
@@ -84,6 +70,15 @@ export const BETA_14: ChangelogRelease = {
       title: "Pinned alliance message",
       text: "The Leader and Officers can pin one message at the top of the alliance chat.",
     },
-    ...PART_B,
+    {
+      image: artUrl("/whats-new/beta14-discord.webp"),
+      title: "Connect Discord",
+      text: "Tap your picture to link your Discord account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
+    },
+    {
+      image: artUrl("/whats-new/beta14-radio.webp"),
+      title: "Radio Tower",
+      text: "Build it from Town Hall 2 and connect Discord. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day.",
+    },
   ],
 };
