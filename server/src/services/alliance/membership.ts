@@ -4,7 +4,7 @@ import { AllianceMessageType, AllianceRole, AllianceType } from "../../enums/All
 import { Alliance } from "../../database/models/alliance.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
-import { disconnectAllianceChat } from "../../chat/chatControl.js";
+import { disconnectAllianceChat, refreshAllianceRank } from "../../chat/chatControl.js";
 import { invalidateAllianceSight, invalidatePlayerSight } from "../maproom/sight/sightService.js";
 import { announceShout, emitShout, type ShoutDraft } from "./allianceMessages.js";
 import { AllianceAction, can, canKick } from "./permissions.js";
@@ -356,6 +356,7 @@ export const promoteAllianceMember = async (leader: User, member: User, alliance
   }
 
   await announceShout(shout);
+  await Promise.all([refreshAllianceRank(leader.userid), refreshAllianceRank(member.userid)]);
 };
 
 /**
@@ -409,6 +410,7 @@ export const setAllianceRank = async (actor: User, target: User, alliance: Allia
   const type = rank === AllianceRole.OFFICER ? AllianceMessageType.OFFICER : AllianceMessageType.DEMOTED;
 
   await announceShout({ allianceId: alliance.id, author: target, type, body: "" });
+  await refreshAllianceRank(target.userid);
 
   return true;
 };

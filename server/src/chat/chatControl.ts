@@ -6,6 +6,7 @@ export const CHAT_CONTROL_CHANNEL = "chat:control";
 
 export type ChatControlMessage =
   | { type: ChatControlType.AllianceEvict; userId: number }
+  | { type: ChatControlType.AllianceRank; userId: number }
   | {
       type: ChatControlType.CountryEvict;
       userId: number;
@@ -46,6 +47,21 @@ export type ChatControlMessage =
  */
 export const disconnectAllianceChat = async (userId: number) => {
   const message: ChatControlMessage = { type: ChatControlType.AllianceEvict, userId };
+
+  await redis
+    .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))
+    .catch((err) => logger.error(`Chat control publish failed for user ${userId}: ${err}`));
+};
+
+/**
+ * Tells the chat gateway a player's alliance rank changed (made an Officer or
+ * a Member, or leadership changed hands), so an open chat box shows or drops
+ * Pin at once. The rank itself is read from the database, never from here.
+ *
+ * @param {number} userId - The player whose rank changed.
+ */
+export const refreshAllianceRank = async (userId: number) => {
+  const message: ChatControlMessage = { type: ChatControlType.AllianceRank, userId };
 
   await redis
     .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))

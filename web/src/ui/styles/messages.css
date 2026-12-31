@@ -18,7 +18,7 @@
   text-shadow: none;
 }
 
-:root section.chat-box.chat-box--open.chat-box--messages > :is(.chat-box__rule, .chat-box__lines, .chat-box__status, .chat-box__player, .chat-box__form) {
+:root section.chat-box.chat-box--open.chat-box--messages > :is(.chat-box__rule, .chat-box__pin, .chat-box__lines, .chat-box__status, .chat-box__player, .chat-box__form) {
   display: none;
 }
 

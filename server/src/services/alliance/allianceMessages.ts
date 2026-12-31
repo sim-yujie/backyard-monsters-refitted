@@ -29,6 +29,7 @@ type EntityManagerType = EntityManager<PostgreSqlDriver>;
 type AllianceFeed = Promise<HistoryEntry[]>;
 
 const FEED_FIELDS = [
+  "id",
   "messageType", 
   "body", 
   "created_at", 
@@ -170,7 +171,7 @@ export const getAllianceMessages = async (allianceId: number, em: EntityManagerT
     { orderBy: { id: "DESC" }, limit: ALLIANCE_MESSAGE_LIMIT, fields: FEED_FIELDS }
   );
 
-  const entries = rows.toReversed().flatMap(({ author, targetAlliance, messageType, body, created_at }) => {
+  const entries = rows.toReversed().flatMap(({ id, author, targetAlliance, messageType, body, created_at }) => {
     const { userid, username, pic_square } = author;
 
     const isShout = messageType !== AllianceMessageType.MESSAGE;
@@ -181,6 +182,8 @@ export const getAllianceMessages = async (allianceId: number, em: EntityManagerT
     const tradeRequest = shoutTradeRequest(messageType, body);
 
     return {
+      // A message's id is what a pin names (`alliancePin.ts`); the chat's own lines cannot be pinned.
+      ...(!isShout && { id: String(id) }),
       userId: userid,
       displayName: username,
       picSquare: pic_square ?? null,
