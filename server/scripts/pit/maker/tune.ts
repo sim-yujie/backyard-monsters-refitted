@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { bandFor, wantedFor } from "../plan.js";
 import { effortOf } from "../player.js";
-import { LAST_FLOOR, likeness, problemsOf, TOO_ALIKE, type PitBuilding, type PitYard } from "../yard.js";
-import { build } from "./build.js";
+import { hallFor, LAST_FLOOR, rowFor } from "../table.js";
+import { levelCap, likeness, problemsOf, TOO_ALIKE, WALL, type PitBuilding, type PitYard } from "../yard.js";
+import { build, type Knobs } from "./build.js";
 import { DESIGNS, IDEAS, type Named } from "./ideas/index.js";
 
 /**
@@ -19,6 +20,8 @@ export interface Request {
   /** -2 to 2, each an eighth fewer or more attacks than the floor's usual. */
   readonly harder?: number;
   readonly seed?: number;
+  /** Take the nearest yard when the floor's row in the table cannot be as hard as it should: the owner decides whether the row changes. */
+  readonly nearest?: true;
 }
 
 /** What went wrong, in words for whoever asked. */
@@ -54,27 +57,31 @@ export interface Made {
   /** Attacks, in parts, for the player the floor is made for, and for the one without flyers. */
   readonly effort: number;
   readonly plain: number;
+  /** What the effort should have been. */
+  readonly target: number;
   readonly closest: Likeness | null;
-  readonly power: number;
-  readonly ground: number;
+  readonly knobs: Knobs;
   readonly design: string;
 }
 
 /** One step of `harder`. */
 const HARDER = 1.12;
 const STEPS = 32;
-/** The share of the drawing's guns against walkers only that stay; the others become guns that hit flyers too. */
-const GROUND = [1, 0.75, 0.5, 0.25, 0] as const;
+/** The mixes of guns to try: as drawn first, then ever fewer that only hit walkers, with Magma Towers for Sharpshooters when that is too weak. */
+const MIXES: readonly Pick<Knobs, "ground" | "magma">[] = [
+  { ground: 1 }, { ground: 0.75 }, { ground: 0.5 }, { ground: 1, magma: true }, { ground: 0.5, magma: true }, { ground: 0 }, { ground: 0, magma: true },
+];
 
-export const makeFloor = (request: Request): Made => {
+/** `say` hears every yard it tries: a floor can take half an hour. */
+export const makeFloor = (request: Request, say: (what: string) => void = () => {}): Made => {
   const { floor, harder = 0, seed = 1 } = request;
   if (!Number.isInteger(floor) || floor < 1 || floor > LAST_FLOOR) throw new CannotMake(`--floor must be a whole number from 1 to ${LAST_FLOOR}`);
   if (!Number.isInteger(harder) || Math.abs(harder) > 2) throw new CannotMake("--harder must be a whole number from -2 to 2");
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new CannotMake("--seed must be a whole number, 0 or more");
   const named = designOf(request);
   const name = `${named.idea.name}/${named.design.name}`;
-  const at = (power: number, ground: number): PitYard => {
-    const { yard, faults } = build(named, floor, seed, power, ground);
+  const at = (knobs: Knobs): PitYard => {
+    const { yard, faults } = build(named, floor, seed, knobs);
     const problems = [...faults, ...problemsOf(yard)];
     if (problems.length) throw new CannotMake(`"${name}" with seed ${seed} breaks the rules on floor ${floor}: ${problems.slice(0, 4).join("; ")}`);
     return yard;
@@ -84,35 +91,57 @@ export const makeFloor = (request: Request): Made => {
   const plainPlayer = bandFor(floor).plain;
   const plainMost = wanted.plain * HARDER ** Math.max(0, harder);
   const why: string[] = [];
+  let nearest: Made | null = null;
+  const finish = (made: Made): Made => {
+    if (made.closest && Math.max(made.closest.buildings, made.closest.walls) > TOO_ALIKE) throw new CannotMake(`"${name}" with seed ${seed} is too close to a player's yard; try another seed`);
+    return made;
+  };
   // As drawn first; fewer guns that only hit walkers when the player without flyers would get stuck.
-  for (const ground of GROUND) {
+  const cap = levelCap(WALL, hallFor(floor));
+  const mixes = MIXES.filter(({ magma }) => !magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132)));
+  for (const mix of mixes) {
+    const called = `ground guns ${mix.ground}${mix.magma ? ", Magma" : ""}`;
+    const about = (step: number) => {
+      const effort = effortOf(at({ ...mix, power: step / STEPS }), wanted.player, target, 1);
+      say(`${called}, power ${step}/${STEPS}: about ${effort}, wanted ${target.toFixed(2)}`);
+      return effort;
+    };
     let low = 0;
     let high = STEPS;
+    // One fight a step here; the steps round the answer get three. All its guns first: when that is far too weak, no step will do.
+    if (about(STEPS) < target * 0.65 - 0.1) low = STEPS;
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
-      if (effortOf(at(middle / STEPS, ground), wanted.player, target) < target) low = middle + 1;
+      if (about(middle) < target) low = middle + 1;
       else high = middle;
     }
-    // That one or a step or two below it: the closest that is right for both players.
-    const near = [low, low - 1, low - 2]
-      .filter((step) => step >= 0)
-      .map((step) => ({ power: step / STEPS, effort: effortOf(at(step / STEPS, ground), wanted.player) }))
-      .sort((a, b) => Math.abs(a.effort - target) - Math.abs(b.effort - target));
-    const right = near.filter(({ effort }) => effort >= target * 0.9 - 0.1 && effort <= target * 1.15 + 0.1);
-    if (!right.length) why.push(`with ground guns ${ground} it takes ${near[0]!.effort} attacks, not about ${target.toFixed(1)}`);
-    for (const { power, effort } of right) {
-      const yard = at(power, ground);
-      // Twice as many fights: getting stuck once in a while is a dead end too.
-      let plain = effortOf(yard, plainPlayer, plainMost, 6);
-      if (plain <= plainMost) plain = effortOf(yard, plainPlayer, undefined, 6);
-      if (plain > plainMost) {
-        why.push(`with ground guns ${ground} a player without flyers needs ${plain === Infinity ? "too many" : plain} attacks, at most ${plainMost.toFixed(1)}`);
-        continue;
+    // That one, then the steps beside it: the first that is right for both players.
+    let best = -1;
+    for (const step of [low, low - 1, low + 1, low - 2]) {
+      if (step < 0 || step > STEPS) continue;
+      // Weaker walls until the player without flyers gets through; the other one hardly notices.
+      for (let walls = cap; walls >= 1; walls--) {
+        const knobs = { ...mix, power: step / STEPS, walls };
+        const yard = at(knobs);
+        const effort = effortOf(yard, wanted.player);
+        if (Math.abs(effort - target) < Math.abs(best - target)) best = effort;
+        const right = effort >= target * 0.9 - 0.1 && effort <= target * 1.15 + 0.1;
+        if (!right && !(request.nearest && Math.abs(effort - target) < Math.abs((nearest?.effort ?? Infinity) - target))) break;
+        // One fight first, then six: getting stuck once in a while is a dead end too.
+        let plain = effortOf(yard, plainPlayer, plainMost, 1);
+        if (plain <= plainMost) plain = effortOf(yard, plainPlayer, undefined, 6);
+        say(`${called}, power ${step}/${STEPS}, walls ${walls}: ${effort}, without flyers ${plain}`);
+        if (plain > plainMost) continue;
+        const made: Made = { yard, effort, plain, target, closest: closestPlayer(yard), knobs, design: name };
+        if (right) return finish(made);
+        nearest = made;
+        break;
       }
-      const closest = closestPlayer(yard);
-      if (closest && Math.max(closest.buildings, closest.walls) > TOO_ALIKE) throw new CannotMake(`"${name}" with seed ${seed} is too close to a player's yard; try another seed`);
-      return { yard, effort, plain, closest, power, ground, design: name };
+      // All its guns are too few: fewer will not do either.
+      if (low === STEPS && best < target * 0.8 - 0.1) break;
     }
+    why.push(`with ${called} the closest is ${best} attacks, not about ${target.toFixed(1)}, or the player without flyers gets stuck`);
   }
+  if (nearest) return finish(nearest);
   throw new CannotMake(`"${name}" with seed ${seed} does not fit floor ${floor}: ${why.join("; ")}; try another seed or idea`);
 };

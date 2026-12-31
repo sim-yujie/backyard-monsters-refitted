@@ -33,7 +33,7 @@ export interface Quarter { readonly rank: number; readonly from: Point; readonly
 
 export class Board {
   hall: Point = [0, 0];
-  /** The first always holds a Compound; the next one does on the floors that have two. */
+  /** At least `guards` of them; a place too many gets a big town building. */
   readonly compounds: Point[] = [];
   readonly walls = new Map<string, Point>();
   readonly posts: Post[] = [];
@@ -46,8 +46,8 @@ export class Board {
   belt = 0;
   private now: Turn = (p) => p;
 
-  /** `size` grows with the floors, 0 to 4. */
-  constructor(readonly size: number, readonly floor: number, private readonly rng: Rng) {}
+  /** `size` grows with the floors, 0 to 4. `guards` is how many Compounds the floor has. */
+  constructor(readonly size: number, readonly floor: number, private readonly rng: Rng, readonly guards: number) {}
 
   /** The seed's choice between shapes of the same idea. */
   pick<T>(...options: readonly T[]): T {

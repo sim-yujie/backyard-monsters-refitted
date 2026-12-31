@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { gauntletYards } from "../../../src/game-data/tribes/inferno/gauntlet/index.js";
 import { bandFor, BANDS, NEWCOMER, wantedFor } from "../plan.js";
 import { clearFloor, effortOf } from "../player.js";
-import { COMPOUND, fourArmsOneWay, HALL, LAST_FLOOR, levelCap, mapOf, problemsOf, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
+import { COMPOUND, fourArmsOneWay, HALL, levelCap, mapOf, problemsOf, TOWERS, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
+import { COMPOUND_ROOM, hallFor, LAST_FLOOR, roomOf, rowFor, TABLE } from "../table.js";
 import { build } from "./build.js";
 import { fileSource, gameYard, indexSource, pitYardOf, savedIdea } from "./gameFile.js";
 import { DESIGNS } from "./ideas/index.js";
@@ -17,8 +18,18 @@ const editor = await import("../../../src/controllers/tribeEditor/infernoEditor.
 const saved = Object.values(gauntletYards).map(pitYardOf);
 
 describe("the floors in the game", () => {
-  test("floors 1 to 20 are there", () => {
-    expect(saved.map((one) => one.floor).slice(0, 20)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+  test("every floor of the table is there, and no other", () => {
+    expect(saved.map((one) => one.floor)).toEqual(Array.from({ length: LAST_FLOOR }, (_, i) => i + 1));
+  });
+
+  test.each(saved.map((one) => [one.floor, one] as const))("floor %i is exactly its row of the table", (floor, yard) => {
+    const row = rowFor(floor);
+    const levels = (type: number) => yard.buildings.filter(([t]) => t === type).map(([, l]) => l);
+    expect(TOWERS.filter((type) => levels(type).length)).toEqual(TOWERS.filter((type) => row.towers.includes(type)));
+    expect(new Set(TOWERS.flatMap(levels))).toEqual(new Set([row.towerLevel]));
+    expect(levels(COMPOUND).sort((a, b) => b - a)).toEqual([...row.compounds]);
+    expect(new Set(Object.values(yard.academy))).toEqual(new Set([row.monsterLevel]));
+    expect(Object.keys(yard.academy).sort()).toEqual(Object.keys(yard.monsters).sort());
   });
 
   test.each(saved.map((one) => [one.floor, one] as const))("floor %i keeps the rules", (_, yard) => {
@@ -30,16 +41,16 @@ describe("the floors in the game", () => {
   });
 
   // One fight a floor here; the maker and `check.ts` fight three.
-  test("floors 5, 10, 15 and 20 take the Under Hall 4 player ever more attacks, never more than six", () => {
-    const attacks = [5, 10, 15, 20].map((floor) => clearFloor(saved[floor - 1]!, bandFor(floor).player).attacks ?? 99);
+  test("floors 10, 20, 30 and 40 take the Under Hall 4 player ever more attacks, never more than eight", () => {
+    const attacks = [10, 20, 30, 40].map((floor) => clearFloor(saved[floor - 1]!, bandFor(floor).player).attacks ?? 99);
     expect(attacks).toEqual([...attacks].sort((a, b) => a - b));
     expect(attacks[3]!).toBeGreaterThan(attacks[0]! + 1);
-    expect(attacks[3]!).toBeLessThanOrEqual(6);
-  }, 120_000);
+    expect(attacks[3]!).toBeLessThanOrEqual(8);
+  }, 240_000);
 
-  test.each([8, 10, 12, 15, 17, 20])("floor %i is no dead end for a player without Balthazar", (floor) => {
+  test.each([8, 10, 12, 15, 17, 20, 25, 30, 35, 40])("floor %i is no dead end for a player without Balthazar", (floor) => {
     expect(clearFloor(saved[floor - 1]!, bandFor(floor).plain).attacks).not.toBeNull();
-  }, 60_000);
+  }, 120_000);
 
   test("floor 5, the first milestone, falls to a player who has just opened the pit", () => {
     expect(clearFloor(saved[4]!, NEWCOMER).attacks ?? 99).toBeLessThanOrEqual(4);
@@ -63,22 +74,23 @@ describe("the maker", () => {
       if (floor >= (named.design.from ?? 1))
         for (const seed of [1, 2, 3])
           for (const [power, ground] of [[0, 1], [0.6, 1], [1, 1], [0.8, 0.5], [1, 0]] as const) {
-            const { yard, faults } = build(named, floor, seed, power, ground);
+            const { yard, faults } = build(named, floor, seed, { power, ground, magma: ground < 1 });
             expect({ floor, seed, power, ground, wrong: [...faults, ...problemsOf(yard)] }).toEqual({ floor, seed, power, ground, wrong: [] });
           }
   });
 
   test("the same request makes the same yard, the one in the game; another seed another one", () => {
-    // Floor 1 with the power the tuning found; finding it again takes a minute of battles.
-    const { yard } = build(DESIGNS.get("bait/fangs")!, 1, 1, 17 / 32);
+    // Floor 1 with the knobs the tuning found; finding them again takes a minute of battles.
+    const FIRST_KNOBS = { ground: 1, power: 10 / 32, walls: 3 };
+    const { yard } = build(DESIGNS.get("bait/fangs")!, 1, 1, FIRST_KNOBS);
     expect(yard.buildings).toEqual(saved[0]!.buildings);
     expect(yard.monsters).toEqual(saved[0]!.monsters);
-    expect(build(DESIGNS.get("bait/fangs")!, 1, 4, 17 / 32).yard.buildings).not.toEqual(yard.buildings);
+    expect(build(DESIGNS.get("bait/fangs")!, 1, 4, FIRST_KNOBS).yard.buildings).not.toEqual(yard.buildings);
   });
 
   test("floors nobody asked an idea for never get a neighbour's", () => {
     for (let floor = 2; floor <= LAST_FLOOR; floor++) expect(usualFor(floor).idea.split("/")[0]).not.toBe(usualFor(floor - 1).idea.split("/")[0]);
-    expect(LADDER.map((one) => one.floor)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(LADDER.map((one) => one.floor)).toEqual(Array.from({ length: LAST_FLOOR }, (_, i) => i + 1));
   });
 
   test("a wrong request ends with exit code 1, a reason and no file", () => {
@@ -95,10 +107,43 @@ describe("the maker", () => {
   }, 30_000);
 });
 
+describe("the table", () => {
+  test("has one row for every floor, and no column ever goes down", () => {
+    expect(TABLE[0]!.from).toBe(1);
+    for (const [i, now] of TABLE.entries()) {
+      expect(now.to).toBeGreaterThanOrEqual(now.from);
+      const before = TABLE[i - 1];
+      if (!before) continue;
+      expect(now.from).toBe(before.to + 1);
+      for (const column of ["towerLevel", "rune", "monsterLevel", "lab"] as const) expect([now.from, column, now[column] >= before[column]]).toEqual([now.from, column, true]);
+      expect(before.towers.filter((type) => !now.towers.includes(type))).toEqual([]);
+      expect(now.compounds.length).toBeGreaterThanOrEqual(before.compounds.length);
+      expect(roomOf(now.compounds)).toBeGreaterThanOrEqual(roomOf(before.compounds));
+      expect(hallFor(now.from)).toBeGreaterThanOrEqual(hallFor(before.to));
+    }
+  });
+
+  test("is the one the owner agreed to on 31 Dec 2026", () => {
+    expect(COMPOUND_ROOM).toEqual([200, 300, 520, 640, 900, 1200]);
+    expect(TABLE.map((row) => [row.from, row.to, row.towerLevel, row.towers.length, row.compounds.length, roomOf(row.compounds), row.monsterLevel, row.lab, row.rune])).toEqual([
+      [1, 5, 1, 2, 1, 300, 1, 0, 0], [6, 10, 2, 3, 1, 520, 1, 0, 0], [11, 15, 2, 4, 1, 640, 1, 0, 0], [16, 20, 3, 4, 2, 1040, 1, 0, 0],
+      [21, 25, 3, 4, 2, 1040, 2, 0, 0], [26, 30, 4, 4, 2, 1040, 2, 0, 0], [31, 35, 4, 4, 2, 1160, 2, 0, 0], [36, 40, 4, 4, 2, 1280, 2, 0, 0],
+    ]);
+  });
+
+  test("asks nothing its Under Hall does not allow", () => {
+    for (let floor = 1; floor <= LAST_FLOOR; floor++) {
+      const row = rowFor(floor);
+      for (const type of row.towers) expect([floor, type, levelCap(type, hallFor(floor)) >= row.towerLevel]).toEqual([floor, type, true]);
+      expect([floor, levelCap(COMPOUND, hallFor(floor)) >= row.compounds[0]!]).toEqual([floor, true]);
+    }
+  });
+});
+
 describe("the plan", () => {
-  test("has twenty floors for each Under Hall from 4 up, and never asks for less from one floor to the next of a band", () => {
-    expect(BANDS.map(({ from, to, hall }) => [from, to, hall])).toEqual([[1, 20, 4], [21, 40, 5], [41, 60, 6], [61, 80, 7], [81, 100, 8]]);
-    for (let floor = 2; floor <= 100; floor++) {
+  test("has forty floors for each Under Hall from 4 to 10, and never asks for less from one floor to the next of a band", () => {
+    expect(BANDS.map(({ from, to, hall }) => [from, to, hall])).toEqual([[1, 40, 4], [41, 80, 5], [81, 120, 6], [121, 160, 7], [161, 200, 8], [201, 240, 9], [241, 280, 10]]);
+    for (let floor = 2; floor <= 280; floor++) {
       const [before, now] = [wantedFor(floor - 1), wantedFor(floor)];
       if (before.player === now.player) expect([floor, now.effort > before.effort]).toEqual([floor, true]);
     }
@@ -110,43 +155,52 @@ describe("the plan", () => {
     expect(effortOf(yard, BANDS[0]!.player, 1.1, 1)).toBeLessThan(effortOf(yard, NEWCOMER, 1.1, 1));
   }, 60_000);
 
-  test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place", () => {
+  test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place, but no type goes missing", () => {
     const named = DESIGNS.get("cross/citadel")!;
     const kinds = (ground: number) => {
-      const { yard } = build(named, 20, 1, 0.8, ground);
+      const { yard } = build(named, 20, 1, { power: 0.8, ground });
       const n = (...types: number[]) => yard.buildings.filter(([t]) => types.includes(t)).length;
       return { walkers: n(129, 130), all: n(21, 129, 130, 132), walls: n(WALL) };
     };
     const [drawn, none] = [kinds(1), kinds(0)];
-    expect(drawn.walkers).toBeGreaterThan(5);
-    expect(none).toEqual({ ...drawn, walkers: 0 });
+    expect(drawn.walkers).toBeGreaterThan(8);
+    expect(none.walkers).toBeLessThan(drawn.walkers / 2);
+    expect(none).toEqual({ ...drawn, walkers: none.walkers });
   });
 });
 
 describe("the checker", () => {
-  const good = build(DESIGNS.get("bait/fangs")!, 3, 1, 0.5).yard;
+  const good = build(DESIGNS.get("bait/fangs")!, 3, 1, { power: 0.5 }).yard;
   const wrong = (change: Partial<PitYard>) => problemsOf({ ...good, ...change }).join("\n");
   const without = (type: number) => good.buildings.filter(([t]) => t !== type);
 
   test("asks for a Compound with defenders and a full town, and no Map Room", () => {
     expect(problemsOf(good)).toEqual([]);
-    expect(wrong({ buildings: without(COMPOUND) })).toContain("0 Compounds");
+    expect(wrong({ buildings: without(COMPOUND) })).toContain("Compounds of level none, the table says 2");
     expect(wrong({ monsters: {}, academy: {} })).toContain("a quarter full");
     expect(wrong({ buildings: without(12) })).toContain("no General Store");
     expect(wrong({ buildings: [...good.buildings, [11, 1, 600, 500]] })).toContain("not used in the pit");
   });
 
+  test("names every way a yard is not its row of the table", () => {
+    const level = (type: number, to: number) => good.buildings.map((one): PitBuilding => (one[0] === type ? [type, to, one[2], one[3]] : one));
+    expect(wrong({ buildings: level(21, 2) })).toContain("towers of level 2, the table says 1");
+    expect(wrong({ buildings: level(COMPOUND, 3) })).toContain("Compounds of level 3, the table says 2");
+    expect(wrong({ buildings: without(130) })).toContain("no Blast Tower, the table says at least one");
+    expect(wrong({ buildings: good.buildings.map((one): PitBuilding => (one[0] === 130 ? [132, 1, one[2], one[3]] : one)) })).toContain("a Magma Tower, the table says none");
+  });
+
   test("knows what an Under Hall does not allow yet", () => {
     expect(levelCap(129, 2)).toBe(0);
     expect(levelCap(129, 3)).toBe(1);
-    const early = build(DESIGNS.get("bait/fangs")!, 1, 1, 0.5).yard;
+    const early = build(DESIGNS.get("bait/fangs")!, 1, 1, { power: 0.5 }).yard;
     expect(problemsOf({ ...early, buildings: early.buildings.map((one): PitBuilding => (one[0] === 130 ? [129, 1, one[2], one[3]] : one)) }).join()).toContain("does not allow it yet");
   });
 
   test("checks the defenders' numbers and levels", () => {
     expect(wrong({ monsters: { ...good.monsters, IC2: 1.5 } })).toContain("whole number");
     expect(wrong({ monsters: { ...good.monsters, IC2: 500 } })).toContain("the Compounds hold");
-    expect(wrong({ academy: { ...good.academy, IC2: 6 } })).toContain("allows 1 to 2");
+    expect(wrong({ academy: { ...good.academy, IC2: 6 } })).toContain("defenders of level 6, the table says 1");
   });
 
   test("sees a gap a loose block would pay for, and a building on its own", () => {

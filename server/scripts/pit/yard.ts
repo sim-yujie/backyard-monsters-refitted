@@ -1,8 +1,9 @@
 import { footprintOf } from "../../src/game-data/buildingFootprints.js";
-import { COMPOUND_CAPACITY_BEFORE_NEXT, INFERNO_COSTS } from "../../src/game-data/buildingCosts.js";
+import { INFERNO_COSTS } from "../../src/game-data/buildingCosts.js";
 import { housingSpace } from "../../src/game-data/monsterCatalogue.js";
 import { closeWallGaps } from "../../src/services/inferno/wallGaps.js";
 import { yardSize } from "../../src/services/yardplanner/layoutGeometry.js";
+import { hallFor, LAST_FLOOR, roomOf, rowFor } from "./table.js";
 
 /**
  * A pit floor (Moloch's Pit, the Inferno gauntlet) as the yard makers write
@@ -42,10 +43,6 @@ export const NAMES: Readonly<Record<number, string>> = {
 };
 /** The plot the pit's yards stand on: every Inferno "More Yardage" step (`ENL` 5), 1620 x 1300. */
 export const PLOT_STEPS = 5;
-/** The last floor these rules cover: from 41, made for players of Under Hall 6, a yard needs Under Hall 7 and runes. */
-export const LAST_FLOOR = 40;
-/** The Under Hall level a floor is built like: from about hall 3 up to one above the players it is made for (`plan.ts`). */
-export const hallFor = (floor: number): number => (floor <= 2 ? 2 : floor <= 6 ? 3 : floor <= 11 ? 4 : floor <= 20 ? 5 : 6);
 
 /** What keeps a floor light enough for a phone: today's fullest player yard has 318 buildings. */
 export const MOST = { buildings: 420, walls: 320, towers: 32, traps: 60, compounds: 3 } as const;
@@ -72,15 +69,26 @@ export const countAt = (type: number, hall: number): number => (levelCap(type, h
 /** What every yard has at least one of, once its Under Hall allows it (owner, 29 Dec 2026: "a full town"). Never a Map Room. */
 export const TOWN: readonly number[] = [1, 2, 3, 4, 6, 8, 9, 10, 12, 13, 16, 26, 116];
 
-/**
- * The Compounds a floor of `hall` has at least. The pit's own numbers, not the
- * players' (`INFERNO_COSTS`): more Compounds for players must not make the
- * finished floors, tuned with these, break the rules.
- */
-export const compoundsFor = (hall: number): number => (hall >= 9 ? 3 : hall >= 7 ? 2 : 1);
-
-/** The highest level of the defenders: an Academy one level behind a player's best. */
-export const defenderCap = (hall: number): number => Math.max(1, hall - 1);
+/** Where a floor is not what its row in the table says, in plain words. */
+export const offTheTable = (yard: PitYard): string[] => {
+  const row = rowFor(yard.floor);
+  const out: string[] = [];
+  const list = (all: readonly number[]) => [...all].sort((a, b) => b - a).join(" and ") || "none";
+  const levels = (test: (t: number) => boolean) => yard.buildings.filter(([t]) => test(t)).map(([, l]) => l);
+  const only = (what: string, all: readonly number[], level: number) => {
+    const wrong = [...new Set(all.filter((one) => one !== level))];
+    if (wrong.length) out.push(`${what} of level ${list(wrong)}, the table says ${level}`);
+  };
+  only("towers", levels((t) => TOWERS.includes(t)), row.towerLevel);
+  only("defenders", Object.keys(yard.monsters).map((id) => yard.academy[id] ?? 0), row.monsterLevel);
+  for (const type of TOWERS) {
+    const stands = levels((t) => t === type).length > 0;
+    if (stands !== row.towers.includes(type)) out.push(`${stands ? "a" : "no"} ${NAMES[type]}, the table says ${stands ? "none" : "at least one"}`);
+  }
+  const compounds = levels((t) => t === COMPOUND);
+  if (list(compounds) !== list(row.compounds)) out.push(`Compounds of level ${list(compounds)}, the table says ${list(row.compounds)}`);
+  return out;
+};
 
 /** The wall blocks missing from accidental gaps: holes of one or two blocks, and blocks meeting only at a corner. */
 export const wallHoles = (buildings: readonly PitBuilding[]): PitBuilding[] => {
@@ -121,6 +129,7 @@ export const problemsOf = (yard: PitYard): string[] => {
   if (yard.buildings.find(([t]) => t === HALL)?.[1] !== yard.hall) out.push("the Under Hall's level is not `hall`");
   if (!Number.isInteger(yard.floor) || yard.floor < 1 || yard.floor > LAST_FLOOR) out.push(`floors go from 1 to ${LAST_FLOOR}`);
   else if (yard.hall !== hallFor(yard.floor)) out.push(`floor ${yard.floor} is built like hall ${hallFor(yard.floor)}`);
+  if (yard.floor >= 1 && yard.floor <= LAST_FLOOR) out.push(...offTheTable(yard));
   if (yard.buildings.length > MOST.buildings) out.push(`${yard.buildings.length} buildings, at most ${MOST.buildings}`);
   for (const [name, n, most] of [
     ["walls", count((t) => t === WALL), MOST.walls],
@@ -161,9 +170,7 @@ export const problemsOf = (yard: PitYard): string[] => {
   });
   for (const type of TOWN) if (countAt(type, yard.hall) && !count((t) => t === type)) out.push(`no ${NAMES[type]}: a floor has the full town its Under Hall allows`);
 
-  const compounds = yard.buildings.filter(([t]) => t === COMPOUND);
-  if (compounds.length < compoundsFor(yard.hall)) out.push(`${compounds.length} Compounds, a floor of hall ${yard.hall} has at least ${compoundsFor(yard.hall)}`);
-  const room = compounds.reduce((sum, [, l]) => sum + (COMPOUND_CAPACITY_BEFORE_NEXT[l - 1] ?? 0), 0);
+  const room = roomOf(yard.buildings.filter(([t]) => t === COMPOUND).map(([, l]) => l));
   let housed = 0;
   for (const [id, n] of Object.entries(yard.monsters)) {
     if (!/^IC[1-8]$/.test(id)) {
@@ -171,8 +178,6 @@ export const problemsOf = (yard: PitYard): string[] => {
       continue;
     }
     if (!Number.isInteger(n) || n < 1) out.push(`${id}: ${n} defenders, must be a whole number, 1 or more`);
-    const level = yard.academy[id];
-    if (!Number.isInteger(level) || level! < 1 || level! > defenderCap(yard.hall)) out.push(`${id}: level ${level}, hall ${yard.hall} allows 1 to ${defenderCap(yard.hall)}`);
     housed += n * housingSpace(id, 1)!;
   }
   if (housed > room) out.push(`the defenders take ${housed} space, the Compounds hold ${room}`);
