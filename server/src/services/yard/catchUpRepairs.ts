@@ -1,4 +1,5 @@
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import { healsFrom } from "./clock/health.js";
 import { damageOf, damagedBuildings, healed, wholeReading, type Damage, type RepairSave } from "./repair.js";
 
 /**
@@ -72,7 +73,9 @@ const secondsToHeal = (damage: Damage): number => Math.ceil((damage.max - damage
  */
 export const repairsDoneBy = (save: RepairSave, from: number, now: number): boolean => {
   const elapsed = elapsedOf(from, now);
-  return damagedBuildings(save).every((damage) => damage.repairing && secondsToHeal(damage) <= elapsed);
+  return damagedBuildings(save).every(
+    (damage) => damage.repairing && healsFrom(save.buildingdata![damage.key]!.rE, from) - from + secondsToHeal(damage) <= elapsed
+  );
 };
 
 /** The countdown `advanceBuildingTimers` would advance on this building, if any. */
@@ -123,10 +126,12 @@ export const catchUpRepairs = (save: RepairSave, from: number, now: number): Rep
       continue;
     }
 
-    const needed = secondsToHeal(damage);
+    // Hit in a battle that ended after `from`: it heals from that end on.
+    const starts = healsFrom(building.rE, from);
+    const needed = starts - from + secondsToHeal(damage);
     if (needed > elapsed) {
-      const reached = damage.health + damage.rate * elapsed;
-      out[key] = { ...building, hp: reached };
+      const reached = damage.health + damage.rate * Math.max(0, elapsed - (starts - from));
+      out[key] = { ...building, hp: reached, rE: starts > now ? starts : 1 };
       health[String(id)] = reached;
       continue;
     }

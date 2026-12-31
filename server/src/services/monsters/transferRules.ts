@@ -1,6 +1,5 @@
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
 import { COMPOUND_CAPACITY_BEFORE_NEXT, INFERNO_TRAITS } from "../../game-data/buildingCosts.js";
-import { infernoConfig } from "../../config/InfernoConfig.js";
 import { BaseType } from "../../enums/Base.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
@@ -64,23 +63,19 @@ export const HOUSING_BUNKER_BUILDING_TYPE = 128;
 export const MR2_HOUSING_CAPACITY = [200, 260, 320, 380, 450, 540];
 
 /**
- * Housing Bunker (Compound) capacity by level, 1..6: Flash's
- * (`client/scripts/INFERNOYARDPROPS.as:6067`) with level 6 cut from 1,820 to
- * 1,500 (beta 12, owner 5 Dec 2026: up to three Compounds, 4,500 in all). Read
- * from the generated Inferno trait rows (`web/tools/lib/infernoYard.mjs`), so
- * the client's room and the server's cannot drift. Map Room 2 does not
- * override it.
+ * Housing Bunker (Compound) capacity by level, 1..6, the same for every
+ * Compound of a yard (owner, 31 Dec 2026, desk infbal1). Read from the
+ * generated Inferno trait rows (`web/tools/lib/infernoYard.mjs`), so the
+ * client's room and the server's cannot drift. Map Room 2 does not override it.
  */
 export const HOUSING_BUNKER_CAPACITY: readonly number[] = INFERNO_TRAITS[HOUSING_BUNKER_BUILDING_TYPE]?.capacity ?? [];
 
 /**
- * The Compound's room by level as the server's switch has it: beta 12's
- * {@link HOUSING_BUNKER_CAPACITY} (level 6 at 1,500) while `INFERNO_NEXT` is
- * on, else Flash's ladder with level 6 at 1,820 (owner, 18 Dec 2026, desk
- * inferno-hide1: "compound=keep" until the bigger yard opens).
+ * The mark of a Compound from before beta 14: the level whose old room
+ * (`COMPOUND_CAPACITY_BEFORE_NEXT`) it keeps. Written once, by migration
+ * `20270218_KeepOldCompoundRoom`; no Compound gets it later.
  */
-export const housingBunkerCapacity = (): readonly number[] =>
-  infernoConfig.next ? HOUSING_BUNKER_CAPACITY : COMPOUND_CAPACITY_BEFORE_NEXT;
+export const OLD_COMPOUND_MARK = "kl";
 
 /**
  * The "Housing Expansion" store item (`EXH`, `EXHI` in the Inferno) multiplies
@@ -88,6 +83,27 @@ export const housingBunkerCapacity = (): readonly number[] =>
  * (`client/scripts/STORE.as:2423-2431`, `HOUSING.as:69-71`).
  */
 export const HOUSING_EXPANSION_MULTIPLIER = 1.25;
+
+/**
+ * What a yard's Compounds hold together, from each one's level and
+ * {@link OLD_COMPOUND_MARK}: one room for every Compound of a level, or the old room of one from before beta
+ * 14 for as long as that is more than all of them hold together (owner, 31 Dec
+ * 2026: keep it for players who have not built the new ones yet).
+ */
+export const bunkerRoom = (
+  compounds: readonly { readonly level: number; readonly kept?: unknown }[],
+  expansion = false
+): number => {
+  const roomOf = (ladder: readonly number[], level: number): number => {
+    const room = ladder[Math.min(Math.max(Math.floor(level) || 1, 1), ladder.length) - 1] ?? 0;
+    return expansion ? Math.trunc(room * HOUSING_EXPANSION_MULTIPLIER) : room;
+  };
+  const together = compounds.reduce((sum, { level }) => sum + roomOf(HOUSING_BUNKER_CAPACITY, level), 0);
+  const kept = compounds
+    .filter(({ kept: mark }) => Number(mark) >= 1)
+    .map(({ level, kept: mark }) => roomOf(COMPOUND_CAPACITY_BEFORE_NEXT, Math.min(level, Number(mark))));
+  return Math.max(together, ...kept);
+};
 
 /** `EXH` on the surface, `EXHI` in the Inferno (`STORE.as:2423-2431`). */
 export const HOUSING_EXPANSION_ITEMS = ["EXH", "EXHI"];
@@ -304,8 +320,9 @@ export const deriveHousingCapacity = ({
   if (!buildingData) return 0;
 
   const type = inferno ? HOUSING_BUNKER_BUILDING_TYPE : HOUSING_BUILDING_TYPE;
-  const table = inferno ? housingBunkerCapacity() : MR2_HOUSING_CAPACITY;
+  const table = inferno ? HOUSING_BUNKER_CAPACITY : MR2_HOUSING_CAPACITY;
 
+  const compounds: { level: number; kept: unknown }[] = [];
   let capacity = 0;
 
   for (const [key, building] of Object.entries(buildingData)) {
@@ -322,6 +339,10 @@ export const deriveHousingCapacity = ({
     // `l` is only bumped when an upgrade finishes, so a building part-way through
     // one still houses at its old level, which is what the client counts too.
     const level = Math.min(Math.max(Math.floor(Number(building.l ?? 1)) || 1, 1), table.length);
+    if (inferno) {
+      compounds.push({ level, kept: building[OLD_COMPOUND_MARK] });
+      continue;
+    }
     const perBuilding = table[level - 1] ?? 0;
 
     capacity += housingExpansionActive
@@ -329,7 +350,7 @@ export const deriveHousingCapacity = ({
       : perBuilding;
   }
 
-  return capacity;
+  return inferno ? bunkerRoom(compounds, housingExpansionActive) : capacity;
 };
 
 /** Which base types may appear at either end of a transfer. */

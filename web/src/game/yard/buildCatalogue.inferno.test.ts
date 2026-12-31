@@ -119,11 +119,12 @@ describe("the Inferno build menu at Under Hall 6-10 (beta 12)", () => {
 
   it.each([
     // [type, Under Hall, have, gate]
-    [128, 6, 1, { reason: "limit", have: 1, allowed: 1, next: 7 }],
+    [128, 6, 2, { reason: "limit", have: 2, allowed: 2, next: 7 }],
     [128, 7, 1, null],
-    [128, 8, 2, { reason: "limit", have: 2, allowed: 2, next: 9 }],
-    [128, 9, 2, null],
-    [128, 10, 3, { reason: "limit", have: 3, allowed: 3, next: null }],
+    [128, 3, 1, { reason: "limit", have: 1, allowed: 1, next: 4 }],
+    [128, 8, 3, { reason: "limit", have: 3, allowed: 3, next: 9 }],
+    [128, 9, 3, null],
+    [128, 10, 4, { reason: "limit", have: 4, allowed: 4, next: null }],
     [6, 6, 5, { reason: "limit", have: 5, allowed: 5, next: 7 }],
     [6, 7, 5, null],
     [6, 8, 6, { reason: "limit", have: 6, allowed: 6, next: 9 }],

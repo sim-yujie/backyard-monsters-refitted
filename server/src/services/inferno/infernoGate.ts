@@ -55,7 +55,7 @@ export const requireInfernoEnabled = (enabled: boolean = infernoConfig.enabled):
 };
 
 /**
- * Refuses a route of the Inferno's next part (Moloch's Pit, beta 12) while
+ * Refuses a route of the Inferno's next part (the Cinder Pit, beta 12) while
  * `INFERNO_NEXT` is off: `403 infernoNextOff` (owner, 18 Dec 2026, desk
  * inferno-hide1).
  */

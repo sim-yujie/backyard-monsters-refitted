@@ -12,6 +12,7 @@ import {
   type AttackSession,
   type AttackSessionFacts,
 } from "./attackSession.js";
+import { LANDING_HOLD_SECONDS } from "./attackWindow.js";
 
 /**
  * An attack cannot be undone by never sending its result (issue #138).
@@ -95,6 +96,12 @@ export interface AttackCheckpoint extends CheckpointInput, AttackSessionFacts {
    * which lands as it always did.
    */
   fightOn?: true;
+  /**
+   * The battle of a final save whose replay did not come back in time
+   * (`deferredSave.ts`), and whether it `ended` or its attacker `left` it: the
+   * attacker did save it. Never on a checkpoint a client sent as one.
+   */
+  saved?: "ended" | "left";
 }
 
 /** Why a checkpoint was not taken. */
@@ -102,6 +109,7 @@ export type CheckpointRefusal =
   | "malformed"
   | "empty"
   | "rewound"
+  | "ahead"
   | "reseeded";
 
 /** The key one defender row's checkpoint is kept under. */
@@ -338,6 +346,7 @@ export const parseStoredCheckpoint = (raw: string | null | undefined): AttackChe
     ...input,
     ...sessionFactsOf(value),
     ...(value.fightOn === true && { fightOn: true as const }),
+    ...((value.saved === "ended" || value.saved === "left") && { saved: value.saved as "ended" | "left" }),
   };
 };
 
@@ -375,3 +384,23 @@ export const checkpointSession = (checkpoint: AttackCheckpoint): AttackSession =
  */
 export const checkpointExpired = (checkpoint: AttackCheckpoint, now: number): boolean =>
   now - checkpoint.startedat >= sessionWindowSeconds(checkpoint);
+
+/**
+ * Whether the server has had its time to land the attack and has not
+ * (`LANDING_HOLD_SECONDS`): it is then given up, its flung monsters spent.
+ */
+export const landingOverdue = (attack: { startedat: number; declareWar?: boolean }, now: number): boolean =>
+  now - attack.startedat >= sessionWindowSeconds(attack) + LANDING_HOLD_SECONDS;
+
+/** The fastest an attack plays: the screen's 2x (`LIVE_SPEEDS`, `web/src/game/attack/AttackSession.ts`). */
+const FASTEST_PLAY = 2;
+/** Spare seconds on that bound. */
+const PLAY_SPARE_SECONDS = 5;
+
+/**
+ * Whether a checkpoint claims more battle than can have been played since the
+ * attack began. An attack its attacker left lands at its checkpoint's tick, so
+ * a tick ahead of the clock would be battle nobody fought.
+ */
+export const checkpointAhead = (startedat: number, tick: number, now: number): boolean =>
+  tick > (now - startedat + PLAY_SPARE_SECONDS) * TICKS_PER_SECOND * FASTEST_PLAY;

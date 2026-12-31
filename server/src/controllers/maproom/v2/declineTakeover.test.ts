@@ -1,3 +1,4 @@
+import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
@@ -47,6 +48,7 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    send: (command: string, args: string[]) => memoryRedis(store).send(command, args),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";

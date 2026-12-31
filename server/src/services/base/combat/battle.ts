@@ -1,3 +1,4 @@
+import type { BrukkargPowers } from "../../../game-rules/combat/brukkarg.js";
 import type { CombatTargetKind } from "../../../game-rules/combat/index.js";
 import { TRAP_TYPES as RULES_TRAP_TYPES } from "../../../game-rules/combat/damagePercent.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
@@ -14,6 +15,7 @@ import {
 } from "./attackLoot.js";
 import { fallenIn } from "./bunkerGarrison.js";
 import { knowsBrukkargPowers, stampPlays } from "./rulesStamp.js";
+import { FOMOR_STAYS_RULES } from "../../../game-rules/combat/rulesCompat.js";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { dropCheckConfig } from "../../../config/CombatConfig.js";
 
@@ -116,7 +118,7 @@ export interface BattleAttacker extends LootAttacker {
  * and beta 12's Brimstone runes went in. So do patch 11.4 as it went live,
  * `e44cabcd987c9e9c` (Fomor's "Aerial Defense first"), beta 12's before
  * main's 11.4 was merged back, `3337ce6a175ddb8c` (the bigger Inferno yard
- * and the Brimstone runes), Gobbard's (IC9, beta 12's Moloch's Pit monster,
+ * and the Brimstone runes), Gobbard's (IC9, beta 12's Cinder Pit monster,
  * 13 Dec 2026), `e402ea236443c957`, Gobbard's with his range cut to 240
  * (owner, 13 Dec 2026), `860507092423084b`, and beta 12's after main's 11.4
  * was merged back, `70195a43d1495a5f`: an attack started on any of them and
@@ -316,7 +318,7 @@ const FOOTPRINT_CELLS_RULES: readonly string[] = [
  * `BattleOptions.fomorAerialFirst`): patch 11.4's as it went live,
  * `e44cabcd987c9e9c`, which beta 12's Brimstone runes (merged with 11.4)
  * replaced, and beta 12's after main's 11.4 was merged back,
- * `70195a43d1495a5f`, which Moloch's Pit and Gobbard (IC9) merged with it
+ * `70195a43d1495a5f`, which the Cinder Pit and Gobbard (IC9) merged with it
  * replaced, and beta 12's with the two together, `0f5a118e38298d87`, which the
  * owner's version raise for Inferno monsters at their Inferno Academy level
  * (14 Dec 2026) replaced. An attack started under any older rules, patch 11.3's
@@ -344,7 +346,7 @@ const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c", "70195a
  * gate would let its attacks fight him by crystals. When a later change moves
  * the version again, list the one it replaces here.
  */
-const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
+const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59", "a5846452f7f1bcf1"];
 
 /**
  * The older rules versions under which a Housing Bunker's defender that walks
@@ -355,7 +357,7 @@ const KRAMPUS_CRYSTALS_RULES: readonly string[] = ["360e219400be7aa3", "9a891590
  * read "or a compatible one", since 12.3's and 12.4's stay compatible. When a
  * later change moves the version again, list the one it replaces here.
  */
-const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
+const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59", "a5846452f7f1bcf1"];
 
 /**
  * The older rules versions under which an outpost already gives only what its
@@ -368,9 +370,21 @@ const HOUSED_WOUNDS_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd029
  * `6911a2cd02932ea0`, in all three lists, is beta 13's before its Christmas
  * present's giants (`RaidEvent.giant`).
  * `263b5454c9a18c59`, in all three lists, is beta 13's to 13.2's, which a
- * Defensive Fomor staying with his group (patch 13.3) replaced.
+ * Defensive Fomor staying with his group (patch 13.3) replaced;
+ * `a5846452f7f1bcf1` is 13.3's to 13.12's, which beta 14's Compounds replaced.
  */
-const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59"];
+const OUTPOST_BANK_RULES: readonly string[] = ["9a8915907a969c6d", "6911a2cd02932ea0", "263b5454c9a18c59", "a5846452f7f1bcf1"];
+
+/**
+ * The older rules versions under which Brukkarg's traps already hold monsters
+ * (`BrukkargPowers.rootTraps`, owner, 31 Dec 2026, beta 14). None yet: up to
+ * 13.12's `a5846452f7f1bcf1` they only blast. When a later change moves the
+ * version again, list the one it replaces here.
+ */
+const ROOT_TRAPS_RULES: readonly string[] = [];
+
+/** Brukkarg's powers as an attack from before his traps held anyone fought them. */
+const withoutRootTraps = ({ rootTraps: _later, ...powers }: BrukkargPowers): BrukkargPowers => powers;
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -459,10 +473,10 @@ export const battleReplayInput = ({
   // older ones replays with the habit as the nudge it was.
   const fomorAerialFirst = rulesNow || stampIn(FOMOR_AERIAL_FIRST_RULES);
   // A Defensive Fomor stays with his group (patch 13.3): only an attack started
-  // under exactly these rules; every older version, the compatible ones
-  // included, had him pick his own building. When a later change moves the
-  // version again, list the one it replaces, as the lists above do.
-  const fomorStays = session?.rules === RULES_VERSION;
+  // under exactly these rules or `FOMOR_STAYS_RULES`; any older one had him
+  // pick his own building. When a later change moves the version again, list
+  // the one it replaces there, as in the lists above.
+  const fomorStays = session?.rules === RULES_VERSION || stampIn(FOMOR_STAYS_RULES);
   // A player's own Krampus by his crystals (patch 12.4): only an attack started
   // under exactly these rules or `KRAMPUS_CRYSTALS_RULES`; any other, 12.3's
   // compatible one included, fights him by his level, as it was fought.
@@ -521,7 +535,10 @@ export const battleReplayInput = ({
     ...(frostmaw === true && { frostmaw: true }),
     // Brukkarg's towers and mist only in an attack started under these rules:
     // an older page's screen showed ordinary towers.
-    ...(brukkarg && brukkargPowers && { brukkarg }),
+    // His traps hold monsters only under exactly these rules (31 Dec 2026).
+    ...(brukkarg && brukkargPowers && {
+      brukkarg: session?.rules === RULES_VERSION || stampIn(ROOT_TRAPS_RULES) ? brukkarg : withoutRootTraps(brukkarg),
+    }),
     ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.

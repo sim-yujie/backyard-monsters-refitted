@@ -56,6 +56,7 @@ const em = {
 mock.module("../../server.js", () => ({
   postgres: { em },
   redis: {
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -76,6 +77,8 @@ mock.module("../../server.js", () => ({
   },
 }));
 
+const { emptyQuests, questsJson, readQuests } = await import("../../services/quests/state.js");
+const { utcDay, utcWeek } = await import("../../services/quests/period.js");
 const { infernoAttackStart } = await import("./descentAttack.js");
 const { infernoPlayerFinalLockKey, infernoPlayerSessionKey } = await import("../../services/inferno/infernoPlayerSession.js");
 const { serialiseAttackSession } = await import("../../services/base/attackSession.js");
@@ -84,6 +87,17 @@ const { infernoStartBuildingData } = await import("../../services/inferno/infern
 const { experiencePoints } = await import("../../game-data/stats/experiencePoints.js");
 const { BaseType } = await import("../../enums/Base.js");
 const { getCurrentDateTime } = await import("../../utils/getCurrentDateTime.js");
+
+/** A quest record whose one daily quest today is "attack a player", not done. */
+const attackQuestToday = () => {
+  const now = getCurrentDateTime();
+  const quest = { slot: 0, kind: "attackPlayer", need: 1, have: 0, claimed: false, rewards: [] };
+  return questsJson({
+    ...emptyQuests(),
+    daily: { period: utcDay(now), quests: [quest], bonus: false, swaps: 0 },
+    weekly: { period: utcWeek(now), quests: [], bonus: false, swaps: 0 },
+  });
+};
 
 const user = () => ({ userid: ATTACKER, alliance_id: null, username: "attacker", pic_square: "" }) as never;
 
@@ -250,6 +264,22 @@ describe("a started attack", () => {
   test("a second attack while the first runs is refused", async () => {
     await start({ kind: "player", baseid: TARGET_BASEID });
     expect(await refusalOf()).toEqual({ reason: "targetUnderAttack", attacker: "attacker" });
+  });
+
+  test("the launch counts once for the daily attack quest; a refused start counts nothing (owner, 31 Dec 2026)", async () => {
+    userSave.type = "main";
+    userSave.dailyquests = attackQuestToday();
+    const have = () => readQuests(userSave.dailyquests as never).daily!.quests[0]!.have;
+
+    onlineNow = true;
+    expect(await refusalOf()).toEqual({ reason: "ownerOnline" });
+    expect(have()).toBe(0);
+
+    onlineNow = false;
+    await start({ kind: "player", baseid: TARGET_BASEID });
+    expect(have()).toBe(1);
+    expect(await refusalOf()).toEqual({ reason: "targetUnderAttack", attacker: "attacker" });
+    expect(have()).toBe(1);
   });
 });
 

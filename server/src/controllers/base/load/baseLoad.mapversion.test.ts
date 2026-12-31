@@ -69,10 +69,15 @@ const em = {
   },
 };
 
+// Its bell rows are `notifications.db.test.ts`'s matter: an attack that settles its yard writes one.
+const realBell = { ...(await import("../../../services/notifications/notifications.js")) };
+mock.module("../../../services/notifications/notifications.js", () => ({ ...realBell, tellFinished: async () => undefined }));
 mock.module("../../../server.js", () => ({
   postgres: { em },
   redis: {
     get: async () => null,
+    mget: async (...keys: string[]) => keys.map(() => null),
+    set: async () => "OK",
     setex: async (key: string) => {
       sessionKeys.push(key);
       return "OK";

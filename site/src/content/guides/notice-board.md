@@ -4,7 +4,7 @@ description: Where to find attack reports and claim your daily Shiny.
 topic: Start here
 order: 3
 icon: /images/guides/noticeboard-card.webp
-updated: 2026-12-25
+updated: 2027-01-01
 ---
 
 ## Open the Notice Board
@@ -24,8 +24,15 @@ Tap **Board** on the right of the screen. Choose **See all attacks** for attack 
 
 - **Daily Shiny:** a 7-day track. Tap **Claim** once a day.
 - **Daily quests:** tap a quest to swap it for another. You get one free swap a day. A finished quest glows: tap it to claim its reward. Finish them all for the bonus.
-- **Weekly quests:** 3 a week, with a chest for all 3. They reset on Monday at 00:00 UTC; daily quests at 00:00 UTC each day.
+- **Weekly quests:** 3 a week, with a chest for all 3. Wins on players' Inferno yards count for the quest to win fights. They reset on Monday at 00:00 UTC; daily quests at 00:00 UTC each day.
 - **Alerts:** your last 20 alerts (attacks on your yards, finished builds, unlocks, hatches, training and research). Each is a short headline with small pictures of the buildings or monsters and a count (x3); tap a picture to open that building. Alerts of the same kind on one yard within an hour join into one. Classic shows the same pictures as Modern. **Mark all read** clears the dots.
+
+## Claim All
+
+When two or more rewards are ready on **Today** or **Events**, a **Claim All** button shows on that tab. It claims all of them at once.
+
+- If something does not fit in your storage, the game asks first. **Only what fits** leaves the rest for later. **Claim all** takes everything, and what does not fit is lost.
+- Prizes you have to choose, and Shop items that start a timer, keep their own button.
 
 ## See all attacks
 

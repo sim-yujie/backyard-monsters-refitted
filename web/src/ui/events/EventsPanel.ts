@@ -1,3 +1,5 @@
+import { discordLink } from "@/game/discord/discordLink";
+import { openDiscordLinkHere } from "@/ui/discord/DiscordLinkDialog";
 import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { crystalArt } from "@/ui/events/crystalArt";
@@ -127,6 +129,8 @@ export interface EventsPanelOptions {
   onGoToMapRoom2?(): void;
   /** The Rookie Pass card's Claim. */
   onClaimRookie?(): void;
+  /** The Notice Board's Claim All on its Events tab. */
+  onClaimAll?(): void;
   /** The starter checklist's "Join the Discord" (the link opens the invite). */
   onChecklistDiscord?(): void;
   /** The weekend card pressed: its pop-up (`openWeekendPopup`). */
@@ -728,6 +732,7 @@ export class EventsPanel {
         starterChecklistCard(view.checklist, {
           placement: "events",
           onDiscord: () => this.options.onChecklistDiscord?.(),
+          ...(discordLink()?.available && { onConnectDiscord: () => void openDiscordLinkHere() }),
         }),
       );
       page.append(frame);

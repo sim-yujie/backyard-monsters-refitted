@@ -100,7 +100,7 @@ const fakeEm = (options: { muted?: unknown; rows?: unknown[]; scan?: unknown[]; 
       return answer(...args);
     };
   const em = {
-    insertMany: record("insertMany"),
+    insertMany: record("insertMany", () => [1]),
     nativeDelete: record("nativeDelete"),
     count: record("count", () => options.unread ?? 0),
     find: record("find", () => options.rows ?? []),

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { COSTS, INFERNO_COSTS } from "../../game-data/buildingCosts.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { storageCap } from "../base/economy/resourceBudget.js";
+import { setRadioOn } from "../radio/state.js";
 import {
   BUILDABLE_TYPES,
   buildableTypesOf,
@@ -369,15 +370,33 @@ describe("nextBuildingId", () => {
 });
 
 describe("BUILDABLE_TYPES", () => {
-  test("every type has a build step and a hall allowance, and none is a Spurtz Cannon, the Radio or Map Room 3", () => {
+  test("every type has a build step and a hall allowance, and none is a Spurtz Cannon or Map Room 3", () => {
     for (const type of BUILDABLE_TYPES) {
       const row = COSTS[type];
       expect(row?.costs[0]).toBeDefined();
       expect(Math.max(...row!.quantity)).toBeGreaterThan(0);
       expect(["decoration", "enemy", "placeholder", "mushroom", "taunt"]).not.toContain(row!.kind);
     }
-    for (const excluded of [14, 18, 113, 136, 137, 138, 139, 140]) {
+    for (const excluded of [14, 18, 136, 137, 138, 139, 140]) {
       expect(BUILDABLE_TYPES.has(excluded)).toBe(false);
+    }
+  });
+
+  test("the Radio Tower can be started only while its alerts are on, one a yard, for the original price", () => {
+    const request = { type: RADIO, x: 0, y: 300 } as never;
+    setRadioOn(false);
+    expect(refusedWith(() => planBuild(yard(), request, 1_800_000_000))[1]).toMatchObject({ reason: "notBuildable" });
+    setRadioOn(true);
+    try {
+      const { report, slices } = planBuild(yard(), request, 1_800_000_000);
+      expect(report).toMatchObject({ seconds: 300, cost: { r1: 2000, r2: 2000, r3: 2000, r4: 0 } });
+      const second = refusedWith(() => planBuild(yard(slices as never), { ...(request as object), y: -300 } as never, 1_800_000_000));
+      expect(second[1]).toMatchObject({ reason: "limit" });
+      const small = yard();
+      small.buildingdata!["1"]!.l = 1;
+      expect(refusal(() => planBuild(small, request, 1_800_000_000)).status).toBeGreaterThanOrEqual(400);
+    } finally {
+      setRadioOn(false);
     }
   });
 

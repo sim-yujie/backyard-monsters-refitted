@@ -92,6 +92,11 @@ const em = {
         if (entity) pending = structuredClone(entity);
       },
       transactional: (inner: (fork: unknown) => Promise<unknown>) => inner(fork),
+      // The bell's notices for what a catch-up finished: not under test here.
+      find: async () => [],
+      insertMany: async () => [],
+      nativeDelete: async () => 0,
+      getConnection: () => ({ execute: async () => [] }),
     };
     try {
       const result = await cb(fork);

@@ -209,6 +209,7 @@ on any of these five routes.
 | POST | `/base/rejectmigratetofriend` | verifyUserAuth, verifyAccountStatus, logRequest | `{ threadid }` | `{ error: 0 }` | Declines the thread's invitation to move (#205, Flash's `MapRoom.as:337`), with the same 404/403/409 as accepting; the inviter keeps the outpost and gets an `invitedeclined` notice. |
 | POST | `/base/migrate` | verifyUserAuth, verifyAccountStatus, logRequest | `MigrateBaseSchema`: `type` (`BaseType`), `baseid`, `shiny?` (positive: pays in Shiny), `price?` (as the player was shown, in the way they pay), `resources?` (ignored) | Three shapes depending on branch: cooldown active → `{ error: 0, cantMoveTill, currenttime }`; `type="random"` (empire overrun) → `{ error: 0 }`; normal migrate-to-outpost → `{ error: 0, coords: [x, y] }` | Relocates the player's home base. A 24-hour cooldown (`userSave.cantmovetill`) applies after any migration. `type="random"` leaves and rejoins a Map Room 2 world at a new random location, free, only for a player on Map Room 2 (`reason` `notMapRoom2` otherwise, issue #190), on Flash's lost-main-base gate (`BASE.as:2340-2341`, `randomRelocateRefusal`): the main yard, caught up to now as a load would, is below 10% of its health (every building but traps and walls), the player is in no alliance and owns no outposts, and no attack on the main yard is running; otherwise `relocateRefusedErr` with `reason` `notMapRoom2`, `yardStanding`, `inAlliance`, `hasOutposts` or `underAttack` (HTTP 200, `error` set). Otherwise it swaps the home cell onto one of the **caller's own Map Room 2 outposts** in their world, deletes that outpost's cell and save, and charges the server's price: 30,000,000 of each resource or 1,500 Shiny (`game-rules/maproom/movePrice.ts`, shared with the web client). A player with a free move (patch 13.1: `save.freemoveuntil`, unix seconds, given by its migration to everyone then on Map Room 2 and sent to the owner on their own yard loads, null when there is none) pays nothing and does not wait for the cooldown; the move sets it to null and starts the cooldown. The outposts' income is paid up to now first. When the price is more than the posted `price`, `movePriceChangedErr` with `reason` `priceChanged` and the new `price` in `data`, nothing charged; a lower one, or a page that names none, is charged today's price. Refused, as HTTP 200 with `error` set and `reason` in `data`, when the outpost is not found, in another world, not an outpost, not the caller's, when it or the main yard is under attack (`underAttack`), or when the caller cannot pay (`notEnoughResources`, `notEnoughShiny`, `shinyLocked`); the main yard's row is locked first, then the outpost's (WP7). All writes run in one transaction under a lock on the main yard row. |
 | POST | `/base/checkpoint` | verifyUserAuth | `AttackCheckpointSchema` | `{ error: 0, stored, tick? }` | The web client's running record of an attack, so one left without a save is finished by the server rather than undone. See "Leaving an attack: checkpoints and finalisation" below (issue #138). |
+| POST | `/base/leave` | verifyUserAuth | `{ basesaveid (0 for a yard with no row), baseid?, attackid }` | `{ error: 0, left }` | The attack page has left an attack it has no result to save for: with nothing dropped the yard is free again at once, with something dropped the attack lands from its last checkpoint. Only the caller's own attack, and only the one named; anything else answers `left: false`. Not a real action for presence. (`services/base/ownAttacks.ts`.) |
 
 **Base load/save response envelope.** Both `/base/load` and `/base/save` (and `/base/updatesaved`)
 spread the full set of `@FrontendKey`-decorated fields from the `Save` entity (see Data
@@ -546,7 +547,8 @@ Sent after every drop, bomb and siege weapon, every 5 seconds while the battle r
 more when the page is hidden. Bound
 exactly like the attack save (same `checkAttackBinding`). A checkpoint may only extend the one
 held: same seed, every stored event unchanged and in place, a clock that has not gone back; else
-`attackCheckpointRefusedErr` (409, `reason`: `malformed`, `rewound` or `reseeded`). It writes no
+`attackCheckpointRefusedErr` (409, `reason`: `malformed`, `rewound` or `reseeded`; `ahead` for a
+clock further on than the time since the attack began allows at 2x). It writes no
 game state: the latest checkpoint is kept in Redis under `attack-checkpoint:<basesaveid>`, indexed
 by the set `attack-checkpoints` (`services/base/attackCheckpoint.ts`, `attackCheckpointStore.ts`).
 Each checkpoint also keeps a copy of what the attack load recorded in the session (`entryHoused`,
@@ -555,12 +557,10 @@ Each checkpoint also keeps a copy of what the attack load recorded in the sessio
 and an attack is often finalised later than that.
 
 **Finalisation** (`services/base/finaliseAttack.ts`) finishes an attack from its checkpoint: the
-log is replayed with the shared engine (`combat/abandonedAttack.ts`) and fought on to the battle's
-natural end with only the log's own flings, bombs and abilities, never a new drop: the yard falls,
-every flung monster is dead or home, a Retreat in the log, or the countdown, capped at
-`MAX_CHECKPOINT_TICK` (`fightOn`, the Repeat attack's rule; owner's fix A for every attack, patch
-10.2: the checkpoint's tick is only when the attacker was last seen, and a phone put to sleep
-mid-fight was last seen as it slept, while the woken phone plays the same battle on). The result is
+log is replayed with the shared engine (`combat/abandonedAttack.ts`) up to
+the checkpoint's tick, where the attacker was last seen (owner, 28 Dec 2026; this reverses patch
+10.2). Only a Repeat attack (`checkpoint.fightOn`) is fought on to the battle's natural end, with
+only the log's own flings, bombs and abilities, capped at `MAX_CHECKPOINT_TICK`. The result is
 written as an `over` save would write it — flung monsters taken out of the listed cells
 (each caught up to now first, monsters only, so production during the attack stays; first cell
 first, the same subtraction the attack save uses, `services/yard/attackRoster.ts`), bombs charged against the pool the attack began with (`combat/bombSpend.ts`), loot credited (by the final save's own rule, below), the
@@ -578,10 +578,31 @@ same final lock:
 
 The final save and the finalisation discard the checkpoint, so each attack is written once.
 
+**A final save put off** (28 Dec 2026, `services/base/deferredSave.ts`). When a final save's replay
+passes its deadline, or its worker does not load, the save is answered `replayTimeout` and its own
+log and tick become the attack's checkpoint, marked `saved` (`ended` or `left`), under the final lock
+it holds. It must extend the checkpoint held, name the attack still open and not be `ahead` of the
+clock as it arrived; otherwise the old checkpoint stays. A Repeat attack's is never touched. The same
+save sent again lands as ever; one sent after the finaliser landed it is answered `alreadysaved` with
+`landedbattle.saved: 1`, and the page does not say it came too late.
+
+**Given up** (owner, 28 Dec 2026). A replay that fails is tried again at the next sweep. Two minutes
+past the window (`LANDING_HOLD_SECONDS`, `landingOverdue`) the attack is given up in one
+transaction: the monsters, bombs and siege weapons its log flung are spent, `attackid` is cleared
+and the defender's yard keeps everything. So no yard waits longer than that.
+
+**One attack at a time** (owner, 28 Dec 2026; `startOnceLanded`, `services/base/ownAttacks.ts`).
+Every attack start, on any kind of yard, by hand or a Repeat, first lands what the player left. If
+one of their attacks has still not landed it is refused `ownAttackLandingErr` (409, `reason:
+"lastAttackLanding"`), and nothing is written. A short lock, `attack-starting:<userid>`, stops two
+tabs from starting at once.
+
 **A late final save** (patch 10.2, `services/base/landedResult.ts`, `lateYardSave.ts`). A final
 save that comes after its attack has landed (a phone that slept through the fight and woke to play
 it on, or a copy of a save whose answer was lost) is answered `200` as saved, `alreadysaved: 1`,
-with what the landing answered, never refused "no longer yours to save". Every landing keeps its
+with what the landing answered, never refused "no longer yours to save". It also carries
+`landedbattle` when the server landed or gave up the attack itself: the damage, loot and losses that
+counted, which the page shows in place of its own (`services/base/landedBattle.ts`, kept a day). Every landing keeps its
 answer under `attack-landed-result:<kind>:<attackerid>:<yard>` (one key per attacker and yard, the
 next landing replacing it; `yard` for a row's `basesaveid`, `inferno-player` likewise, `descent`,
 `inferno-tribe`, `event` for a yard's `baseid`; Map Room 1 keeps its own, above): a day for a
@@ -609,8 +630,7 @@ the save landed the attack (its session gone when read back) is dropped again an
 `no-session`, so it cannot land the attack a second time. The finaliser
 (`services/base/finaliseRowlessAttack.ts`) lands such an attack through the kind's own landing
 (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`), the same code the final
-save runs: the battle fought on from the checkpoint's log to its natural end with only the log's
-flings (owner's fix A, patch 10.2, as on a row above; it used to stop at the checkpoint's tick),
+save runs: the battle up to the checkpoint's tick, as on a row above,
 the monsters flung spent, the damage and loot, the Descent's or the tribe's progress, a yard won
 only if that battle won it. An Inferno player attack is closed the same way
 (`infernoPlayerFinalise.ts`). It runs at the top of the attacker's `/base/load` (`build` and every attack mode),
@@ -846,7 +866,7 @@ as beta 12 ships): the Inferno table stops at Under Hall 6 and Block 3 (`propsFo
 `INFERNO_COSTS_BEFORE_NEXT`, so every upgrade, Shiny, wall, planner and catch-up path refuses Under
 Hall 7 and Block 4), the Inferno has no fortify ladder (no Brimstone runes), a level 6 Compound
 holds 1,820 (`housingBunkerCapacity()`) and the one-time CPD6 Housing Expansion is not granted,
-the Inferno load sends no `pit`, Moloch's pit raid is never offered (his Inferno raids come at
+the Inferno load sends no `pit`, the Cinder Pit raid is never offered (his Inferno raids come at
 Under Hall 3+ as before), and `GET /bm/inferno/pit` and a `kind: "pit"` attack start answer `403`
 `reason: "infernoNextOff"` (`requireInfernoNext`). On: all of beta 12's Inferno.
 
@@ -1455,10 +1475,9 @@ JSON), parsed by the route's zod schema in `server/src/schemas/YardSchemas.ts`.
    on Map Room 2 (`mr2upgraded` or `mapversion` 2) with no Map Room at all gets one, level 2 and
    finished, with the next building id, on the free spot nearest the middle of the plot (the build
    route's placement rule: inside the plot, clear of buildings and mushrooms; nothing when the plot
-   has no room), reported as a `mapRoomAdded` job; every
-   Radio Tower (type 113) is removed with its `buildinghealthdata` entry and its build cost
-   (2,000 / 2,000 / 2,000) credited, clamped to the storage cap, and reported as a
-   `radioRemoved` job.
+   has no room), reported as a `mapRoomAdded` job. (Until
+   beta 14 every Radio Tower, type 113, was also removed and refunded; it now stays,
+   `docs/design/radio-tower.md`.)
    Phase 3, harvesters (`catchUpHarvesters.ts`, issue #109, after the monsters step; arithmetic in
    `services/base/economy/production.ts`, shared with the economy audit): every Twig Snapper,
    Pebble Shiner, Putty Squisher and Goo Factory fills its buffer `st` cycle by cycle — `produce[l−1]`
@@ -1756,7 +1775,7 @@ is `{ kind, id, t, at, detail }`, `at` being the unix second the job ended:
 { kind: "queueRefund", id: number /* HCC building id */, t: 16, at: number,
   detail: { goo: number /* credited, after the cap */, monsters: { [id]: count } } }
 { kind: "radioRemoved", id: number /* building id it had */, t: 113, at: number /* now */,
-  detail: { refund: { r1, r2, r3, r4 } /* credited, after the cap */ } }
+  detail: { refund: { r1, r2, r3, r4 } /* credited, after the cap */ } } /* only in old rows */
 { kind: "mapRoomAdded", id: number /* the new building's id */, t: 11, at: number /* now */,
   detail: { level: 2, x: number, y: number /* its footprint origin */ } }
 { kind: "starterBase", id: number /* the Town Hall's id */, t: 14, at: number /* now */,
@@ -1784,10 +1803,10 @@ Later phases add kinds (`train`, …) with the same five keys.
 | POST | `/api/:apiVersion/bm/yard/locker/cancel` | none | `{ monster, refund: { r3 } }` — what actually came back after the cap | Cancels the running unlock (`CREATURELOCKER.Cancel`, `:1027-1035`): the entry is removed and the full putty price credited, clamped to the storage cap. Shiny spent on an Overdrive is not refunded. `409 notUnlocking` if none is running (including one the request's own catch-up just finished). |
 | POST | `/api/:apiVersion/bm/yard/locker/finish` | none | `{ monster, credits }` — Shiny charged | Finishes the running unlock now for `timeCost(e − now)` (free at ≤ 300 s; `e` already has any Overdrive taken off by the catch-up): `{ t: 2 }` and `academy[monster] ??= { level: 1 }`. `409 notUnlocking`, then `shinyLocked`/`credits`. |
 | POST | `/api/:apiVersion/bm/yard/locker/instant` | `monster` | `{ monster, credits }` — Shiny charged | Unlocks a monster at once for `timeCost(time) + ceil(sqrt(resource / 2)^0.75)` Shiny and **no putty** (`CREATURELOCKERPOPUP.InstantUnlock`, `client/scripts/CREATURELOCKERPOPUP.as:326-331`, `:365-443`): `{ t: 2 }` and `academy[monster] ??= { level: 1 }`. The `start` refusals except putty, then `shinyLocked`/`credits`. |
-| POST | `/api/:apiVersion/bm/yard/hatchery/add` | `hatchery` (a hatchery's building id, or `hcc`), `monster` (roster id), `count` (1..400) | `{ hatchery, monster, added, requested, stoppedBy, cost: { r4 } }` — `stoppedBy` is `null` (all added), `"queue"` (no stack room) or `"goo"` | Queues up to `count` monsters in **one** request and one write (issue #31); partial by design. Monsters go in one at a time as the original's clicks did: the goo for the next one is tested first (`hatchCost(monster, academy level)` from the monster catalogue), then the stack rule. A hatchery's own queue (`monsters.h[i][2]`) puts the monster into its **first** non-full stack of that monster, else a new stack while it has fewer than `1 + level` (`client/scripts/HATCHERYPOPUP.as:234-292`; a hatchery still being built is level 0 unless it is a prefab, so one stack); the HCC's shared queue (`monsters.hcc`) only into its **last** stack, else a new one while it has fewer than 7 (`HATCHERYCCPOPUP.as:302-350`). Stacks hold 20 and are `[id, count, paidLevel]`: a stack merges only with one paid at the same academy level. After each one an idle hatchery starts the head of its queue (so an idle level 3 hatchery takes 81: one in production, four stacks of 20), or with an HCC the idle hatcheries that can work (built, at least half health) take from the shared queue in `hid` order. The goo for what went in is charged; `added: 0` writes nothing. A damaged or unbuilt hatchery still accepts queue changes. Refusals: `400 badRequest` (not an obtainable monster, as the locker reads it); `409 locked { monster }` (`lockerdata[monster].t` is not 2); `409 noHcc` (`hcc` without a finished Hatchery Control Centre); `409 noHatchery { id }` (no hatchery, type 13, with that id); `409 useHcc { id }` (a hatchery named once an HCC has finished building: its queue replaces theirs). |
-| POST | `/api/:apiVersion/bm/yard/hatchery/remove` | `hatchery`, `slot` (0 = the monster in production, n ≥ 1 = the n-th queue stack), `count` (≥ 1 or `all`; default 1) | `{ hatchery, slot, monster, removed, refund: { r4 } }` — `refund` is what actually came back after the cap | Takes monsters out for the goo **paid** (the stack's paid level, not today's price; decision §10 Q2), credited and clamped to the storage cap. Slot 0 removes the one monster in production (whatever `count` says) and starts the next: from the hatchery's own queue, or with an HCC from the shared queue (`HATCHERYPOPUP.as:300-326`, `HATCHERYCCPOPUP.as:405-459`). With an HCC, `hcc` names the shared stacks and a hatchery id names only its slot 0 (the × on its tile); a hatchery's slot ≥ 1 is then `409 useHcc`. `409 noSlot { slot }` for an empty slot, plus the target refusals of `add`. |
+| POST | `/api/:apiVersion/bm/yard/hatchery/add` | `hatchery` (a hatchery's building id, or `hcc`), `monster` (roster id), `count` (1..400) | `{ hatchery, monster, added, requested, stoppedBy, cost: { r4 } }` — `stoppedBy` is `null` (all added), `"queue"` (no stack room) or `"goo"` | Queues up to `count` monsters in **one** request and one write (issue #31); partial by design. Monsters go in one at a time as the original's clicks did: the goo for the next one is tested first (`hatchCost(monster, academy level)` from the monster catalogue), then the stack rule. A hatchery's own queue (`monsters.h[i][2]`) puts the monster into its **first** non-full stack of that monster, else a new stack while it has fewer than `1 + level` (`client/scripts/HATCHERYPOPUP.as:234-292`; a hatchery still being built is level 0 unless it is a prefab, so one stack); the HCC's shared queue (`monsters.hcc`) does the same with 7 stacks or more (owner, 30 Dec 2026; the original filled only its last stack, `HATCHERYCCPOPUP.as:302-350`, and a preset still does, to keep its order). Stacks hold 20 and are `[id, count, paidLevel]`: a stack merges only with one paid at the same academy level. After each one an idle hatchery starts the head of its queue (so an idle level 3 hatchery takes 81: one in production, four stacks of 20), or with an HCC the idle hatcheries that can work (built, at least half health) take from the shared queue in `hid` order. The goo for what went in is charged; `added: 0` writes nothing. A damaged or unbuilt hatchery still accepts queue changes. Refusals: `400 badRequest` (not an obtainable monster, as the locker reads it); `409 locked { monster }` (`lockerdata[monster].t` is not 2); `409 noHcc` (`hcc` without a finished Hatchery Control Centre); `409 noHatchery { id }` (no hatchery, type 13, with that id); `409 useHcc { id }` (a hatchery named once an HCC has finished building: its queue replaces theirs). |
+| POST | `/api/:apiVersion/bm/yard/hatchery/remove` | `hatchery`, `slot` (0 = the monster in production, n ≥ 1 = the n-th queue stack), `count` (≥ 1 or `all`; default 1), `stacks` (optional JSON `[[monster, count], …]`) | `{ hatchery, slot, monster, removed, monsters?, refund: { r4 } }` — `monsters` counts each kind when more than one came out; `refund` is what actually came back after the cap | Takes monsters out for the goo **paid** (the stack's paid level, not today's price; decision §10 Q2), credited and clamped to the storage cap. `stacks` is a hold that ran on into the stacks sliding into `slot`: how many to take of each from there on, in place of `count`; it ends at a stack that holds another monster. Slot 0 removes `count` monsters in production one after another (`all` is one), each starting the next: from the hatchery's own queue, or with an HCC from the shared queue (`HATCHERYPOPUP.as:300-326`, `HATCHERYCCPOPUP.as:405-459`). With an HCC, `hcc` names the shared stacks and a hatchery id names only its slot 0 (the × on its tile); a hatchery's slot ≥ 1 is then `409 useHcc`. `409 noSlot { slot }` for an empty slot, plus the target refusals of `add`. |
 | POST | `/api/:apiVersion/bm/yard/hatchery/clear` | `hatchery` (a hatchery id, or `hcc`) | `{ hatchery, removed: { [monster]: count }, refund: { r4 } }` — `refund` is what actually came back after the cap | Clear all: empties every waiting stack of the queue in one write, refunding each stack at its paid level exactly as `remove` `count=all` on each would; the monsters in production keep hatching. With an HCC, `hcc` names the shared queue and a hatchery id is `409 useHcc`. `409 emptyQueue` when nothing waits, plus the target refusals of `add`. |
-| POST | `/api/:apiVersion/bm/yard/mushroom/pick` | `id` (the mushroom's index in `mushrooms.l`, coerced non-negative int), `x?`, `y?` (where the client saw it, yard units) | `{ id, x, y, golden, shiny }` — `shiny` is 0, 3 or 8 | Picks one yard mushroom (`docs/design/yard-buildings.md` §5.6, D14). `mushrooms` is stored as the Flash client stored it, `{ l: [[frame, X, Y], ...], s }`, and a mushroom's id is its place in `l`. The mushroom is removed at once and the server rolls the reward: golden one time in four, then 8 Shiny one time in three and 3 Shiny otherwise (`client/scripts/MUSHROOMS.as:224`, `:236-241`); the Shiny is credited even on a Shiny-locked account. A free worker is needed but not held (the original's job lasted seconds). Refusals: `400 badRequest` (no mushroom at that index); `409 moved { id, at: { x, y } }` (`x`/`y` given and the mushroom at that index stands elsewhere: the client's list is stale); `409 workers { total, busy }`. |
+| POST | `/api/:apiVersion/bm/yard/mushroom/pick` | `id` (the mushroom's index in `mushrooms.l`, coerced non-negative int), `x?`, `y?` (where the client saw it, yard units) | `{ id, x, y, golden, shiny }` — `shiny` is 0, 3 or 8 | Picks one yard mushroom (`docs/design/yard-buildings.md` §5.6, D14). `mushrooms` is stored as the Flash client stored it, `{ l: [[frame, X, Y], ...], s }`, and a mushroom's id is its place in `l`. The mushroom is removed at once and the server rolls the reward: golden one time in four, then 8 Shiny one time in three and 3 Shiny otherwise (`client/scripts/MUSHROOMS.as:224`, `:236-241`); the Shiny is credited even on a Shiny-locked account. No worker is needed (owner, 31 Dec 2026). Refusals: `400 badRequest` (no mushroom at that index); `409 moved { id, at: { x, y } }` (`x`/`y` given and the mushroom at that index stands elsewhere: the client's list is stale). |
 | POST | `/api/:apiVersion/bm/yard/hatchery/finish` | `hatchery` (or `hcc`: every working hatchery plus the shared queue) | `{ hatchery, housed: { id: n }, credits, finishedAll }` — `credits` is the Shiny charged; `finishedAll` false when housing ran out first | Houses what fits now for `timeCost(total, false) × 4` Shiny (`BUILDING13.as:268-413`, `BUILDING16.as:96-237`), `total` = what was left on each monster in production that is housed (0 for one already waiting for housing) + the hatch time of each queued monster housed, at today's academy levels. A hatchery: its monster in production first (if it does not fit, nothing does), then its queue from the head, whole stacks then as many of the next as fit; the next queued monster then starts from a full countdown. `hcc`: each working hatchery's monster in production in `hid` order, then the shared queue the same way; idle hatcheries then take the next. Free housing is `deriveHousingCapacity` (built Housing above 10 health, 1.25x while `EXH` runs) less the army. Refusals: the target refusals of `add` (with an HCC only `hcc`); `409 busy { id }` (hatchery still being built); `409 damaged { id }` (hatchery below half health, or an HCC at 10 health or less); `409 nothingToFinish`; `409 housingFull { free }` when nothing fits; then `shinyLocked`/`credits`. |
 | POST | `/api/:apiVersion/bm/yard/bank` | `ids` (a JSON array of harvester building ids) **or** `all=1` — exactly one | `{ banked: { r1..r4 }, byBuilding: { [id]: { resource, amount } }, leftInBuffers: { r1..r4 }, skipped: [{ id, reason }], points }` | Moves what harvesters hold into the pool (issue #109; `docs/design/yard-buildings.md` §5.1, D12): a tap on one harvester sends its id, the HUD's **Collect all** sends `all=1`. Per harvester in id order (`BRESOURCE.Bank`, `client/scripts/BRESOURCE.as:441-467`): it offers `min(st, capacity)`; what fits under the storage cap is credited, and what does not **stays in its buffer** (`leftInBuffers`; the original lost it, §10 Q3); points = the amount banked, halved and rounded up from tutorial stage 200 on (outside production the tutorial is skipped, which counts as 205); a buffer left below its capacity that was idle starts a fresh cycle (`pr: 1`, `cP` = one cycle). `all` takes every harvester that is built, has no `cB`/`cU`/`cF` running, is at full health and holds something (the original's Bank all, `client/scripts/BUILDINGINFO.as:458-466`). `ids` banks each named harvester that is built and has no countdown running, damaged or not; one that is busy or empty is listed in `skipped` (`busy`/`empty`) rather than refusing the rest. Refusals: `400 badRequest` for a malformed body (neither or both fields, `ids` not a non-empty JSON array of ids) or an id that is not a harvester in the yard. |
 | POST | `/api/:apiVersion/bm/yard/build` | `type` (building type), `x`, `y` (the footprint's origin in yard units, integers) | `{ id, t, x, y, seconds, finished, cost: { r1..r4 }, points }` | Places a new building from the build menu (issue #111; `docs/design/yard-buildings.md` §5.3). Buildable types (`BUILDABLE_TYPES`, `server/src/services/yard/build.ts`): the harvesters and Silo (1-4, 6), Flinger, Yard Planner, Map Room, General Store, Baiter, Catapult (5, 10, 11, 12, 19, 51), the monster buildings (8, 9, 13, 15, 16, 26, 114, 116, 119) and the defences (17, 20-25, 115, 117, 118); not the Town Hall, the legacy Stone Block, the Radio (D15), in an outpost not the Yard Planner (`OUTPOST_BUILDABLE_TYPES`; owner decision 2026-09-30: outposts get no Blueprint view, the planner's layout mode needs no building, and a Yard Planner an outpost already has stays and does nothing), any Inferno type (D19), the Map Room 3 structures or decorations. The new building gets the next id (one above every id in `buildingdata` and `buildinghealthdata`), `X`/`Y`, no `l`, and `cB = floor(time × bst)` with `cL` the same figure; `costs[0]` is charged and a worker held; the catch-up finishes it at level 1 with `floor(time / 2 + (r1 + r2 + r3 + r4) / 10)` points (+100 for a Town Hall). A wall or trap (17, 24, 117) is written finished at level 1 with those points at once and holds no worker (D13); `finished` says which, `points` is what was awarded now. Refusals in order: `400 notBuildable { type }`; `409 townHall { have, need }` (no hall, or `quantity[hall]` is 0; `need` the first hall that allows one); `409 limit { have, allowed, next }` (already as many as `quantity[hall]` allows, those under construction included; `next` is the hall level that allows more, or `null`); `costs[0].re` — `409 townHall { have, need }` or `409 requirements [[type, count, level]]` (a prerequisite under construction counts as level 0); `409 shortfall { r1..r4 }`; `409 placement { placement: "outOfBounds" }` (the footprint must end inside the plot for `storedata.ENL.q`), or `{ placement: "overlap", with: id }` (a mushroom never blocks, #263: the wrapper moves any mushroom the new building stands on to a random free spot before it writes, and the answer's `mushrooms` shows where); `409 workers { total, busy }` (not for walls and traps). **The guided start's paid build** (issue #227): while the account's guide is `active` at `build-<type>` for this `type` (`build-sniper` 21, `build-housing` 15, `build-maproom` 11, `build-flinger` 5) on the main yard and the guide has not paid for it yet, the same gates run against the yard topped up to the cost, the debit is `min(held, cost)` per resource, the shortfall is recorded as `onboarding.grants["fund:<type>"]` with the new id, and the guide moves to `finish-<type>`, in the same commit (`services/onboarding/guidedStart.ts`, `planGuidedBuild`). |
@@ -2158,12 +2177,13 @@ chatenabled: 1, chattoken, chatchannel             // only when the caller owns 
 
 Client → server (`ClientMessageType`): `auth {userId, token}`, `join {channel}`,
 `say {channel, message}`, `leave {channel}`, `getignore {}`, `ignore {targetId}`,
-`unignore {targetId}`, `updatename {}` (accepted but a no-op — display names are
+`unignore {targetId}`, `pin {channel, id}` and `unpin {channel, id}` (the Alliance room only, below), `updatename {}` (accepted but a no-op — display names are
 server-computed, not client-settable), `ping {}` (also currently a no-op, no pong reply).
 
 Server → client (`ServerMessageType`): `auth_ok {userId, displayName}`,
 `auth_fail {reason: "invalid_token" | "user_not_found"}`,
-`joined {channel, history: HistoryEntry[]}`,
+`joined {channel, history: HistoryEntry[]}` (the Alliance room adds `pinned: {rev, pin}` and `mayPin`),
+`pinned {channel, rev, pin}`, `pin_rights {channel, may}`,
 `message {channel, messageType, userId, displayName, picSquare, allianceImage, body, ts}`,
 `user_enter {channel, userId, displayName}`, `user_exit {channel, userId}`,
 `ignore_list {list: [{target, displayname}]}`,
@@ -2221,6 +2241,20 @@ Global channels: Redis list, capped at the 100 most recent messages, **30-day TT
 on every push. Alliance channels: Postgres (`AllianceMessage` table), capped at the 50 most
 recent rows per alliance (older rows deleted), durable (no TTL). Delivered automatically in the
 `joined` message's `history` field.
+
+### The Alliance room's pinned message (beta 14)
+
+One message at a time, any member's, pinned and unpinned by the Leader and Officers
+(`AllianceAction.PIN_MESSAGE`). `chat/chatPins.ts` takes the frames, `services/alliance/alliancePin.ts`
+decides under the alliance's lock. `id` is the line's id in the history (`alliance_message.id`; the
+room's automatic lines carry none and cannot be pinned). `bym.alliance_pin` keeps a copy of the
+words, so the pin outlives the line in the rolling history; it goes when the alliance disbands,
+when its author is banned or their account deleted, and stays when its author or pinner leaves.
+A change is published to the room as `pinned`; `rev` goes up with each, and a client keeps the
+higher. An unpin names the pin it takes off, so it never removes a newer one. A refusal is
+`{ type: "error", code: "pin_refused", reason: "rights" | "gone" | "tooFast" | "muted" }`; pins and
+unpins share a limit of 30 an hour per player (`SPAM_LIMITS.alliancePin`). A pin by someone the
+viewer has ignored is hidden by the client, as their lines are. `pin_rights` follows a rank change.
 
 ### Ignore list
 

@@ -5,6 +5,8 @@ import { postgres } from "../../server.js";
 import { isSceneStep } from "../../services/raids/frostChain.js";
 import { markFrostSeen } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
+import { markEverydaySeen } from "../../services/wasteland/everyday/everydayStore.js";
+import { everydayOn } from "../../services/wasteland/everyday/everydaySwitch.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 
@@ -20,10 +22,13 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 export const raidFrostChainSeen: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   const window = frostWindowAt(getCurrentDateTime());
-  if (!window) throw raidRefusedErr("noRaid");
+  // No run on: the everyday Wasteland's scene, while that is switched on (`wasteland/everyday/`).
+  if (!window && !(await everydayOn(postgres.em))) throw raidRefusedErr("noRaid");
   const step = Number((ctx.request.body as { step?: unknown } | undefined)?.step);
   if (!Number.isInteger(step) || !isSceneStep(step)) throw raidRefusedErr("badRequest");
-  const seen = await markFrostSeen(postgres.em, user.userid, window.startsAt, step);
+  const seen = window
+    ? await markFrostSeen(postgres.em, user.userid, window.startsAt, step)
+    : await markEverydaySeen(postgres.em, user.userid, step);
   ctx.status = Status.OK;
   ctx.body = { error: 0, seen };
 };

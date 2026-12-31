@@ -253,7 +253,25 @@ const refundLabel = (detail: Record<string, unknown>): string => {
   return parts.length > 0 ? `${parts.join(", ")} refunded` : "nothing refunded (your storage is full)";
 };
 
+/** The outpost a job was on, when the main yard's notice tells of one (`server/src/services/yard/finishedOnOutposts.ts`). */
+const outpostOf = (job: CompletedJob): string | null => {
+  const cell = (job.detail as { outpost?: unknown }).outpost;
+  return Array.isArray(cell) ? `(${cell[0]}, ${cell[1]})` : null;
+};
+
+/** An item, with its outpost ("Silo 7 at (243, 206)", "4 x Block 5 at …"): nothing to select here then. */
 const labelOf = (job: CompletedJob, yard: YardKind = "main"): JobNoticeItem => {
+  const outpost = outpostOf(job);
+  const item = itemOf(job, yard);
+  if (!outpost) return item;
+  const times = job.t !== null && job.kind !== HATCH && countOf(job) > 1 ? `${formatAmount(countOf(job))} x ` : "";
+  return { label: `${times}${item.label} at ${outpost}`, buildingId: null };
+};
+
+/** Most outposts one kind of job names; the rest are a number. */
+const OUTPOSTS_NAMED = 6;
+
+const itemOf = (job: CompletedJob, yard: YardKind): JobNoticeItem => {
   if (job.kind === RADIO_REMOVED) return { label: refundLabel(job.detail), buildingId: null };
   if (job.kind === MAP_ROOM_ADDED) {
     return { label: "Map Room", buildingId: typeof job.id === "number" ? job.id : null };
@@ -333,14 +351,34 @@ export const groupCompletedJobs = (completed: readonly CompletedJob[], yard: Yar
   const notices = completed.filter(isServerNotice).map(serverNoticeGroup);
   const hatches = completed.filter((job) => job.kind === CHAMPION_HATCH).map(championHatchGroup);
   const byKind = new Map<string, JobNoticeItem[]>();
+  /** Jobs of a kind, where an entry can stand for several, and the outposts they were on. */
+  const jobsOf = new Map<string, number>();
+  const outpostsOf = new Map<string, Set<string>>();
   for (const job of completed) {
     if (job.kind === STARTER_BASE || job.kind === CHAMPION_HATCH || isServerNotice(job)) continue;
     // An Inferno yard's fortify is a Brimstone rune (beta 12): its own group.
     const kind =
       job.kind === "fortify" && typeof (job.detail as { rune?: unknown }).rune === "number" ? "rune" : job.kind;
     const items = byKind.get(kind) ?? [];
-    items.push(labelOf(job, yard));
     byKind.set(kind, items);
+    const outpost = outpostOf(job);
+    jobsOf.set(kind, (jobsOf.get(kind) ?? 0) + (outpost ? countOf(job) : 1));
+    if (outpost) {
+      const named = outpostsOf.get(kind) ?? new Set();
+      outpostsOf.set(kind, named.add(outpost));
+      if (named.size > OUTPOSTS_NAMED) continue;
+    }
+    items.push(labelOf(job, yard));
+  }
+  // A number that is the whole of its line is in the heading already: only the place is left to say.
+  for (const job of completed) {
+    const outpost = outpostOf(job);
+    if (outpost && job.id === `${countOf(job)} buildings` && countOf(job) === jobsOf.get(job.kind))
+      byKind.set(job.kind, [{ label: `outpost ${outpost}`, buildingId: null }]);
+  }
+  for (const [kind, named] of outpostsOf) {
+    const more = named.size - OUTPOSTS_NAMED;
+    if (more > 0) byKind.get(kind)!.push({ label: `${more} more ${more === 1 ? "outpost" : "outposts"}`, buildingId: null });
   }
   const sumOf = (kind: string): number =>
     completed.reduce((sum, job) => (job.kind === kind ? sum + countOf(job) : sum), 0);
@@ -362,7 +400,7 @@ export const groupCompletedJobs = (completed: readonly CompletedJob[], yard: Yar
             }
         : kind === HATCH
           ? { kind, heading: hatched === 1 ? "A monster hatched" : `${formatAmount(hatched)} monsters hatched`, items }
-          : { kind, heading: headingOf(kind, items.length), items },
+          : { kind, heading: headingOf(kind, jobsOf.get(kind) ?? items.length), items },
     ),
   ];
 };

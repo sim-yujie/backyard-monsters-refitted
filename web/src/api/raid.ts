@@ -38,7 +38,7 @@ export interface RaidView {
   readonly startedAt?: number;
   /** The earliest finish the server takes. */
   readonly finishFrom?: number;
-  /** The raid's threat (beta 10); absent for the Trojan Horse, Moloch and older raids. */
+  /** The raid's threat (beta 10); absent for the Trojan Horse, Moloch's emergence and pit raids and older ones. */
   readonly threat?: number;
   /** How many sides it lands from (beta 10); absent 1. */
   readonly sides?: number;
@@ -53,7 +53,7 @@ export interface RaidView {
    * Inferno yard only, never on the main yard; `tribe` is "Inferno".
    */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12): held with 90% standing, it opens his pit. */
+  /** The Cinder Pit raid (beta 12): held with 90% standing, it opens the pit. */
   readonly pit?: true;
 }
 
@@ -94,7 +94,7 @@ export interface RaidResult {
   readonly housedLost: number;
   /** A wave event's wave (beta 10): its own result. */
   readonly wave?: WaveResult;
-  /** The threat this raid came at and the next raid's (beta 10); wild raids only. */
+  /** The threat this raid came at and the next raid's (beta 10); wild raids and Moloch's on the Inferno yard. */
   readonly threat?: number;
   readonly nextThreat?: number;
   /** The player's first frost raid (beta 10): Frostmaw is revealed before the result. */
@@ -107,7 +107,7 @@ export interface RaidResult {
   readonly inferno?: true;
   /** The Christmas present's sender by name (beta 13), for its closing letter (`trapLetters.ts`). */
   readonly from?: string;
-  /** Moloch's pit raid (beta 12): `won` opened the pit. */
+  /** The Cinder Pit raid (beta 12): `won` opened the pit. */
   readonly pit?: { readonly won: boolean };
 }
 
@@ -149,15 +149,21 @@ export const setRaidFrequency = (preference: RaidPreference): Promise<RaidFreque
 
 /**
  * DEV only: a local server makes the next raid due now; `{ inferno: true }`
- * Moloch's next raid on the Inferno yard (beta 11), sized for Inferno level
- * `level` when given.
+ * Moloch's next raid on the Inferno yard (beta 11), planned for Inferno level
+ * `level` and at `threat` when given.
  */
 export const makeRaidDue = (
-  options?: { readonly inferno?: boolean; readonly level?: number },
+  options?: { readonly inferno?: boolean; readonly level?: number; readonly threat?: number },
 ): Promise<ApiEnvelope & { readonly nextAttack: number }> =>
   postJson<ApiEnvelope & { readonly nextAttack: number }>(
     `${RAID_PATH}/dev/due`,
-    options?.inferno ? { inferno: true, ...(options.level !== undefined ? { level: options.level } : {}) } : undefined,
+    options?.inferno
+      ? {
+          inferno: true,
+          ...(options.level !== undefined ? { level: options.level } : {}),
+          ...(options.threat !== undefined ? { threat: options.threat } : {}),
+        }
+      : undefined,
   );
 
 /**

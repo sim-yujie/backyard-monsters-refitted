@@ -30,7 +30,7 @@ import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardM
 import { snowContactSprite } from "./snowContact";
 import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
 import { USED_MARK_LIFT, usedMarkImage, usedMarkScale, usedMarkSize } from "./usedTrapMark";
-import { brukkargFlagOf, FLAG_SCALE, FLAG_SPOT, type BrukkargFlag } from "./brukkargFlag";
+import { brukkargTintsOf } from "./brukkargTint";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -181,8 +181,8 @@ interface BuildingView {
    */
   readonly plate: Sprite | null;
   readonly plateTier: number;
-  /** Brukkarg War's flag on a Twin Tesla or a Burning Laser (`brukkargFlag.ts`), in `markers`; null for any other. */
-  readonly flag: BrukkargFlag | null;
+  /** The green of Brukkarg War's Twin Teslas and Burning Lasers, by damage step (`brukkargTint.ts`); null for any other. */
+  readonly ownTints: readonly number[] | null;
   /** True once the plate's picture is on it, or known never to come. */
   plateResolved: boolean;
   /** True once the real picture is on the sprite. */
@@ -461,7 +461,12 @@ export class YardBuildings {
           layer.progress = place.progress;
         }
       });
-      for (const layer of anims) this.tops.addChild(layer.sprite);
+      const ownTints = brukkargTintsOf(building.type, yard.brukkarg);
+      for (const layer of anims) {
+        // A top takes its tint as its picture comes; a strip would stay plain until the first hit.
+        if (ownTints) layer.sprite.tint = ownTints[0] ?? 0xffffff;
+        this.tops.addChild(layer.sprite);
+      }
       if (fort) this.tops.addChild(fort.front);
 
       // Under the art's own shadow, so the two darken the snow together.
@@ -500,9 +505,6 @@ export class YardBuildings {
         this.markers.addChild(plate);
       }
 
-      const flag = brukkargFlagOf(building.type, yard.brukkarg);
-      if (flag) this.markers.addChild(flag.sprite);
-
       const view: BuildingView = {
         building,
         art,
@@ -514,7 +516,7 @@ export class YardBuildings {
         fort,
         plate,
         plateTier,
-        flag,
+        ownTints,
         plateResolved: plate === null,
         // A building with no art row at all is named at once: nothing is coming.
         label: art ? null : this.addLabel(building),
@@ -642,7 +644,6 @@ export class YardBuildings {
         view.fort.front.visible = shown && view.fort.frontResolved;
       }
       if (view.plate) this.placePlate(view, view.plate, on);
-      if (view.flag) this.placeFlag(view, view.flag, on);
       if (view.helpGlow) view.helpGlow.visible = on;
       if (view.helpLift) view.helpLift.visible = on;
 
@@ -794,7 +795,6 @@ export class YardBuildings {
     if (!hidden) return;
     view.top.visible = false;
     if (view.plate) view.plate.visible = false;
-    if (view.flag) view.flag.sprite.visible = false;
     if (view.shadow) view.shadow.visible = false;
     if (view.contact) view.contact.visible = false;
     if (view.rune) view.rune.sprite.visible = false;
@@ -810,13 +810,14 @@ export class YardBuildings {
    * Where each building still shown is drawn, in world pixels: its footprint
    * (moved with it by the planner) and every sprite of it now visible, the
    * tall art, the strips, the shadow and the fortification. Hidden buildings
-   * (stored, concealed) give nothing. For the yard picture's framing
-   * (`yardSnapshot.ts`), so call it after a `draw` that culled nothing.
+   * (stored, concealed) and any `skip` names give nothing. For the yard
+   * picture's framing (`yardSnapshot.ts`), so call it after a `draw` that
+   * culled nothing.
    */
-  drawnBoxes(): Rect[] {
+  drawnBoxes(skip?: (building: YardBuilding) => boolean): Rect[] {
     const boxes: Rect[] = [];
     for (const view of this.views) {
-      if (view.hidden) continue;
+      if (view.hidden || skip?.(view.building)) continue;
       const box = view.building.box;
       const sprites: (Sprite | null)[] = [view.top, view.shadow, ...view.anims.map((layer) => layer.sprite)];
       if (view.fort) sprites.push(view.fort.back, view.fort.front);
@@ -1394,19 +1395,6 @@ export class YardBuildings {
     plate.scale.set(this.plateScale);
   }
 
-  /** Stands Brukkarg's flag on a special tower, wherever it is and at the plate's size; gone once it is rubble. */
-  private placeFlag(view: BuildingView, flag: BrukkargFlag, on: boolean): void {
-    const texture = this.textures.get(flag.image);
-    if (texture && flag.sprite.texture !== texture) flag.sprite.texture = texture;
-    const building = view.building;
-    flag.sprite.visible =
-      on && texture !== null && texture !== undefined && view.damageStep < 4 && building.condition !== BuildingCondition.DESTROYED;
-    if (!flag.sprite.visible) return;
-    flag.sprite.position.set(building.worldX + FLAG_SPOT.x + view.offsetX, building.worldY + FLAG_SPOT.y + view.offsetY);
-    // Flown away from the tower, so its cloth never lies over the picture.
-    flag.sprite.scale.set(-FLAG_SCALE * this.plateScale, FLAG_SCALE * this.plateScale);
-  }
-
   /* ── Hit flash, for a live battle (#63) ─────────────────────────────── */
 
   /**
@@ -1505,7 +1493,7 @@ export class YardBuildings {
   private tintOf(view: BuildingView): number {
     // The Christmas present's "ruin" is only the box torn open (beta 13): no battle dirt on it.
     const step = view.building.type === CHRISTMAS_GIFT_TYPE ? 0 : view.damageStep;
-    const own = view.flag && step < 4 ? view.flag.tints[step] : undefined;
+    const own = step < 4 ? view.ownTints?.[step] : undefined;
     return litTint(own ?? DAMAGE_TINTS[step] ?? 0xffffff, this.helpLit.get(view.building.id) ?? 0);
   }
 

@@ -6,6 +6,8 @@ import {
   housingUsed,
 } from "../monsters/transferRules.js";
 import { yardKindOf } from "../yardplanner/costs.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { settledRow, type TimedRow } from "./yardNow.js";
 import { fromLegacy, toLegacy } from "./clock/legacy.js";
 
 /**
@@ -21,7 +23,8 @@ import { fromLegacy, toLegacy } from "./clock/legacy.js";
  * culls.
  *
  * On the Inferno yard the housing is its Housing Bunkers (128, capacity
- * 200/300/520/780/1140/1500, `HOUSING.as:65` `HOUSINGBUNKER`, level 6 cut from 1,820 in beta 12) and the
+ * 200/300/520/640/900/1200, `HOUSING.as:65` `HOUSINGBUNKER`; one from before
+ * beta 14 may keep its old room, `bunkerRoom`) and the
  * expansion is the Inferno shop's `EXHI` (`docs/design/inferno.md` WP 2.3).
  */
 
@@ -58,7 +61,7 @@ export const housingCapacity = (
   });
 
 /** A stored yard: its buildings and health as of its last write, and when that was. */
-export interface StoredHousingYard extends HousingYard {
+export interface StoredHousingYard extends HousingYard, Pick<TimedRow, "yardclock" | "attackid" | "attacks"> {
   savetime?: number | null;
 }
 
@@ -74,12 +77,15 @@ export interface StoredHousingYard extends HousingYard {
  * running counts with the health it has reached, and a countdown waits for
  * the repair before it. The row is not changed.
  *
+ * With `YARD_CLOCK_MAP` on, a yard under attack is read as of the attack's
+ * start (`docs/design/yard-clock.md`).
+ *
  * @param yard - Buildings, health and `savetime`.
  * @param expansion - Whether EXH counts.
  * @param now - Unix seconds.
  */
 export const housingCapacityNow = (yard: StoredHousingYard, expansion: boolean, now: number): number =>
-  housingCapacity({ ...yard, ...toLegacy(fromLegacy(yard, now), now) }, expansion);
+  housingCapacity({ ...yard, ...(yardClockConfig.map ? settledRow(yard, now) : toLegacy(fromLegacy(yard, now), now)) }, expansion);
 
 /** Space a roster takes at the given academy levels (`HOUSING.as:79-85`). */
 export const housingUsedBy = (

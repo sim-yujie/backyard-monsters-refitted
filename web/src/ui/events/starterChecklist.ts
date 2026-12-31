@@ -1,6 +1,7 @@
 import type { ChecklistStepId, StarterChecklistStatus } from "@/api/events";
 import { DISCORD_URL } from "@/config";
 import { buildPicture } from "@/game/yard/buildButtonArt";
+import { discordLink } from "@/game/discord/discordLink";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
@@ -29,8 +30,9 @@ import { artUrl } from "@/artUrl";
  *   away without opening a window (built; {@link CHECKLIST_PLACEMENT});
  * - `events`: a card under the Rookie Pass on the Events page.
  *
- * "Join the Discord" cannot be seen by the game: its button opens the
- * invite in a new tab and ticks the step.
+ * "Join Our Discord": with "Connect Discord" on, its button opens that window
+ * and the step ticks once connected. While that is off the game cannot see
+ * who joined: the button opens the invite in a new tab and ticks the step.
  */
 
 export type ChecklistPlacement = "yard" | "events";
@@ -54,7 +56,7 @@ export const CHECKLIST_WORDS: Readonly<Record<ChecklistStepId, string>> = {
   townHall: "Town Hall level 2",
   hatchery: "Build a Hatchery",
   tribe: "Flatten a tribe",
-  discord: "Join the Discord",
+  discord: "Join Our Discord",
 };
 
 const TOWN_HALL = 14;
@@ -73,7 +75,7 @@ export const liveSteps = (
     if (step.done) return step;
     if (step.id === "townHall") return { ...step, done: buildings.some((one) => one.type === TOWN_HALL && one.level >= 2) };
     if (step.id === "hatchery") return { ...step, done: buildings.some((one) => one.type === HATCHERY && one.level >= 1) };
-    if (step.id === "discord") return { ...step, done: discordTapped };
+    if (step.id === "discord") return { ...step, done: discordTapped || discordLink()?.linked === true };
     return step;
   });
 
@@ -115,8 +117,10 @@ export interface ChecklistOptions {
   /** The yard card is folded to its one line. */
   readonly folded?: boolean;
   readonly onFold?: (folded: boolean) => void;
-  /** "Join the Discord" tapped (the link itself opens the invite). */
+  /** "Join Our Discord" tapped (the link itself opens the invite). */
   readonly onDiscord: () => void;
+  /** With "Connect Discord" on: opens its window in place of the invite. */
+  readonly onConnectDiscord?: () => void;
 }
 
 /** The card (either place). */
@@ -138,12 +142,19 @@ export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], opt
       : el("span", "checklist__mark checklist__mark--open", String(index + 1));
     const words = el("span", "checklist__words", CHECKLIST_WORDS[step.id]);
     item.append(mark, stepPicture(step.id), words);
-    if (step.id === "discord" && !step.done) {
+    const onConnect = options.onConnectDiscord;
+    if (step.id === "discord" && !step.done && onConnect) {
+      const connect = el("button", "btn btn--primary checklist__join", "Join");
+      connect.type = "button";
+      connect.setAttribute("aria-label", "Join Our Discord");
+      connect.addEventListener("click", () => onConnect());
+      item.append(connect);
+    } else if (step.id === "discord" && !step.done) {
       const join = el("a", "btn btn--primary checklist__join", "Join");
       join.href = DISCORD_URL;
       join.target = "_blank";
       join.rel = "noopener noreferrer";
-      join.setAttribute("aria-label", "Join the Discord (opens in a new tab)");
+      join.setAttribute("aria-label", "Join Our Discord (opens in a new tab)");
       join.addEventListener("click", () => options.onDiscord());
       item.append(join);
     }

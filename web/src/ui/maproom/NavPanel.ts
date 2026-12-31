@@ -3,6 +3,7 @@ import { devStats } from "@/app/devDetails";
 import { onOutpostLabels } from "@/game/yard/outpostLabels";
 import { outpostShortTitle, pinnedFirst, type OwnOutpost } from "@/game/yard/ownYards";
 import { Panel } from "@/ui/Panel";
+import { CoordSearch } from "./CoordSearch";
 
 /**
  * Navigation: home, bookmarks and a manual refresh. Beside Home, one button
@@ -10,11 +11,10 @@ import { Panel } from "@/ui/Panel";
  * player's yards. Since the calm map (#176) it opens from the Find button
  * (`FindControl`) instead of sitting on the map.
  *
- * No coordinate jump and no "pull back to the whole world" (issue #332): fog
- * of war means most of the world is nothing the player can see, so jumping
- * to an arbitrary coordinate or framing all of it is no longer a sensible
- * thing to offer — the minimap's click-jump, Home, the outpost buttons and
- * bookmarks cover every place still worth going.
+ * At the top, go to X and Y (`CoordSearch.ts`; owner, 31 Dec 2026): players
+ * get coordinates from cards, chat and each other. There is no "pull back to
+ * the whole world" (issue #332): fog of war means most of it is nothing the
+ * player can see.
  *
  * A view only. It holds no bookmark state and does no network work — it reports
  * intent and is told what to display, so the save-and-roll-back rules live in
@@ -25,6 +25,8 @@ export interface NavPanelOptions {
   onHome: () => void;
   /** Still used directly by the outpost buttons below, and by the minimap's/bookmarks' jump on `MapRoomUi`. */
   onJump: (x: number, y: number) => void;
+  /** Go at the top: the cell the player typed, always inside the world. */
+  onGoTo: (x: number, y: number) => void;
   onRefresh: () => void;
   onBookmarkJump: (bookmark: Bookmark) => void;
   onBookmarkAdd: (name: string) => void;
@@ -35,6 +37,7 @@ export class NavPanel {
   readonly element: HTMLElement;
 
   private readonly panel: Panel;
+  private readonly coords: CoordSearch;
   private readonly nameInput: HTMLInputElement;
   private readonly addButton: HTMLButtonElement;
   /** Why the selected cell cannot be bookmarked, if it cannot (full, already saved). */
@@ -56,6 +59,8 @@ export class NavPanel {
     // `kit win-maproom`: the junkyard kit (kit.css, maproom.css; owner 18 Dec 2026).
     this.panel = new Panel({ title: "Find a place", closable: false, className: "map-panel kit win-maproom" });
     this.element = this.panel.element;
+
+    this.coords = new CoordSearch(options.onGoTo);
 
     const actions = document.createElement("div");
     actions.className = "map-row";
@@ -100,7 +105,7 @@ export class NavPanel {
     // behind their own opt-in switch (`devStats`, beta 6).
     this.status.hidden = !devStats();
 
-    this.panel.setContent(actions, this.outposts, this.list, add, this.status);
+    this.panel.setContent(this.coords.element, actions, this.outposts, this.list, add, this.status);
   }
 
   /** The title bar, for the Find panel's own close button. */
@@ -108,9 +113,9 @@ export class NavPanel {
     return this.panel.titlebar;
   }
 
-  /** Puts something at the top of the panel's body: the world map. */
+  /** Puts something under the X and Y boxes, over everything else: the world map. */
   prepend(node: Node): void {
-    this.panel.body.prepend(node);
+    this.coords.element.after(node);
   }
 
   /**

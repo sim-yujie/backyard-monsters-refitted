@@ -80,7 +80,11 @@ export const buildChecklist = (
       if (issue.otherId !== undefined) faulted.add(issue.otherId);
       overlaps.push({ id: issue.id, label: `${nameOf(node)} overlaps ${nameOf(other)}` });
     } else {
-      outside.push({ id: issue.id, label: `${nameOf(node)} is outside the yard` });
+      const label =
+        issue.reason === InvalidReason.KEPT
+          ? `${nameOf(node)} is on a spot that has to stay free`
+          : `${nameOf(node)} is outside the yard`;
+      outside.push({ id: issue.id, label });
     }
   }
 
@@ -106,7 +110,7 @@ export const buildChecklist = (
     },
     {
       key: "bounds",
-      label: "Everything is inside the yard",
+      label: "Nothing is out of bounds",
       ok: outside.length === 0,
       items: outside,
     },

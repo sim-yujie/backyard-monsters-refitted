@@ -136,6 +136,12 @@ afterEach(() => {
 });
 
 describe("login and REQUIRE_DISCORD_VERIFICATION", () => {
+  test("sends the account's Style back, null before there is one (report 141)", async () => {
+    expect((await run()).body).toMatchObject({ lookStyle: null });
+    user.look_style = "classic";
+    expect((await run()).body).toMatchObject({ lookStyle: "classic" });
+  });
+
   test("unset: an account without Discord signs in on production", async () => {
     expect(await run()).toMatchObject({ status: 200, discordId: null });
   });
@@ -161,12 +167,9 @@ describe("login and REQUIRE_DISCORD_VERIFICATION", () => {
     expect(await run()).toMatchObject({ status: 200, discordId: "80351110224678912" });
   });
 
-  test("unset: a verified account still carries its Discord ID, an unverified one does not", async () => {
+  test("unset: an account connected with Connect Discord keeps its Discord ID out of the token", async () => {
     user.discord_verified = true;
     user.discord_id = "80351110224678912";
-    expect((await run()).discordId).toBe("80351110224678912");
-
-    user.discord_verified = false;
     expect((await run()).discordId).toBeNull();
   });
 

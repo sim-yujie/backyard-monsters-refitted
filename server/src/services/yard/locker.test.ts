@@ -149,11 +149,11 @@ describe("locker/start", () => {
     expect(messageOf(() => planLockerStart(strongbox, "IC2", NOW))).toStartWith("The Strongbox is being upgraded.");
   });
 
-  test("Gobbard (IC9) is Moloch's Pit's floor 10 reward: the Strongbox never starts or sells it", () => {
+  test("Gobbard (IC9) is the Cinder Pit's floor 20 reward: the Strongbox never starts or sells it", () => {
     const strongbox = yard(4, { type: "inferno", lockerdata: { IC1: { t: 2 } } });
-    expect(refusal(() => planLockerStart(strongbox, "IC9", NOW))).toEqual([409, "pitMonster", { reason: "pitMonster", floor: 10 }]);
+    expect(refusal(() => planLockerStart(strongbox, "IC9", NOW))).toEqual([409, "pitMonster", { reason: "pitMonster", floor: 20 }]);
     expect(refusal(() => planLockerInstant(strongbox, "IC9")).slice(0, 2)).toEqual([409, "pitMonster"]);
-    expect(messageOf(() => planLockerStart(strongbox, "IC9", NOW))).toBe("Clear Moloch's Pit floor 10 to unlock Gobbard.");
+    expect(messageOf(() => planLockerStart(strongbox, "IC9", NOW))).toBe("Clear Cinder Pit floor 20 to unlock Gobbard.");
     // Once the pit has unlocked him, he is simply unlocked.
     const won = yard(4, { type: "inferno", lockerdata: { IC1: { t: 2 }, IC9: { t: 2 } } });
     expect(refusal(() => planLockerStart(won, "IC9", NOW)).slice(0, 2)).toEqual([409, "alreadyUnlocked"]);

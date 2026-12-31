@@ -1,0 +1,426 @@
+/*
+ * The Radio Tower's window (`RadioWindow.ts`): the Settings window's frame,
+ * rows and switches (`win-settings` in kit-dialogs.css, notification-settings.css)
+ * with the big switch on top. Two columns where there is room, one on a phone.
+ */
+
+.popup-backdrop .radio-window--wide.panel.kit {
+  width: min(780px, 100%);
+  max-width: min(780px, 100%);
+}
+
+.radio-window .panel__body {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-window p {
+  margin: 0;
+}
+
+.radio-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--kit-ink, var(--colour-text-strong));
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* Said quietly: names, counts and what a choice means. */
+.radio-window :is(.radio-small, .radio-main__about, .radio-main__status, .radio-main__problem, .radio-paused__why, .radio-quiet__field) {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  text-shadow: none;
+}
+
+.radio-window :is(.radio-small, .radio-main__about, .radio-quiet__field) {
+  color: #d5dbe1;
+}
+
+.radio-window .radio-paused__why {
+  color: #ffffff;
+}
+
+/* ── Before connecting ── */
+
+.radio-offer,
+.radio-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin: auto;
+  padding: var(--space-3) 0;
+  text-align: center;
+}
+
+.radio-offer__picture {
+  width: 120px;
+  height: 130px;
+  object-fit: contain;
+}
+
+.radio-offer__words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 46ch;
+}
+
+.radio-offer__why,
+.radio-plain__words {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--colour-text-strong);
+  text-wrap: balance;
+}
+
+.radio-offer__words p {
+  text-wrap: balance;
+}
+
+.radio-offer__what {
+  font-size: var(--text-md);
+  line-height: 1.4;
+  color: var(--colour-text-strong);
+}
+
+.radio-offer__words .radio-small {
+  color: #b9c3cc;
+}
+
+.radio-offer__connect,
+.radio-plain__again {
+  min-width: min(100%, 240px);
+  min-height: 48px;
+}
+
+/* ── Connected ── */
+
+.radio-set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.radio-main,
+.radio-paused,
+.radio-daily,
+.radio-quiet {
+  border: 0 solid transparent;
+  border-image: var(--kit-plate) var(--kit-plate-slice) fill / 12px stretch;
+}
+
+.radio-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  padding: 6px var(--space-4);
+}
+
+.radio-main > button {
+  grid-area: 1 / 2 / span 2;
+}
+
+.radio-main__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.radio-main__label {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  color: var(--kit-ink, #ffffff);
+  text-shadow: var(--kit-stroke-text);
+}
+
+/* A long Discord name is cut short; the count beside it never is. */
+.radio-main__about {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: 2 / 1;
+  gap: 0 var(--space-4);
+  min-width: 0;
+}
+
+.radio-main__to {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-skin] .radio-window .radio-main__count {
+  flex: none;
+  color: #aeb8c2;
+}
+
+:root[data-skin] .radio-window :is(.radio-main__status, .radio-main__count--paused) {
+  color: #ffd98a;
+}
+
+.radio-main__problem {
+  color: #ffb1a8;
+}
+
+.radio-test,
+.radio-paused__join {
+  min-height: 48px;
+}
+
+.radio-paused {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-image-source: var(--kit-plate);
+}
+
+/* The amber lamp down its side, inside the plate's rivets. */
+.radio-paused::before {
+  content: "";
+  flex: none;
+  align-self: stretch;
+  width: 4px;
+  min-height: 4px;
+  border-radius: 2px;
+  background: #ffa53a;
+}
+
+.radio-paused__words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.radio-paused__title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: #ffc066;
+  text-shadow: var(--kit-stroke-text);
+}
+
+.radio-paused__buttons {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.radio-paused__join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.radio-set__choices {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+/* The big switch is off: the choices still to be read, plainly not to be used. */
+.radio-set__choices--locked {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.radio-set__choices--locked :is(button, input, label) {
+  cursor: not-allowed;
+}
+
+/* One fade for all of it, not another on each locked button. */
+:root .radio-window .radio-set__choices--locked :is(button, input):disabled {
+  opacity: 1;
+}
+
+:root[data-skin] .radio-window .radio-kind.notif-settings__row--off {
+  filter: none;
+}
+
+.radio-window .radio-kind.notif-settings__row--off :is(.notif-settings__label, .notif-settings__icon) {
+  opacity: 0.8;
+}
+
+.radio-which,
+.radio-daily,
+.radio-quiet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.radio-set__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.radio-daily,
+.radio-quiet {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.radio-set__side > .radio-test {
+  align-self: stretch;
+}
+
+:root[data-skin] .radio-window .radio-kinds {
+  gap: 4px;
+}
+
+:root[data-skin] .radio-window .radio-kinds .radio-kind {
+  min-height: 50px;
+  padding-block: 2px;
+}
+
+.radio-kind__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.radio-daily__choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+:root[data-skin] .radio-window.panel.kit .radio-daily__choice {
+  min-height: 44px;
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  background: none;
+  color: var(--kit-ink);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-shadow: var(--kit-stroke-text);
+}
+
+:root[data-skin] .radio-window.panel.kit .radio-daily__choice[aria-checked="true"] {
+  border-image-source: var(--kit-seg-on);
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.radio-quiet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.radio-quiet__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.radio-quiet__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--colour-text-strong);
+}
+
+.radio-quiet__time {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 10px 22px;
+  font-size: 16px;
+  color-scheme: dark;
+}
+
+.radio-quiet__well {
+  position: relative;
+  display: block;
+}
+
+.radio-quiet__well::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  border: 5px solid transparent;
+  border-top-color: #ffd98a;
+  border-bottom-width: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* The whole field opens the picker; its clock would cut "11:00 PM" short. */
+.radio-quiet__time::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* A phone held upright: one under the other. */
+@media (max-width: 620px) {
+  .radio-set__choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .radio-main {
+    padding-bottom: 14px;
+  }
+
+  .radio-main > button {
+    grid-area: 1 / 2;
+  }
+
+  .radio-main__about {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .radio-paused::before {
+    display: none;
+  }
+
+  .radio-paused {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+}
+
+/* A phone on its side: the picture beside the words, Connect in sight. */
+@media (max-height: 500px) {
+  .radio-offer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    padding: 0 var(--space-5);
+    text-align: left;
+  }
+
+  .radio-offer__picture {
+    grid-row: span 2;
+    width: 84px;
+    height: 100px;
+  }
+}

@@ -113,6 +113,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("goals"),
   },
   {
+    id: "goals-discord",
+    label: 'Goals with "Fan-Tastic" and its Connect Discord button',
+    panel: ".goals-panel",
+    items: ".goals-row",
+    tabs: true,
+    open: (page) => openPopupPreview(page, "__goalsDiscord", ".goals-panel"),
+  },
+  {
     // The Notice Board (beta 12): its button took the Events button's spot; on a phone it fills the screen.
     id: "notice-board",
     label: "Notice Board",
@@ -674,9 +682,9 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openInfernoAlert,
   },
   {
-    // Moloch's pit raid (beta 12): the Inferno alert with his title and the 90% rule.
+    // The Cinder Pit raid (beta 12): the Inferno alert with his title and the 90% rule.
     id: "raid-alert-pit",
-    label: "Moloch's pit raid alert",
+    label: "The Cinder Pit raid alert",
     panel: ".raid-alert--inferno",
     items: ".raid-alert__monster",
     tabs: false,
@@ -685,14 +693,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openPitAlert,
   },
   {
-    // Moloch's Pit's floors (beta 12): the title, the progress line and the
-    // next floor's Attack in sight; only the floors scroll.
+    // The Cinder Pit's floors (beta 12): the title and the next
+    // floor's Attack in sight; only the floors scroll.
     id: "pit-window",
-    label: "Moloch's Pit",
+    label: "Cinder Pit",
     panel: ".pit-window",
     items: ".pit-floor",
     tabs: false,
-    inSight: ".pit-window__progress, .pit-floor__attack",
+    inSight: ".pit-floor__attack",
     open: openPitWindow,
   },
   {
@@ -727,6 +735,81 @@ export const WINDOWS: readonly WindowCase[] = [
     items: ".whats-new__card",
     tabs: false,
     open: (page) => openPopupPreview(page, "__whatsNew", ".whats-new-popup"),
+  },
+  {
+    // The account menu with "Connect Discord" on (owner, 28 Dec 2026).
+    id: "account-menu-discord",
+    label: "Account menu with Connect Discord",
+    panel: ".account-menu__list:not([hidden])",
+    items: null,
+    list: ".account-menu__items",
+    tabs: false,
+    closeButton: null,
+    open: (page) => openPopupPreview(page, "__discordMenu", ".account-menu__list:not([hidden])"),
+  },
+  {
+    id: "discord-link",
+    label: "Connect Discord, the offer",
+    panel: ".discord-popup",
+    items: null,
+    tabs: false,
+    inSight: ".discord-popup .panel__title, .discord-link__connect",
+    open: (page) => openPopupPreview(page, "__discordLink", ".discord-popup"),
+  },
+  {
+    id: "discord-refused",
+    label: "Connect Discord, the longest refusal with both buttons",
+    panel: ".discord-popup",
+    items: null,
+    tabs: false,
+    inSight: ".discord-popup .panel__title, .discord-link__again, .discord-link__ok",
+    open: (page) => openPopupPreview(page, "__discordRefused", ".discord-popup"),
+  },
+  {
+    id: "radio-tower",
+    label: "Radio Tower, connected with quiet hours",
+    panel: ".radio-window",
+    items: ".radio-kind",
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main .notif-switch",
+    open: (page) => openPopupPreview(page, "__radioTower", ".radio-window"),
+  },
+  {
+    id: "radio-paused",
+    label: "Radio Tower, paused, its longest words",
+    panel: ".radio-window",
+    items: ".radio-kind",
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-main__label",
+    open: (page) => openPopupPreview(page, "__radioPaused", ".radio-window"),
+  },
+  {
+    id: "radio-off",
+    label: "Radio Tower, switched off: the choices locked",
+    panel: ".radio-window",
+    items: ".radio-kind",
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-main__label, .radio-main .notif-switch",
+    open: (page) => openPopupPreview(page, "__radioOff", ".radio-window"),
+  },
+  {
+    id: "radio-offer",
+    label: "Radio Tower, before connecting Discord",
+    panel: ".radio-window",
+    items: null,
+    tabs: false,
+    inSight: ".radio-window .panel__title, .radio-offer__connect",
+    open: (page) => openPopupPreview(page, "__radioOffer", ".radio-window"),
+  },
+  {
+    // The Notice Board's Claim All, when storage is too full (beta 14): the three answers always in sight.
+    id: "claim-all-ask",
+    label: "Claim All question, four resources lost",
+    panel: ".claim-all-ask",
+    items: null,
+    tabs: false,
+    inSight: ".claim-all-ask .panel__title, .claim-all-ask__lost, .claim-all-ask__actions > .btn",
+    open: (page) => openPopupPreview(page, "__claimAllAsk", ".claim-all-ask"),
   },
   {
     id: "gift-letter",
@@ -1094,6 +1177,26 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday",
+    label: "Everyday Frozen Wasteland map room",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "modern", false, false, true),
+  },
+  {
+    // The everyday Wasteland's room (docs/design/everyday-wasteland.md): solo, so no friends' calls button and no call for help.
+    id: "wasteland-room-everyday-classic",
+    label: "Everyday Frozen Wasteland map room, Classic",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "classic", false, false, true),
   },
   {
     // The Wasteland's "who helped" note (patch 11.9): once, over the map room, a line a friend's paid help and OK.

@@ -128,7 +128,7 @@ export const loadInfernoYard = async (
     lastraid: readSchedule(yard.aiattacks).lastRaidId ?? "",
     // The Inferno's next part (`INFERNO_NEXT`), for the page as the main load sends it.
     flags: { infernoNext: infernoConfig.next ? 1 : 0 },
-    // Moloch's Pit (beta 12): sealed or open, and its floors; left out while
+    // The Cinder Pit (beta 12): sealed or open, and its floors; left out while
     // `INFERNO_NEXT` is off, so the page draws no pit.
     ...(infernoConfig.next
       ? { pit: pitViewOf(await readInfernoProgress(em, user.userid), underHallLevelOf(yard.buildingdata)) }

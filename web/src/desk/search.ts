@@ -83,7 +83,7 @@ export class PlayerSearch {
 
   private player(player: PlayerMatch): HTMLElement {
     const about = [player.formerName ? `was ${player.formerName}` : null, player.bot ? "computer-run" : null, `number ${player.userid}`, `last here ${when(player.lastSeenAt)}`];
-    return h("li", {}, this.hit(playerHash(player.userid), `hit-${player.userid}`, face(player.username, "players"), player.username, about.filter(Boolean).join(", ")));
+    return h("li", {}, this.hit(playerHash(player.userid), `hit-${player.userid}`, face(player.userid, player.picture), player.username, about.filter(Boolean).join(", ")));
   }
 
   private key(event: KeyboardEvent): void {

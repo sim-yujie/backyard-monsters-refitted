@@ -46,7 +46,7 @@ describe("runeArtFor", () => {
     setClassicLook(false);
     for (let level = 1; level <= 4; level++) {
       expect(runeArtFor(21, level, "inferno", TOWER_BOX)?.url).toBe(
-        `/assets/buildings/brimstonerunes/sigil${level}-s.modern@2x.webp`,
+        `/assets/buildings/brimstonerunes/sigil${level}-s.modern.v2@2x.webp`,
       );
     }
     expect(runeArtFor(130, 9, "inferno", TOWER_BOX)?.url).toContain(
@@ -66,10 +66,10 @@ describe("runeArtFor", () => {
   it("follows the look: Classic's own painting with Classic", () => {
     setClassicLook(true);
     expect(runeArtFor(21, 3, "inferno", TOWER_BOX)?.url).toBe(
-      "/assets/buildings/brimstonerunes/sigil3-s.classic@2x.webp",
+      "/assets/buildings/brimstonerunes/sigil3-s.classic.v2@2x.webp",
     );
     expect(runeArtFor(14, 4, "inferno", 320)?.url).toBe(
-      "/assets/buildings/brimstonerunes/sigil4-l.classic@2x.webp",
+      "/assets/buildings/brimstonerunes/sigil4-l.classic.v2@2x.webp",
     );
     setClassicLook(false);
   });

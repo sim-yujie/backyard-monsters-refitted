@@ -130,6 +130,13 @@ export const frostTowerWords = (types: readonly number[]): string =>
       ? "All five frost towers"
       : types.map((type) => FROSTMAW_NAMES[type] ?? "").join(" and ");
 
+/** Why the map does not show. */
+const closedWords = (state: WastelandState): string => {
+  if (state.gone) return "The Frozen Wasteland is gone, buried in the snow.";
+  if (!state.on && !state.everyday) return "The Frozen Wasteland is closed: the Frostmaw event is over.";
+  return "The Frozen Rift has not opened yet.";
+};
+
 export const RING_CAMPS = ["Drifts", "Gates", "Hollows", "Keeps", "Ice Throne"] as const;
 
 type BadgeName = "open" | "locked" | "waiting" | "call" | "cleared" | "throne";
@@ -226,7 +233,7 @@ export class WastelandRoomHud {
     const zoomOut = button("−", "btn btn--ghost wl-room__zoom-btn", () => actions.zoom(1 / 1.35));
     zoomOut.setAttribute("aria-label", "Zoom out");
     zoom.append(zoomOut, zoomIn);
-    right.append(zoom, this.friends);
+    right.append(zoom);
     this.dockLeft = left;
     this.dockRight = right;
 
@@ -411,12 +418,15 @@ export class WastelandRoomHud {
     this.side.replaceChildren();
     this.element.classList.remove("wl-room--side-open");
     for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.picked);
+    // The everyday Wasteland is the player's alone: no friends' calls (owner, 27 Dec 2026). Before the answer, unknown.
+    if (state && !state.everyday) this.dockRight.append(this.friends);
+    else this.friends.remove();
     if (!state) {
       this.top.append(el("p", "wl-room__goal", "Loading the Frozen Wasteland…"));
       return;
     }
     if (!state.on || !state.riftOpen) {
-      this.top.append(el("p", "wl-room__goal", !state.on ? "The Frozen Wasteland is closed: the Frostmaw event is over." : "The Frozen Rift has not opened yet."));
+      this.top.append(el("p", "wl-room__goal", closedWords(state)));
       return;
     }
     // The goal and the next ring.
@@ -442,8 +452,8 @@ export class WastelandRoomHud {
       line.append(el("strong", "", closing.when), ` ${closing.lost} `, el("span", "wl-room__closing-kept", `${closing.kept} `), closing.back);
       this.top.append(line);
     }
-    this.top.append(this.rings(state), this.key());
-    this.sideKey.replaceChildren(...this.key().children);
+    this.top.append(this.rings(state), this.key(state));
+    this.sideKey.replaceChildren(...this.key(state).children);
 
     this.friendsCount.textContent = String(state.friendCalls.length);
     this.friendsCount.hidden = state.friendCalls.length === 0;
@@ -484,10 +494,11 @@ export class WastelandRoomHud {
   }
 
   /** The key to the badges. */
-  private key(): HTMLElement {
+  private key(state: WastelandState): HTMLElement {
     const list = el("ul", "wl-room__key");
     list.setAttribute("aria-label", "Key");
     for (const [badge, word] of KEY) {
+      if (badge === "call" && state.everyday) continue;
       const item = el("li", `wl-room__key-item wl-room__key-item--${badge}`);
       const img = el("img", "wl-room__key-badge");
       img.src = badgeUrl(badge);
@@ -533,7 +544,7 @@ export class WastelandRoomHud {
     facts.append(el("dt", "wl-facts__quiet", "Danger"), danger);
     if (yard.frostTowers) fact("Frost", frostTowerWords(yard.frostTowers));
     const loot = el("dd", "wl-loot");
-    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus + Krampus Skull Shrine"));
+    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", state.everyday ? "Your own Krampus" : "Your own Krampus + Krampus Skull Shrine"));
     // What beating it flat pays (owner, 9 Dec 2026): the ring's payout from the run's numbers.
     for (const [key, amount] of lootAmounts(state.rings.find((ring) => ring.ring === yard.ring)?.loot)) {
       loot.append(resourceAmount(key, amount, { className: "wl-loot__amount" }));
@@ -575,7 +586,7 @@ export class WastelandRoomHud {
       go.disabled = this.busy || (!own && state.call?.baseid !== yard.baseid);
       go.dataset["attack"] = yard.baseid;
       actions.append(go);
-      if (own) {
+      if (own && !state.everyday) {
         const called = state.call?.baseid === yard.baseid;
         const help = button(called ? "Stop calling" : "Call for help", "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid));
         if (!called) help.title = "Friends who help earn Shiny. Only you can clear it.";

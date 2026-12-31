@@ -41,7 +41,7 @@ let krampusRow: null | { notice: boolean } = null;
 const em = {
   execute: async (sql: string) => {
     if (sql.includes("FROM bym.moderation_action")) { noticeReads++; return [notice]; }
-    if (sql.includes("krampus_claimed_at IS NULL")) return krampusRow ? [krampusRow] : [];
+    if (sql.includes("w.throne_cleared_at IS NOT NULL")) return krampusRow ? [krampusRow] : [];
     return [];
   },
   findOne: async (entity: unknown, where: Row) =>

@@ -8,15 +8,15 @@ import {
   maxLevel,
   propsFor,
 } from "../../game-data/buildingCosts.js";
+import { housedGarrisons } from "../../game-rules/combat/index.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { deriveHousingCapacity } from "../monsters/transferRules.js";
+import { buildGates } from "../yard/build.js";
 import { planFortify, type FortifySave } from "../yard/fortify.js";
 import { planInstantUpgrade } from "../yard/instantUpgrade.js";
-import { catchUpYard } from "../yard/catchUp.js";
 import { planUpgradeAction, type UpgradeActionSave } from "../yard/upgrade.js";
 import { planWallUpgrade } from "../yardplanner/wallUpgrade.js";
-import { COMPOUND_GRANT_KEY } from "./compoundGrant.js";
 import { requireInfernoNext } from "./infernoGate.js";
 import { infernoTribeFlingCapacity } from "./infernoTribes.js";
 import { startPitAttack } from "../../controllers/inferno/pitAttack.js";
@@ -186,6 +186,43 @@ describe("off: the yard stops at Under Hall 6 and Block 3", () => {
   });
 });
 
+describe("off: the second Compound is open from Under Hall 4 (owner, 30 Dec 2026)", () => {
+  const compounds = (count: number, level: number): BuildingDataMap =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, at) => [
+        String(100 + at),
+        { id: 100 + at, t: COMPOUND, X: 200 + 200 * at, Y: 0, l: level } as never,
+      ]),
+    );
+  const limitAt = (hall: number, have: number): unknown => {
+    try {
+      buildGates(inferno(hall, compounds(have, 1)) as never, { type: COMPOUND, x: 0, y: 0 });
+      return null;
+    } catch (err) {
+      return ((err as ClientSafeError).data as Record<string, unknown>).limit;
+    }
+  };
+
+  test("one at Under Hall 3, two at 4 to 6, and no word of Under Hall 7", () => {
+    expect(limitAt(3, 1)).toEqual({ have: 1, allowed: 1, next: 4 });
+    for (const hall of [4, 5, 6]) {
+      expect(limitAt(hall, 1)).toBeNull();
+      expect(limitAt(hall, 2)).toEqual({ have: 2, allowed: 2, next: null });
+    }
+    process.env.INFERNO_NEXT = "on";
+    expect(limitAt(6, 2)).toEqual({ have: 2, allowed: 2, next: 7 });
+  });
+
+  test("two level 4 Compounds house and fling 1,280, and share the housed monsters out as defenders", () => {
+    const buildingData = compounds(2, 4);
+    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1280);
+    expect(infernoTribeFlingCapacity(buildingData)).toBe(1280);
+    const dealt = housedGarrisons(buildingData as never, { IC1: 21 });
+    expect(Object.keys(dealt)).toEqual(["100", "101"]);
+    expect((dealt[100]?.IC1 ?? 0) + (dealt[101]?.IC1 ?? 0)).toBe(21);
+  });
+});
+
 describe("off: no Brimstone runes", () => {
   test("the Inferno has no fortify ladder; the surface keeps Fortify", () => {
     for (const type of [HALL, 6, SHARPSHOOTER, 129, 130, 132])
@@ -207,54 +244,17 @@ describe("off: no Brimstone runes", () => {
   });
 });
 
-describe("off: the Compound keeps 1,820 at level 6 (owner: compound=keep)", () => {
-  test("a level 6 Compound houses 1,820, and 2,275 with Housing Expansion; on, 1,500", () => {
-    const buildingData = one(COMPOUND, 6);
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1820);
-    expect(
-      deriveHousingCapacity({
-        buildingData,
-        inferno: true,
-        housingExpansionActive: true,
-      }),
-    ).toBe(2275);
-    expect(
-      deriveHousingCapacity({ buildingData: one(COMPOUND, 5), inferno: true }),
-    ).toBe(1140);
-    process.env.INFERNO_NEXT = "on";
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1500);
+describe("the Compound's room does not wait for the switch", () => {
+  test("off or on, a level 6 Compound houses and flings 1,200", () => {
+    for (const next of ["", "on"]) {
+      process.env.INFERNO_NEXT = next;
+      expect(deriveHousingCapacity({ buildingData: one(COMPOUND, 6), inferno: true })).toBe(1200);
+      expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1200);
+    }
   });
 
-  test("one fling carries a level 6 Compound's 1,820, Housing Expansion or not (as in beta 11)", () => {
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1820);
+  test("off, Housing Expansion does not raise the fling (as in beta 11)", () => {
     const storedata = { EXHI: { q: 1, s: NOW - 60, e: NOW + 60 } };
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6), storedata, NOW)).toBe(1820);
-    process.env.INFERNO_NEXT = "on";
-    expect(infernoTribeFlingCapacity(one(COMPOUND, 6))).toBe(1500);
-  });
-
-  test("the catch-up grants no Housing Expansion and leaves no CPD6 mark, so the grant waits for the switch", () => {
-    const save = {
-      type: BaseType.INFERNO,
-      savetime: NOW - 3600,
-      buildingdata: {
-        "1": { id: 1, t: HALL, X: -65, Y: -65, l: 6 },
-        ...one(COMPOUND, 6),
-      },
-      buildinghealthdata: {},
-      storedata: {} as Record<string, unknown>,
-      monsters: { saved: NOW - 3600, housed: { IC1: 120 } },
-      academy: {},
-    };
-    catchUpYard(save as never, NOW);
-    expect(save.storedata[COMPOUND_GRANT_KEY]).toBeUndefined();
-    expect(save.storedata.EXHI).toBeUndefined();
-    // 1,800 space in a 1,820 Compound: all kept.
-    expect(save.monsters.housed).toEqual({ IC1: 120 });
-
-    // Turned on later, the same yard gets its grant on the next catch-up.
-    process.env.INFERNO_NEXT = "on";
-    catchUpYard(save as never, NOW + 60);
-    expect(save.storedata[COMPOUND_GRANT_KEY]).toEqual({ at: NOW + 60, q: 1 });
+    expect(infernoTribeFlingCapacity(one(COMPOUND, 6), storedata, NOW)).toBe(1200);
   });
 });

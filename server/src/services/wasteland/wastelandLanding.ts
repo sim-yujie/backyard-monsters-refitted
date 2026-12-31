@@ -14,7 +14,8 @@ import { postgres } from "../../server.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import { checkAttackBinding, type AttackSession } from "../base/attackSession.js";
 import type { AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { bankAttackLoot, krallenBuffOf } from "../base/combat/attackLoot.js";
@@ -27,6 +28,7 @@ import { requireFlingsInRoom } from "../base/combat/recordFlingRoom.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../base/landedResult.js";
 import {
   discardRowlessCheckpoint,
@@ -322,6 +324,7 @@ const writeWastelandLanding = async (
         ...(monsters && { monsters }),
         loot: credit,
         now,
+        ...(facts.everyday && { everyday: true }),
       });
       const landed: WastelandLanded = {
         baseid,
@@ -402,8 +405,7 @@ export const wastelandReplayInput = (
   facts: WastelandAttackFacts,
   flinglog: unknown,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ) =>
   battleReplayInput({
     flinglog,
@@ -419,7 +421,6 @@ export const wastelandReplayInput = (
     tick,
     left,
     frostmaw: true,
-    ...(fightOn && { fightOn }),
   });
 
 const battleOf = (fought: AbandonedOutcome, log: FlingLog): WastelandBattle => ({
@@ -441,7 +442,9 @@ const wastelandBattle = async (
 
   const base = { baseid: String(saveData.baseid), rowless: "wasteland" as const };
   const battle = battleOf(
-    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint"),
+    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "wasteland", baseid: String(saveData.baseid), flingerCapacity: 0 }, session, saveData, arrivedAt)
+    ),
     input.log
   );
   await recordBattleMismatches(
@@ -472,8 +475,8 @@ const wastelandBattle = async (
 
 /**
  * Lands a Wasteland attack its attacker left without the final save, from
- * its last checkpoint (`finaliseRowlessAttack.ts`), as the event yard's: the
- * battle fought on to its natural end with only what the log flung. The
+ * its last checkpoint (`finaliseRowlessAttack.ts`), as the event yard's, as
+ * far as its battle had got. The
  * caller holds the final lock. With the attack's facts gone (a day after its
  * start) it cannot be replayed: the checkpoint goes and the yard is let go.
  */
@@ -495,7 +498,7 @@ export const landWastelandFromCheckpoint = async (user: User, stored: RowlessChe
 
   let battle: WastelandBattle | null = null;
   if (replay && session.entryHoused) {
-    const input = wastelandReplayInput(user, session, facts, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    const input = wastelandReplayInput(user, session, facts, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = battleOf(await replayAbandonedInWorker(input), input.log);
   }
 
@@ -504,6 +507,7 @@ export const landWastelandFromCheckpoint = async (user: User, stored: RowlessChe
     catapultLevel: catapultLevelOf(userSave),
   });
 
+  await noteLandedBattle(checkpoint, battle);
   return writeWastelandLanding(
     user,
     stored.baseid,

@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/core";
 
+import { PIT_FLOORS_MAX } from "../../config/PitConfig.js";
 import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
 import { RESOURCE_KEYS } from "../../game-rules/combat/index.js";
 import type { DescentYardState } from "./descent.js";
@@ -40,7 +41,7 @@ export interface InfernoProgressRecord {
   readonly korathNoticeAt: number | null;
   /** One-time story popups shown, by key: unix seconds each. */
   readonly popupsSeen: Readonly<Record<string, number>>;
-  /** Unix seconds the pit raid was won and Moloch's Pit opened, or null (beta 12, `pit.ts`). */
+  /** Unix seconds the pit raid was won and the Cinder Pit opened, or null (beta 12, `pit.ts`). */
   readonly pitOpenedAt: number | null;
   /** The pit raid's tries so far. */
   readonly pitRaid: PitRaidRecord;
@@ -82,9 +83,6 @@ export const NO_INFERNO_PROGRESS: InfernoProgressRecord = {
   pitYards: {},
   pitRewards: {},
 };
-
-/** The most pit floors a stored array is read for (`PitConfig.ts` `PIT_FLOORS_MAX`). */
-const PIT_FLOORS_READ = 60;
 
 /** The Descent's yards (`maproom_inferno/DescentLayer.as:299-311`, ids 201-213). */
 export const DESCENT_YARDS = 13;
@@ -165,8 +163,8 @@ export const progressRecordOf = (row: InfernoProgress | null | undefined): Infer
         popupsSeen: popups(row.popups_seen),
         pitOpenedAt: seconds(row.pit_opened_at),
         pitRaid: pitRaidOf(row.pit_raid),
-        pitDestroyed: numbers(row.pit_destroyed, PIT_FLOORS_READ),
-        pitBest: numbers(row.pit_best, PIT_FLOORS_READ),
+        pitDestroyed: numbers(row.pit_destroyed, PIT_FLOORS_MAX),
+        pitBest: numbers(row.pit_best, PIT_FLOORS_MAX),
         pitYards: descentYards(row.pit_yards),
         pitRewards: popups(row.pit_rewards),
       }

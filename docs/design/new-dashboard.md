@@ -1,6 +1,6 @@
 # The new dashboard (`/desk`)
 
-The owner's new dashboard, in the look the owner picked ("B, One at a time", `dashboard-redesign/`). It is built beside `/admin` in four parts; All four are done. `/admin` stays for one release and has one line that leads here.
+The owner's new dashboard, with one case at a time and a bar at the bottom ("B, One at a time") in the look "A, The yard" (both picked by the owner, see "The look"). It is built beside `/admin` in four parts; All four are done. `/admin` stays for one release and has one line that leads here.
 
 1. **Now, Cases, Players and live updates** (built).
 2. **Repairs**: stuck timers and workers, account help, giving back what was lost, and setting a critical ticket (built, see "Repairs").
@@ -14,6 +14,19 @@ The page is `web/desk.html` and `web/src/desk/`. It uses the same owner-only rou
 `#/now`, `#/cases?show=chat&q=goo`, `#/case/report-12` (also `ticket-`, `chat-`, `photo-`, `alliance-`, `idea-`), `#/player/42`, `#/more`, `#/more/<page>/<id>?at=<setting>` and `/desk?bug=12`.
 
 Telegram links and bookmarks still say `/admin?bug=12` or `/admin#health`. When such a link is followed, `/admin` checks that this is the owner and goes to the matching page here (`web/src/admin/toDesk.ts`). Plain `/admin`, and a reload of any part of it, stays the old page.
+
+## The look
+
+`web/src/desk/desk.css`, and `more/more.css` for the pages under More.
+
+- The game's grass across the top, a plain page under it, and rules between the parts. Nothing sits in a card; a coloured ground means a warning, and a dashed purple edge a suggestion.
+- Orange is only for the one main action of a page. Filters are words with a line under the chosen one.
+- **Light and dark.** `app.ts` works out which one shows (the owner's choice, or the device's) and puts it on the page as `data-theme`, so the dark colours are written once. Following the device saves no choice.
+- **Text** is sized in rem and grows with the browser's text size. At 200% on a phone rows wrap; the page never scrolls sideways.
+- **Lists.** A row has the game's own icon for its kind. A case that only waits has no status word. The words are Waiting, Working on it, Fixed, Won't fix, Critical and With Claude (`deskStatus` in `feeds.ts`).
+- **A player's picture** (`services/admin/ownerPicture.ts`) is what the game shows others: the photo they put up, or the game's critter. The server sends only the critter's path and the photo's number, never a Discord address. A hidden photo, a banned player's and one with an open report are left out.
+- **Beside the case** is the player and the status. Where there is no room (under 1200 px) they come right under the heading, and the note and history below the case.
+- **A server setting's name** (such as a key that is missing) is shown only on More > Automatic helpers.
 
 ## Live updates
 
@@ -33,7 +46,7 @@ A player's own actions (an attack, a save) are too many for a notice each. While
 
 Code: `server/src/services/cases/`, `controllers/admin/cases.ts`, `web/src/desk/caseHelp.ts`. A dashed purple edge always means "suggested by Claude, not done". A case is `report-12` or `ticket-<id>`; a bug that came from Discord is its ticket's case.
 
-**Facts** (`facts.ts`), without Claude. Read when a case is opened or asked about, from indexed rows of this one player with a cap on each; not stored, except in the pack of a handed case. Each says where it comes from. `value` is the owner's and whole, one item per line; `plain` is without names, addresses and numbers, and the only one that goes to Claude or the lead's key. All errors are one fact with each error whole in its own fields; the page draws them with `errorList.ts`. The facts a cause rests on, what is stuck and what just changed are open; the others are one press away, with their own numbers.
+**Facts** (`facts.ts`), without Claude. Read when a case is opened or asked about, from indexed rows of this one player with a cap on each; not stored, except in the pack of a handed case. Each says where it comes from. `value` is the owner's and whole, one item per line; `plain` is without names, addresses and numbers, and the only one that goes to Claude or the lead's key. All errors are one fact with each error whole in its own fields; the page draws them with `errorList.ts`. The facts a cause rests on, errors, and what the server marks `unusual` (stuck, full, an old version, banned) come first, whole. The others are folded under one line that says what was found in order ("nothing is stuck") and names the rest. No fact is left out.
 
 **One question per case** (`question.ts`, `answer.ts`), the same that sorts the report or reads the ticket. Claude fills in a form, and nothing in it is believed as it is:
 
@@ -60,13 +73,15 @@ Code: `web/src/desk/more/`. `pages.ts` holds the menu: three groups, one line an
 
 | Group | Pages |
 |---|---|
-| Tell players | Announcements, Events (with the weekend rules), Server fund, Game chat (with old lines and the Pepe emojis) |
+| Tell players | Announcements, Events (with the weekend rules and the everyday Frozen Wasteland), Server fund, Game chat (with old lines and the Pepe emojis) |
 | Watch the game | Suspicious play (with refused saves and the ban of several robots), Being watched, Player numbers, Monsters, Suggestions record, Everything done |
-| Settings | Server (maintenance, health, backups, errors), Automatic helpers (the seven switches), Moderators (with their mail), Watched words |
+| Settings | Server (maintenance, health, backups, errors), Automatic helpers (eight switches, Connect Discord under the Discord bot), Moderators (with their mail), Watched words |
 
 **A page** (`page.ts`, `Page`) shows what is on now, then what is done most, then the rest in folds. It reads again on its topics only. Health and numbers have none: they read on opening, on a press and when the tab comes back.
 
 **Dangerous things** go through `Ask`: the button only opens a question that says in lines what players will notice, and the second press does it. A change to what was asked about closes the question. Events use the server's own preview (`eventChange.ts`).
+
+**With a switch of their own** (`ownRuns.ts`) is a card on Events for what the schedule does not hold: one line each with how it is now, each its own page.
 
 **Suspicious play** is by player, not by check: everyone with a sign of a robot once, with each reason on its own line, most signs first. What only counts something is folded.
 

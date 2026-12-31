@@ -3,6 +3,7 @@ import { LockMode } from "@mikro-orm/core";
 import type { Context } from "koa";
 import type { KoaController } from "../../utils/KoaController.js";
 import { COSTS } from "../../game-data/buildingCosts.js";
+import { withClock } from "../../testing/clockSwitches.js";
 
 /**
  * The Yard Planner routes on a Map Room 2 outpost (outposts WP3, issue #184):
@@ -21,7 +22,6 @@ const WORLD = "world-a";
 let mainSave: Row;
 let outpostSave: Row;
 let locked: number[];
-let persisted: number;
 /** Keys `invalidateSightIfFlingerChanged` dropped (issue #329, #330 WP1). */
 const redisDel = mock(async (_key: string) => 0);
 
@@ -29,6 +29,10 @@ const rows = () => [mainSave, outpostSave];
 const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
 
 const txEm = {
+  // The bell's notices for what finished: not under test here.
+  insertMany: async () => [],
+  nativeDelete: async () => 0,
+  getConnection: () => ({ execute: async () => [] }),
   findOne: async (_entity: unknown, where: Row, options?: { lockMode?: LockMode }) => {
     const row = rows().find((one) => matches(one, where)) ?? null;
     if (row && options?.lockMode === LockMode.PESSIMISTIC_WRITE) locked.push(row.basesaveid as number);
@@ -51,9 +55,7 @@ mock.module("../../server.js", () => ({
       populate: async (user: Row) => {
         user.save = mainSave;
       },
-      persist: () => {
-        persisted += 1;
-      },
+      persist: () => {},
       flush: async () => {},
       transactional: async (run: (em: typeof txEm) => Promise<unknown>) => run(txEm),
     },
@@ -98,7 +100,6 @@ const CORE = { id: 1, t: 112, X: 0, Y: -50, l: 1 };
 
 beforeEach(() => {
   locked = [];
-  persisted = 0;
   redisDel.mockClear();
   mainSave = {
     basesaveid: 7,
@@ -106,7 +107,7 @@ beforeEach(() => {
     userid: USERID,
     saveuserid: USERID,
     type: "main",
-    mapversion: 2,
+    mapversion: 1,
     worldid: WORLD,
     attackid: 0,
     attacks: [],
@@ -174,44 +175,69 @@ describe("Apply on an outpost", () => {
     expect(answer.body.reason).toBe("notYourYard");
   });
 
-  test("without a baseid the main yard is applied as before, unlocked", async () => {
+  test("without a baseid the main yard is applied as before, under its lock", async () => {
     const data = layout([{ id: 0, t: 14, x: 50, y: 50 }]);
-    const answer = await run(applyLayout, { data });
+    const answer = await withClock([], () => run(applyLayout, { data }));
 
     expect(answer.status).toBe(200);
-    expect(locked).toEqual([]);
-    expect(persisted).toBe(1);
+    expect(locked).toEqual([7]);
     expect((mainSave.buildingdata as Record<string, Row>)["0"]).toMatchObject({ X: 50, Y: 50 });
   });
 });
 
 describe("Apply on the main yard and the time since its last write", () => {
-  // Pinned as it is today, not as it should be: `docs/design/yard-clock.md` §6, W3.
-  test("today: moves `savetime` without the repair and the harvest of that time (W3)", async () => {
+  // The fault W3 of `docs/design/yard-clock.md` §6, with YARD_CLOCK_PLANNER off and on.
+  const HALL = { id: 0, t: 14, X: 0, Y: 0, l: 10 };
+  /** With the Map Room every main yard's load adds. */
+  const MAP_ROOM = { id: 3, t: 11, X: -300, Y: 0, l: 1 };
+  const awayTwoHours = () => {
     mainSave.savetime = now() - 2 * 3_600;
     mainSave.buildingdata = {
-      "0": { id: 0, t: 14, X: 0, Y: 0, l: 10 },
+      "0": HALL,
       "1": { id: 1, t: 1, X: 300, Y: 0, l: 1, st: 0, pr: 1, cP: 10 },
       "2": { id: 2, t: 20, X: 300, Y: 300, l: 1, hp: 0, rE: 1 },
+      "3": MAP_ROOM,
+      "4": { id: 4, t: 17, X: -300, Y: 300, l: 1 },
+      "5": { id: 5, t: 20, X: -300, Y: -300, l: 1, cU: 600 },
+      "6": { id: 6, t: 10, X: 300, Y: -300, l: 1 },
     };
     mainSave.buildinghealthdata = { "2": 0 };
-    const caughtUp = structuredClone(mainSave);
-    const { catchUpYard } = await import("../../services/yard/catchUp.js");
-    catchUpYard(caughtUp as never, now());
+  };
+  const applySame = () =>
+    run(applyLayout, { data: layout(Object.values(mainSave.buildingdata as Record<string, Row>).map(({ id, t, X, Y }) => ({ id, t, x: X, y: Y }))) });
+  const wallBatch = () => run(upgradeWalls, { ids: "[4]", level: 2 });
+  const buildings = () => mainSave.buildingdata as Record<string, Row>;
 
-    const data = layout([
-      { id: 0, t: 14, x: 0, y: 0 },
-      { id: 1, t: 1, x: 300, y: 0 },
-      { id: 2, t: 20, x: 300, y: 300 },
-    ]);
-    expect((await run(applyLayout, { data })).status).toBe(200);
+  for (const [name, route] of [["Apply", applySame], ["the wall batch", wallBatch]] as const) {
+    test(`off: ${name} moves \`savetime\` without the repair, the harvest and the finished job of that time (W3)`, async () => {
+      awayTwoHours();
+      expect((await withClock([], route)).status).toBe(200);
+      expect(locked).toEqual([7]);
+      expect(mainSave.savetime as number).toBeGreaterThanOrEqual(now() - 5);
+      expect(buildings()["1"]!.st).toBe(0);
+      expect(buildings()["2"]).toMatchObject({ hp: 0, rE: 1 });
+    });
 
-    expect(mainSave.savetime as number).toBeGreaterThanOrEqual(now() - 5);
-    const [applied, wanted] = [mainSave, caughtUp].map((row) => row.buildingdata as Record<string, Row>);
-    expect(wanted!["1"]!.st as number).toBeGreaterThan(0);
-    expect(applied!["1"]!.st).toBe(0);
-    expect(wanted!["2"]!.rE).toBeUndefined();
-    expect(applied!["2"]).toMatchObject({ hp: 0, rE: 1 });
+    test(`on: ${name} keeps them, under the yard's lock, and pays for the job (W3)`, async () => {
+      awayTwoHours();
+      expect((await withClock(["planner"], route)).status).toBe(200);
+      expect(locked).toEqual([7]);
+      expect(mainSave.savetime as number).toBeGreaterThanOrEqual(now() - 5);
+      expect(buildings()["1"]!.st as number).toBeGreaterThan(0);
+      expect(buildings()["2"]!.rE).toBeUndefined();
+      expect(buildings()["2"]!.hp).toBeUndefined();
+      expect(buildings()["5"]!.l).toBe(2);
+      expect(Number(mainSave.points)).toBeGreaterThan(0);
+    });
+  }
+
+  test("on: refused while the yard is under attack, as every other yard action is", async () => {
+    awayTwoHours();
+    mainSave.attackid = 9;
+    mainSave.attacks = [{ starttime: now() - 10 }];
+    const answer = await withClock(["planner"], applySame);
+    expect([answer.status, answer.body.reason]).toEqual([409, "underAttack"]);
+    expect(buildings()["1"]!.st).toBe(0);
   });
 });
 
@@ -386,6 +412,13 @@ describe("Apply and decoration storage (#128)", () => {
     expect(mainSave.researchdata).toEqual({});
   });
 
+  test("a stored decoration may be put down outside the plot's line (31 Dec 2026)", async () => {
+    mainSave.researchdata = { b28: 1 };
+    const data = JSON.stringify({ version: 2, expansion: 0, nodes: [HALL_NODE], fromStorage: [{ t: FLAG, x: 900, y: 600 }] });
+    expect((await run(applyLayout, { data })).status).toBe(200);
+    expect(Object.values(main())).toContainEqual(expect.objectContaining({ t: FLAG, X: 900, Y: 600 }));
+  });
+
   test("refusals write nothing: not stored, outside the plot, on a building, not a decoration", async () => {
     mainSave.researchdata = { b28: 1 };
     const before = structuredClone(mainSave);
@@ -396,7 +429,8 @@ describe("Apply and decoration storage (#128)", () => {
     expect(
       (await attempt([{ t: FLAG, x: 200, y: 200 }, { t: FLAG, x: -200, y: 200 }])).body
     ).toMatchObject({ fromStorageNotInStorage: [1] });
-    expect((await attempt([{ t: FLAG, x: 900, y: 0 }])).body).toMatchObject({ fromStorageOutOfBounds: [0] });
+    expect((await attempt([{ t: FLAG, x: 1610, y: 0 }])).body).toMatchObject({ fromStorageOutOfBounds: [0] });
+    expect((await attempt([{ t: FLAG, x: -70, y: -1200 }])).body).toMatchObject({ fromStorageKeptFree: [0] });
     expect((await attempt([{ t: FLAG, x: 0, y: 0 }])).body).toMatchObject({ fromStorageOverlapping: [0] });
     expect((await attempt([{ t: 20, x: 200, y: 200 }])).body).toMatchObject({ fromStorageNotDecoration: [0] });
     expect(mainSave.buildingdata).toEqual(before.buildingdata);

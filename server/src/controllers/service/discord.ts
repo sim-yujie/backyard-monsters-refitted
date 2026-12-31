@@ -178,7 +178,7 @@ export const mountServiceDiscordRoutes = (router: Router, service: string, guard
         built: `built in ${version}, after a player asked`,
         already_there: `already in the game since ${version} when it was asked`,
         open: "open",
-        not_doing: "not doing",
+        not_doing: "not planned",
         unclear: "unclear",
       };
       return { summary: `Idea record ${id}: ${words[outcome]}.` };

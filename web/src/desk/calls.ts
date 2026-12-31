@@ -12,7 +12,7 @@ import {
   type TicketStatus,
 } from "../admin/api";
 import type { DiscordBotPanel, OtherTicket, TicketPage } from "../admin/discordBot";
-import type { SuggestionStatus } from "../admin/discordWords";
+import type { IdeaAnswer } from "../admin/discordWords";
 import type { SuggestionFilter, SuggestionPage, SuggestionSort } from "../admin/suggestions";
 
 /**
@@ -66,9 +66,16 @@ export interface YardJob {
   endsAt: string | null;
 }
 
+/** What the game shows for a player: the critter they picked, or the upload number of their photo. */
+export interface PlayerPic {
+  pic: string | null;
+  photo: number | null;
+}
+
 export interface PlayerPageView {
   userid: number;
   username: string;
+  picture?: PlayerPic;
   bot: boolean;
   gameTeam: boolean;
   joinedAt: string | null;
@@ -134,8 +141,10 @@ export const fetchIdeas = (query: {
   q?: string | undefined;
 }): Promise<Envelope<SuggestionPage>> => adminGet(`${ADMIN}/discordbot/suggestions`, query);
 export const fetchBot = (): Promise<Envelope<{ bot: DiscordBotPanel }>> => adminGet(`${ADMIN}/discordbot`);
-export const tagPost = (threadId: string, status: SuggestionStatus): Promise<ApiEnvelope> =>
-  adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/tag`, { status });
+/** `was`: the answer the page showed, which this one replaces. */
+export const tagPost = (threadId: string, status: IdeaAnswer, was: IdeaAnswer | null): Promise<ApiEnvelope> =>
+  adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/tag`, { status, was });
+export const saveIdeaNote = (key: string, note: string): Promise<ApiEnvelope> => adminPost(`${ADMIN}/discordbot/suggestions/${key}/note`, { note });
 export const setApart = (threadId: string): Promise<ApiEnvelope> => adminPost(`${ADMIN}/discordbot/suggestions/${threadId}/apart`, {});
 
 export const fetchPhotos = (query: { status: "open" | "closed"; offset?: number | undefined; userid?: number | undefined }): Promise<Envelope<PhotoCaseList>> =>
@@ -226,6 +235,8 @@ export interface ServerFact {
   value: string;
   source: string;
   at: string | null;
+  /** An error, or something stuck, full or on an old game version. */
+  unusual?: boolean;
   /** The errors as they were recorded, whole. `others`: how many other players had it. */
   errors?: { message: string; place: string; screen: string; gameVersion: string; lastSeen: string | null; others: number }[];
 }
@@ -288,7 +299,7 @@ export const setCritical = (key: string, state: "open" | "solved" | "not_critica
 
 /* ── More (server `controllers/admin/more.ts`) ──────────────────────── */
 
-export type HelperKey = "discordBot" | "serviceAccount" | "telegramBridge" | "scriptFlagBlock" | "longDayChecks" | "turnstile" | "mouseCheck";
+export type HelperKey = "discordBot" | "discordLink" | "serviceAccount" | "telegramBridge" | "scriptFlagBlock" | "longDayChecks" | "turnstile" | "mouseCheck";
 
 /** What is on now, a part of it null when it could not be read. */
 export interface MoreSummary {

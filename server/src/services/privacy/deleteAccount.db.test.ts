@@ -221,6 +221,11 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     );
     const allianceId = await alliance("pq", p, [q]);
     await sql(`INSERT INTO bym.alliance_message (alliance_id, user_id, body, created_at) VALUES (?, ?, 'gg', now())`, [allianceId, p]);
+    // Q pinned P's message in the alliance's chat.
+    await sql(
+      `INSERT INTO bym.alliance_pin (alliance_id, message_id, author_id, body, said_at, pinned_by, pinned_at) VALUES (?, 1, ?, 'gg', now(), ?, now())`,
+      [allianceId, p, q]
+    );
 
     const pq = await mail(p, q);
     const qr = await mail(q, r);
@@ -332,6 +337,7 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       "mail threads (no one else will read)": 2,
       truces: 1,
       "alliance chat messages": 1,
+      "alliance chat pins of their words (taken off)": 1,
       notifications: 1,
       "anti-cheat report": 1,
       "Map Room 1 neighbour lists": 1,
@@ -421,6 +427,8 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       trucestate: null,
     });
 
+    // Their pinned words are gone from its chat.
+    expect(await one(`SELECT rev, author_id, body FROM bym.alliance_pin WHERE alliance_id = ?`, [allianceId])).toEqual({ rev: 2, author_id: null, body: null });
     // The alliance passes to Q.
     expect(await one<{ leader_userid: number; leader_name: string }>(`SELECT leader_userid, leader_name FROM bym.alliance WHERE id = ?`, [allianceId])).toEqual({
       leader_userid: q,
@@ -493,6 +501,11 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
     // A suggestion they posted on Discord stays, without their Discord id.
     await sql(`UPDATE bym."user" SET discord_id = '910000000000000077' WHERE username = 'zz_del_p'`);
     await sql(`INSERT INTO bym.discord_suggestion (thread_id, title, author_id, posted_at) VALUES ('zz_del', 'An idea', '910000000000000077', now())`);
+    // The row that says their Discord account was paid stays, without their player number.
+    await sql(`INSERT INTO bym.discord_link_reward (discord_hash, userid, amount) SELECT 'zz_del', userid, 100 FROM bym."user" WHERE username = 'zz_del_p'`);
+    // Their Radio Tower's settings and everything it still had to send go.
+    await sql(`INSERT INTO bym.radio_tower (userid, kinds, daily) SELECT userid, '{mail}', 10 FROM bym."user" WHERE username = 'zz_del_p'`);
+    await sql(`INSERT INTO bym.radio_alert (userid, kind, at, due_at, expires_at, detail) SELECT userid, 'mail', 1, 1, 1, '{"from":"zz_radio"}' FROM bym."user" WHERE username = 'zz_del_p'`);
     // A Discord ticket of theirs stays, without their account and what was found out about it.
     await sql(
       `INSERT INTO bym.discord_ticket (channel_id, opened_at, player_userid, finding) SELECT 'zz_del', now(), userid, 'Their yard is empty.' FROM bym."user" WHERE username = 'zz_del_p'`
@@ -503,7 +516,10 @@ describe.skipIf(!dbName)("deleting a player's account (deleteAccount.ts)", () =>
       `INSERT INTO bym.bug_report (userid, message, game_version, screen, device) SELECT userid, 'help', '13', 'yard', 'phone' FROM bym."user" WHERE username = 'zz_del_p' RETURNING id`
     )) as [{ id: string }];
     await sql(`INSERT INTO bym.desk_case (case_key, bug_report_id, answer) VALUES (?, ?, '{}')`, [`report-${reportId}`, reportId]);
-    await deleteAccount(orm.em, store.redis, await findAccount(orm.em, "zz_del_p"));
+    const gone = await findAccount(orm.em, "zz_del_p");
+    await deleteAccount(orm.em, store.redis, gone);
+    for (const table of ["radio_tower", "radio_alert"]) expect(await countOf(`bym.${table} WHERE userid = ?`, [gone.userid])).toBe(0);
+    expect(await one(`DELETE FROM bym.discord_link_reward WHERE discord_hash = 'zz_del' RETURNING userid, amount`)).toEqual({ userid: null, amount: 100 });
     expect(await one(`DELETE FROM bym.discord_ticket WHERE channel_id = 'zz_del' RETURNING player_userid, finding, finding_at`)).toEqual({
       player_userid: null,
       finding: "",

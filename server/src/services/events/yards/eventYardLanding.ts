@@ -18,7 +18,8 @@ import type { SaveData } from "../../../types/EntityData.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../../base/landedBattle.js";
 import { checkAttackBinding, type AttackSession } from "../../base/attackSession.js";
 import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
 import { bankAttackLoot, krallenBuffOf } from "../../base/combat/attackLoot.js";
@@ -31,6 +32,7 @@ import { requireFlingsInRoom } from "../../base/combat/recordFlingRoom.js";
 import { replayAbandonedInWorker } from "../../base/combat/replayRunner.js";
 import { startedOnOldPage, stampOf } from "../../base/combat/rulesStamp.js";
 import { recordBattleMismatches, replayBattleForSave } from "../../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../../base/deferredSave.js";
 import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
 import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../../base/landedResult.js";
 import { storedDamage } from "../../base/storedDamage.js";
@@ -414,8 +416,7 @@ const yardReplayInput = async (
   served: ServedYard,
   flinglog: unknown,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ) =>
   battleReplayInput({
     flinglog,
@@ -432,7 +433,6 @@ const yardReplayInput = async (
     left,
     // Brukkarg War's Twin Teslas, Burning Lasers and mist: the yard's, by its id.
     brukkarg: brukkargPowersOf(served.baseid),
-    ...(fightOn && { fightOn }),
   });
 
 const yardBattleOf = (fought: AbandonedOutcome, log: FlingLog, served: ServedYard): YardBattle => {
@@ -457,7 +457,9 @@ const yardBattle = async (
 
   const base = { baseid: String(saveData.baseid), rowless: "event-yard" as const };
   const battle = yardBattleOf(
-    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint"),
+    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "event", baseid: String(saveData.baseid), flingerCapacity: 0 }, session, saveData, arrivedAt)
+    ),
     input.log,
     served
   );
@@ -488,9 +490,8 @@ const yardBattle = async (
 /**
  * Lands an event yard attack its attacker left without the final save, from
  * the attack's last checkpoint (`finaliseRowlessAttack.ts`), exactly as the
- * Map Room 1 tribe's (`landMR1TribeFromCheckpoint`): its battle fought on to
- * its natural end with only what the checkpoint's log flung, never a new drop
- * (owner's fix A, patch 10.2, `AbandonedInput.fightOn`). The caller holds the
+ * Map Room 1 tribe's (`landMR1TribeFromCheckpoint`), as far as
+ * its battle had got. The caller holds the
  * yard's final lock.
  */
 export const landEventYardFromCheckpoint = async (user: User, stored: RowlessCheckpoint, now: number, replay = true) => {
@@ -501,8 +502,8 @@ export const landEventYardFromCheckpoint = async (user: User, stored: RowlessChe
 
   let battle: YardBattle | null = null;
   if (replay && session.entryHoused) {
-    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
-    const input = await yardReplayInput(user, session, served, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    // Up to the moment the attacker was last seen, and no further.
+    const input = await yardReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = yardBattleOf(await replayAbandonedInWorker(input), input.log, served);
   }
 
@@ -511,6 +512,7 @@ export const landEventYardFromCheckpoint = async (user: User, stored: RowlessChe
     catapultLevel: catapultLevelOf(userSave),
   });
 
+  await noteLandedBattle(checkpoint, battle);
   return writeYardLanding(
     user,
     session,

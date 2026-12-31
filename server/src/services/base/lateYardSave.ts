@@ -11,6 +11,7 @@ import { logger } from "../../utils/logger.js";
 import { checkpointExpired } from "./attackCheckpoint.js";
 import { readCheckpoint } from "./attackCheckpointStore.js";
 import { landCheckpointedAttack, type YardLandedAnswer } from "./finaliseAttack.js";
+import { landedBattleField } from "./landedBattle.js";
 import { readLandedResult, submittedAttackId } from "./landedResult.js";
 import { mapSaveData } from "./mapSaveData.js";
 
@@ -19,8 +20,8 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 /**
  * Answers a final save of an attack on a row (a Map Room 1 or 2 player yard,
  * an outpost, a Map Room 2 camp) that came after its attack had landed
- * (owner's fix A, patch 10.2): a phone that slept through the fight and woke
- * to play it on, or a copy of a save that landed whose answer was lost. The
+ * (patch 10.2): a page that lost its connection or slept and came back too late,
+ * having played the battle on, or a copy of a save that landed whose answer was lost. The
  * row's `attackid` is 0 by then, or its session gone, run out or another
  * attack's, so the save meets a refusal ("no longer yours to save").
  *
@@ -99,5 +100,6 @@ export const lateYardAnswer = async (
     ...(answer.takeovergrant && { takeovergrant: answer.takeovergrant }),
     ...(answer.repeatplan && { repeatplan: answer.repeatplan }),
     alreadysaved: 1,
+    ...(await landedBattleField(user.userid, submitted)),
   };
 };

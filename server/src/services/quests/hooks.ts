@@ -169,6 +169,10 @@ export interface LandedQuestAttack {
   playerYard?: boolean;
 }
 
+/** Whether an attack won its fight: the yard ends at least `FIGHT_RULES.winDamage` damaged and the attack added damage. */
+export const fightWon = (damageBefore: number, damageAfter: number): boolean =>
+  damageAfter >= FIGHT_RULES.winDamage && damageAfter > damageBefore;
+
 /**
  * The attacker's quest events of a landed attack: `attackWin` when the yard
  * ends at least `FIGHT_RULES.winDamage` damaged and the attack added damage;
@@ -177,7 +181,7 @@ export interface LandedQuestAttack {
  */
 export const attackQuestEvents = (attack: LandedQuestAttack): QuestEvents => {
   const sets: QuestEvents[] = [lootQuestEvents(attack.loot)];
-  if (attack.damageAfter >= FIGHT_RULES.winDamage && attack.damageAfter > attack.damageBefore) {
+  if (fightWon(attack.damageBefore, attack.damageAfter)) {
     sets.push(questEvent("attackWin", attack.playerYard ? "player" : null));
   }
   const tribe = campTribeOf(attack.defender);

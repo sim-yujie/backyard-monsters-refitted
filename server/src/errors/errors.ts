@@ -342,6 +342,19 @@ export const lastAttackLandingErr = () =>
     isClientFriendly: false,
   });
 
+/**
+ * A new attack while the player's own last one, on whatever yard, has not
+ * landed yet (owner, 28 Dec 2026): it would count monsters that one has
+ * already flung (`services/base/ownAttacks.ts`).
+ */
+export const ownAttackLandingErr = () =>
+  new ClientSafeError({
+    message: "Your last attack is still being worked out. Try again in a minute.",
+    status: Status.CONFLICT,
+    data: { reason: "lastAttackLanding" },
+    isClientFriendly: false,
+  });
+
 export const baseProtectedErr = () =>
   new ClientSafeError({
     message: "This base is currently under damage protection and cannot be attacked.",
@@ -987,13 +1000,13 @@ export const infernoOffErr = () =>
   });
 
 /**
- * A route of the Inferno's next part (Moloch's Pit, beta 12) while the
+ * A route of the Inferno's next part (the Cinder Pit, beta 12) while the
  * server's `INFERNO_NEXT` switch is off (`infernoConfig.next`). The client
  * shows no pit then, so only a hand-made request meets it.
  */
 export const infernoNextOffErr = () =>
   new ClientSafeError({
-    message: "Moloch's Pit is not open yet.",
+    message: "The Cinder Pit is not open yet.",
     status: Status.FORBIDDEN,
     data: { reason: "infernoNextOff" },
     isClientFriendly: true,
@@ -1068,7 +1081,6 @@ export type InfernoAttackRefusal =
   | "outOfRange"
   | "ownerOnline"
   | "kindNotReady"
-  | "lastAttackLanding"
   | "pitSealed"
   | "notPitFloor"
   | "floorClosed"
@@ -1094,14 +1106,12 @@ const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
     "You can't attack this person because their level is too low compared to yours. You will receive better loot for attacking someone closer to your level.",
   ownerOnline: "This player is currently in their yard. Try attacking later when the coast is clear.",
   kindNotReady: "That kind of Inferno attack is not open yet.",
-  // `lastAttackLandingErr`'s rule: the last attack on that yard has not landed yet.
-  lastAttackLanding: "Your last attack there is still being worked out. Try again in a minute.",
-  // Moloch's Pit (beta 12, `services/inferno/pit.ts`).
-  pitSealed: "Moloch's Pit is still sealed. Hold off his pit raid to open it.",
-  notPitFloor: "That is not a floor of Moloch's Pit.",
-  floorClosed: "That floor of Moloch's Pit is not open yet.",
-  pitDone: "You have cleared every open floor of Moloch's Pit. More floors are coming.",
-  notNextFloor: "Only the next floor of Moloch's Pit can be attacked.",
+  // The Cinder Pit (beta 12, `services/inferno/pit.ts`).
+  pitSealed: "The Cinder Pit is still sealed. Hold off the pit raid to open it.",
+  notPitFloor: "That is not a floor of the Cinder Pit.",
+  floorClosed: "That floor of the Cinder Pit is not open yet.",
+  pitDone: "You have cleared every open floor of the Cinder Pit. More floors are coming.",
+  notNextFloor: "Only the next floor of the Cinder Pit can be attacked.",
 };
 
 /**
@@ -1387,7 +1397,6 @@ export type FriendRefusal =
   | "tooNew"
   | "dailyCap"
   | "giftSentToday"
-  | "notEnough"
   | "collectLimit"
   | "notFriends"
   | "helpersFull"
@@ -1413,7 +1422,6 @@ const FRIEND_REFUSAL_MESSAGES: Record<FriendRefusal, string> = {
   tooNew: "That isn't possible yet.",
   dailyCap: "You have done that as many times as you can today.",
   giftSentToday: "You have already sent this friend a gift today.",
-  notEnough: "You don't have enough of that to send.",
   collectLimit: "You have collected as many gifts as you can today.",
   notFriends: "You are not friends with this player.",
   helpersFull: "Enough friends have already helped with this.",

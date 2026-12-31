@@ -116,6 +116,7 @@ describe("tags", () => {
   ];
   test("the owner's status by name, whatever the capitals; the rest are categories", () => {
     expect(readTags(["1", "3"], available)).toEqual({ status: "not_doing", done: false, category: "Chat" });
+    expect(readTags(["1", "3"], [{ id: "1", name: "Not Planned" }, ...available.slice(1)])).toEqual({ status: "not_doing", done: false, category: "Chat" });
     expect(readTags(["3", "99"], available)).toEqual({ status: null, done: false, category: "Chat" });
     for (const name of ["Done", "✅ Implemented!", "In game"]) {
       expect(readTags(["3", "4"], [...available, { id: "4", name }])).toEqual({ status: null, done: true, category: "Chat" });

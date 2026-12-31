@@ -5,6 +5,7 @@ import { BaseType } from "../../enums/Base.js";
 import { EnumYardType } from "../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { AllianceRole } from "../../enums/Alliance.js";
+import { EMPTY_PIN_SET } from "../alliance/emptyPin.js";
 import { Save } from "../../database/models/save.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { markCellRows, type CellRowLike } from "../maproom/live/liveMarks.js";
@@ -44,6 +45,9 @@ import {
  * {@link DELETED_PLAYER_NAME}. The daily clean-up removes that mail when it
  * is old enough. Kept as they are: chat reports, which hold a user id but no
  * name and go with the daily clean-up after `CHAT_REPORT_RETENTION_DAYS`.
+ *
+ * The row that says a Discord account was paid for connecting stays with only
+ * a keyed scramble of its id, so a new account is not paid for it again.
  *
  * Fame they gave (beta 13) stays with the players they gave it to, with
  * nothing left that says who gave it; fame they received goes.
@@ -229,6 +233,8 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "titles earned", table: "player_title", where: `userid = ?`, params: [u] },
   { label: "event wins (winner titles)", table: "event_winner", where: `userid = ?`, params: [u] },
   { label: "fame received", table: "fame", where: `receiver_userid = ?`, params: [u] },
+  { label: "Radio Tower settings", table: "radio_tower", where: `userid = ?`, params: [u] },
+  { label: "Radio Tower alerts waiting", table: "radio_alert", where: `userid = ?`, params: [u] },
   { label: "banners owned", table: "player_banner", where: `userid = ?`, params: [u] },
   { label: "profile (bio and photo)", table: "player_profile", where: `userid = ?`, params: [u] },
   { label: "outpost names and pins", table: "outpost_label", where: `userid = ?`, params: [u] },
@@ -246,6 +252,22 @@ const deleteSteps = (u: number): DeleteStep[] => [
  * their friends' `friendcount` drops by them (it always equals the real count).
  */
 const beforeDeleteSteps = (u: number): UpdateStep[] => [
+  {
+    label: "alliance chat pins of their words (taken off)",
+    table: "alliance_pin",
+    set: EMPTY_PIN_SET,
+    setParams: [],
+    where: `author_id = ?`,
+    params: [u],
+  },
+  {
+    label: "alliance chat pins they put up (kept, their name removed)",
+    table: "alliance_pin",
+    set: `pinned_by = NULL`,
+    setParams: [],
+    where: `pinned_by = ?`,
+    params: [u],
+  },
   {
     label: "other players' notices of fame they gave (name replaced)",
     table: "notification",
@@ -269,6 +291,14 @@ const beforeDeleteSteps = (u: number): UpdateStep[] => [
     set: `friendcount = (SELECT count(*) FROM bym.friend f WHERE f.userid = "user".userid AND f.friend_userid <> ?)`,
     setParams: [u],
     where: `userid IN (SELECT friend_userid FROM bym.friend WHERE userid = ?)`,
+    params: [u],
+  },
+  {
+    label: "the Shiny paid for connecting Discord (player number removed; the scrambled Discord id stays)",
+    table: "discord_link_reward",
+    set: `userid = NULL`,
+    setParams: [],
+    where: `userid = ?`,
     params: [u],
   },
   {

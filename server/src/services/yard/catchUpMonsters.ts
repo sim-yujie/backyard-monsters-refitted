@@ -13,7 +13,10 @@ import {
   type CatchUpBuildingsSave,
   type StoreItemJob,
 } from "./catchUpBuildings.js";
-import { catchUpRepairs } from "./catchUpRepairs.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { catchUpRepairs, type RepairJob } from "./catchUpRepairs.js";
+import { healthLevelOf, repairRate } from "./repair.js";
+import { readingSecond, type TimedRow } from "./yardNow.js";
 import { watchArmy } from "./clockWatch.js";
 import { creditResources } from "./credit.js";
 import { cullHousing, housingCapacity, type HousingYard } from "./housing.js";
@@ -139,6 +142,8 @@ export interface CatchUpMonstersOptions {
    * building fields are left as they are.
    */
   mainYard?: boolean;
+  /** The second the buildings handed in are of, when not `now`: the start of the attack that holds the yard still. */
+  builtAt?: number;
 }
 
 /** Academy level per monster id, from an `academy` column. */
@@ -254,6 +259,43 @@ const availableFrom = (
 };
 
 /**
+ * The second a repair brought a building back to `needed` health, or 0 when it
+ * was not below it: until then it hatched and housed nothing, however whole it
+ * is by the end. With `YARD_CLOCK_MAP` on; off, one repaired counts from the
+ * start, as it always did. A repair that is not done can have started late
+ * (hit in a battle, `healsFrom`): then this is a little after the true second,
+ * never before it.
+ *
+ * @param before - The buildings as they stood while it was repaired.
+ * @param builtAt - The second the final buildings are of.
+ */
+const healedTo = (
+  save: CatchUpMonstersSave,
+  before: (t: number) => BuildingDataMap,
+  completed: readonly unknown[],
+  id: number,
+  needed: (max: number) => number,
+  builtAt: number
+): number => {
+  if (!yardClockConfig.map) return 0;
+  const kind = yardKindOf(save);
+  const speed = (building: BuildingData, max: number) => repairRate(Number(building.t), healthLevelOf(building), max, kind);
+  const done = (completed as readonly RepairJob[]).find((job) => job?.kind === "repair" && job.id === id);
+  if (done) {
+    const { from, max } = done.detail;
+    const building = before(done.at - 1)[String(id)];
+    if (!building || from >= needed(max)) return 0;
+    return done.at - Math.ceil((max - from) / speed(building, max)) + Math.ceil((needed(max) - from) / speed(building, max));
+  }
+  const building = save.buildingdata?.[String(id)];
+  if (!building?.rE) return 0;
+  const health = healthOf(save, String(id), building);
+  const max = maxHp(Number(building.t), healthLevelOf(building), kind);
+  if (health === undefined || health < needed(max)) return 0; // Whole, or not back yet: told by its health.
+  return builtAt - Math.floor((health - needed(max)) / speed(building, max));
+};
+
+/**
  * Advances a yard's monsters from `from` to `now`.
  *
  * @param save - The yard, mutated in place: `monsters`, and for a main yard
@@ -289,12 +331,24 @@ export const catchUpMonsters = (
   const housingType = inferno ? HOUSING_BUNKER_TYPE : HOUSING_TYPE;
   const expansion = buffWindows(buffs, completed, inferno ? INFERNO_EXPANSION : EXPANSION);
   const expansionAt = (t: number) => expansion.some((w) => w.start <= t && t < w.end);
+  const builtAt = options.builtAt ?? now;
+  const backTo = (id: number, needed: (max: number) => number) =>
+    healedTo(save, (t) => buildingsAt(final, jobs, t), completed, id, needed, builtAt);
+  /** Housing a repair brought back above the health it houses at, and when. */
+  const housingBack = Object.entries(final)
+    .filter(([, building]) => Number(building?.t) === housingType)
+    .map(([key, building]) => ({ id: String(building!.id ?? key), at: backTo(Number(building!.id ?? key), () => HOUSING_MIN_HEALTH + 1) }))
+    .filter(({ at }) => at > start);
+  const healthAt = (t: number) => {
+    const down = housingBack.filter(({ at }) => t < at);
+    return down.length === 0 ? save.buildinghealthdata : { ...save.buildinghealthdata, ...Object.fromEntries(down.map(({ id }) => [id, 0])) };
+  };
   const capacityAt = (t: number, minHealth?: number) =>
     housingCapacity(
       {
         type: save.type,
         buildingdata: buildingsAt(final, jobs, t),
-        buildinghealthdata: save.buildinghealthdata,
+        buildinghealthdata: healthAt(t),
       },
       expansionAt(t),
       minHealth
@@ -302,6 +356,7 @@ export const catchUpMonsters = (
   const capacityBreaks = [
     ...jobs.filter((job) => job.t === housingType).map((job) => job.at),
     ...expansion.flatMap((w) => [w.start, w.end]),
+    ...housingBack.map(({ at }) => at),
   ].filter((t) => t > start && t <= now);
   const capacity: TimelineStep[] = [start, ...new Set(capacityBreaks)]
     .sort((a, b) => a - b)
@@ -318,7 +373,7 @@ export const catchUpMonsters = (
     const health = healthOf(save, String(id), building);
     const half = maxHp(HATCHERY_TYPE, levelOfBuilding(building), yardKindOf(save)) * 0.5;
     if (health !== undefined && health < half) return { id, workingFrom: null };
-    return { id, workingFrom: availableFrom(id, jobs, start) };
+    return { id, workingFrom: Math.max(availableFrom(id, jobs, start), backTo(id, (max) => Math.ceil(max * 0.5))) };
   });
 
   const hccEntry = Object.entries(final).find(([, building]) => Number(building?.t) === HCC_TYPE);
@@ -326,7 +381,8 @@ export const catchUpMonsters = (
   const hccHealth = hccEntry ? healthOf(save, hccEntry[0], hccEntry[1]) : undefined;
   const hccWorks =
     hccEntry !== undefined && !hccEntry[1].cB && (hccHealth === undefined || hccHealth > HOUSING_MIN_HEALTH);
-  const hccFrom = hccWorks && hccId !== null ? availableFrom(hccId, jobs, start) : null;
+  const hccFrom =
+    hccWorks && hccId !== null ? Math.max(availableFrom(hccId, jobs, start), backTo(hccId, () => HOUSING_MIN_HEALTH + 1)) : null;
   const hccBuilt = jobs.find((job) => job.t === HCC_TYPE && job.kind === "build");
 
   const result: MonsterJob[] = [];
@@ -479,7 +535,7 @@ const replayedBuildings = (row: ArmyRow, from: number, now: number) => {
 };
 
 /** A yard row as the army catch-up reads it, outside `catchUpYard`. */
-export interface ArmyRow extends CatchUpMonstersSave {
+export interface ArmyRow extends CatchUpMonstersSave, Pick<TimedRow, "attackid" | "attacks"> {
   savetime?: number;
   points?: string;
 }
@@ -492,6 +548,10 @@ export interface ArmyRow extends CatchUpMonstersSave {
  * Step 1 runs on a copy, only to learn when buildings finished, so the
  * monsters come out exactly as the next full `catchUpYard` would leave them
  * (§2.3: "the next write catches up for real from the same snapshot").
+ *
+ * An attack holds the buildings as they were when it took the yard: with
+ * `YARD_CLOCK_MAP` on, one that would have finished since hatches and houses
+ * nothing here yet, as it will not have when the attack lands on it.
  *
  * @param row - The yard. Not mutated.
  * @param now - The moment to advance to.
@@ -514,10 +574,11 @@ export const catchUpArmy = (
     storedata: row.storedata ? { ...row.storedata } : row.storedata,
     points: row.points ?? "0",
   };
-  // The repairs first, as `catchUpYard` runs them: a Housing or a Hatchery repaired since the last write houses and
-  // hatches here as it will once the owner opens the yard. Without them its monsters were culled (report 139).
-  const repaired = catchUpRepairs(buildings, from, now);
-  const completed = [...repaired, ...catchUpBuildings(buildings, from, now)];
+  // The repairs first, as `catchUpYard` runs them (W7, `docs/design/yard-clock.md`): a Hatchery or a Housing
+  // whole again hatches and houses here as it will in the owner's next catch-up (since patch 13.9, whatever the switches).
+  const builtAt = yardClockConfig.map ? Math.max(from, readingSecond(row as TimedRow, now)) : now;
+  const repaired = catchUpRepairs(buildings, from, builtAt);
+  const completed = [...repaired, ...catchUpBuildings(buildings, from, builtAt)];
   watchArmy(row, () => replayedBuildings(row, from, now), now);
 
   const copy: CatchUpMonstersSave = {
@@ -531,7 +592,7 @@ export const catchUpArmy = (
     buildinghealthdata: buildings.buildinghealthdata,
     storedata: buildings.storedata,
   };
-  const jobs = catchUpMonsters(copy, from, now, completed, options);
+  const jobs = catchUpMonsters(copy, from, now, completed, { ...options, builtAt });
 
   return { monsters: copy.monsters, resources: copy.resources, jobs };
 };

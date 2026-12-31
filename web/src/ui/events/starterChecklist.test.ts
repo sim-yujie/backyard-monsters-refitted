@@ -28,6 +28,15 @@ describe("the starter checklist", () => {
     expect(element.querySelector(".checklist__count")?.textContent).toBe("2/4");
   });
 
+  it("with Connect Discord on, Join opens that window and ticks nothing by itself", () => {
+    const [onDiscord, onConnectDiscord] = [vi.fn(), vi.fn()];
+    const element = starterChecklistCard(status().steps, { placement: "yard", onDiscord, onConnectDiscord });
+    const join = element.querySelector<HTMLElement>(".checklist__join")!;
+    expect(join.tagName).toBe("BUTTON");
+    join.click();
+    expect([onConnectDiscord.mock.calls.length, onDiscord.mock.calls.length]).toEqual([1, 0]);
+  });
+
   it("Join opens the game's Discord invite in a new tab and reports the tap", () => {
     const onDiscord = vi.fn();
     const element = starterChecklistCard(status().steps, { placement: "yard", onDiscord });

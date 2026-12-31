@@ -15,7 +15,8 @@ import { combatConfig } from "../../../config/CombatConfig.js";
 import { bankAttackLoot, krallenBuffOf } from "../../base/combat/attackLoot.js";
 import { awardLootPoints } from "../../base/combat/lootPoints.js";
 import { bombSpendOf, catapultLevelOf, chargeBombSpend, type BombSpend } from "../../base/combat/bombSpend.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../../base/landedBattle.js";
 import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
 import { replayAbandonedInWorker } from "../../base/combat/replayRunner.js";
 import {
@@ -41,6 +42,7 @@ import type { JsonObject } from "../../../types/JsonObject.js";
 import type { TribeData } from "../../../types/TribeData.js";
 import { battleReplayInput, battleTick } from "../../base/combat/battle.js";
 import { recordBattleMismatches, replayBattleForSave } from "../../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../../base/combat/rulesStamp.js";
 import { creditableMR1Loot, mr1TribePool } from "./mr1TribeRules.js";
 import { withTribeGooBonus } from "../../base/tribeGooBonus.js";
@@ -504,7 +506,7 @@ const writeTribeLanding = async (
  * The replay input for a tribe attack: the tribe as the web client fights it
  * (the template's buildings, the health it has kept since it respawned, the
  * template's pool, as the engine's `"tribe"` kind, `AttackSession.combatKind`),
- * the fling log to `tick`, or with `fightOn` on to the battle's natural end.
+ * the fling log to `tick`.
  * Shared by the save and the finaliser.
  */
 const tribeReplayInput = async (
@@ -513,8 +515,7 @@ const tribeReplayInput = async (
   { tribeData, existingTribe }: ServedTribe,
   flinglog: unknown,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ) =>
   battleReplayInput({
     flinglog,
@@ -529,7 +530,6 @@ const tribeReplayInput = async (
     attacker: user.save!,
     tick,
     left,
-    ...(fightOn && { fightOn }),
   });
 
 /**
@@ -564,7 +564,9 @@ const tribeBattle = async (
 
   const base = { baseid: saveData.baseid, rowless: "mr1-tribe" as const };
   const battle = tribeBattleOf(
-    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint"),
+    await replayBattleForSave(ctx, user, base, input, "the finaliser lands it from its checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "mr1", baseid: String(saveData.baseid), flingerCapacity: 0 }, session, saveData, arrivedAt)
+    ),
     input.log
   );
 
@@ -599,17 +601,8 @@ const tribeBattle = async (
  * exactly as the final save lands it: the monsters flung by then spent, the
  * bombs charged, the tribe's damage, `destroyed` and loot.
  *
- * The battle is fought on to its natural end (owner's fix A, patch 10.2):
- * only what the checkpoint's log flung and fired, never a new drop, until the
- * tribe falls, every flung monster is dead or home, or the countdown runs out
- * (`AbandonedInput.fightOn`, the Repeat attack's rule, bug #77). It used to
- * stop at the moment the attacker was last seen: a phone put to sleep
- * mid-fight was last seen at that moment, so its attack landed cut short,
- * while the woken phone played the same battle on (its clock is the wall
- * clock, `battleWallClock.ts`) and showed the tribe flattened. The web
- * client's battle runs on the same engine over the same log, so what lands is
- * what the woken phone shows, whenever this runs: after the window, the next
- * load, or the late save itself.
+ * The battle stops at the moment the attacker was last seen, the checkpoint's
+ * tick: what it would still have won is lost (owner, 28 Dec 2026).
  *
  * With `replay` false (a replay that keeps failing) there is no battle: the
  * flung monsters and the bombs are spent all the same, and nothing is won.
@@ -628,8 +621,8 @@ export const landMR1TribeFromCheckpoint = async (
 
   let battle: TribeBattle | null = null;
   if (replay && session.entryHoused) {
-    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
-    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    // Up to the moment the attacker was last seen, and no further.
+    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = tribeBattleOf(await replayAbandonedInWorker(input), input.log);
   }
 
@@ -639,6 +632,7 @@ export const landMR1TribeFromCheckpoint = async (
     catapultLevel: catapultLevelOf(userSave),
   });
 
+  await noteLandedBattle(checkpoint, battle);
   return writeTribeLanding(
     user,
     stored.baseid,

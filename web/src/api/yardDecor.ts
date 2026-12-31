@@ -12,7 +12,7 @@ import { yardBody, type YardRefusal } from "./yard";
  *   POST /api/:apiVersion/bm/yard/decor/buy     type, x, y
  *
  * `place` takes one decoration out of storage and puts it down finished: free,
- * no worker, inside the plot. Refusals: `notDecoration`, `notInStorage`,
+ * no worker, in the plot or on the ground round it (`game/yard/decorationArea.ts`). Refusals: `notDecoration`, `notInStorage`,
  * `placement`, and `notInOutpost` (storage is the main yard's).
  *
  * `buy` (owner decisions 2026-11-04 and 6 Nov) buys one Flash sold for

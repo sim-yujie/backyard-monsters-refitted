@@ -6,6 +6,7 @@ import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { OBSERVATORY, REJOIN_COOLDOWN_HOURS } from "../../config/AllianceConfig.js";
+import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 import { onMapRoom2 } from "../events/mr2Welcome.js";
 
 /**
@@ -20,7 +21,7 @@ import { onMapRoom2 } from "../events/mr2Welcome.js";
 export type JoinRefusal = "noWorld" | "notMapRoom2" | "noObservatory" | "otherWorld" | "rejoinCooldown";
 
 /** The slice of a main save the gate reads. */
-export interface GateSave {
+export interface GateSave extends Omit<TimedRow, "buildingdata"> {
   worldid?: string | null;
   mr2upgraded?: boolean | null;
   mapversion?: number | null;
@@ -28,7 +29,16 @@ export interface GateSave {
 }
 
 /** The save fields to load for {@link joinRefusal}. */
-export const GATE_SAVE_FIELDS = ["worldid", "mr2upgraded", "mapversion", "buildingdata"] as const;
+export const GATE_SAVE_FIELDS = [
+  "worldid",
+  "mr2upgraded",
+  "mapversion",
+  "buildingdata",
+  "type",
+  "buildinghealthdata",
+  "savetime",
+  "yardclock",
+] as const;
 
 /**
  * Reads the gate's slice of `user`'s main save, fresh from the database, or
@@ -58,7 +68,8 @@ export const loadGateSave = async (em: EntityManager, user: User): Promise<GateS
  */
 export const lockGateSave = async (em: SqlEm<PostgreSqlDriver>, userid: number): Promise<GateSave | null> => {
   const [row] = await em.execute<GateSave[]>(
-    `SELECT s.worldid, s.mr2upgraded, s.mapversion, s.buildingdata
+    `SELECT s.worldid, s.mr2upgraded, s.mapversion, s.buildingdata,
+            s.type, s.buildinghealthdata, s.savetime, s.yardclock
        FROM bym.save s
        JOIN bym."user" u ON u.save_basesaveid = s.basesaveid
       WHERE u.userid = ? AND s.type = 'main'
@@ -90,7 +101,7 @@ export const joinRefusal = (
 ): JoinRefusal | null => {
   if (!save?.worldid) return "noWorld";
   if (!onMapRoom2(save)) return "notMapRoom2";
-  if (!hasObservatory(save.buildingdata)) return "noObservatory";
+  if (!hasObservatory(buildingsNow(save as TimedRow))) return "noObservatory";
   if (opts.allianceWorld !== undefined && opts.allianceWorld !== save.worldid) return "otherWorld";
 
   return null;

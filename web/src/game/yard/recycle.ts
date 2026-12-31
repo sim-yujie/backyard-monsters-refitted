@@ -1,4 +1,5 @@
 import type { BaseLoadResponse, BuildingData, ResourceCaps, Resources, UpgradeCost } from "@/api/types";
+import { RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
 import { BUNKER_TYPE, bunkerContents } from "@/game/monsters/bunker";
 import { academyLevel, housingCapacity, HOUSING_TYPE } from "@/game/monsters/housing";
 import { housingSpace } from "@/game/monsters/monsterCatalogue";
@@ -113,7 +114,10 @@ const capWithout = (
   }
   const bought = Math.max(0, Number(save.storedata?.["BIP"]?.q) || 0);
   const packing = Math.trunc((1 + 0.1 * bought) * 100) / 100;
-  return cap - (Math.floor(pool * packing) - Math.floor((pool - siloAt(building)) * packing));
+  // Storage won in the Cinder Pit (`PITS`, whole percent; only an Inferno yard has it).
+  const pit = 100 + Math.max(0, Number(save.storedata?.["PITS"]?.q) || 0);
+  const held = (room: number): number => Math.floor((Math.floor(room * packing) * pit) / 100);
+  return cap - (held(pool) - held(pool - siloAt(building)));
 };
 
 /** The champion roster as an array, whatever shape the save holds. */
@@ -158,6 +162,9 @@ export const recycleBlock = (
   }
   if (type === OBSERVATORY_TYPE) {
     return { reason: "observatory", message: "The Observatory cannot be recycled: it is your way into alliances." };
+  }
+  if (type === RADIO_TOWER_TYPE) {
+    return { reason: "radioTower", message: "The Radio Tower cannot be recycled. Turn its alerts off inside it." };
   }
   if (building.cB || building.cU || building.cF) {
     return { reason: "busy", message: "Finish or cancel this building's job first." };

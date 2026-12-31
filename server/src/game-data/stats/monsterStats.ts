@@ -747,7 +747,7 @@ export const monsterStats: MonsterStatsMap = {
     },
   },
 
-  // Gobbard (beta 12, Moloch's Pit floor 10): the revamp's first new Inferno
+  // Gobbard (beta 12, Cinder Pit floor 10): the revamp's first new Inferno
   // monster, a siege-mortar toad with no Flash original. Level 1 only for now
   // (no academy ladder); its unlock is the pit's (`PitConfig.ts` PIT_MONSTER_1),
   // never the Strongbox's, so `resource`/`time` stay 0. It lobs a magma blob

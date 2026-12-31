@@ -3,6 +3,8 @@ import { Notification, type NotificationKind } from "../../database/models/notif
 import { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { logger } from "../../utils/logger.js";
+import { signalFinished } from "../radio/signal.js";
+import { noteRadioSeen } from "../radio/state.js";
 import { mutedSetOf, NOTIFICATION_CATEGORIES, visibleEntries, type MutableCategory } from "./notificationCategories.js";
 
 /**
@@ -225,6 +227,7 @@ const joinRow = async (em: EntityManager, userid: number, id: number, jobs: read
  *
  * @param baseid - The outpost or the Inferno yard the jobs finished on; null for the main yard.
  * @param muted - The player's muted categories, when the caller has read them.
+ * @returns The ids of the rows written or joined.
  */
 export const recordNotifications = async (
   em: EntityManager,
@@ -234,8 +237,9 @@ export const recordNotifications = async (
   batches: readonly (readonly unknown[])[],
   now: Date = new Date(),
   muted?: ReadonlySet<string>,
-): Promise<void> => {
-  if (batches.length === 0) return;
+): Promise<number[]> => {
+  if (batches.length === 0) return [];
+  const ids: number[] = [];
   const off = muted ?? (await mutedCategories(em, userid));
   const fresh: (readonly unknown[])[] = [];
   const candidates = kind === "jobs" ? await joinableRows(em, userid, baseid, now) : [];
@@ -246,11 +250,11 @@ export const recordNotifications = async (
       shows && jobKind !== null && JOINABLE_JOBS.has(jobKind)
         ? candidates.find((one) => soleJobKind(Array.isArray(one.jobs) ? one.jobs : []) === jobKind)
         : undefined;
-    if (row && (await joinRow(em, userid, Number(row.id), jobs, now))) continue;
-    fresh.push(jobs);
+    if (row && (await joinRow(em, userid, Number(row.id), jobs, now))) ids.push(Number(row.id));
+    else fresh.push(jobs);
   }
   if (fresh.length > 0) {
-    await em.insertMany(
+    const written = await em.insertMany(
       Notification,
       fresh.map((jobs) => ({
         userid,
@@ -261,8 +265,10 @@ export const recordNotifications = async (
         created_at: now,
       })),
     );
+    ids.push(...written.map(Number));
   }
   await pruneNotifications(em, userid, now, off);
+  return ids;
 };
 
 /** A row as the player sees it: the muted entries left out, or null when nothing is left. */
@@ -364,6 +370,31 @@ export const notificationView = (row: Notification): NotificationView => ({
 });
 
 /**
+ * Writes what finished in the transaction that pays for it, so a server that
+ * stops in between leaves neither or both: for jobs finished by something
+ * other than their owner's own request (an attack's start, a takeover, a yard
+ * given away), which no later load could tell again. A notice that cannot be
+ * written fails the caller's transaction with it: the jobs are then still
+ * unpaid, and whoever settles them next pays and tells them, once.
+ *
+ * The Radio Tower gets the notices' ids, in memory only: it reads them once
+ * they are committed (`services/radio/signal.ts`).
+ *
+ * @param tx - The caller's transaction, everything else already flushed.
+ */
+export const tellFinished = async (
+  tx: EntityManager,
+  userid: number,
+  baseid: string | null,
+  completed: readonly JobLike[],
+): Promise<void> => {
+  const batches = liveBatches(completed);
+  if (batches.length === 0) return;
+  const now = new Date();
+  for (const id of await recordNotifications(tx, userid, baseid, "jobs", batches, now)) signalFinished(id, Math.floor(now.getTime() / 1000));
+};
+
+/**
  * Writes what a catch-up finished and returns the player's unread count, for
  * the answer to carry to the bell. Never throws: the yard's answer matters
  * more than its notifications, so a failure is logged and the count left out.
@@ -381,6 +412,8 @@ export const notifyAndCount = async (
 ): Promise<number | undefined> => {
   try {
     const now = new Date();
+    // This answer shows it to them, so the Radio Tower need not.
+    noteRadioSeen(userid, Math.floor(now.getTime() / 1000));
     const batches = kind === "away" ? awayBatches(completed) : liveBatches(completed);
     const muted = await mutedCategories(em, userid);
     await recordNotifications(em, userid, baseid, kind, batches, now, muted);

@@ -19,6 +19,7 @@ import {
   leaveChannel,
   postMessage,
 } from "./chatRooms.js";
+import { changePin, pinOnJoin, tellPinRights } from "./chatPins.js";
 import { applyModeration } from "./chatModeration.js";
 import { initMaintenanceWatch } from "./chatMaintenance.js";
 import { applyMailNudge } from "./chatMail.js";
@@ -29,6 +30,10 @@ import { clients, type SocketData } from "./chatState.js";
 import { initTransport, subscribeControl, subscribeLive } from "./chatTransport.js";
 import { closeLive, fanOutOwn, fanOutSight, fanOutZones, initLiveGateway, routeLive } from "./liveGateway.js";
 import { liveGatewayDeps } from "./liveGatewayDeps.js";
+import { closeYard, initYardGateway, routeYard, yardsWritten } from "./yardGateway.js";
+import { readVisitedYard } from "../services/yard/live/readVisitedYard.js";
+import { redeemYardTicket } from "../services/yard/live/yardTicket.js";
+import { YARD_WRITES_CHANNEL } from "../services/yard/live/yardWrites.js";
 import { closeDesk, fanOutLooked, initDeskGateway, routeDesk } from "./deskGateway.js";
 import { deskGatewayDeps } from "./deskGatewayDeps.js";
 import { LOOKED_CHANNEL } from "../services/desk/deskLook.js";
@@ -59,6 +64,8 @@ export const initGateway = () => {
     redeem: (ticket) => redeemWatchTicket((command, args) => redis.send(command, args), ticket),
     warn: (message) => logger.warn(message),
   });
+  // A visit's live yard (`docs/design/yard-clock.md` §9): likewise.
+  initYardGateway({ redeem: redeemYardTicket, read: readVisitedYard, warn: (message) => logger.warn(message) });
   // The new dashboard's live line (29 Dec 2026), likewise.
   initDeskGateway(deskGatewayDeps());
   initTransport(() => {
@@ -67,6 +74,7 @@ export const initGateway = () => {
     subscribeLive(LIVE_SIGHT_CHANNEL, (payload) => void fanOutSight(payload));
     subscribeLive(LIVE_OWN_CHANNEL, fanOutOwn);
     subscribeLive(WATCH_FEED_CHANNEL, fanOutWatch);
+    subscribeLive(YARD_WRITES_CHANNEL, yardsWritten);
     subscribeLive(LOOKED_CHANNEL, fanOutLooked);
   });
   initMaintenanceWatch();
@@ -105,6 +113,11 @@ const handleControlMessage = (payload: string) => {
 
   if (message.type === ChatControlType.TelegramBridge) {
     void loadBridgeSwitch(postgres.em.fork());
+    return;
+  }
+
+  if (message.type === ChatControlType.AllianceRank) {
+    tellPinRights(message.userId).catch((err) => logger.error(`Chat: pin rights of user ${message.userId} not told: ${err}`));
     return;
   }
 
@@ -178,7 +191,9 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
       const history = await getChannelHistory(resolved.key, resolved.info, client.userId);
 
-      send(ws, { type: ServerMessageType.Joined, channel: resolved.key, history });
+      const pin = await pinOnJoin(resolved.info, client.userId);
+
+      send(ws, { type: ServerMessageType.Joined, channel: resolved.key, history, ...pin });
       return;
     }
 
@@ -188,6 +203,11 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
     case ClientMessageType.Say:
       await postMessage(client, message.channel, message.message);
+      return;
+
+    case ClientMessageType.Pin:
+    case ClientMessageType.Unpin:
+      await changePin(client, message);
       return;
 
     case ClientMessageType.GetIgnore:
@@ -239,6 +259,13 @@ export const handleMessage = async (ws: ServerWebSocket<SocketData>, data: strin
   }
 
   try {
+    if (await routeYard(ws, data)) return;
+  } catch (err) {
+    logger.error(`Live yard frame failed: ${err}`);
+    return;
+  }
+
+  try {
     // The live map's frames (`liveGateway.ts`), before chat's sign-in gate: its socket never signs in to chat.
     if (await routeLive(ws, data)) return;
   } catch (err) {
@@ -267,6 +294,7 @@ export const handleClose = (ws: ServerWebSocket<SocketData>): void => {
   clearLoginDeadline(ws);
   if (closeLive(ws)) return;
   if (closeWatch(ws)) return;
+  if (closeYard(ws)) return;
   if (closeDesk(ws)) return;
 
   const userId = ws.data.userId;

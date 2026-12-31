@@ -35,18 +35,19 @@ const FROST_RAID: Omit<RaidAlertRaid, "champion"> = {
 };
 
 /**
- * Moloch's raid on the Inferno yard at its busiest (beta 11): the top ladder
- * row's 153 Inferno monsters from 4 sides, Korath at level 6 leading.
+ * Moloch's raid on the Inferno yard at its busiest (beta 11): 152
+ * Inferno monsters at threat 14 from 4 sides, Korath at level 6 leading.
  */
 const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
   id: "preview-inferno-raid",
   tribe: "Inferno",
   monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20, IC8: 18 },
+  threat: 14,
   sides: 4,
   inferno: true,
 };
 
-/** Moloch's pit raid (beta 12, the server's `PIT_RAID_WAVES`): 21 monsters from the north. */
+/** The Cinder Pit raid (beta 12, the server's `PIT_RAID_WAVES`): 21 monsters from the north. */
 const PIT_RAID: RaidAlertRaid = {
   id: "preview-pit-raid",
   tribe: "Inferno",
@@ -56,7 +57,7 @@ const PIT_RAID: RaidAlertRaid = {
 };
 
 /**
- * `frost`: "pit" for Moloch's pit raid (beta 12); "mystery" for a frost raid the player has not met Frostmaw in
+ * `frost`: "pit" for the Cinder Pit raid (beta 12); "mystery" for a frost raid the player has not met Frostmaw in
  * (silhouettes, "???"), "open" for a later one, "inferno" for Moloch's raid
  * on the Inferno yard (beta 11); absent, the Abunakki raid.
  */

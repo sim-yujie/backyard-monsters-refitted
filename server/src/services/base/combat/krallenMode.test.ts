@@ -408,6 +408,10 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("an attack started on 13.3 to 13.12 lands under beta 14 with every rule as it was fought", () => {
+    expect(inputOf(sent, sessionOf("a5846452f7f1bcf1"))).toEqual(inputOf(sent, sessionOf(RULES_VERSION)));
+  });
+
   test("an attack started on beta 13 to 13.2 and landed after patch 13.3 keeps every other rule it was fought with", () => {
     const now = inputOf(sent, sessionOf(RULES_VERSION));
     const before = inputOf(sent, sessionOf("263b5454c9a18c59"));
@@ -441,6 +445,13 @@ describe("an attack started under older rules replays exactly as it was fought",
     for (const old of ["6911a2cd02932ea0", "9a8915907a969c6d", undefined]) expect(at(old).brukkarg).toBeUndefined();
   });
 
+  test("an attack started on 13.3 to 13.12 keeps Brukkarg's powers, but his traps hold nobody", () => {
+    const powers = { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 };
+    const at = (rules: string) => battleReplayInput({ flinglog: sent, session: sessionOf(rules), defender, attacker, tick: 1_800, brukkarg: powers })!;
+    expect(at(RULES_VERSION).brukkarg).toEqual(powers);
+    expect(at("a5846452f7f1bcf1").brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);
@@ -463,7 +474,7 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.fomorAerialFirst).toBe(false);
   });
 
-  test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before Moloch's Pit and Gobbard (IC9), keeps all of them", () => {
+  test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before the Cinder Pit and Gobbard (IC9), keeps all of them", () => {
     const input = inputOf(sent, sessionOf("70195a43d1495a5f"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);

@@ -11,6 +11,7 @@ const make = () => {
   const options = {
     onHome: vi.fn(),
     onJump: vi.fn(),
+    onGoTo: vi.fn(),
     onRefresh: vi.fn(),
     onBookmarkJump: vi.fn(),
     onBookmarkAdd: vi.fn(),
@@ -47,16 +48,28 @@ describe("FindControl", () => {
     expect(sheet.querySelector(".panel__title")?.textContent).toBe("Find a place");
     const labels = [...sheet.querySelectorAll("button")].map((node) => node.textContent);
     expect(labels).toEqual(expect.arrayContaining(["Home", "Refresh"]));
-    // No coordinate jump and no World button (#332): fog of war makes both
-    // no longer sensible things to offer.
+    // No World button (#332): fog of war hides most of it.
     expect(labels).not.toContain("World");
-    expect(labels).not.toContain("Jump");
     sheet.querySelector<HTMLButtonElement>("[aria-label='Close']")!.click();
     expect(sheet.hidden).toBe(true);
 
     toggle.click();
     sheet.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(sheet.hidden).toBe(true);
+  });
+});
+
+describe("go to X and Y (owner, 31 Dec 2026)", () => {
+  it("stands first in the panel, over the world map, and hands the cell on", () => {
+    const { sheet, options, toggle } = make();
+    toggle.click();
+    const form = sheet.querySelector<HTMLFormElement>(".panel__body > :first-child")!;
+    expect(form.className).toBe("map-goto");
+    const [x, y] = form.querySelectorAll("input");
+    x!.value = "240";
+    y!.value = "209";
+    form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    expect(options.onGoTo).toHaveBeenCalledExactlyOnceWith(240, 209);
   });
 });
 

@@ -46,7 +46,7 @@ describe("runRaidAftermath", () => {
     expect(api.frequency).toHaveBeenCalledWith("more");
   });
 
-  it("Moloch's pit raid (beta 12): its result alone, no frequency question", async () => {
+  it("The Cinder Pit raid (beta 12): its result alone, no frequency question", async () => {
     const { shown, order } = view("more");
     const api = { frequency: vi.fn() };
     await runRaidAftermath({ api, view: shown }, { ...result(true), tribe: "Inferno", inferno: true, pit: { won: true } });

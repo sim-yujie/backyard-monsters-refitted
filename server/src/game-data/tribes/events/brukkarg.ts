@@ -53,6 +53,12 @@ export interface Fortress {
   /** A Champion Cage where the layout has none: without one its champion never comes out. */
   readonly cage?: readonly [x: number, y: number];
   /** Its Strangler Vines: their level, and ground the layout leaves free. */
+  /**
+   * Its Booby Traps, few (owner, 31 Dec 2026: "just to teach players the
+   * mechanics"), on ground the layout leaves free where simulated attacks from
+   * every side walked, near towers that shoot whoever is held.
+   */
+  readonly traps: readonly (readonly [x: number, y: number])[];
   readonly vines?: { readonly level: number; readonly at: readonly (readonly [x: number, y: number])[] };
 }
 
@@ -67,6 +73,7 @@ export const FORTRESSES: readonly Fortress[] = [
     academy: { C4: [3, 0], C7: [3, 0] },
     // Not a Gorgo: his 40,000 health at level 1 held 901 against a TH6 army in playtest.
     champion: { t: 2, l: 1, pl: 0 },
+    traps: [[-590, -50], [-230, -520], [240, -300], [290, 190], [-270, 220], [560, 40], [-380, 140], [40, 430]],
   },
   {
     baseid: "902",
@@ -76,6 +83,7 @@ export const FORTRESSES: readonly Fortress[] = [
     bunkers: [{ C4: 1 }, { C7: 0.5, C5: 0.5 }, { C4: 1 }],
     academy: { C4: [4, 1], C5: [3, 0], C7: [4, 0] },
     champion: { t: 3, l: 1, pl: 0 },
+    traps: [[-80, -510], [400, 230], [-170, -510], [220, 340], [-270, -470], [10, -470], [480, 150], [-370, -260]],
   },
   {
     baseid: "903",
@@ -85,6 +93,7 @@ export const FORTRESSES: readonly Fortress[] = [
     bunkers: [{ C5: 1 }, { C12: 0.5, C4: 0.5 }, { C9: 1 }],
     academy: { C4: [5, 1], C5: [5, 2], C9: [4, 1], C12: [3, 1] },
     champion: { t: 3, l: 2, pl: 0 },
+    traps: [[190, 390], [320, 120], [-10, -310], [-180, 130], [-320, -260], [380, 260], [270, 450], [60, -190]],
     cage: [-85, 455],
     vines: { level: 2, at: [[-295, 215], [215, 215]] },
   },
@@ -96,12 +105,14 @@ export const FORTRESSES: readonly Fortress[] = [
     bunkers: [{ C12: 1 }, { C5: 0.5, C14: 0.5 }, { C12: 1 }, { C9: 0.5, C4: 0.5 }],
     academy: { C4: [6, 2], C5: [6, 2], C9: [5, 2], C12: [6, 3], C14: [4, 1] },
     champion: { t: 3, l: 2, pl: 1 },
+    traps: [[-560, 50], [460, -50], [-40, 520], [-360, -590], [330, -340], [40, -560], [330, 350], [270, -280], [-350, 90], [280, -500]],
     vines: { level: 3, at: [[250, 140], [-335, 140], [-225, -400]] },
   },
 ];
 
 const BUNKER = 22;
 const CAGE = 114;
+const BOOBY_TRAP = 24;
 
 /** Fills a bunker of `level` with a mix (monster → share), by housing size. */
 const garrison = (level: number, mix: Readonly<Record<string, number>>): Record<string, number> =>
@@ -113,7 +124,7 @@ const garrison = (level: number, mix: Readonly<Record<string, number>>): Record<
 
 /** The yard a player attacks: the layout, manned. */
 export const manned = (fortress: Fortress): SaveData => {
-  const { baseid, caps, resources: loot, champion: caged, vines } = fortress;
+  const { baseid, caps, resources: loot, champion: caged, vines, traps } = fortress;
   let bunker = 0;
   const buildings = BRUKKARG_LAYOUTS[baseid]!.map(([t, own, X, Y, fort], id) => {
     // Refitted's Monster Housing goes past this game's last level.
@@ -127,6 +138,8 @@ export const manned = (fortress: Fortress): SaveData => {
   const added = [
     ...(fortress.cage ? [{ at: fortress.cage, t: CAGE, l: 1 }] : []),
     ...(vines?.at ?? []).map((at) => ({ at, t: ROOT_TOWER_TYPE, l: vines!.level })),
+    // Last, so no other building's id moves.
+    ...traps.map((at) => ({ at, t: BOOBY_TRAP, l: 1 })),
   ].map(({ at: [X, Y], t, l }, index) => ({ X, Y, t, l, id: buildings.length + index }));
   const stats = championByType(caged.t)!;
   return {

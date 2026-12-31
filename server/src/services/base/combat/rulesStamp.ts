@@ -122,12 +122,13 @@ export const pageMayAttack = (
 /**
  * The older rules versions under which Brukkarg War's yards already fight with
  * Brukkarg's powers (owner, 23 Dec 2026, beta 13; `BattleOptions.brukkarg`).
- * Beta 13's to 13.2's, `263b5454c9a18c59`, which patch 13.3's Fomor replaced.
+ * Beta 13's to 13.2's, `263b5454c9a18c59`, which patch 13.3's Fomor replaced,
+ * and 13.3's to 13.12's, `a5846452f7f1bcf1`, which beta 14's Compounds replaced.
  * A page from before the bonus yards (24 Dec 2026) knows no powers for
  * 916-918 and was never live. When a later change moves the version again,
  * list the one it replaces here.
  */
-const BRUKKARG_POWERS_RULES: readonly string[] = ["263b5454c9a18c59"];
+const BRUKKARG_POWERS_RULES: readonly string[] = ["263b5454c9a18c59", "a5846452f7f1bcf1"];
 
 /**
  * Whether a page or a session stamped `stamp` fights Brukkarg War's yards with

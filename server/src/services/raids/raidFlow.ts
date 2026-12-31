@@ -16,7 +16,8 @@ import { clearEmergencePending, emergenceHoldsRaids } from "../inferno/emergence
 import { isEmergenceRaid, MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
 import { noteTribeRaid } from "../stats/activity.js";
 import { catchUpLockedRow, catchUpLockedYard } from "../../controllers/yard/yardAction.js";
-import { notifyAndCount } from "../notifications/notifications.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { tellFinished } from "../notifications/notifications.js";
 import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import {
@@ -27,6 +28,7 @@ import {
   reserveReplaySlot,
 } from "../base/combat/replayRunner.js";
 import type { CompletedJob } from "../yard/catchUp.js";
+import { holdHitJobs } from "../yard/landOnClock.js";
 import { recordQuests } from "../quests/state.js";
 import { repairsDoneBy } from "../yard/catchUpRepairs.js";
 import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks } from "../user/online.js";
@@ -34,9 +36,12 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
+import { everydayHoldsRaids } from "../wasteland/everyday/everydayPlaying.js";
+import { markEverydayStep } from "../wasteland/everyday/everydayStore.js";
 import { FROST_TRIBE, frostChanceAt, frostRollFor } from "./frostRaid.js";
 import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
 import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { EVERYDAY_RUN } from "../../game-data/events/everydayWasteland.js";
 import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import { clampThreat } from "./raidThreat.js";
 import {
@@ -123,7 +128,7 @@ export interface RaidView {
   /** In the fight: when it started, and the earliest finish the server takes. */
   readonly startedAt?: number;
   readonly finishFrom?: number;
-  /** The threat it comes at (beta 10); absent for a raid that has none (Trojan, Moloch, older). */
+  /** The threat it comes at (beta 10); absent for a raid that has none (Trojan, the emergence and pit raids, older). */
   readonly threat?: number;
   /** How many sides it lands from (beta 10); absent 1. */
   readonly sides?: number;
@@ -138,7 +143,7 @@ export interface RaidView {
    * fought on the Inferno yard only; `tribe` is "Inferno".
    */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12, `pitRaid.ts`): held with 90% standing, it opens the pit. */
+  /** The Cinder Pit raid (beta 12, `pitRaid.ts`): held with 90% standing, it opens the pit. */
   readonly pit?: true;
 }
 
@@ -257,11 +262,6 @@ const cancelWarningUnderProtection = async (em: EntityManager, user: User, raid:
 /** A fresh 31-bit seed for a raid (§3), also used to seed the Trojan Horse's fight (`trojanFight.ts`). */
 export const newSeed = (): number => randomInt(1, 2 ** 31);
 
-/** Tells the bell what a catch-up finished; never fails the raid. Shared with `trojanFight.ts`. */
-export const notifyJobs = async (em: EntityManager, userid: number, completed: readonly CompletedJob[]): Promise<void> => {
-  if (completed.length > 0) await notifyAndCount(em, userid, null, "jobs", completed);
-};
-
 /**
  * The presence ping's part (§4.2, §7.3): the open raid if there is one;
  * otherwise, when the ping says "yard, Planner closed" and a raid is due, a
@@ -327,13 +327,14 @@ export const raidOnPing = async (
   // done, some of them are Frostmaw's (owner, 8 Dec 2026, `frostChain.ts`).
   const chain = await frostChainForRaids(em, user.userid, scheduled, now);
   if (chain.holds) return undefined;
+  // After the event, the everyday Wasteland's five steps do the same (`wasteland/everyday/`).
+  if (await everydayHoldsRaids(em, user.userid, scheduled, now)) return undefined;
 
   const stored = await em.findOne(Save, { basesaveid }, { refresh: true });
   if (!stored) return undefined;
   if (!repairsDoneBy(stored, Number(stored.savetime), now)) return undefined;
 
-  const { save, completed } = await catchUpLockedYard(em, stored);
-  await notifyJobs(em, user.userid, completed);
+  const { save } = await catchUpLockedYard(em, stored, undefined, (tx, completed) => tellFinished(tx, user.userid, null, completed));
   if ((await raidDueNow(user.userid, save, now)) !== null) return undefined;
 
   const seed = newSeed();
@@ -405,7 +406,7 @@ export const raidOnPing = async (
  * load. Leaves the wild raids' schedule alone: they are paused meanwhile.
  *
  * @param save - The main yard, caught up by this load.
- * @param run - The Frostmaw run's start, unix seconds.
+ * @param run - The Frostmaw run's start, unix seconds; `EVERYDAY_RUN` for the everyday Wasteland's chain.
  * @returns The opened raid, or null.
  */
 export const openFrostChainRaid = async (
@@ -507,7 +508,7 @@ const infernoRaidOnPing = async (
     readPresenceMarks(user.userid, now),
   ]);
   if (!scheduled || scheduled.userid !== user.userid) return undefined;
-  // Moloch's pit raid (beta 12) comes before his other raids, which wait
+  // The Cinder Pit raid (beta 12) comes before his other raids, which wait
   // until the pit is open. Only with `INFERNO_NEXT` on: off, there is no pit
   // and his Inferno raids come as in beta 11.
   if (infernoConfig.next && (await readInfernoProgress(em, user.userid)).pitOpenedAt === null) {
@@ -561,11 +562,14 @@ const infernoRaidOnPing = async (
   if (due !== null) return undefined;
 
   const seed = newSeed();
+  const schedule = readSchedule(yard.aiattacks);
   const plan = planInfernoRaid({
     buildingdata: yard.buildingdata ?? {},
     buildinghealthdata: yard.buildinghealthdata ?? null,
     resources: purse as RaidFightInput["resources"],
     infernoLevel: (await takeForcedInfernoLevel(user.userid)) ?? infernoYardLevel(yard),
+    threat: schedule.threat,
+    preference: schedule.attackPreference,
     seed,
   });
   if (!plan) return undefined;
@@ -595,12 +599,13 @@ const infernoRaidOnPing = async (
     const other = await readOpenRaid(user.userid);
     return other ? raidView(other) : undefined;
   }
-  logger.info("Inferno raid {id} warned for userid {userid}: Inferno level {level}", {
+  logger.info("Inferno raid {id} warned for userid {userid}: Inferno level {level}, threat {threat}", {
     event: "inferno-raid-warning",
     userid: user.userid,
     id: raid.id,
     level: plan.infernoLevel,
-    step: plan.step,
+    threat: plan.threat,
+    style: plan.style,
     seed,
     bearing: plan.bearing,
     army: JSON.stringify(plan.army),
@@ -611,7 +616,7 @@ const infernoRaidOnPing = async (
 };
 
 /**
- * Moloch's pit raid on a ping from the Inferno yard (beta 12, `pitRaid.ts`):
+ * The Cinder Pit raid on a ping from the Inferno yard (beta 12, `pitRaid.ts`):
  * "notWaiting" while the Under Hall is below 3 (the other raids go on as
  * usual); otherwise the pit raid opens in its warning as soon as the player
  * is on the Inferno yard with the Planner closed, the yard whole (repaired
@@ -836,9 +841,10 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })
     );
     await tx.flush();
+    // The bell hears of them in the transaction that pays them; the start's own answer does not say.
+    await tellFinished(tx, user.userid, null, completed);
     return { yard, defence };
   }));
-  await notifyJobs(em, user.userid, completed);
   return frozen;
 };
 
@@ -868,7 +874,9 @@ export const lockForFight = (
 
     let outcome: FightLocked = "lapsed";
     if (raidFighting(locked, getCurrentDateTime())) {
-      outcome = (await claim(user.userid, fighting, now)) ? "locked" : "raidGone";
+      // The yard as the fight has it, for its landing (`landOnClock.ts`), whatever the switch says by then.
+      const held = yardClockConfig.attacks ? { ...fighting, asof: Number(locked.savetime) } : fighting;
+      outcome = (await claim(user.userid, held, now)) ? "locked" : "raidGone";
     }
     // The raid's Redis entry lives the fight and its grace from the claim just
     // made (`openRaidTtl`); the yard's lock lasts as long, so a finish can
@@ -1113,6 +1121,8 @@ const settleRaid = async (
       }
 
       const outcome = raid.outcome as RaidFightOutcome;
+      // What the fight hit keeps the time its job had left as the fight began (`landOnClock.ts`).
+      holdHitJobs(locked, ((isWaveTribe(raid.tribe) ? outcome.leftWith : undefined) ?? outcome).health, raid.asof, now);
       if (kind === "inferno" && isPitRaidPlan(raid.plan)) {
         catchUpYard(locked, now);
         syncInfernoCap(main, locked);
@@ -1139,7 +1149,13 @@ const settleRaid = async (
         const landed = landInfernoRaid(
           main,
           locked,
-          { id: raid.id, tribe: raid.tribe, startedAt: raid.startedAt ?? now, outcome },
+          {
+            id: raid.id,
+            tribe: raid.tribe,
+            startedAt: raid.startedAt ?? now,
+            outcome,
+            ...(typeof planOf(raid).threat === "number" ? { threat: planOf(raid).threat } : {}),
+          },
           now
         );
         await keepLandedResult(user.userid, landed).catch((err: unknown) =>
@@ -1173,13 +1189,16 @@ const settleRaid = async (
       // Frostmaw's chain: its raid step counts once its raid lands, win or
       // lose, and the next step's gap counts from now; step 5 opens the rift.
       const plan = planOf(raid) as Partial<RaidPlan>;
+      const everyday = plan.chainRun === EVERYDAY_RUN;
       if (typeof plan.chainStep === "number" && typeof plan.chainRun === "number") {
         const last = plan.chainStep >= KRAMPUS_STEP;
-        await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
+        if (everyday) await markEverydayStep(tx, user.userid, plan.chainStep, now);
+        else await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
       }
       // Beating step 5 or any frost raid after the chain (90%+) pays the
-      // winter decoration, once ever (owner, 8 and 22 Dec 2026).
-      const paysTrophy = raid.tribe === FROST_TRIBE && (plan.chainStep === undefined || plan.chainStep >= KRAMPUS_STEP);
+      // winter decoration, once ever (owner, 8 and 22 Dec 2026). The event's
+      // trophy: the everyday Wasteland's steps pay none (27 Dec 2026).
+      const paysTrophy = raid.tribe === FROST_TRIBE && !everyday && (plan.chainStep === undefined || plan.chainStep >= KRAMPUS_STEP);
       if (paysTrophy && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
         const prize = FROST_PRIZE_DECORATION;
         const research = { ...((locked.researchdata ?? {}) as JsonObject) };
@@ -1202,6 +1221,7 @@ const settleRaid = async (
         logger.warn(`Wild monster raid ${raid.id}'s result not kept for a late finish: ${(err as Error).message}`)
       );
       await tx.flush();
+      await tellFinished(tx, user.userid, null, completed);
       landedNow = { raid, outcome };
       return { kind: "landed", result: landed };
     })
@@ -1216,7 +1236,6 @@ const settleRaid = async (
   const fresh = landedNow as { raid: OpenRaid; outcome: RaidFightOutcome } | null;
   if (!fresh) return settled;
 
-  await notifyJobs(em, user.userid, completed);
   noteTribeRaid();
   const { raid, outcome } = fresh;
   const result = settled.result;
@@ -1395,17 +1414,19 @@ export const forceFrostRaid = (
  * `infernoRaidForceAllowed`: off on live): Moloch's next Inferno raid is due
  * now, as {@link makeRaidDue} makes a surface raid due, on the Inferno row's
  * own schedule. It still opens only on a ping from the Inferno yard with the
- * Planner closed and the yard whole. Null when the player has no Inferno yard.
+ * Planner closed and the yard whole. `threat` sets the Inferno row's threat
+ * first. Null when the player has no Inferno yard.
  */
 export const forceInfernoRaid = async (
   em: EntityManager,
   userid: number,
   now: number,
-  level?: number
-): Promise<{ nextAttack: number; infernoLevel: number } | null> => {
-  const forced = await forceInfernoRaidDue(em, userid, now);
+  level?: number,
+  threat?: number
+): Promise<{ nextAttack: number; infernoLevel: number; threat: number } | null> => {
+  const forced = await forceInfernoRaidDue(em, userid, now, threat);
   if (!forced) return null;
-  // The hook may size the raid for another Inferno level, for testing the ladder's rows.
+  // The hook may plan the raid for another Inferno level, for testing its monsters.
   if (level !== undefined && Number.isFinite(level) && level >= 0) {
     await redis.setex(infernoLevelForceKey(userid), 10 * 60, String(Math.floor(level)));
     return { ...forced, infernoLevel: Math.floor(level) };
@@ -1416,8 +1437,9 @@ export const forceInfernoRaid = async (
 const forceInfernoRaidDue = (
   em: EntityManager,
   userid: number,
-  now: number
-): Promise<{ nextAttack: number; infernoLevel: number } | null> =>
+  now: number,
+  threat?: number
+): Promise<{ nextAttack: number; infernoLevel: number; threat: number } | null> =>
   em.transactional(async (tx) => {
     const main = await tx.findOne(
       Save,
@@ -1432,7 +1454,8 @@ const forceInfernoRaidDue = (
       { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
     );
     if (!locked || locked.type !== BaseType.INFERNO || locked.userid !== userid) return null;
-    const { lastOpenedAt: _lastOpenedAt, ...schedule } = readSchedule(locked.aiattacks);
+    const { lastOpenedAt: _lastOpenedAt, ...kept } = readSchedule(locked.aiattacks);
+    const schedule = { ...kept, ...(threat !== undefined ? { threat: clampThreat(threat) } : {}) };
     locked.aiattacks = scheduleColumn({
       ...schedule,
       attackPreference: readSchedule(main.aiattacks).attackPreference,
@@ -1441,5 +1464,5 @@ const forceInfernoRaidDue = (
       nextAttack: now,
     });
     await tx.flush();
-    return { nextAttack: now, infernoLevel: infernoYardLevel(locked) };
+    return { nextAttack: now, infernoLevel: infernoYardLevel(locked), threat: schedule.threat };
   });

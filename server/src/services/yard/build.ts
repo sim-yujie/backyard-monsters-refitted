@@ -34,10 +34,12 @@ import {
   type ResourceAmounts,
 } from "../yardplanner/costs.js";
 import { withUsedTraps } from "../yardplanner/firedTraps.js";
-import { currentExpansion, overlaps, rectOf, withinBounds } from "../yardplanner/layoutGeometry.js";
+import { areaProblem, type AreaProblem } from "../yardplanner/decorationArea.js";
+import { currentExpansion, overlaps, rectOf } from "../yardplanner/layoutGeometry.js";
 import { busyWorkers, sharperToolsMultiplier, workerCount } from "../yardplanner/workers.js";
-import { buildingOrThrow, finishBuildingJob } from "./buildingJobs.js";
+import { buildingOrThrow, finishBuildingJob, RADIO_TOWER_TYPE } from "./buildingJobs.js";
 import { fitCredit } from "./credit.js";
+import { radioOn } from "../radio/state.js";
 import { instantBuildPrice } from "./shiny.js";
 import {
   chargePurse,
@@ -67,7 +69,7 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  *
  * {@link BUILDABLE_TYPES}: every main-yard type the original build menu listed
  * (`group` 1 to 3 without `block`, `client/scripts/BUILDINGSPOPUP.as:124`),
- * less what this project leaves out: the Radio (D15, §5.7), the Spurtz Cannons
+ * less what this project leaves out: the Spurtz Cannons
  * and the Map Room 3 structures (Stronghold, Resource Outpost, Outpost
  * Defender). The main yard's four Inferno buildings, the Quake and Magma
  * Towers, the Siege Factory and the Siege Lab, were left out too (D19) until
@@ -149,6 +151,8 @@ export const BUILDABLE_TYPES: ReadonlySet<number> = new Set([
   129, 132, 133, 134,
   // The Observatory, this project's pass into an alliance (alliances phase 0, 10 Nov 2026).
   150,
+  // The Radio Tower, offered while its alerts are on (`buildGates`; owner, 28 Dec 2026).
+  RADIO_TOWER_TYPE,
 ]);
 
 /** The Yard Planner, which an outpost no longer builds (owner decision 2026-09-30). */
@@ -290,6 +294,8 @@ export const nextBuildingId = (save: BuildSave): number => {
 export const buildGates =(save: BuildSave, request: BuildRequest): CostStep => {
   const { type } = request;
   const kind = yardKindOf(save);
+  // Off or without Connect Discord, nobody starts a tower that could do nothing (`services/radio/state.ts`).
+  if (type === RADIO_TOWER_TYPE && !radioOn()) throw yardBadRequestErr("The Radio Tower is switched off right now.", { type }, "notBuildable");
   const row = costOf(type, kind);
   const step = row?.costs[0];
   // Brukkarg War's Spurtz Cannons (beta 10): off the menu, but a main yard
@@ -359,10 +365,11 @@ export const buildGates =(save: BuildSave, request: BuildRequest): CostStep => {
 };
 
 /** Why a footprint cannot go where it was asked: gate 6's `placement` detail. */
-export type PlacementProblem = { placement: "outOfBounds" } | { placement: "overlap"; with: number };
+export type PlacementProblem = { placement: AreaProblem } | { placement: "overlap"; with: number };
 
 /**
- * Gate 6's rule, without the refusal: inside the plot, clear of every
+ * Gate 6's rule, without the refusal: inside the plot (a decoration on the
+ * main yard: in the larger area round it, `decorationArea.ts`), clear of every
  * building and used trap. Null when the spot is free. Mushrooms are not looked at: they
  * move out of the way (#263). The Map Room migration checks the spot it picks
  * with it too (`mapRoom.ts`). Footprints are the yard's own kind's (the
@@ -379,7 +386,8 @@ export const placementProblem = (
   const kind = yardKindOf(save);
   const rect = rectOf(type, x, y, kind);
 
-  if (!withinBounds(rect, currentExpansion(save.storedata, kind))) return { placement: "outOfBounds" };
+  const outside = areaProblem(type, rect, currentExpansion(save.storedata, kind), kind);
+  if (outside) return { placement: outside };
 
   for (const [key, building] of Object.entries(withUsedTraps(save))) {
     const id = Number(building.id ?? key);
@@ -390,8 +398,12 @@ export const placementProblem = (
   return null;
 };
 
+/** `keptFree`'s sentence: ground the cave, the Frozen Rift or the Trojan Horse stands on. */
+export const KEPT_FREE_MESSAGE = "That spot has to stay free. Try another one.";
+
 const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem["placement"], string>> = {
   outOfBounds: "That spot is outside your yard.",
+  keptFree: KEPT_FREE_MESSAGE,
   overlap: "Something is already built there.",
 };
 

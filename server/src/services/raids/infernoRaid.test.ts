@@ -44,16 +44,17 @@ mock.module("../base/combat/replayRunner.js", () => ({
   },
 }));
 
-const { INFERNO_RAID_STEPS } = await import("../../config/InfernoRaidConfig.js");
+const { INFERNO_RAID_SWAP } = await import("../../config/InfernoRaidConfig.js");
 const {
   INFERNO_RAID_TRIBE,
   KORATH_TYPE,
   countInfernoRaidSession,
+  infernoArmy,
   infernoRaidDueCheck,
   infernoRaidForceAllowed,
-  infernoRaidStep,
   planInfernoRaid,
 } = await import("./infernoRaid.js");
+const { monsterStat } = await import("../../game-rules/combat/stats.js");
 const { landInfernoRaid } = await import("./infernoRaidLanding.js");
 const { engageRaid, finishRaid, forceInfernoRaid, raidOnPing, setRaidPreference, startRaid } = await import(
   "./raidFlow.js"
@@ -62,7 +63,7 @@ const { RAID_PREFERENCES, readSchedule } = await import("./raidSchedule.js");
 const { WARNING_SECONDS, newRaidId, openRaid, readOpenRaid, recordRaidScreen } = await import("./raidStore.js");
 const { lastActionKey, lastSeenKey } = await import("../user/online.js");
 const { openEmergenceRaid } = await import("../inferno/emergenceRaid.js");
-const { THREAT_FREE_TRIBES } = await import("./raidThreat.js");
+const { THREAT_FREE_TRIBES, raidThreatStep } = await import("./raidThreat.js");
 const { pitRaidArmy } = await import("./pitRaid.js");
 
 type Row = Record<string, unknown>;
@@ -286,66 +287,62 @@ const outcome = (extra: Record<string, unknown> = {}) =>
     ...extra,
   }) as never;
 
-describe("the ladder (config/InfernoRaidConfig.ts)", () => {
-  test("level 0 and 1 take the first row; between rows, the lower; past the top, the top", () => {
-    const first = INFERNO_RAID_STEPS[0]!;
-    const top = INFERNO_RAID_STEPS.at(-1)!;
-    expect(infernoRaidStep(0)).toBe(first);
-    expect(infernoRaidStep(1)).toBe(first);
-    expect(infernoRaidStep(-3)).toBe(first);
-    expect(infernoRaidStep(Number.NaN)).toBe(first);
-    expect(infernoRaidStep(INFERNO_RAID_STEPS[1]!.level - 1)).toBe(first);
-    expect(infernoRaidStep(INFERNO_RAID_STEPS[1]!.level)).toBe(INFERNO_RAID_STEPS[1]!);
-    expect(infernoRaidStep(top.level)).toBe(top);
-    expect(infernoRaidStep(1000)).toBe(top);
+describe("the plan: the surface's sizing with Moloch's monsters", () => {
+  const plan = (extra: Partial<Parameters<typeof planInfernoRaid>[0]> = {}) =>
+    planInfernoRaid({ buildingdata: OPEN_INFERNO as never, infernoLevel: 20, seed: 7, ...extra })!;
+  const room = (army: Readonly<Record<string, number>>) =>
+    Object.entries(army).reduce((sum, [id, count]) => sum + count * monsterStat(id, "cStorage", 1), 0);
+
+  test("each surface kind has an Inferno counterpart, and the swap keeps the housing space", () => {
+    for (const [from, to] of Object.entries(INFERNO_RAID_SWAP)) {
+      expect(to).toMatch(/^IC[1-8]$/);
+      const { army } = infernoArmy({ [from]: 100 }, {});
+      expect(Object.keys(army)).toEqual([to]);
+      const wanted = 100 * monsterStat(from, "cStorage", 1);
+      expect(Math.abs(room(army) - wanted)).toBeLessThanOrEqual(monsterStat(to, "cStorage", 1) / 2);
+    }
+    // One small monster never vanishes; two kinds turned into one add up.
+    expect(infernoArmy({ C1: 1 }, {}).army).toEqual({ IC1: 1 });
+    expect(Object.keys(infernoArmy({ C2: 10, C6: 10 }, {}).army)).toEqual(["IC2"]);
   });
 
-  test("the rows climb: never fewer raiders, sides or Korath levels as the level rises; Moloch's monsters only", () => {
-    const size = (army: Readonly<Record<string, number>>) => Object.values(army).reduce((sum, n) => sum + n, 0);
-    for (let at = 1; at < INFERNO_RAID_STEPS.length; at++) {
-      const one = INFERNO_RAID_STEPS[at - 1]!;
-      const next = INFERNO_RAID_STEPS[at]!;
-      expect(next.level).toBeGreaterThan(one.level);
-      expect(size(next.army)).toBeGreaterThanOrEqual(size(one.army));
-      expect(next.sides).toBeGreaterThanOrEqual(one.sides);
-      expect(next.korath).toBeGreaterThanOrEqual(one.korath);
+  test("the threat's row gives the sides, drops and Korath, as on the surface", () => {
+    for (const threat of [0, 4, 9, 10, 20]) {
+      const step = raidThreatStep(threat);
+      const one = plan({ threat });
+      expect(one.tribe).toBe(INFERNO_RAID_TRIBE);
+      expect(one.inferno).toBe(true);
+      expect(one.threat).toBe(threat);
+      expect(one.sides).toHaveLength(step.sides);
+      expect(one.champion?.l ?? 0).toBe(step.championLevel);
+      if (one.champion) expect(one.champion.t).toBe(KORATH_TYPE);
+      for (const id of Object.keys(one.army)) expect(id).toMatch(/^IC[1-8]$/);
     }
-    for (const step of INFERNO_RAID_STEPS) {
-      for (const monster of Object.keys(step.army)) expect(monster).toMatch(/^IC[1-8]$/);
-      expect(step.tier).toBeGreaterThanOrEqual(1);
-      expect(step.tier).toBeLessThanOrEqual(6);
-    }
-    // Korath only at the top levels.
-    expect(INFERNO_RAID_STEPS[0]!.korath).toBe(0);
-    expect(INFERNO_RAID_STEPS.at(-1)!.korath).toBeGreaterThan(0);
+    expect(plan({ threat: 9 }).champion).toBeUndefined();
+    expect(plan({ threat: 10 }).champion?.l).toBe(1);
   });
 
-  test("a low level raid: the first row's army from one side, no Korath; the top: more sides and Korath", () => {
-    const low = planInfernoRaid({ buildingdata: OPEN_INFERNO as never, infernoLevel: 1, seed: 7 })!;
-    expect(low.tribe).toBe(INFERNO_RAID_TRIBE);
-    expect(low.inferno).toBe(true);
-    expect(low.army).toEqual({ ...INFERNO_RAID_STEPS[0]!.army });
-    expect(low.sides).toHaveLength(INFERNO_RAID_STEPS[0]!.sides);
-    expect(low.champion).toBeUndefined();
-    const monsterWaves = low.log.events.filter((event) => Object.keys(event.monsters).length > 0);
-    expect(monsterWaves.every((event) => event.level === INFERNO_RAID_STEPS[0]!.tier)).toBe(true);
+  test("bigger with the threat and the player's choice; no threat given is 0", () => {
+    expect(room(plan({ threat: 20 }).army)).toBeGreaterThan(room(plan().army));
+    expect(room(plan({ preference: 1 }).army)).toBeGreaterThanOrEqual(room(plan().army));
+    expect(room(plan({ preference: -1 as never }).army)).toBeLessThanOrEqual(room(plan({ preference: 1 }).army));
+    expect(plan()).toEqual(plan({ threat: 0 }));
+  });
 
-    const topStep = INFERNO_RAID_STEPS.at(-1)!;
-    const high = planInfernoRaid({ buildingdata: OPEN_INFERNO as never, infernoLevel: 99, seed: 7 })!;
-    expect(high.sides).toHaveLength(topStep.sides);
-    expect(high.champion?.t).toBe(KORATH_TYPE);
-    expect(high.champion?.l).toBe(topStep.korath);
-    expect(high.log.events.some((event) => event.champion?.t === KORATH_TYPE)).toBe(true);
-    // Timed drop groups: waves land at more than one time.
-    expect(new Set(high.log.events.filter((event) => !event.retreat).map((event) => event.t)).size).toBeGreaterThan(1);
+  test("the raiders carry no level of their own (they fight at the player's), and go home in the end", () => {
+    const { events } = plan().log;
+    expect(events.every((event) => event.level === undefined)).toBe(true);
+    expect(events.some((event) => event.retreat)).toBe(true);
   });
 
   test("a yard with nothing standing has no raid", () => {
     expect(planInfernoRaid({ buildingdata: {} as never, infernoLevel: 10, seed: 1 })).toBeNull();
   });
 
-  test("the Inferno raid never moves a threat", () => {
+  test("an old Inferno record never counts towards a threat to start at", () => {
     expect(THREAT_FREE_TRIBES.has(INFERNO_RAID_TRIBE)).toBe(true);
+    const recent = [{ id: "r", tribe: INFERNO_RAID_TRIBE, at: NOW, health: 100, shiny: 10, defended: true }];
+    expect(readSchedule({ v: 2, lastattack: NOW, recent } as never).threat).toBe(0);
   });
 });
 
@@ -462,16 +459,21 @@ describe("the landing (stakes as on the surface)", () => {
     expect(buildings["3"]!.rE).toBeUndefined();
   });
 
-  test("kept on the Inferno row's own schedule; no threat on the result, the main schedule untouched", () => {
+  test("kept on the Inferno row's own schedule; its own threat moves one step, the main schedule untouched", () => {
     const { m, y, result } = land({ healthShare: 0.95 });
     const schedule = readSchedule(y.aiattacks);
     expect(schedule.lastattack).toBe(NOW);
     expect(schedule.nextAttack).toBe(NOW + RAID_PREFERENCES[0].waitSeconds);
     expect(schedule.sessionsSinceLastAttack).toBe(0);
     expect(schedule.recent[0]).toMatchObject({ id: "r_x", tribe: INFERNO_RAID_TRIBE, shiny: 10, defended: true });
-    expect(result.threat).toBeUndefined();
-    expect(result.nextThreat).toBeUndefined();
+    expect(result.threat).toBe(0);
+    expect(result.nextThreat).toBe(1);
+    expect(schedule.threat).toBe(1);
     expect(m.aiattacks).toEqual(MAIN_NOT_DUE);
+    // Below 90%: one back, never under 0.
+    const at = (threat: number) => land({ healthShare: 0.89 }, {}, { aiattacks: { ...DUE, threat } });
+    expect(readSchedule(at(5).y.aiattacks).threat).toBe(4);
+    expect(readSchedule(at(0).y.aiattacks).threat).toBe(0);
   });
 });
 
@@ -516,11 +518,11 @@ describe("an Inferno raid end to end", () => {
     return { warning, start };
   };
 
-  test("opens on the Inferno yard's ping: Moloch's army for its level, no threat, the clock on the Inferno row", async () => {
+  test("opens on the Inferno yard's ping: Moloch's army at the row's own threat, the clock on the Inferno row", async () => {
     await present(NOW);
     const view = (await raidOnPing(em, user, INFERNO, NOW))!;
     expect(view).toMatchObject({ phase: "warning", tribe: INFERNO_RAID_TRIBE, inferno: true, attackAt: NOW + WARNING_SECONDS });
-    expect(view.threat).toBeUndefined();
+    expect(view.threat).toBe(0);
     expect(Object.keys(view.monsters).every((id) => id.startsWith("IC"))).toBe(true);
     expect(readSchedule(inferno().aiattacks).lastOpenedAt).toBe(NOW);
     expect(readSchedule(main().aiattacks).lastOpenedAt).toBeUndefined();
@@ -668,15 +670,16 @@ describe("an Inferno raid end to end", () => {
     expect(await forceInfernoRaid(em, USER, NOW)).toBeNull();
   });
 
-  test("the test hook may size the next raid for another Inferno level, locally only, once", async () => {
+  test("the test hook may plan the next raid for another Inferno level and threat, locally only, once", async () => {
     const saved = process.env.ENV;
     process.env.ENV = "local";
     try {
-      expect((await forceInfernoRaid(em, USER, NOW, 99))?.infernoLevel).toBe(99);
+      expect(await forceInfernoRaid(em, USER, NOW, 99, 14)).toMatchObject({ infernoLevel: 99, threat: 14 });
       await present(NOW);
       const view = (await raidOnPing(em, user, INFERNO, NOW))!;
       expect(view.champion?.t).toBe(KORATH_TYPE);
-      expect(view.sides).toBe(INFERNO_RAID_STEPS.at(-1)!.sides);
+      expect(view.threat).toBe(14);
+      expect(view.sides).toBe(raidThreatStep(14).sides);
       expect(await redis.get(`inferno-raid-level:${USER}`)).toBeNull();
     } finally {
       process.env.ENV = saved;
@@ -684,7 +687,7 @@ describe("an Inferno raid end to end", () => {
   });
 });
 
-describe("Moloch's pit raid (beta 12, pitRaid.ts)", () => {
+describe("The Cinder Pit raid (beta 12, pitRaid.ts)", () => {
   /** The open yard with its Under Hall at 3: the pit raid waits for it. */
   const HALL_3: Row = { ...structuredClone(OPEN_INFERNO), "1": { id: 1, t: 14, X: -100, Y: 0, l: 3 } };
   /** An Inferno schedule not due for days. */

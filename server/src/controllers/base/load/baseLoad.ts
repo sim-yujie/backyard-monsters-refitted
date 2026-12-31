@@ -23,7 +23,6 @@ import { getDefenderCoords, isDefensiveStructure } from "../../../services/mapro
 import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import {
-  takeOutpostNotices,
   type OutpostNoticeJob,
 } from "../../../services/maproom/v2/outpostNotices.js";
 import { notifyAndCount } from "../../../services/notifications/notifications.js";
@@ -48,6 +47,8 @@ import { attackLootPercent } from "../../../services/alliance/allianceBonuses.js
 import { lootExtrasOf } from "../../../services/base/lootExtras.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
+import { tellAway, type OutpostJob } from "../../../services/yard/finishedOnOutposts.js";
+import { yardLive } from "../../../services/yard/live/yardTicket.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { outpostLabelsOnLoad } from "../../../services/outposts/outpostLabels.js";
 import { onboardingSummary } from "../../../services/onboarding/summary.js";
@@ -72,7 +73,8 @@ import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels
 import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL, countryChannelFor } from "../../../config/ChatConfig.js";
-import { finaliseBeforeLoad } from "../../../services/base/finaliseAttack.js";
+import { finaliseBeforeLoad, finaliseExpiredOnBase } from "../../../services/base/finaliseAttack.js";
+import { startOnceLanded } from "../../../services/base/ownAttacks.js";
 import { requirePageRules, requirePageStats, stampForLog, stampOf, statsStampOf } from "../../../services/base/combat/rulesStamp.js";
 import { infernoConfig } from "../../../config/InfernoConfig.js";
 import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
@@ -83,6 +85,7 @@ import { combatCellHeight, combatLandFeature, outpostNeighbourCount } from "../.
 import type { DefenderForces } from "../../../game-rules/combat/index.js";
 import type { AcademyLevels, AcademyRanks, ChampionBrains, ChampionHealth } from "../../../services/base/attackSession.js";
 import { touchLastSeen } from "../../../services/user/lastSeen.js";
+import { noteRadioSeen } from "../../../services/radio/state.js";
 import { noteActivePlayer } from "../../../services/stats/activity.js";
 import { logger } from "../../../utils/logger.js";
 import { cancelRaidOnYardLoad, presenceLapsed } from "../../../services/raids/raidStore.js";
@@ -100,6 +103,7 @@ import {
   keepDefenceReplayLoad,
 } from "../../../services/defences/defenceReplayLoad.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
+import { everydayLoadState, everydayOnLoad, type EverydayOnLoad } from "../../../services/wasteland/everyday/everydayOnLoad.js";
 import { krampusClaimState } from "../../../services/wasteland/krampusNotice.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
@@ -141,11 +145,12 @@ const ownCoinsOnLoad = async (
   }
 };
 
+type BaseLoadRequest = ReturnType<typeof BaseLoadSchema.parse>;
+
 export const baseLoad: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = BaseLoadSchema.parse(
-    ctx.request.body
-  );
+  const request: BaseLoadRequest = BaseLoadSchema.parse(ctx.request.body);
+  const { baseid, type } = request;
 
   // The Flash Inferno's modes are gone: the Inferno loads through `/bm/inferno/*` (WP 7.1).
   if (INFERNO_MODES.has(type)) refuseOldInferno(ctx, user, `load ${type}`);
@@ -168,13 +173,32 @@ export const baseLoad: KoaController = async (ctx) => {
 
   // An attack the player left without saving is finished before anything
   // below reads a row it writes — the player's own save above all — so their
-  // yard shows its monsters spent and its bombs paid for, and a new attack
-  // cannot fling them again (issue #138, `finaliseAttack.ts`).
-  if (type === BaseMode.BUILD || ATTACK_MODES.has(type)) {
-    await finaliseBeforeLoad(user.userid, type, baseid, attacking);
-    // So is an Inferno player attack they left (`infernoPlayerFinalise.ts`).
-    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type, attacking);
+  // yard shows its monsters spent and its bombs paid for (issue #138). A new
+  // attack waits until every one of them has landed (`ownAttacks.ts`), and
+  // lands the target's own last attack first.
+  if (attacking) {
+    return startOnceLanded(user.userid, type, async () => {
+      await finaliseExpiredOnBase(baseid);
+      await serveLoad(ctx, request, attacking, oldPageLog);
+    });
   }
+  if (type === BaseMode.BUILD) {
+    await finaliseBeforeLoad(user.userid, type);
+    // So is an Inferno player attack they left (`infernoPlayerFinalise.ts`).
+    if (infernoConfig.enabled) await closeInfernoPlayerAttacksOf(user.userid, type, false);
+  }
+  await serveLoad(ctx, request, attacking, oldPageLog);
+};
+
+/** The load itself, once `baseLoad` has settled what the player's last attacks left. */
+const serveLoad = async (
+  ctx: Parameters<KoaController>[0],
+  request: BaseLoadRequest,
+  attacking: boolean,
+  oldPageLog: Parameters<typeof validateAttack>[3]
+): Promise<void> => {
+  const user: User = ctx.authUser;
+  const { baseid, type, mapversion: requestedVersion, attackData, screen, smartmoves, shields } = request;
 
   await postgres.em.populate(user, ["save"]);
 
@@ -221,6 +245,7 @@ export const baseLoad: KoaController = async (ctx) => {
       baseSave = await baseModeBuild(user, baseid);
       redis.setex(`last-seen:main:${user.userid}`, 120, getCurrentDateTime().toString());
       noteLiveSeen(redis, user.userid);
+      noteRadioSeen(user.userid, getCurrentDateTime());
       // Played today, for the owner's dashboard (`services/stats/activity.ts`).
       noteActivePlayer(user.userid);
       // Seen in the last 30 days is what earns a Map Room 1 neighbour place (issue #235).
@@ -326,7 +351,7 @@ export const baseLoad: KoaController = async (ctx) => {
   // That notice is no longer a toast but one entry in the player's
   // notification list, written here; the answer carries the list's unread
   // count as `notifications`, for the yard's bell (issue #257).
-  let completed: (CompletedJob | OutpostNoticeJob)[] | undefined;
+  let completed: (CompletedJob | OutpostJob | OutpostNoticeJob)[] | undefined;
   let notifications: number | undefined;
   let trojanNew = false;
   /** A listed player's Christmas present was just placed (beta 13): the camera pans to it once. */
@@ -334,6 +359,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
+  /** The everyday Wasteland's five steps and portal, when no Frostmaw run is on (`wasteland/everyday/`). */
+  let everyday: EverydayOnLoad | undefined;
   let underHall: number | undefined;
   /** Inferno monsters the main yard's HCC may hatch, at their Inferno Academy levels (13 Dec 2026). */
   let infernoHatch: Record<string, number> | null = null;
@@ -363,8 +390,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, giftPlaced: giftNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
-    completed = [...jobs, ...(await takeOutpostNotices(postgres.em, user.userid))];
-    notifications = await notifyAndCount(postgres.em, user.userid, null, "away", completed);
+    ({ completed, notifications } = await tellAway(user, jobs));
     // Wild monster raids (#226, `docs/design/wild-raids.md` §7.1, §8.1): a
     // fight left by this load and not landed above is cancelled, as is a
     // warning when the game had been closed. After the catch-up, whose session count lifts the yard's
@@ -384,6 +410,10 @@ export const baseLoad: KoaController = async (ctx) => {
       screen ?? "unknown",
       quietLoginOn()
     );
+    // After the event, a finished Town Hall 7 plays the same steps by itself, while the owner has it switched on.
+    if (!frostChain) {
+      everyday = await everydayOnLoad(postgres.em, user.userid, baseSave, getCurrentDateTime(), screen ?? "unknown", quietLoginOn());
+    }
     // Moloch's emergence (docs/design/inferno.md §2.2, §3.2): with the new
     // Inferno on, the cave goes up a level when its next raid is due, written
     // before the raid starts. After the raid cancel above, so a raid this load
@@ -398,7 +428,7 @@ export const baseLoad: KoaController = async (ctx) => {
       infernoConfig.enabled,
       quietLoginOn(),
       screen ?? "unknown",
-      frostChain !== undefined && (frostChain.played !== null || frostChain.raidStep !== null)
+      [frostChain, everyday].some((chain) => chain !== undefined && (chain.played !== null || chain.raidStep !== null))
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
@@ -717,6 +747,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(coins?.checkin && { weekendcheckin: coins.checkin }),
     ...(outpostLabels && { outpostlabels: outpostLabels }),
     chatservers: [process.env.CHAT_WS_HOST!],
+    ...((type === BaseMode.VIEW || type === BaseMode.HELP) && (await yardLive(baseSave, user.userid, filteredSave))),
     ...(type === BaseMode.HELP && { help: await helpBlockFor(user.userid, baseSave) }),
     ...(attackerLevel !== undefined && { attackerlevel: attackerLevel }),
     ...(lootExtras && { lootextras: lootExtras }),
@@ -782,6 +813,8 @@ export const baseLoad: KoaController = async (ctx) => {
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),
+    // The everyday Wasteland's, in the same field, marked `everyday`.
+    ...(everyday && { frostchain: everydayLoadState(everyday) }),
     ...(isOwner && {
       chatenabled: 1,
       chattoken,

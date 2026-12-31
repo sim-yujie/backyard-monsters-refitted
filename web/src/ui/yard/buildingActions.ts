@@ -16,6 +16,7 @@ import {
 import { YARD_PLANNER_TYPE } from "@/game/yard/planner/access";
 import type { PlanNode } from "@/game/yard/planner/placement";
 import { ACADEMY_TYPE, LAB_TYPE, countdownProgress } from "@/game/yard/jobs";
+import { RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
 import { OBSERVATORY_TYPE, recycleOffer, type RecycleOffer } from "@/game/yard/recycle";
 import { ladderFor } from "@/game/yard/planner/upgrades";
 import { overCap as overCapOf } from "@/game/yard/storage";
@@ -257,6 +258,8 @@ export type OpenTarget =
   | "shop"
   /** The alliance window: a built Observatory (beta 7). */
   | "alliance"
+  /** The Radio Tower's window: a built one, damaged or not. */
+  | "radio"
   /** The Siege screen: a Siege Lab's Chaos Lab tab, a Siege Factory's Chaos Factory tab (Inferno WP 6.4). */
   | "siege";
 
@@ -620,7 +623,9 @@ export const panelModel = (building: YardBuilding, context: PanelContext): Panel
                 ? "siege"
                 : building.type === OBSERVATORY_TYPE && building.level > 0
                   ? "alliance"
-                  : null;
+                  : building.type === RADIO_TOWER_TYPE && building.level > 0
+                    ? "radio"
+                    : null;
   return {
     upgrade: upgrade && upgrade.gate?.reason !== "maxLevel" ? upgrade : null,
     maxed: upgrade?.gate?.reason === "maxLevel",

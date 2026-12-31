@@ -37,12 +37,12 @@ Open the **Notice Board**'s **Events** tab and tap **Start wave N** on the event
   - What his Catapult breaks is **repaired for free** the moment the wave ends. Damage from his monsters takes the usual repair time.
 - **He talks to you** after waves 5, 10, 15 and 20. Answer him with trash talk, and his monsters are one level and one Lab rank higher until he talks again. There is no extra prize, so do it only for fun.
 - **Beat a yard with 90% damage.** Taking down the Town Hall alone is not enough. Damage stays for a day, so you can attack again. His champion stays hurt too.
-- **Special towers**, only in his yards. The first two fly Brukkarg's flag:
+- **Special towers**, only in his yards. The first two are green:
   - **Twin Tesla:** hits 2 monsters at once, for 60% damage each. In every yard.
   - **Burning Laser:** sets monsters on fire for 4 seconds. From yard 2.
   - **Strangler Vine:** holds up to 3 ground monsters still for 3 seconds, champions half as long. Flying monsters are safe, and a Goo Jam stops it. It starts in yard 3, with one more in each later yard.
 - **Poison mist** covers every yard from yard 2. Every 10 seconds your monsters and champions lose 2% of their health in yard 2, 3% in yard 3, 4% in yard 4 and 2.5% in yard 5 and the bonus yards. **Slimeattikus** is immune.
-- **Yard 5 is a copy of your own yard:** towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in. The copy is made the moment you win wave 25.
+- **Yard 5 is a copy of your own yard:** towers swap places, your Town Hall and towers are one level higher, and Strangler Vines join in. Your traps come along too. The copy is made the moment you win wave 25.
 - **The 3 bonus yards** are optional and need no more waves. Each is a copy of another player's yard with its towers swapped around, one Town Hall level above yours where possible. Its towers are 1 level higher in the first, 2 in the second and 3 in the third.
 
 ## Monster Madness

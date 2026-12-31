@@ -13,7 +13,8 @@ import type { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
-import { MAX_CHECKPOINT_TICK, checkpointSession } from "../base/attackCheckpoint.js";
+import { checkpointSession } from "../base/attackCheckpoint.js";
+import { noteLandedBattle } from "../base/landedBattle.js";
 import { flungOf, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
@@ -42,7 +43,7 @@ import {
   releaseInfernoTribeFinalLock,
   type InfernoTribeSession,
 } from "./infernoTribeSession.js";
-import { nextPitFloor, pitFloorOf, pitFloorYardOf, pitLootLeft, pitProgressAfter } from "./pit.js";
+import { nextPitFloor, pitFloorOf, pitFloorYardOf, pitLootLeft, pitProgressAfter, withPitStorage } from "./pit.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
 
@@ -85,7 +86,7 @@ export interface PitLanded {
     /** The rest of the floor's loot, paid on the clear. */
     clearloot: ResourceAmounts;
     /** What the clear paid once besides. */
-    milestone: { shiny: number; monster?: string; decoration?: string } | null;
+    milestone: { shiny: number; monster?: string; storage?: number } | null;
     /** The next floor, or null. */
     next: number | null;
   };
@@ -200,6 +201,11 @@ const writePitLanding = async (
         },
         now
       );
+      // More storage counts at once, so this floor's own loot has the room too.
+      if (update.milestone?.storage) {
+        inferno.storedata = withPitStorage(inferno.storedata, update.pitRewards);
+        syncInfernoCap(main, inferno);
+      }
       const gain = { r1: 0, r2: 0, r3: 0, r4: 0 };
       for (const key of RESOURCE_KEYS) gain[key] = loot[key] + update.clearLoot[key];
       const funded = fundPurse(main.iresources, gain);
@@ -208,7 +214,7 @@ const writePitLanding = async (
       if (update.milestone && update.milestone.shiny > 0) {
         main.credits = (Number(main.credits) || 0) + update.milestone.shiny;
       }
-      // A milestone's monster (floor 10: Gobbard, IC9) is unlocked in the
+      // A milestone's monster (floor 20: Gobbard, IC9) is unlocked in the
       // Inferno yard's Strongbox at once, at academy level 1, as a finished
       // unlock is (`unlockedSlices`); the Strongbox never sells it.
       const unlocks = update.milestone?.monster;
@@ -253,7 +259,7 @@ const writePitLanding = async (
         ? {
             shiny: update.milestone.shiny,
             ...(update.milestone.monster && { monster: update.milestone.monster }),
-            ...(update.milestone.decoration && { decoration: update.milestone.decoration }),
+            ...(update.milestone.storage && { storage: update.milestone.storage }),
           }
         : null,
       next: landed.next,
@@ -295,7 +301,7 @@ const writePitLanding = async (
 
 /**
  * Lands a floor attack its attacker left without the final save, from its
- * last checkpoint, fought on to its natural end, as
+ * last checkpoint, as far as its battle had got, as
  * `landInfernoTribeFromCheckpoint` does for a tribe. The caller holds the
  * final lock.
  */
@@ -315,8 +321,9 @@ export const landPitFromCheckpoint = async (
   const fightable = descentFightableLog(checkpoint.flinglog, session.flingerCapacity, session.session.attackerAcademy);
   let battle: AbandonedOutcome | null = null;
   if (replay && session.session.entryHoused) {
-    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
+    const input = tribeReplayInput(session, served.yard, checkpoint.flinglog, checkpoint.tick, checkpoint.saved !== "ended");
     if (input) battle = await replayAbandonedInWorker(input);
   }
+  await noteLandedBattle(checkpoint, battle);
   return writePitLanding(user, session, served, battle, battle?.flung ?? flungOf(fightable.events), now);
 };

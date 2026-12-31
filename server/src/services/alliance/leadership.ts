@@ -9,6 +9,7 @@ import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { postgres } from "../../server.js";
 import { ABSENT_LEADER_DAYS, RENAME_COOLDOWN_DAYS } from "../../config/AllianceConfig.js";
 import { allianceNameTakenErr, permissionErr } from "../../errors/errors.js";
+import { refreshAllianceRank } from "../../chat/chatControl.js";
 import { announceShout } from "./allianceMessages.js";
 import { lockAlliance, lockMembership } from "./membership.js";
 import { AllianceAction, can } from "./permissions.js";
@@ -83,7 +84,7 @@ export const canTakeOver = async (allianceId: number, userid: number, now: Date,
  * again under the alliance's lock.
  */
 export const takeOverLeadership = async (user: User, alliance: Alliance, now: Date): Promise<void> => {
-  await postgres.em.transactional(async (em) => {
+  const before = await postgres.em.transactional(async (em) => {
     if (!(await lockAlliance(em, alliance.id))) throw permissionErr();
 
     const leader = await readLeader(em, alliance.id, true);
@@ -106,6 +107,8 @@ export const takeOverLeadership = async (user: User, alliance: Alliance, now: Da
     );
     await em.nativeUpdate(User, { userid: user.userid, alliance_id: alliance.id }, { alliance_role: AllianceRole.LEADER });
     await em.nativeUpdate(Alliance, { id: alliance.id }, { leader_userid: user.userid, leader_name: user.username });
+
+    return leader.userid;
   });
 
   user.alliance_role = AllianceRole.LEADER;
@@ -113,6 +116,7 @@ export const takeOverLeadership = async (user: User, alliance: Alliance, now: Da
   alliance.leader_name = user.username;
 
   await announceShout({ allianceId: alliance.id, author: user, type: AllianceMessageType.TAKEOVER, body: "" });
+  await Promise.all([refreshAllianceRank(user.userid), refreshAllianceRank(before)]);
 };
 
 /** When the alliance may next be renamed by its leader, or null when it may now. */

@@ -151,6 +151,7 @@ const { serialiseAttackSession } = await import("../base/attackSession.js");
 const { infernoTribeSessionKey } = await import("./infernoTribeSession.js");
 const { infernoStartBuildingData } = await import("./infernoYard.js");
 const { infernoStorageCap } = await import("./infernoLoad.js");
+const { pitFloorsOpen } = await import("./pit.js");
 const { BaseType } = await import("../../enums/Base.js");
 
 /** A whole battle outcome, with `part` over a quiet default. */
@@ -176,7 +177,7 @@ const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
 const now = () => Math.floor(Date.now() / 1000);
 
 /** The tribe attack the start mints, on `baseid`. */
-const startSession = (baseid = "214", capacity = 780, forces: unknown = FORCES, attackid = ATTACK_ID) =>
+const startSession = (baseid = "214", capacity = 640, forces: unknown = FORCES, attackid = ATTACK_ID) =>
   store.set(
     infernoTribeSessionKey(ATTACKER),
     JSON.stringify({
@@ -308,13 +309,13 @@ describe("starting a floor attack", () => {
     progressRow = { userid: ATTACKER, pit_opened_at: new Date(), pit_destroyed: [1], pit_best: [92] };
     expect(await reason("401")).toBe("notNextFloor");
     expect(await reason("403")).toBe("notNextFloor");
-    expect(await reason("411")).toBe("floorClosed");
+    expect(await reason("441")).toBe("floorClosed");
     expect(await reason("214")).toBe("notPitFloor");
   });
 
   test("the next floor starts from the Inferno yard's Compound, a tribe's session on the floor", async () => {
     const start = await startPitAttack(em as never, attacker(), "401", now());
-    expect(start).toMatchObject({ kind: "pit", yardkind: "inferno", floor: 1, armybaseid: INFERNO_BASEID, army: ARMY, flingercapacity: 780 });
+    expect(start).toMatchObject({ kind: "pit", yardkind: "inferno", floor: 1, armybaseid: INFERNO_BASEID, army: ARMY, flingercapacity: 640 });
     const session = JSON.parse(store.get(infernoTribeSessionKey(ATTACKER))!);
     expect(session.baseid).toBe("401");
   });
@@ -365,21 +366,37 @@ describe("landing a floor attack", () => {
     expect((userSave.iresources as Record<string, number>).r1).toBe(Math.min(cap, 9_000 + pool.r1 - 1_000));
   });
 
-  test("floor 10 cleared: 50 Shiny and Gobbard (new Inferno monster 1) unlocked, once", async () => {
-    progressRow!.pit_destroyed = [1, 1, 1, 1, 1, 1, 1, 1, 1];
-    progressRow!.pit_rewards = { "5": 1 };
+  /** Clears floor `floor`, everything before it done, and answers the landing. */
+  const clear = async (floor: number) => {
+    progressRow!.pit_destroyed = Array(floor - 1).fill(1);
+    progressRow!.pit_rewards = { "10": 1 };
     userSave.credits = 10;
-    startSession("410");
+    startSession(String(400 + floor));
     canned = { damage: 100 };
-    const ctx = finalSave("410");
+    const ctx = finalSave(String(400 + floor));
     expect(await run(ctx)).toBeNull();
     await settle();
-    expect(ctx.body.tribe!.pit).toMatchObject({ floor: 10, cleared: true, next: null, milestone: { shiny: 50, monster: PIT_MONSTER_1.id } });
-    expect(userSave.credits).toBe(60);
-    expect(Object.keys(progressRow!.pit_rewards as object).sort()).toEqual(["10", "5"]);
+    return ctx.body.tribe!;
+  };
+
+  test("floor 20 cleared: 100 Shiny and Gobbard (new Inferno monster 1) unlocked, once", async () => {
+    const landed = await clear(20);
+    expect(landed.pit).toMatchObject({ floor: 20, cleared: true, milestone: { shiny: 100, monster: PIT_MONSTER_1.id } });
+    expect(userSave.credits).toBe(110);
+    expect(Object.keys(progressRow!.pit_rewards as object).sort()).toEqual(["10", "20"]);
     // Gobbard is unlocked in the Inferno yard's Strongbox at once, at academy level 1.
     expect((inferno.lockerdata as Record<string, unknown>)[PIT_MONSTER_1.id]).toEqual({ t: 2 });
     expect((inferno.academy as Record<string, unknown>)[PIT_MONSTER_1.id]).toEqual({ level: 1 });
+  });
+
+  test.if(pitFloorsOpen() >= 40)("floor 40 cleared: 10% more storage for good, its own loot already fits in it", async () => {
+    const before = infernoStorageCap(inferno as never);
+    const landed = await clear(40);
+    expect(landed.pit.milestone).toEqual({ shiny: 100, storage: 10 });
+    expect((inferno.storedata as Record<string, unknown>).PITS).toEqual({ q: 10 });
+    const after = infernoStorageCap(inferno as never);
+    expect(after).toBe(Math.floor(before * 1.1));
+    expect(userSave.iresources).toMatchObject({ r1max: after, r1: after });
   });
 
   test("a save for the floor with no attack behind it is refused, and nothing is written", async () => {

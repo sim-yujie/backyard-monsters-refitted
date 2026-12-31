@@ -27,6 +27,7 @@ import "@/ui/styles/planner-blueprints.css";
 import "@/ui/styles/planner-bars.css";
 
 import { App } from "@/app/App";
+import { keepDiscordReturn } from "@/app/discordReturn";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
 import { installErrorLog } from "@/game/bugReport/errorLog";
@@ -48,6 +49,9 @@ import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
 import { installPointerSignal } from "@/api/pointerSignal";
+
+// Back from Discord's approval page: the one-use code comes off the address before anything can note it.
+keepDiscordReturn();
 
 // The bug report's list of recent errors, from the very start, and the
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
@@ -204,8 +208,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
-  // Moloch's Pit's window at its busiest (beta 12): four floors cleared, the
-  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is his pit raid.
+  // The Cinder Pit's window at its busiest (beta 12): four floors cleared, the
+  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is the pit raid.
   void import("@/ui/inferno/pitPreview").then(({ previewPitWindow }) => {
     (globalThis as Record<string, unknown>)["__pitWindow"] = (cleared?: number) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
@@ -251,6 +255,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __trapLetter: (modal, held, horse) => previews.previewTrapLetter(modal, held, horse),
       __levelUp: (modal) => previews.previewLevelUp(modal),
       __whatsNew: (modal) => previews.previewWhatsNew(modal),
+      __claimAllAsk: (modal) => previews.previewClaimAllAsk(modal),
       __giftLetter: (modal) => previews.previewGiftLetter(modal),
       __announcement: (modal) => previews.previewAnnouncement(modal),
       __weekendPopup: (modal) => previews.previewWeekend(modal),
@@ -258,6 +263,14 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __starterKits: (modal) => previews.previewStarterKits(modal),
       __loginTip: (modal) => previews.previewLoginTip(modal),
       __loginUpgrade: (modal) => previews.previewLoginTip(modal, true),
+      __goalsDiscord: (modal) => previews.previewGoalsDiscord(modal),
+      __discordLink: (modal) => previews.previewDiscordLink(modal),
+      __discordMenu: () => previews.previewDiscordMenu(),
+      __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
+      __radioTower: (modal) => previews.previewRadioTower(modal),
+      __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
+      __radioOff: (modal) => previews.previewRadioTower(modal, "off"),
+      __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {

@@ -733,7 +733,10 @@ A final save answered `attackResultPendingErr` (`reason: "replayTimeout"`, issue
 replay of the battle ran past its deadline and nothing was written) is not shown as a failure
 (`web/src/game/attack/plugins/end.ts`). On Map Room 2 the end panel says the result is still being
 worked out and will reach the map shortly, and Return to map opens: the server's finaliser lands
-the attack from its checkpoint. A Map Room 1 tribe has no checkpoint, so the panel says it is
+the attack from its checkpoint. A final save that fails for want of a connection is sent again by
+itself after 5, 10, 20 and then every 30 seconds, and as soon as the browser is online, until three
+minutes past the attack's window. One answered `alreadysaved` with a `landedbattle` shows that
+battle's damage, loot and losses in place of the page's own (section 5.6). A Map Room 1 tribe has no checkpoint, so the panel says it is
 trying again and the same save is sent once more after 4 seconds; if that times out too, the save
 fails with Retry.
 
@@ -834,15 +837,16 @@ in-app navigation or a sign-out (the scene torn down) — ends the attack at tha
 request with the token captured when the attack opened; the end panel reads "You left the attack, so it ended there." A
 save already in flight when the page goes is sent again the same way, and the server's final lock
 lands exactly one (`docs/server-api.md`, "Attack session binding"). An attack with nothing dropped
-still sends nothing (#79). The keepalive body is JSON rather than form-encoded and carries only the
+has no result to save (#79); the page sends `POST /base/leave` instead, so the yard is free at once. The keepalive body is JSON rather than form-encoded and carries only the
 standing traps in `buildingdata`, which is all the server reads of it, to fit the browser's 64 KB.
 
 A hidden tab is not leaving (owner, 2026-09-27): switching to another tab, minimising the browser
 or locking the phone (`visibilitychange` to hidden) ends nothing, and the player can come back to
 the battle. The battle clock follows the page's frames, which the browser stops for a hidden page,
-so in practice the battle waits and carries on when the player returns; the server's 420-second
-save window is wall time and keeps running. If the browser or phone then discards the page without
-a `pagehide`, the server finishes the attack from its last checkpoint, as below.
+so in practice the battle waits and carries on when the player returns; the server's save window
+(480 seconds, 600 with Declare War, `attackEndsAt`) is wall time and keeps running. If the browser
+or phone then discards the page without a `pagehide`, the server finishes the attack from its last
+checkpoint, as below.
 
 In case that save never arrives, the client checkpoints the attack to `/base/checkpoint` after
 every drop, bomb and siege weapon, every 5 seconds, and once more the moment the page is hidden
@@ -852,6 +856,29 @@ checkpoint, replaying the log with the shared engine to the checkpoint's tick
 defender's yard load or the next attack on the row once the window has closed, and from a minute
 sweep. The damage then stands as of the last checkpoint, at
 most 5 seconds (10 at 2x) before the player left.
+
+**A left attack stops where its attacker left it** (owner, 28 Dec 2026; this reverses patch 10.2,
+where the server fought the battle on to its natural end):
+
+1. A battle that ends is saved at once and the yard is free, with no tap from the attacker.
+2. An attacker who quits, closes or kills the game: the battle counts to that moment, or to the last
+   checkpoint's tick when no final save arrives. Only a Repeat attack is still fought to its end,
+   by its own plan (`checkpoint.fightOn`).
+   A final save whose replay runs out of time is not a left attack: its own log and tick become
+   the attack's checkpoint (`server/src/services/base/deferredSave.ts`), so the battle lands as it
+   was finished, held to the same limits as any checkpoint.
+3. With nothing dropped the yard is free the moment the page is left (`POST /base/leave`, a
+   keepalive request), on every kind of yard that an attack locks.
+4. A page that only lost its connection may come back until the window ends; its checkpoints and
+   final save then land as ever. After the window the last checkpoint lands. A fresh load by the
+   same attacker means they left, so the checkpoint lands there and then.
+5. A page that comes back after the server landed its attack shows what really landed
+   (`landedbattle`, `server/src/services/base/landedBattle.ts`).
+6. No new attack of any kind, by hand or a Repeat, starts while the player's last one has not
+   landed (`startOnceLanded`, `server/src/services/base/ownAttacks.ts`). The player is told "Your
+   last attack is still being worked out. Try again in a minute."
+7. An attack the server cannot land is given up two minutes past its window
+   (`LANDING_HOLD_SECONDS`): the defender loses nothing, and the monsters flung stay spent.
 
 ### 5.4 New client-side state
 

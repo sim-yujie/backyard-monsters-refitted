@@ -235,6 +235,26 @@ describe("the map room's HTML", () => {
     hud.destroy();
   });
 
+  it("everyday: the player's alone, with no calls, no trophy and its own closed words (owner, 27 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions());
+    hud.setState(busy());
+    expect(document.querySelector(".wl-room__friends")).not.toBeNull();
+    expect(document.querySelector(".wl-room")!.textContent).toContain("Called");
+    const everyday = { ...busy(), everyday: true as const, endsAt: null };
+    hud.setState(everyday);
+    hud.select("305");
+    expect(document.querySelector(".wl-room__card [data-attack='305']")).not.toBeNull();
+    expect(document.querySelector(".wl-room__friends")).toBeNull();
+    expect(document.querySelector(".wl-card__help")).toBeNull();
+    hud.select("343");
+    const words = document.querySelector(".wl-room")!.textContent!;
+    expect(words).toContain("Your own Krampus");
+    expect(words).not.toMatch(/Skull Shrine|Called|friend|event/i);
+    hud.setState({ ...everyday, on: false, riftOpen: false, gone: true });
+    expect(document.querySelector(".wl-room__goal")!.textContent).toBe("The Frozen Wasteland is gone, buried in the snow.");
+    hud.destroy();
+  });
+
   it("tells the owner what a helper earns on the called yard, and that only they clear it (owner, 12-13 Dec 2026)", () => {
     const hud = new WastelandRoomHud(host(), actions());
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });

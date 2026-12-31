@@ -1,3 +1,4 @@
+import type { DiscordLinkView } from "./discordLink";
 import type { PlayerClears } from "./eventClears";
 import { actionKey, type YardActionResult, type YardStore } from "@/game/yard/YardStore";
 import { get, post } from "./http";
@@ -140,6 +141,10 @@ export interface EventsBody extends ApiEnvelope {
   rookiePass?: RookiePassStatus | null;
   /** A new player's starter checklist, or null (none, all done, or 10 days over). Absent from an older server. */
   starterChecklist?: StarterChecklistStatus | null;
+  /** "Connect Discord", or null while it is off. Absent from an older server. */
+  discordLink?: DiscordLinkView | null;
+  /** The Radio Tower is on (`game/radio/radioTower.ts`). Absent from an older server. */
+  radioTower?: boolean;
 }
 
 /**
@@ -238,6 +243,23 @@ export interface LadderClaimReport {
   rewards?: Record<string, unknown>;
 }
 
+/**
+ * Claim All (server `services/events/claimAll.ts`): `ask` pays everything
+ * unless some would be lost (409 `wontFit`), `all` pays everything whatever
+ * fits, `fits` pays only the rewards that fit whole.
+ */
+export type ClaimFit = "ask" | "all" | "fits";
+
+export interface EventsClaimAllReport {
+  /** What was claimed: `calendar:<event>`, `tier:<event>:<index>`, `weekend`, `rookie`. */
+  claimed: string[];
+  granted: GrantedReward[];
+  /** The yard's `rewards` after the claims, when they paid into them. */
+  rewards?: Record<string, unknown>;
+  /** The weekend check-in after it, when it was claimed. */
+  checkin?: unknown;
+}
+
 export const getEvents = (): Promise<EventsBody> => get<EventsBody>("/api/:apiVersion/bm/events");
 
 export const markWhatsNewSeen = (version: string): Promise<ApiEnvelope> =>
@@ -267,6 +289,10 @@ export const claimLadderTier = (event: string, tier: number): Promise<YardRespon
 export const claimRookie = (): Promise<YardResponse<RookieClaimReport>> =>
   post<YardResponse<RookieClaimReport>>(`${EVENTS_PATH}/rookie/claim`, {});
 
+/** Everything ready on the board's Events tab. Refusals: 409 `nothingToClaim`, `wontFit { lost, ready, fitting }`, `nothingFits`. */
+export const claimAllEvents = (fit: ClaimFit): Promise<YardResponse<EventsClaimAllReport>> =>
+  post<YardResponse<EventsClaimAllReport>>(`${EVENTS_PATH}/claim-all`, { fit });
+
 /** Ticks the starter checklist's "Join the Discord" (the client opens the invite itself). */
 export const tapChecklistDiscord = (): Promise<YardResponse<ChecklistDiscordReport>> =>
   post<YardResponse<ChecklistDiscordReport>>(`${EVENTS_PATH}/checklist/discord`, {});
@@ -277,6 +303,7 @@ export interface EventsApi {
   claimCalendar: typeof claimCalendar;
   claimTier: typeof claimLadderTier;
   claimRookie?: typeof claimRookie;
+  claimAll?: typeof claimAllEvents;
   tapChecklistDiscord?: typeof tapChecklistDiscord;
 }
 
@@ -285,6 +312,7 @@ export const eventsApi: EventsApi = {
   claimCalendar,
   claimTier: claimLadderTier,
   claimRookie,
+  claimAll: claimAllEvents,
   tapChecklistDiscord,
 };
 
@@ -292,6 +320,7 @@ export const EventsKey = {
   calendar: (event: string): string => actionKey("events", `calendar-${event}`),
   tier: (event: string, tier: number): string => actionKey("events", `tier-${event}-${tier}`),
   rookie: (): string => actionKey("events", "rookie-claim"),
+  all: (): string => actionKey("events", "claim-all"),
   discord: (): string => actionKey("events", "checklist-discord"),
 } as const;
 
@@ -299,6 +328,7 @@ export interface EventsActions {
   claimCalendar(event: string): Promise<YardActionResult<CalendarClaimReport>>;
   claimTier(event: string, tier: number): Promise<YardActionResult<LadderClaimReport>>;
   claimRookie?(): Promise<YardActionResult<RookieClaimReport>>;
+  claimAll?(fit: ClaimFit): Promise<YardActionResult<EventsClaimAllReport>>;
   tapChecklistDiscord?(): Promise<YardActionResult<ChecklistDiscordReport>>;
 }
 
@@ -307,6 +337,7 @@ export const eventsActions = (store: Pick<YardStore, "run">, api: EventsApi = ev
   claimCalendar: (event) => store.run({ key: EventsKey.calendar(event), send: () => api.claimCalendar(event) }),
   claimTier: (event, tier) => store.run({ key: EventsKey.tier(event, tier), send: () => api.claimTier(event, tier) }),
   claimRookie: () => store.run({ key: EventsKey.rookie(), send: () => (api.claimRookie ?? claimRookie)() }),
+  claimAll: (fit) => store.run({ key: EventsKey.all(), send: () => (api.claimAll ?? claimAllEvents)(fit) }),
   tapChecklistDiscord: () =>
     store.run({ key: EventsKey.discord(), send: () => (api.tapChecklistDiscord ?? tapChecklistDiscord)() }),
 });

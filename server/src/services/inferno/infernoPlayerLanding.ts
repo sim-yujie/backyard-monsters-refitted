@@ -33,9 +33,13 @@ import { battleReplayInput, battleTick, foughtLoot } from "../base/combat/battle
 import { garrisonsAfterBattle } from "../base/combat/bunkerGarrison.js";
 import { housedDefenders } from "../base/combat/defenderForces.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
+import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
-import { recordMonsterUsage, safely } from "../stats/monsterUsage.js";
+import { fightWon } from "../quests/hooks.js";
+import { recordQuests } from "../quests/state.js";
+import { recordMonsterUsage } from "../stats/monsterUsage.js";
 import { isAttackActive } from "../base/isAttackActive.js";
+import { lockYards, yardIdOf } from "../base/lockYards.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { createNeighbourData } from "../maproom/createNeighbourData.js";
 import { damageProtection } from "../maproom/v2/damageProtection.js";
@@ -71,8 +75,8 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * save with no battle the server can fight, past a 10-second grace, lands as
  * having used its whole army (`spendsWholeArmy`: no free look). An attack
  * left without a final save is closed by the server from its last checkpoint
- * (`infernoPlayerFinalise.ts`, owner 27 Oct), through the same landing, its
- * battle fought on to its natural end (owner's fix A, patch 10.2). A final
+ * (`infernoPlayerFinalise.ts`, owner 27 Oct), through the same landing, as far
+ * as its battle had got. A final
  * save that comes after its attack has landed is told it is saved, with that
  * landing's `player` block (`answerLateSave`), not refused.
  *
@@ -232,7 +236,7 @@ const land = async (
   // No battle the server can fight, past the grace: the army is used all the
   // same, or a save with its log left out would be a free look (owner, 27 Oct).
   if (!battle && spendsWholeArmy(attack, now)) {
-    return writePlayerLanding(user, attack, yard, null, NO_LOOT, now, true);
+    return writePlayerLanding(user, attack, yard, null, NO_LOOT, now, committedArmy(attack));
   }
   const loot = playerLoot(
     attack,
@@ -276,8 +280,7 @@ export const playerReplayInput = (
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined,
-  fightOn = false
+  left: boolean | undefined
 ): AbandonedInput | null =>
   battleReplayInput({
     flinglog: descentFightableLog(log, attack.flingerCapacity, attack.session.attackerAcademy),
@@ -293,8 +296,6 @@ export const playerReplayInput = (
     attacker: { champion: [], catapult: 0, siege: null },
     tick,
     left,
-    // An attack closed from its checkpoint fights on to its natural end (patch 10.2).
-    ...(fightOn && { fightOn }),
   });
 
 /**
@@ -332,8 +333,8 @@ export const playerLoot = (
  * @param user - The attacker, with their main save.
  * @param yard - The defender's Inferno yard.
  * @param battle - The server's battle, or null when there was none to fight.
- * @param spendAll - With no battle: the whole army committed at the start is
- *   spent ({@link spendsWholeArmy}).
+ * @param unfought - With no battle: the monsters spent all the same, the whole
+ *   army committed at the start ({@link spendsWholeArmy}) or what a log says was flung.
  */
 export const writePlayerLanding = async (
   user: User,
@@ -342,10 +343,17 @@ export const writePlayerLanding = async (
   battle: AbandonedOutcome | null,
   loot: AttackLoot,
   now: number,
-  spendAll = false
+  unfought: Counts | null = null
 ): Promise<InfernoPlayerLanding> => {
   const em = postgres.em;
   const landed = await em.transactional(async (tx) => {
+    // All four rows in the one order (`lockYards.ts`): two players attacking each other each hold two the other wants.
+    await lockYards(tx, [
+      user.save!.basesaveid,
+      yard.basesaveid,
+      await yardIdOf(tx, { baseid: String(user.save!.baseid_inferno), type: BaseType.INFERNO }),
+      await yardIdOf(tx, { userid: yard.userid, type: BaseType.MAIN }),
+    ]);
     const main = await lockRow(tx, { basesaveid: user.save!.basesaveid });
     const inferno = await lockArmyYard(tx, user, main);
     const defenderMain = await tx.findOne(
@@ -366,7 +374,7 @@ export const writePlayerLanding = async (
       cells: [{ baseid: inferno.baseid, housed: countsOf(inferno.monsters?.housed) }],
       sent: {},
       entryHoused: attack.session.entryHoused,
-      logged: battle?.flung ?? (spendAll ? committedArmy(attack) : null),
+      logged: battle?.flung ?? unfought,
     });
     inferno.monsters = subtractHoused(inferno.monsters, taken[inferno.baseid]);
 
@@ -417,6 +425,11 @@ export const writePlayerLanding = async (
 
     await countRevenge(tx, user, inferno, target, now);
 
+    // The weekly quest "Win N fights" counts a win on a player's Inferno yard.
+    // Plain `attackWin`, never `attackWin:player`: the alliance goal "Win attacks
+    // on players" and the loot quests stay Overworld only (owner, 31 Dec 2026).
+    if (fightWon(damageBefore, Number(target.damage) || 0)) recordQuests(main, now, { attackWin: 1 });
+
     await tx.flush();
     return {
       credited: funded.credited,
@@ -429,9 +442,9 @@ export const writePlayerLanding = async (
   });
 
   // The dashboard's monster counts, after the commit and not waited on
-  // (`monsterUsage.ts`). With no battle the whole army is a worst case, not a
+  // (`monsterUsage.ts`). With no battle what was spent is a worst case, not a
   // count: stored as assumed, left out of the monster numbers.
-  const assumed = !battle && spendAll;
+  const assumed = !battle && unfought !== null;
   if (battle || assumed) {
     void recordMonsterUsage({
       session: attack.session,
@@ -440,7 +453,7 @@ export const writePlayerLanding = async (
       baseType: BaseType.INFERNO,
       defenderUserid: yard.userid ?? null,
       battle,
-      flung: assumed ? safely(() => committedArmy(attack), {}) : null,
+      flung: assumed ? unfought : null,
       damageBefore: landed.damageBefore,
       damageAfter: Number(landed.target.damage) || 0,
       assumed,
@@ -499,7 +512,7 @@ export const creditPaidFor = (
 };
 
 /** Every monster the start committed, from every yard it drew on. */
-const committedArmy = (attack: InfernoPlayerSession): Counts => {
+export const committedArmy = (attack: InfernoPlayerSession): Counts => {
   const army: Counts = {};
   for (const counts of Object.values(attack.session.entryHoused ?? {})) {
     for (const [id, count] of Object.entries(counts ?? {})) army[id] = (army[id] ?? 0) + Number(count);
@@ -582,7 +595,9 @@ const playerBattle = async (
   if (!input) return null;
 
   const base = { baseid: String(saveData.baseid), basesaveid: yard.basesaveid };
-  const battle = await replayBattleForSave(ctx, user, base, input, "the attack is closed from its last checkpoint");
+  const battle = await replayBattleForSave(ctx, user, base, input, "the attack is closed from its last checkpoint", (arrivedAt) =>
+      keepDeferredSave({ kind: "inferno-player", basesaveid: yard.basesaveid, defenderid: yard.saveuserid }, attack.session, saveData, arrivedAt)
+    );
 
   await recordBattleMismatches(
     ctx,

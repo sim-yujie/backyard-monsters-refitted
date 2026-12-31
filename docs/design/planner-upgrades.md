@@ -65,9 +65,8 @@ its own field (spec `:741-743`); the server holds it in `save.storedata`
 `BaseLoadResponse.storedata` (`web/src/api/types.ts:201`), the same blob `readYard` already reads
 `ENL.q` out of (`web/src/game/yard/yardModel.ts:181`). There is no queue: `QUEUE` is a fixed array
 of slots and a job is either given one or refused (spec `:745-752`). Every build, upgrade and fortify
-countdown holds a worker (spec `:774-782`); repairs do not (`:784-786`). Picking a mushroom also
-holds one (`client/scripts/MUSHROOMS.as:197-206`) but leaves no trace in the save, so the server
-cannot see it; section 8, item 6.
+countdown holds a worker (spec `:774-782`); repairs do not (`:784-786`). Picking a mushroom
+held one in Flash (`client/scripts/MUSHROOMS.as:197-206`); here it needs none (owner, 31 Dec 2026).
 
 **The free-finish rule.** A countdown of 300 seconds or less is free to finish
 (`client/scripts/BFOUNDATION.as:2063-2083`, `client/scripts/STORE.as:162-171`; spec `:809-836`).

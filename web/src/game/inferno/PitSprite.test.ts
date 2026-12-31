@@ -2,11 +2,11 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PIT_ART_ROOT, PIT_PICTURES, pitPicture } from "./PitSprite";
 
-/** Moloch's Pit's Cinder Rift pictures (owner's pick, desk pit-pick2, 13 Dec 2026). */
+/** The Cinder Pit's Cinder Rift pictures (owner's pick, desk pit-pick2, 13 Dec 2026). */
 
 const PUBLIC = new URL("../../../../server/public/", import.meta.url);
 
-describe("Moloch's Pit art", () => {
+describe("The Cinder Pit art", () => {
   it("has a picture for both looks, sealed and open, on disk", () => {
     for (const look of ["modern", "classic"] as const) {
       for (const state of ["sealed", "open"] as const) {

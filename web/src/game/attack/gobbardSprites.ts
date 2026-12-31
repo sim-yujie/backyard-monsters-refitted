@@ -1,6 +1,6 @@
 /**
  * Gobbard's battle sheets (IC9, beta 12: the first new Inferno monster,
- * Moloch's Pit's floor 10 reward). Hand-written: Gobbard has no Flash
+ * The Cinder Pit's floor 20 reward). Hand-written: Gobbard has no Flash
  * original, so it is not in the generated `monsterSpriteData.ts`. Rendered
  * from the 3D model on `art/gobbard-3d` (`art3d/gobbard/WIRING.md`,
  * `sheets/game/gobbard-game-layout.json`).

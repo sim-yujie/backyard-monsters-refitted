@@ -10,6 +10,8 @@ import { visibleEvents } from "../../services/events/schedule.js";
 import { onMapRoom2, readWelcome, welcomeStatus, type WelcomeStatus } from "../../services/events/mr2Welcome.js";
 import { readRookie, rookieStatus, type RookiePassStatus } from "../../services/events/rookiePass.js";
 import { checklistStatus, readChecklist, type StarterChecklistStatus } from "../../services/events/starterChecklist.js";
+import { linkView, type DiscordLinkView } from "../../services/discordLink/link.js";
+import { radioOn } from "../../services/radio/state.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -29,6 +31,9 @@ import { logger } from "../../utils/logger.js";
  *   player's Rookie Pass (`services/events/rookiePass.ts`) and
  *   `starterChecklist` their four first steps
  *   (`services/events/starterChecklist.ts`), each null when not shown.
+ *   `discordLink` is "Connect Discord" (`services/discordLink/link.ts`), here
+ *   so the page asks once; null while it is off. `radioTower`: the build
+ *   list offers the Radio Tower.
  * - `POST /bm/whatsnew/seen { version }`: records that the player has seen
  *   the "What's new" cards up to `version` (a release name such as
  *   `2.0.0-beta.4`), so they pop up once per release on any device.
@@ -48,6 +53,9 @@ export interface EventsBody {
   clears: PlayerClears;
   rookiePass: RookiePassStatus | null;
   starterChecklist: StarterChecklistStatus | null;
+  discordLink: DiscordLinkView | null;
+  /** Whether the Radio Tower may be built and sends alerts (`services/radio/state.ts`). */
+  radioTower: boolean;
 }
 
 export const WhatsNewSeenSchema = z.object({
@@ -91,7 +99,7 @@ export const eventsAnswer = async (
   player: EventPlayer = eventPlayerOf(user.save)
 ): Promise<EventsBody> => {
   const shown = visibleEvents(now);
-  const [progress, whatsNewSeen, welcome, clears, rookie, checklist] = await Promise.all([
+  const [progress, whatsNewSeen, welcome, clears, rookie, checklist, discordLink] = await Promise.all([
     store.read(
       em,
       user.userid,
@@ -102,6 +110,7 @@ export const eventsAnswer = async (
     readClears(em, user.userid),
     readRookie(em, user.userid, user.save, now),
     readChecklist(em, user.userid, user.save, now),
+    linkView(em, user),
   ]);
   return {
     error: 0,
@@ -113,7 +122,9 @@ export const eventsAnswer = async (
     mr2Welcome: welcomeStatus(welcome, now),
     clears,
     rookiePass: rookieStatus(rookie, now),
-    starterChecklist: checklistStatus(checklist, user.save, now),
+    starterChecklist: checklistStatus(discordLink?.linked && checklist ? { discordAt: now, ...checklist } : checklist, user.save, now),
+    discordLink,
+    radioTower: radioOn(),
   };
 };
 

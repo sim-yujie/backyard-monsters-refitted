@@ -3,6 +3,8 @@ import { Status } from "../../enums/StatusCodes.js";
 import { LAYOUT_SLOTS } from "../../schemas/YardPlannerSchemas.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import { advanceBuildingTimers } from "../base/advanceBuildingTimers.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { buildingsNow, type TimedRow } from "../yard/yardNow.js";
 import { levelOf, yardKindOf } from "./costs.js";
 
 /**
@@ -36,7 +38,7 @@ export const YARD_PLANNER_TYPE = 10;
 export const FREE_LAYOUT_SLOTS = 1;
 
 /** The parts of a save this file reads. */
-export interface PlannerGateSave {
+export interface PlannerGateSave extends Pick<TimedRow, "yardclock"> {
   type?: string | null;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
@@ -46,6 +48,10 @@ export interface PlannerGateSave {
 /** Whether the yard holds a finished Yard Planner: never in an outpost (the file comment). */
 export const hasBuiltPlanner = (save: PlannerGateSave, now: number): boolean => {
   if (yardKindOf(save as { type?: string | null }) === "outpost") return false;
+  if (yardClockConfig.visits) {
+    const buildings = Object.values(buildingsNow(save as TimedRow, now) ?? {});
+    return buildings.some((building) => Number(building?.t) === YARD_PLANNER_TYPE && levelOf(building) >= 1);
+  }
   const elapsed = now - Number(save.savetime ?? now);
   for (const [key, building] of Object.entries(save.buildingdata ?? {})) {
     if (Number(building?.t) !== YARD_PLANNER_TYPE) continue;

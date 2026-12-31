@@ -1,12 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import z from "zod";
 
-import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
-import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
-import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
-import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { botsAmong } from "../../services/bots/isBot.js";
 import { notifyFriend } from "../../services/friends/friendNotifications.js";
 import { dropFriendsHelp } from "../../services/friends/friendsHelpCache.js";
@@ -25,46 +21,43 @@ import { giftedToday, insertGifts } from "../../services/friends/gifts.js";
 import { readWishes } from "../../services/friends/giftWishes.js";
 import { friendsSince, readSides, type HelpSideRow } from "../../services/friends/helpFacts.js";
 import { gateRefusal } from "../../services/friends/helpRules.js";
-import { recordQuestEvents } from "../../services/quests/record.js";
-import { raidFighting } from "../../services/raids/raidLock.js";
-import { notMainYardErr, yardRaidInProgressErr, yardUnderAttackErr } from "../../services/yard/yardErrors.js";
+import { notMainYardErr } from "../../services/yard/yardErrors.js";
 import { logger } from "../../utils/logger.js";
-import { catchUpLockedRow } from "../yard/yardAction.js";
 import type { FriendsBody } from "./friends.js";
-import { lockSave, parsedList, readCaps, resourcesOf } from "./gift.js";
+import { countGiftsSent, parsedList, readCaps } from "./gift.js";
 
 /**
  * "Gift all" (owner, 13 Nov 2026): one gift to every friend who can take one
  * from the player today, in one go. Two routes, both answered the same way:
  *
  * - `POST /bm/friends/gifts/all/plan` `{ fallback? }`: what Gift all would
- *   send now, for the confirm step. It only reads: no lock, no yard catch-up,
- *   nothing written (the yard as last saved, as `GET /bm/friends/gift/cost`).
- * - `POST /bm/friends/gifts/all` `{ fallback?, userids? }`: sends it, in one
- *   transaction under the sender's main-yard lock, so two presses cannot
- *   send twice or spend the same Goo twice. The yard is caught up first and
- *   the plan made again there, so the answer is what really went. `userids`
- *   (the friends the player confirmed) limits it to them, so it never sends
- *   to more than the confirm step showed.
+ *   send now, for the confirm step. It only reads.
+ * - `POST /bm/friends/gifts/all` `{ fallback?, userids? }`: sends it. The
+ *   plan is made again, so the answer is what really went. `userids` (the
+ *   friends the player confirmed) limits it to them, so it never sends to
+ *   more than the confirm step showed.
+ *
+ * Gifts cost the sender nothing (owner, 31 Dec 2026: "All gifts free").
+ * Nothing in the sender's yard moves, so it is neither locked nor caught up,
+ * and an attack or a raid on it stops nothing. Two presses at once still
+ * send each friend one gift: the unique key on sender, receiver and day
+ * decides, as for a single gift.
  *
  * Who can take a gift is the single gift's gate, unchanged (`gift.ts`):
  * friends, neither a bot, no block either way, neither banned, both level 5
  * and friends for 12 hours, a main yard each, and no gift from the player
  * to them yet today. Each gift is worth what it would be alone (3% of the
- * lower storage cap) and uses the same one-a-day key. Which resource each
- * friend gets, and who is skipped when the store runs short, is
- * `services/friends/giftAll.ts`. `fallback` is the resource for friends with
- * no wish; left out, the one the player holds most of.
+ * lower storage cap). `fallback` is the resource for friends with no wish;
+ * left out, the one the player holds most of.
  *
  * The answer: `fallback`, `noWish` (how many of the friends have no wish),
  * `gifts` (`{ userid, username, resource, amount, wish }`, plus `giftid`
- * once sent), `skipped` (`{ userid, username, reason, lacking, amount }`),
- * `cost` per resource and the sender's `resources` (after the gifts left,
- * when sent). Refused as the single gift is while the yard is fought over
- * or is not the player's main yard. A player in `userids` who cannot take
- * a gift any more is listed in `skipped`: `giftSentToday` (one went since),
- * or `cannotSend` (no longer a friend, blocked, banned; `username` is empty
- * for one who is no longer a friend).
+ * once sent) and `skipped` (`{ userid, username, reason, lacking, amount }`):
+ * a player in `userids` who cannot take a gift any more, `giftSentToday`
+ * (one went since), or `cannotSend` (no longer a friend, blocked, banned;
+ * `username` is empty for one who is no longer a friend). `cost` (always
+ * zero) and `resources` (what the yard holds) stay for pages opened before
+ * gifts were free.
  *
  * The cost to the server is the same for 1 friend or 100: a fixed number of
  * queries (friends, their gates, today's gifts, the bot rows, the storage
@@ -108,33 +101,35 @@ interface GiftAllResult {
   noWish: number;
 }
 
-/** Refuses as the single gift does: not the player's main yard, or the yard is fought over. */
-const checkYard = (save: Save | null, from: number, now: number): Save => {
-  if (!save || save.type !== BaseType.MAIN || save.userid !== from) throw notMainYardErr();
-  if (isAttackActive(save)) throw yardUnderAttackErr();
-  if (raidFighting(save, now)) throw yardRaidInProgressErr();
-  return save;
+/** What the player's main yard holds, as last saved; not a main yard is refused. */
+const mainResources = async (em: EntityManager, basesaveid: number): Promise<GiftAmounts> => {
+  const [row] = await em.execute<{ resources: Record<string, unknown> | null }[]>(
+    `SELECT resources FROM bym.save WHERE basesaveid = ? AND type = ?`,
+    [basesaveid, BaseType.MAIN]
+  );
+  if (!row) throw notMainYardErr();
+  const held = noGiftAmounts();
+  for (const key of GIFT_RESOURCES) held[key] = Number(row.resources?.[key]) || 0;
+  return held;
 };
 
-/** The plan for what `save` holds now: who gets what, who is left out and why. */
+/** The plan: who gets what, and who of the confirmed is left out and why. */
 const planFor = async (
   em: EntityManager,
-  mine: HelpSideRow,
-  save: Save,
+  mine: HelpSideRow & { basesaveid: number },
   picked: GiftResource | undefined,
   only: ReadonlySet<number> | null,
   now: number
 ): Promise<GiftAllResult> => {
-  const held = resourcesOf(save) as GiftAmounts;
+  const held = await mainResources(em, mine.basesaveid);
   const fallback = picked ?? mostHeld(held);
-  const { candidates, left } = await giftableFriends(em, mine, save.basesaveid, only, now);
-  const planned = planGiftAll(candidates, held, fallback);
+  const { candidates, left } = await giftableFriends(em, mine, mine.basesaveid, only, now);
   return {
     fallback,
-    gifts: planned.gifts,
+    gifts: planGiftAll(candidates, fallback),
     // A confirmed friend who cannot take a gift any more is said, not silently dropped.
-    skipped: [...planned.skipped, ...left],
-    cost: planned.cost,
+    skipped: left,
+    cost: noGiftAmounts(),
     resources: held,
     noWish: candidates.filter((friend) => friend.wishes.length === 0).length,
   };
@@ -162,65 +157,41 @@ export const giftAllAnswer = async (
   const from = user.userid;
   const only = userids ? new Set(userids) : null;
 
-  if (!send) {
-    // The plan only reads, on a manager of its own: no lock, no catch-up, nothing to flush.
-    const read = em.fork();
-    const mine = (await readSides(read, [from])).get(from);
+  const sender = async (on: EntityManager) => {
+    const mine = (await readSides(on, [from])).get(from);
     if (!mine?.basesaveid) throw notMainYardErr();
-    const save = checkYard(await read.findOne(Save, { basesaveid: mine.basesaveid }), from, now);
-    return { error: 0, ...(await planFor(read, mine, save, picked, only, now)) };
+    return { ...mine, basesaveid: mine.basesaveid };
+  };
+
+  if (!send) {
+    // The plan only reads, on a manager of its own: nothing to flush.
+    const read = em.fork();
+    return { error: 0, ...(await planFor(read, await sender(read), picked, only, now)) };
   }
 
-  const done = await countAfterCommit(() =>
-    em.transactional(async (tx): Promise<GiftAllResult & { senderName: string; senderBasesaveid: number }> => {
-      const mine = (await readSides(tx, [from])).get(from);
-      if (!mine?.basesaveid) throw notMainYardErr();
-
-      // The sender's main yard: locked, refused while fought over, caught up before reading what it holds.
-      const save = checkYard(await lockSave(tx, mine.basesaveid), from, now);
-      const completed = await catchUpLockedRow(tx, save, now);
-      await recordAchievements(tx, save, now, builtEvents(completed));
-
-      const plan = await planFor(tx, mine, save, picked, only, now);
-      const base = { senderName: mine.username, senderBasesaveid: mine.basesaveid, fallback: plan.fallback, noWish: plan.noWish };
-
-      // Each gift as one sent alone, written together; one that loses a race to another send today is skipped, not paid for.
-      const written = await insertGifts(
-        tx,
-        from,
-        plan.gifts.map((gift) => ({ to: gift.userid, resource: gift.resource, amount: gift.amount })),
-        now,
-        giftExpiresAt(now)
-      );
-      const gifts: GiftAllResult["gifts"] = [];
-      const skipped = [...plan.skipped];
-      const cost = noGiftAmounts();
-      for (const gift of plan.gifts) {
-        const sent = written.get(gift.userid);
-        if (!sent) {
-          skipped.push({ userid: gift.userid, username: gift.username, reason: "giftSentToday", lacking: [], amount: gift.amount });
-          continue;
-        }
-        gifts.push({ ...gift, giftid: sent.giftid });
-        cost[gift.resource] += gift.amount;
-      }
-      const left = { ...plan.resources };
-      // Only what a gift was taken from is written, as the single gift writes its one resource.
-      const spent: Partial<GiftAmounts> = {};
-      for (const key of GIFT_RESOURCES) {
-        if (cost[key] <= 0) continue;
-        left[key] -= cost[key];
-        spent[key] = left[key];
-      }
-      if (gifts.length > 0) {
-        save.resources = { ...(save.resources ?? {}), ...spent };
-        save.savetime = now;
-        await recordAchievements(tx, save, now, { gifts: gifts.length });
-      }
-      await tx.flush();
-      return { ...base, gifts, skipped, cost, resources: left };
-    })
-  );
+  const done = await em.transactional(async (tx): Promise<GiftAllResult & { senderName: string; senderBasesaveid: number }> => {
+    const mine = await sender(tx);
+    const plan = await planFor(tx, mine, picked, only, now);
+    // Each gift as one sent alone, written together, always in the same order so two sends at once
+    // wait for each other rather than deadlock; one that loses the race to another send today is skipped.
+    const written = await insertGifts(
+      tx,
+      from,
+      plan.gifts
+        .map((gift) => ({ to: gift.userid, resource: gift.resource, amount: gift.amount }))
+        .sort((a, b) => a.to - b.to),
+      now,
+      giftExpiresAt(now)
+    );
+    const gifts: GiftAllResult["gifts"] = [];
+    const skipped = [...plan.skipped];
+    for (const gift of plan.gifts) {
+      const sent = written.get(gift.userid);
+      if (sent) gifts.push({ ...gift, giftid: sent.giftid });
+      else skipped.push({ userid: gift.userid, username: gift.username, reason: "giftSentToday", lacking: [], amount: gift.amount });
+    }
+    return { ...plan, gifts, skipped, senderName: mine.username, senderBasesaveid: mine.basesaveid };
+  });
 
   await dropFriendsHelp(from, now);
   const { senderName, senderBasesaveid, ...result } = done;
@@ -239,15 +210,9 @@ export const giftAllAnswer = async (
         )
     );
   }
-  // Quests: each gift counts, as when sent one at a time (logged, never thrown).
-  if (result.gifts.length > 0) await recordQuestEvents(em, senderBasesaveid, { friendGift: result.gifts.length }, now);
-  const spent = GIFT_RESOURCES.filter((key) => result.cost[key] > 0)
-    .map((key) => `${key}=${result.cost[key]}`)
-    .join(" ");
-  logger.info(
-    `Gift all by ${from}: sent ${result.gifts.length}, skipped ${result.skipped.length}` +
-      `${spent ? ` (${spent})` : ""}, fallback ${result.fallback}`
-  );
+  // Each gift counts, as when sent one at a time.
+  if (result.gifts.length > 0) await countGiftsSent(em, senderBasesaveid, result.gifts.length, now);
+  logger.info(`Gift all by ${from}: sent ${result.gifts.length}, skipped ${result.skipped.length}, fallback ${result.fallback}`);
   return { error: 0, ...result };
 };
 

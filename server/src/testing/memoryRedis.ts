@@ -144,6 +144,20 @@ export const memoryRedis = (strings: Map<string, string> = new Map(), { ages = t
         setString(keys[2]!, value!, Number(ttl));
         return 1;
       }
+      // `takeoverGrantStore.ts`'s scripts: on the very grant named only.
+      if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:takeover-")) {
+        const [script, , key = "", attackerid, expiresAt, resources, shiny] = args;
+        age(key);
+        const grant = JSON.parse(strings.get(key) ?? "null") as { attackerid: number; expiresAt: number; offered?: { resources: number; shiny: number } } | null;
+        if (grant?.attackerid !== Number(attackerid) || grant.expiresAt !== Number(expiresAt)) return null;
+        if (script!.startsWith("-- bymr:takeover-end")) return Number(drop(key));
+        const offered = {
+          resources: Math.min(grant.offered?.resources ?? Infinity, Number(resources)),
+          shiny: Math.min(grant.offered?.shiny ?? Infinity, Number(shiny)),
+        };
+        strings.set(key, JSON.stringify({ ...grant, offered }));
+        return [String(offered.resources), String(offered.shiny)];
+      }
       // Friends-list help copy: publish only over the value read before the SQL, with the same expiry.
       if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:update-friends-help")) {
         const [, , key = "", before, after = ""] = args;
@@ -208,6 +222,11 @@ export const memoryRedis = (strings: Map<string, string> = new Map(), { ages = t
           }
           hashes.set(key, hash);
           return added;
+        }
+        case "GETDEL": {
+          const value = strings.get(key) ?? null;
+          drop(key);
+          return value;
         }
         case "EXPIRE":
           if (!exists(key)) return 0;

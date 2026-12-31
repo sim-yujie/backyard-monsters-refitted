@@ -1,3 +1,4 @@
+import { RADIO_TOWER_TYPE, setRadioTowerOn } from "@/game/radio/radioTower";
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
 import { buildableTypesFor } from "@/game/yard/buildCatalogue";
@@ -277,6 +278,13 @@ describe("Town Hall", () => {
     expect(townHallUnlocks(1).map(unlockText)).toContain("Storage Silo +1");
     // The Town Hall itself is not something a Town Hall unlocks.
     expect(townHallUnlocks(1).some((item) => item.name.startsWith("Town Hall"))).toBe(false);
+  });
+
+  it("lists the Radio Tower only while it is on", () => {
+    expect(townHallUnlocks(1).some((item) => item.type === RADIO_TOWER_TYPE)).toBe(false);
+    setRadioTowerOn(true);
+    expect(townHallUnlocks(1).some((item) => item.type === RADIO_TOWER_TYPE)).toBe(true);
+    setRadioTowerOn(false);
   });
 
   it("lists no Stone Block: a Block is upgraded to stone, with no stone cap", () => {

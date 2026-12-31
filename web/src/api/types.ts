@@ -59,6 +59,8 @@ export interface LoginResponse extends ApiEnvelope {
    * new account. See api/bookmarks.ts for the shape and why it is not an array.
    */
   bookmarks?: unknown;
+  /** The account's Style, null before the first one is sent (`game/accountStyle.ts`). */
+  lookStyle?: "modern" | "classic" | null;
 }
 
 /** `POST /api/:apiVersion/player/register` (issue #213). */
@@ -477,6 +479,23 @@ export interface AttackSavePayload {
   flinglog?: unknown;
 }
 
+/** An attack as the server landed it (`server/src/services/base/landedBattle.ts`). */
+export interface LandedBattle {
+  /** The yard's damage; absent when the battle was called off. */
+  readonly damage?: number;
+  readonly felled: number;
+  readonly sent: number;
+  readonly born: number;
+  readonly lost: number;
+  readonly champions: readonly { readonly t: number; readonly hp: number }[];
+  /** What the battle took, before the storage cap. */
+  readonly loot: Resources;
+  /** 1 when the server could not work the battle out: nothing won, the monsters sent are gone. */
+  readonly calledoff?: 1;
+  /** 1 when it is this page's own finished battle: sent in time, landed only later. */
+  readonly saved?: 1;
+}
+
 /**
  * The /base/save envelope: `{ error: 0, basesaveid, ...filteredSave }` plus
  * `takeover` when the save completed a Map Room 3 takeover.
@@ -498,6 +517,11 @@ export interface BaseSaveResponse extends ApiEnvelope {
    * panel shows it as any saved result (patch 10.2).
    */
   alreadysaved?: 1;
+  /**
+   * With `alreadysaved`, when the server landed the attack itself because this
+   * page was gone too long: what its battle did, which is what counted.
+   */
+  landedbattle?: LandedBattle;
   /**
    * The attacker's one chance to take over the player outpost this attack
    * destroyed (issue #182), on the save that ends the attack.
@@ -632,6 +656,12 @@ export interface BuildingData {
   hp?: number;
   /** 1 while a worker is repairing. */
   rE?: number;
+  /**
+   * On someone else's yard, in place of its countdowns: what the building is
+   * busy with, never for how long (owner, 28 Dec 2026; the server's
+   * `viewMask.ts`). A server from before that sends the countdowns.
+   */
+  busy?: "build" | "upgrade" | "fortify" | "repair";
   /** Harvester: units banked in the building's own buffer. */
   st?: number;
   /** Harvester: 1 while producing. */
@@ -718,6 +748,12 @@ export interface LootExtras {
   readonly plunder?: number;
   /** The most of one resource a player's outpost pays, before the percents. An amount, not a percent. */
   readonly most?: number;
+}
+
+/** The way to a visit's live yard: the chat server's `host:port`, and a ticket good once. */
+export interface YardLiveTicket {
+  readonly server: string;
+  readonly ticket: string;
 }
 
 /**
@@ -962,6 +998,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * the player's Map Room) ride the owner's loads only.
    */
   chatservers?: string[];
+  /** A visit's: where to hear the yard's changes while it is on screen, and the one-use ticket for it (`api/yardSocket.ts`). */
+  yardlive?: YardLiveTicket;
   chattoken?: string;
   chatchannel?: string;
   /**
@@ -1877,4 +1915,11 @@ export interface FrostChainLoadState {
    * it; absent from an older server (this browser's own mark then decides).
    */
   readonly seen?: boolean;
+  /**
+   * The everyday Frozen Wasteland's (server `services/wasteland/everyday/`),
+   * not the event's: solo, opened by a finished Town Hall 7.
+   */
+  readonly everyday?: true;
+  /** Everyday only: the Throne fell and Krampus is the player's; the snow takes the portal on this visit (`game/wasteland/riftLeaving.ts`). */
+  readonly leaving?: true;
 }

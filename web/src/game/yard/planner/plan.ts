@@ -2,16 +2,17 @@ import { kindOf, maxLevel, type YardKind } from "../buildingCosts";
 import { isStorageId } from "../decorStorage";
 import { holdsWorker } from "../workers";
 import { nearbyArea } from "../nearbyFootprints";
-import { footprintOf, wildYardSize } from "../YardGrid";
+import { footprintOf } from "../YardGrid";
 import { CHRISTMAS_GIFT_TYPE } from "@/game/gift/christmasGift";
 import { TROJAN_HORSE_TYPE } from "@/game/trojan/trojanHorse";
 import type { Yard } from "../yardModel";
 import type { MoveEntry, StoreEntry } from "./commands";
 import {
+  boundsIssue,
   inBounds,
   isDecoration,
   Occupancy,
-  plotBounds,
+  plotBoundsOf,
   validateOffset,
   validatePlan,
   type PlacementResult,
@@ -35,8 +36,10 @@ import {
 
 /** Why a bare spot will not take a building. */
 export const PlaceBlock = {
-  /** Outside the plot for the expansion the account has now. */
+  /** Outside the plot for the expansion the account has now (a decoration: outside its larger area). */
   BOUNDS: "bounds",
+  /** A decoration on ground that has to stay free. */
+  KEPT: "kept",
   /** Held by a building. */
   OCCUPIED: "occupied",
 } as const;
@@ -96,8 +99,7 @@ export class Plan {
     this.expansion = expansion;
     this.kind = kind;
     // A wild monster camp (the tribe yard editor's) stands on the plot a camp grows to.
-    const [width, height] = wild ? wildYardSize(expansion) : [0, 0];
-    this.plot = wild ? { halfWidth: width / 2, halfHeight: height / 2 } : plotBounds(expansion);
+    this.plot = plotBoundsOf({ expansionLevel: expansion, wild, kind });
   }
 
   /**
@@ -471,7 +473,7 @@ export class Plan {
       // answer too.
       node.busy = holdsWorker(building);
       node.damaged = building.hp !== null;
-      // The save's spot is the one a decoration may keep outside the plot.
+      // The save's spot is one a decoration may always keep.
       if (node.decoration) node.home = { x: building.x, y: building.y };
     }
 
@@ -519,9 +521,8 @@ export class Plan {
       damaged: false,
     };
 
-    if (!inBounds(probe, x, y, this.plot)) {
-      return { reason: PlaceBlock.BOUNDS, blockedBy: null };
-    }
+    const outside = boundsIssue(probe, x, y, this.plot);
+    if (outside) return { reason: outside, blockedBy: null };
     const other = this.occupancy.blockedBy(probe, x, y);
     if (other !== null) return { reason: PlaceBlock.OCCUPIED, blockedBy: other };
     return FREE;
@@ -547,7 +548,7 @@ export class Plan {
 
 /**
  * A yard building as a plan node. A decoration carries its saved spot as
- * `home`, where it may stay even outside the plot; one still in storage
+ * `home`, where it may always stay; one still in storage
  * (#128) starts in the drawer, with no home, since it has never stood
  * anywhere.
  */

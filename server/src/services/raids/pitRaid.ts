@@ -10,7 +10,7 @@ import { INFERNO_RAID_TRIBE, type InfernoRaidPlan } from "./infernoRaid.js";
 import { dropTicks, raidSpawnsUntilOf, retreatEvent, stagedRaidEvents } from "./raidDrops.js";
 
 /**
- * Moloch's pit raid (beta 12, `config/PitConfig.ts`): the one raid that
+ * The Cinder Pit raid (beta 12, `config/PitConfig.ts`): the one raid that
  * opens the pit north of the Inferno yard. It rides the Inferno raid's flow
  * (`raidFlow.ts`: warning, live fight, landing on the Inferno row) as an
  * Inferno raid marked `pit`, with these differences, all here:
@@ -69,7 +69,6 @@ export const planPitRaid = (seed: number, infernoLevel: number): PitRaidPlan => 
     inferno: true,
     pit: true,
     infernoLevel: Math.max(0, Math.floor(infernoLevel)),
-    step: 0,
     bearing: PIT_RAID_BEARING,
     targetId: 0,
     damageTaken: 0,

@@ -57,7 +57,7 @@ describe("Plan.fromYard", () => {
   it("keeps the yard's expansion level and the plot it implies", () => {
     const plan = freshPlan();
     expect(plan.expansion).toBe(yard.expansionLevel);
-    expect(plan.plot).toEqual({ halfWidth: 890, halfHeight: 710 });
+    expect(plan.plot).toEqual({ halfWidth: 890, halfHeight: 710, decorationsPast: true });
   });
 
 

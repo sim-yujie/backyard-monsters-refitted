@@ -1,10 +1,12 @@
+import { cameraReach } from "@/game/yard/cameraReach";
 import { devFrostOf, devSkins } from "@/game/attack/monsterSkins";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { Container } from "pixi.js";
 import { logout } from "@/api/auth";
 import { loadAttackOn } from "@/api/base";
-import { ApiError, NetworkError } from "@/api/http";
+import { tellAttackLeft } from "@/game/attack/tellAttackLeft";
+import { ApiError, NetworkError, getAuthToken } from "@/api/http";
 import { isNewVersionRefusal } from "@/api/rulesStamp";
 import type { BaseLoadResponse, Resources } from "@/api/types";
 import { clockReading, formatClock } from "@/game/attack/attackClock";
@@ -467,8 +469,13 @@ export class AttackScene implements Scene {
   private async load(target: AttackTarget, context: SceneContext): Promise<void> {
     let response: BaseLoadResponse;
     try {
+      const token = getAuthToken();
       response = target.load ?? (await loadAttackOn(target));
-      if (this.context !== context) return;
+      if (this.context !== context) {
+        // Left while it loaded: the attack has started, so the server is told it is over.
+        void tellAttackLeft({ ...target, load: response }, token);
+        return;
+      }
     } catch (caught) {
       if (this.context !== context) return;
       if (caught instanceof ApiError && caught.isAuthFailure) {
@@ -723,7 +730,7 @@ export class AttackScene implements Scene {
 
   private startCamera(yard: Yard, context: SceneContext): void {
     const camera = new Camera({
-      bounds: { width: yard.bounds.width, height: yard.bounds.height },
+      bounds: cameraReach(yard),
       maxZoom: MAX_ZOOM,
       minZoom: 0.05,
       zoom: OPENING_ZOOM,

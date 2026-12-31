@@ -53,7 +53,7 @@ export const WEEKLY_ALL_DONE_SHINY = 10;
  *   Monster tribes (owner, decision 13), per kind: the battle's credit before
  *   the attacker's storage cap, so a full storage still counts.
  * - `hatch` (`hatch:<monster id>`): monsters that finished hatching.
- * - `attackLaunch`: an attack launched on a player's yard (no win needed).
+ * - `attackLaunch`: an attack launched on a player's yard, Overworld or Inferno (no win needed).
  * - `tribeDestroy` (`tribeDestroy:<tribe>`): a Wild Monster tribe's yard destroyed.
  * - `catapultHit` (`catapultHit:<building type>`): a catapult bomb that lands on that building type in an attack.
  * - `upgradeResource`, `upgradeDefence`: an upgrade started on a harvester / a tower (cancel takes it back).

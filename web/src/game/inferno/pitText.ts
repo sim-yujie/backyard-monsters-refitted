@@ -2,14 +2,24 @@ import type { PitFloorView, PitLanding, PitView } from "@/api/inferno";
 import { YARD_MARGIN, toIso, yardSize } from "@/game/yard/YardGrid";
 
 /**
- * Moloch's Pit (beta 12, the server's `services/inferno/pit.ts`): where it
+ * The Cinder Pit (beta 12, the server's `services/inferno/pit.ts`): where it
  * stands on the Inferno yard, what a tap on it says, and the words of its
  * window, its floors and its raid. The server decides everything; this only
  * draws and words what it answered.
  */
 
-/** How far out from the plot's north edge the pit's middle stands, yard units. */
-export const PIT_OFFSET = 240;
+/**
+ * The pit's drawn size, as a share of its picture's own (owner, desk pitsize1,
+ * 30 Dec 2026: 45%, a bit bigger than the Under Hall). Its reach, its tap area
+ * and the yard's margin follow it.
+ */
+export const PIT_SIZE = 0.45;
+
+/**
+ * How far out from the plot's north edge the pit's middle stands, yard units
+ * (owner, 31 Dec 2026: 108 was too near the yard).
+ */
+export const PIT_OFFSET = 230;
 
 /**
  * The middle of the pit, yard units: outside the middle of the plot's north
@@ -27,13 +37,13 @@ const PIT_HEADROOM = 260;
 
 /**
  * The pit's picture reaches this far above its middle, world pixels (the
- * Cinder Rift files, `PitSprite.ts`: 535 x 420 world, the middle 232 down;
- * its name sits just over it).
+ * Cinder Rift files, `PitSprite.ts`: 535 x 420 world at full size, the middle
+ * 232 down).
  */
-export const PIT_ART_TOP = 236;
+const PIT_ART_TOP = 236 * PIT_SIZE;
 
 /** The pit's picture reaches this far to either side of its middle, world pixels. */
-const PIT_ART_HALF_WIDTH = 276;
+const PIT_ART_HALF_WIDTH = 276 * PIT_SIZE;
 
 /**
  * The Inferno yard's margin while the pit shows: enough for the pit, which
@@ -50,12 +60,12 @@ export const pitYardMargin = (expansionLevel: number): number => {
   return Math.max(YARD_MARGIN, Math.ceil(Math.max(needX, needY) + PIT_HEADROOM));
 };
 
-export const PIT_TITLE = "Moloch's Pit";
+export const PIT_TITLE = "Cinder Pit";
 
 /** What a tap on the pit says while it is sealed. */
 export const pitSealedNote = (pit: Pick<PitView, "raidWaiting" | "raidHall" | "raid">): string => {
   if (!pit.raidWaiting) {
-    return `Something stirs under the rock. Upgrade your Under Hall to level ${pit.raidHall} and Moloch will come to defend his pit.`;
+    return `Something stirs under the rock. Upgrade your Under Hall to level ${pit.raidHall} and Moloch will come to defend the pit.`;
   }
   if (pit.raid.tries === 0) {
     return "Moloch guards this pit. When he raids your yard, keep 90% of it standing to break the seal.";
@@ -78,32 +88,28 @@ export const shortAmount = (value: number): string => {
 
 /**
  * What a milestone gives, by the id the server sends: Gobbard (IC9, the
- * owner's pick for new Inferno monster 1, 12 Dec 2026) and the Pit Lantern
- * (no art yet).
+ * owner's pick for new Inferno monster 1, 12 Dec 2026).
  */
 const MILESTONE_NAMES: Readonly<Record<string, string>> = {
   IC9: "Gobbard, a new Inferno monster",
-  pitLantern: "the Pit Lantern decoration",
 };
 
 /** Short names for the pit map's cards and Gobbard's cage. */
 const MILESTONE_SHORT: Readonly<Record<string, string>> = {
   IC9: "Gobbard",
-  pitLantern: "Pit Lantern",
 };
 
-/** What a milestone pays besides Shiny, short ("Gobbard", "Pit Lantern"), or null. */
+/** What a milestone pays besides Shiny, short ("Gobbard", "10% more storage"), or null. */
 export const milestoneName = (milestone: NonNullable<PitFloorView["milestone"]>): string | null => {
-  const id = milestone.monster ?? milestone.decoration;
-  if (!id) return null;
-  return MILESTONE_SHORT[id] ?? (milestone.monster ? "New monster" : "Decoration");
+  if (milestone.monster) return MILESTONE_SHORT[milestone.monster] ?? "New monster";
+  return milestone.storage ? `${milestone.storage}% more storage` : null;
 };
 
-/** A milestone's words: "25 Shiny + the Pit Lantern". */
+/** A milestone's words: "100 Shiny + 10% more Inferno storage for good". */
 export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>): string => {
   const parts = [`${milestone.shiny} Shiny`];
   if (milestone.monster) parts.push(MILESTONE_NAMES[milestone.monster] ?? "a new Inferno monster");
-  if (milestone.decoration) parts.push(MILESTONE_NAMES[milestone.decoration] ?? "a decoration");
+  if (milestone.storage) parts.push(`${milestone.storage}% more Inferno storage for good`);
   return parts.join(" + ");
 };
 
@@ -134,7 +140,7 @@ export const pitRefusal = (reason: string | null): { text: string; refresh: bool
     case "noMonsters":
       return { text: "You need monsters in your Compound to attack the pit.", refresh: false };
     case "pitSealed":
-      return { text: "Moloch's Pit is still sealed. Hold off his pit raid to open it.", refresh: true };
+      return { text: "The Cinder Pit is still sealed. Hold off the pit raid to open it.", refresh: true };
     case "notNextFloor":
     case "floorClosed":
     case "pitDone":
@@ -164,7 +170,7 @@ export const pitOutcome = (
   }
   const reward = landing?.milestone ? ` You earned ${milestoneText(landing.milestone)}!` : "";
   const next = landing && landing.next === null ? " That was the last open floor." : ` Floor ${floor + 1} is open.`;
-  return { title: `Floor ${floor} cleared!`, outcome: `You broke through floor ${floor} of Moloch's Pit.${reward}${next}`, tone: "win" };
+  return { title: `Floor ${floor} cleared!`, outcome: `You broke through floor ${floor} of the Cinder Pit.${reward}${next}`, tone: "win" };
 };
 
 /* ── The pit raid (the raid alert's and result's words) ── */
@@ -175,12 +181,12 @@ export const PIT_RAID_TITLE = "MOLOCH GUARDS HIS PIT!";
 export const pitRaidLead = (coming: number): string => `${coming} monsters come for your yard!`;
 
 /** The alert's rule line: what winning means. */
-export const PIT_RAID_RULE = "Defend: keep 90% of your yard standing to open his pit.";
+export const PIT_RAID_RULE = "Defend: keep 90% of your yard standing to open the pit.";
 
-export const PIT_RAID_WON = { title: "The pit is open!", line: "You held off Moloch: his pit north of your yard is open. Tap the pit to fight down its floors." } as const;
+export const PIT_RAID_WON = { title: "The pit is open!", line: "You held off Moloch: the pit north of your yard is open. Tap the pit to fight down its floors." } as const;
 
 /** Said once, with the camera on the pit, the first time the yard opens with the pit open. */
-export const PIT_OPEN_NOTICE = "Moloch's Pit is open! Tap it to fight down its floors.";
+export const PIT_OPEN_NOTICE = "The Cinder Pit is open! Tap it to fight down its floors.";
 
 export const PIT_RAID_LOST = {
   title: "The pit stays sealed",

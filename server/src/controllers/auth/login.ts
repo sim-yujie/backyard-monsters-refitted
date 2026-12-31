@@ -151,13 +151,14 @@ export const login: KoaController = async (ctx) => {
 
   // Generate and set the token
   const sessionLifeTime = process.env.SESSION_LIFETIME || "30d";
-  let discordId: string | null | undefined;
+  let discordId: string | null | undefined = process.env.ENV === Env.PROD ? null : undefined;
 
   // Check if the user has verified their Discord account, when the server asks for it.
-  // Only a verified account's Discord ID goes into the token, as before the switch.
-  if (process.env.ENV === Env.PROD) {
-    if (requiresDiscordVerification() && !user.discord_verified) throw discordVerifyErr();
-    discordId = user.discord_verified ? user.discord_id : null;
+  // Only then does the Discord ID go into the token and its picture onto the account:
+  // "Connect Discord" (`services/discordLink/`) promises neither.
+  if (process.env.ENV === Env.PROD && requiresDiscordVerification()) {
+    if (!user.discord_verified) throw discordVerifyErr();
+    discordId = user.discord_id;
 
     if (discordId) fetchDiscordAvatar(user.userid, discordId);
   }
@@ -215,6 +216,8 @@ export const login: KoaController = async (ctx) => {
     currency_url: "",
     language: "en",
     settings: {},
+    // The player's Style, which follows the account to every device (report 141, web `game/accountStyle.ts`).
+    lookStyle: user.look_style ?? null,
     // TODO: add remaining keys that the client expects
   };
 };

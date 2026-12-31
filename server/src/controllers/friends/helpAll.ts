@@ -17,7 +17,7 @@ import type { BuildingData } from "../../types/BuildingData.js";
 import { logger } from "../../utils/logger.js";
 import type { FriendsBody } from "./friends.js";
 import { parsedList } from "./gift.js";
-import { countHelps, dropOwnerSight, giveOneHelp, helpNoticeOf, helpRecordOf, openHelpVisit, type LandedHelp } from "./help.js";
+import { countHelps, dropOwnerSight, giveOneHelp, helpNoticeOf, helpRecordOf, openHelpVisit, savedFor, type LandedHelp } from "./help.js";
 
 /**
  * `POST /bm/friends/help/all` `{ userid, targets: [{ buildingId, kind }] }`:
@@ -26,7 +26,7 @@ import { countHelps, dropOwnerSight, giveOneHelp, helpNoticeOf, helpRecordOf, op
  * per building, and each locked, caught up and wrote both yards again.
  *
  * One transaction, as one help's (`help.ts`), opened once: both main saves
- * locked (lower user id first, the single help's order, so a single help and
+ * locked (`lockYards.ts`, the single help's order, so a single help and
  * a Help all on the same yards run one after the other and never deadlock),
  * caught up once, the gates read once. A refusal about the whole visit (not
  * friends, a block or a ban, `tooNew`, either yard fought over) refuses the
@@ -153,7 +153,7 @@ export const helpAllAnswer = async (em: EntityManager, user: User, body: unknown
             buildingId,
             kind,
             ok: true,
-            ...(kind === "speedup" ? { secondsSaved: given.secondsSaved } : { healed: true as const }),
+            ...savedFor(given),
             reward: given.reward,
             rewardsLeft: rewardsLeftOf(visit.helpsBefore + landed.length),
             building: given.building,

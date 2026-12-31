@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fortifyStepsOf, maxLevel, quantityOf, upgradeSteps } from "@/game/yard/buildingCosts";
+import { fortifyStepsOf, maxLevel, quantityOf, rowOf, upgradeSteps } from "@/game/yard/buildingCosts";
 import { runesIn } from "@/game/yard/brimstoneRunes";
 import { isListedIn, listedMonstersOf } from "@/game/monsters/realm";
 import { infernoBuildBlurbs } from "@/ui/yard/buildBlurbs";
-import { capacityNow } from "./compoundRoom";
 import { infernoNextOn, setInfernoNext, setInfernoNextFrom } from "./infernoNext";
 
 /**
@@ -45,8 +44,12 @@ describe("closed: the Inferno as beta 11 left it", () => {
     expect(maxLevel(BLOCK, "inferno")).toBe(5);
   });
 
-  it("one Compound and five Pods at Under Hall 6, as before", () => {
-    expect(quantityOf(COMPOUND, 6, "inferno")).toBe(1);
+  it("a second Compound from Under Hall 4 without the switch, five Pods at 6; no count of a hidden hall", () => {
+    expect([1, 2, 3, 4, 5, 6].map((hall) => quantityOf(COMPOUND, hall, "inferno"))).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(rowOf(COMPOUND, "inferno")?.[5]).toHaveLength(7);
+    setInfernoNext(true);
+    expect(quantityOf(COMPOUND, 7, "inferno")).toBe(3);
+    setInfernoNext(false);
     expect(quantityOf(6, 6, "inferno")).toBe(5);
   });
 
@@ -57,13 +60,6 @@ describe("closed: the Inferno as beta 11 left it", () => {
     setInfernoNext(true);
     expect(fortifyStepsOf(SHARPSHOOTER, "inferno")).toHaveLength(4);
     expect(runesIn("inferno")).toBe(true);
-  });
-
-  it("a level 6 Compound holds 1,820; open, 1,500; other levels and the surface unchanged", () => {
-    expect(capacityNow(COMPOUND, 6, "inferno")).toBe(1820);
-    expect(capacityNow(COMPOUND, 5, "inferno")).toBe(1140);
-    setInfernoNext(true);
-    expect(capacityNow(COMPOUND, 6, "inferno")).toBe(1500);
   });
 
   it("no Gobbard (a pit monster) in the Inferno's lists; open, he is listed", () => {
@@ -78,8 +74,9 @@ describe("closed: the Inferno as beta 11 left it", () => {
 
   it("the build menu's Block and Compound words name no Under Hall 7-10", () => {
     expect(infernoBuildBlurbs()[BLOCK]).not.toMatch(/Under Hall/);
-    expect(infernoBuildBlurbs()[COMPOUND]).not.toMatch(/Under Hall/);
+    expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/second at Under Hall 4/);
+    expect(infernoBuildBlurbs()[COMPOUND]).not.toMatch(/Under Hall ([7-9]|10)|third/);
     setInfernoNext(true);
-    expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/Under Hall 7/);
+    expect(infernoBuildBlurbs()[COMPOUND]).toMatch(/second at Under Hall 4, a third at 7/);
   });
 });

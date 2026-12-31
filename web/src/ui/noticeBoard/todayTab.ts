@@ -18,7 +18,8 @@ import { formatCountdown } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
 import { AWAY_PREFIX, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
-import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "./contract";
+import { CLAIM_ALL, needsOwnButton } from "./claimAll";
+import { registerBoardTab, type BoardContext, type BoardTab, type ClaimAllOffer, type PosterSpec } from "./contract";
 import { alertIds, digestAlerts, digestLine, isAttackAlert } from "./alertDigest";
 import {
   posterBody,
@@ -489,6 +490,23 @@ export const starterLine = (ctx: BoardContext): HTMLElement | null => {
   return line;
 };
 
+/** How many rewards Today's Claim All would take: the login day, finished quests, all-done bonuses. */
+export const todayReady = (quests: QuestsView): number =>
+  (quests.login.claimedToday ? 0 : 1) +
+  [quests.daily, quests.weekly].reduce(
+    (sum, set) =>
+      sum + set.quests.filter((quest) => quest.ready && !needsOwnButton(quest.rewards)).length + (set.bonus.ready ? 1 : 0),
+    0,
+  );
+
+const todayClaimAll = (ctx: BoardContext): ClaimAllOffer | null =>
+  ctx.quests && {
+    ready: todayReady(ctx.quests),
+    sending: ctx.claiming() === CLAIM_ALL,
+    disabled: ctx.claiming() !== null,
+    press: () => void ctx.claimAll(),
+  };
+
 /* ── 4. Alerts ────────────────────────────────────────────────────────── */
 
 /**
@@ -674,6 +692,7 @@ export const todayTab: BoardTab = {
   // The unread alerts count on the Today sign and the button, as they did on the bell.
   count: (ctx) => ctx.alerts.unread,
   strip: starterLine,
+  claimAll: todayClaimAll,
   takesOver: ["loginCard"],
   emptyLine: "Loading today's posters…",
 };

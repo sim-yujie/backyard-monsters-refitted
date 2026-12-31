@@ -768,7 +768,7 @@ of monsters, directions, drop sequence, throw some vorgs and zafreetis and maybe
 
 | # | Decision |
 |---|---|
-| T1 | **A threat level per player.** A wild raid defended at 90%+ raises the next raid's threat by one; a lost raid steps it back one; a cancelled raid (quit = cancel, D5) leaves it. The Trojan Horse and Moloch's raids never move it. |
+| T1 | **A threat level per player.** A wild raid defended at 90%+ raises the next raid's threat by one; a lost raid steps it back one; a cancelled raid (quit = cancel, D5) leaves it. The Trojan Horse and Moloch's raids never move it (his raids on the Inferno yard move that yard's own threat, §13.1). |
 | T2 | **Higher threat, bigger raid:** more monsters, more sides (1 to 4 entry directions), groups that land over time, Vorgs and Zafreetis mixed in, and from a high step ONE random champion (Gorgo, Drull, Fomor or Korath) at a level matched to the threat. |
 | T3 | **Reward stays flat:** 10 Shiny for a 90%+ defence (D4). Theft stays Flash's (D3). The more / same / less choice stays (frequency and x1.3 / x1 / x0.5 size, D2). |
 | T4 | **Launch:** a player's threat starts at the number of 90%+ defences among their kept raids (`recent`, the newest 10; `defended`, or for an older record `shiny > 0`; Trojan and Moloch records not counted), **at most 6** (`RAID_THREAT_START_CAP`, owner 27 Nov). |
@@ -970,10 +970,8 @@ raid the player's own Inferno yard. Until now only real players attacked an Infe
 - The same raid as on the surface: the alert with "Engage now" / "Prepare defences" and the
   5-minute countdown, a live fight on the yard, quitting the game during the fight cancels it.
 - Every Inferno yard, from the day it appears: no player level or Map Room gate.
-- No threat (no counter, no pill). The size is a ladder keyed to the player's Inferno level (beta
-  10's own level, `infernoYardLevel`): more IC monsters and higher tiers, more sides and timed
-  drop groups, and a wild Korath at the top levels. One table, placeholder numbers until the
-  owner's desk card: `server/src/config/InfernoRaidConfig.ts`.
+- **Sized as the surface's raids (owner, 30 Dec 2026: "model inferno closely to overworld"; this
+  replaces the ladder by Inferno level and "no threat" of 4 Dec).** See §13.5.
 - When: the player's one more / same / less choice (2 / 3 / 4 days), on the Inferno's own clock (a
   separate due time from the surface raid). It lands only while the player is online and on the
   Inferno yard with the Planner closed (the surface gates, applied to the Inferno yard: 4 Inferno
@@ -991,23 +989,23 @@ raid the player's own Inferno yard. Until now only real players attacked an Infe
 
 | What | Where |
 |---|---|
-| The ladder (PLACEHOLDER rows) | `server/src/config/InfernoRaidConfig.ts` |
-| Tribe `"Inferno"`, the plan (IC army, tier as `RaidEvent.level`, sides from the surface's ways in, timed drops, Korath type 4), the due rule, the session count, the test hook switch | `server/src/services/raids/infernoRaid.ts` |
+| The swap table (surface kind to Inferno monster), the one size number, the time limit | `server/src/config/InfernoRaidConfig.ts` |
+| Tribe `"Inferno"`, the plan (the surface's army and threat step, swapped to IC monsters; Korath type 4), the due rule, the session count, the test hook switch | `server/src/services/raids/infernoRaid.ts` |
 | The landing on both rows: Inferno row (health, repairs, harvesters, housed, its schedule), main row (`iresources` purse, Shiny) | `server/src/services/raids/infernoRaidLanding.ts` |
 | The schedule: the Inferno row's own `aiattacks`, in the surface's shape; the choice is copied from the main row at each Inferno load and on `/raid/frequency` | `raidSchedule.ts` shapes, `raidFlow.ts` `setRaidPreference` |
 | Opening it: a ping with `where: "inferno"`; start, fight lock, finish and cancel on the Inferno row (main row locked first) | `raidFlow.ts` `infernoRaidOnPing`, `lockRaidRows`, `raidYardKind` |
 | One open raid per player in Redis keeps it apart from the surface and emergence raids | `raidStore.ts` (unchanged) |
 | The Inferno load: counts the session, lands a finished fight or cancels a left one, answers `raidresult` / `lastraid` | `controllers/inferno/infernoLoad.ts` |
 | A player's attack on the Inferno yard is refused while Moloch's fight holds it | `controllers/inferno/playerAttack.ts` |
-| No threat step (`"Inferno"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts` |
-| Test hook: `POST /api/:v/admin/inferno-raid { userid, level? }` (owner-only; 404 unless local or `INFERNO_RAID_TEST=1`; `level` sizes the next raid for that Inferno level, once), `raid/dev/due { inferno: true, level? }` locally, and in the dev console `__ownYard("inferno")`, `__raid.due({ inferno: true, level: 40 })` | `controllers/admin/infernoRaid.ts`, `controllers/raid/raid.ts`, `web/src/app/App.ts` |
+| The Inferno row's own threat, moved at the landing (`"Inferno"` stays in `THREAT_FREE_TRIBES`, so `recent` never sets a start: everyone starts at 0) | `infernoRaidLanding.ts`, `raidThreat.ts` |
+| Test hook: `POST /api/:v/admin/inferno-raid { userid, level?, threat? }` (owner-only; 404 unless local or `INFERNO_RAID_TEST=1`; `level` plans the next raid for that Inferno level, once; `threat` sets the Inferno row's threat), `raid/dev/due { inferno: true, level?, threat? }` locally, and in the dev console `__ownYard("inferno")`, `__raid.due({ inferno: true, level: 40, threat: 10 })` | `controllers/admin/infernoRaid.ts`, `controllers/raid/raid.ts`, `web/src/app/App.ts` |
 | The client: the Inferno yard's ping, the raid plugin on both yards (each its own raids and results), the raid scene on the Inferno's tables, back to the Inferno yard | `web/src/app/scenes/YardScene.ts`, `game/yard/plugins/raid.ts`, `game/raid/raidYardFlow.ts`, `game/raid/raidSession.ts`, `app/scenes/AttackScene.ts` |
 
 ### 13.3 On the page (neon's direction 1, "ember-tinted alert", and one critique round, 4 Dec)
 
 | What | Where |
 |---|---|
-| Words and picture: "INFERNO MONSTER ALERT", "Moloch", "N Inferno monsters are coming!", "MOLOCH'S ARMY SPOTTED!", the lock, the result ("You held off Moloch's raid!" / "Moloch broke through!", "Moloch took"), the frequency pop-up (Moloch's taunt, "Come back sooner.", hints "Every 2 / 3 / 4 days": the choice times the raids but never sizes Moloch's) | `web/src/game/raid/infernoRaid.ts`, `raidText.ts` (`Inferno`: Moloch's portrait `portrait_moloch.png`) |
+| Words and picture: "INFERNO MONSTER ALERT", "Moloch", "N Inferno monsters are coming!", "MOLOCH'S ARMY SPOTTED!", the lock, the result ("You held off Moloch's raid!" / "Moloch broke through!", "Moloch took"), the frequency pop-up (Moloch's taunt; the surface's three choices, which size his raids too since 30 Dec 2026) | `web/src/game/raid/infernoRaid.ts`, `raidText.ts` (`Inferno`: Moloch's portrait `portrait_moloch.png`) |
 | The alert, top bar, lock, result and frequency pop-up | `web/src/ui/raid/RaidScreens.ts` |
 | Molten amber name, charred wells and pills (toasted ochre on Classic), framed monster pictures (painted on Modern, Flash's on Classic), Moloch's magma rim, a slower crimson-and-magma alarm (1.6 s), ember glows round the skinned bar, lock and poor result | `web/src/ui/styles/inferno-raid.css` |
 | Shared fixes from the critique: the top bar's own width, and on portrait phones full width below the corner buttons; the stolen amounts wrap flush | `web/src/ui/styles/raid.css` |
@@ -1015,7 +1013,8 @@ raid the player's own Inferno yard. Until now only real players attacked an Infe
 
 ### 13.4 Server cost
 
-One fight per raid at `/raid/start`, as on the surface. Measured 4 Dec 2026 on yardtester's Inferno
+One fight per raid at `/raid/start`, as on the surface. Measured with the old ladder (its armies were
+bigger at the low rows than §13.5's), 4 Dec 2026 on yardtester's Inferno
 yard (35 buildings) with the placeholder ladder, 3 seeds per row, Bun on the development PC (a VPS
 core may be about 2x slower):
 
@@ -1041,3 +1040,28 @@ open costs one Redis read, the presence marks and two small indexed column reads
 Inferno row by `baseid`); only a raid otherwise due reads and catches up the whole yard. At 40,000
 daily players with ~1,000 on their Inferno yards at the busiest moment that is ~33 pings/s, ~66
 small reads/s.
+
+### 13.5 The size, the surface's way (owner, 30 Dec 2026)
+
+- **Army:** the surface's own `raidArmy` on the Inferno yard: from what stands there, with a surface
+  tribe's make-up drawn as `chooseRaidTribe` draws it, the Inferno level standing in for the
+  player's level, times the threat step's `size`, the more / same / less choice and
+  `INFERNO_RAID_SIZE` (0.8: with the monsters players really keep, 40 / 59 / 61 / 83% of the yard is left at Under Hall 3-6; the figures below were measured at 1). Then every kind becomes its Inferno counterpart
+  (`INFERNO_RAID_SWAP`), keeping its housing space, not its count.
+- **Threat:** the Inferno row's own `aiattacks.threat`, from 0: +1 for a 90%+ defence, -1 below, a
+  cancelled raid leaves it. `RAID_THREAT_STEPS` gives the sides, drops, healers' share and champion.
+  The pill and its hint are the surface's. The main yard's threat, the emergence raids and the pit
+  raid (no threat) are untouched.
+- **Korath** is the only champion: from threat 10, at the surface's champion levels.
+- **Raiders fight at the player's own Inferno Academy levels**, as on the surface. A raid planned
+  before this keeps the levels in its log and is still fought as it was.
+- **Different from the surface:** the Inferno has no healers, so Vorgs' and Zafreetis' share comes
+  as Balthazars; and raiders leave 180 s after the last drop at every threat (the surface has no
+  limit at threat 0), or a small raid on a yard with few towers runs about 11 minutes.
+- **Checked** by fighting raids on copies of real yards at Under Hall 3-6. Yard left on average at
+  the threat a player settles at, against the surface's 56 / 64 / 71 / 77% at Town Hall 3-6: with
+  the monsters they really have 31 / 52 / 55 / 82%, with half-full Compounds (1 / 2 / 2 / 2)
+  41 / 72 / 77 / 83%, with full ones 68 / 83 / 82 / 89%. The surface's figures come from
+  the monsters its players really keep, so the size is set by that line: 0.8 gives 40 / 59 / 61 / 83%.
+  Those yards have today's one Compound. At 0.8 with 1 / 2 / 2 / 2 full Compounds 76 / 88 / 89 / 92% is
+  left, half full 49 / 81 / 79 / 87%.

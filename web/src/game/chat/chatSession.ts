@@ -1,5 +1,5 @@
 import { cutLine } from "@/game/emoji/emojiText";
-import type { ChatAlliance, ChatConfig, ChatLineWire, ChatServerMessage } from "@/api/chat";
+import type { ChatAlliance, ChatConfig, ChatLineWire, ChatPinState, ChatServerMessage } from "@/api/chat";
 import { photoVersionOf } from "@/game/playerPicture";
 import { onWorldChatChange, worldChatOn } from "./worldChatSetting";
 
@@ -36,6 +36,10 @@ import { onWorldChatChange, worldChatOn } from "./worldChatSetting";
  * there. Leaving or being kicked from the alliance closes the tab: the server
  * says "left", or the next yard load names no alliance. Its automatic lines
  * (joins, leaves, under-attack alerts) are marked `auto`, an alert with its cell.
+ *
+ * That room may have one message pinned at its top (beta 14), put there and
+ * taken off by the Leader and Officers. The server says what is pinned and
+ * whether this player may pin; the session only asks.
  */
 
 /** A line someone said in the room. */
@@ -66,6 +70,19 @@ export interface ChatLine {
   readonly cell: { readonly x: number; readonly y: number } | null;
   /** A trade request line's request, for Give (design v5 §7c); else null. */
   readonly tradeRequest: number | null;
+}
+
+/** The Alliance room's pinned message. */
+export interface ChatPin {
+  /** The pinned line's id on the server ({@link ChatLine.lineId}). */
+  readonly lineId: string;
+  readonly userId: number;
+  readonly name: string;
+  readonly body: string;
+  /** When it was said, ms since the epoch. */
+  readonly ts: number;
+  /** Who pinned it; null when their account is gone. */
+  readonly by: string | null;
 }
 
 /** A word from the client itself, such as "slow down". */
@@ -131,6 +148,10 @@ export interface ChatState {
    * box to put back in the input; cleared by the next `say`.
    */
   readonly bounced: string | null;
+  /** The Alliance room's pinned message, whoever said it ({@link shownPin} leaves out a muted player's). */
+  readonly pin: ChatPin | null;
+  /** This player may pin and unpin there. */
+  readonly canPin: boolean;
 }
 
 /** The part of a `WebSocket` the session uses, so a test can stand in for it. */
@@ -194,6 +215,15 @@ const NORMAL_CLOSURE = 1000;
 export const RATE_LIMITED_TEXT = "Easy there! Wait a moment before sending another message.";
 export const UNAVAILABLE_TEXT = "World chat is not available right now.";
 
+/** Why a pin or unpin did not happen, by the server's `reason`. */
+export const PIN_REFUSED_TEXT: Readonly<Record<string, string>> = {
+  rights: "Only the Leader and Officers can pin messages.",
+  gone: "That message is too old to pin.",
+  tooFast: "That's a lot of pinning! Try again later.",
+  muted: "You can't pin while your chat is paused.",
+};
+const PIN_FAILED_TEXT = "That didn't work. Try again in a moment.";
+
 /** What a muted player is told when a line is turned away. */
 export const mutedText = (until: number | undefined): string => {
   if (!until || !Number.isFinite(until)) return "Your chat is paused by the game team.";
@@ -219,6 +249,23 @@ export type TeamEvent =
 /** Visible lines: everything but the muted players' lines. */
 export const visibleEntries = (state: ChatState): ChatEntry[] =>
   state.entries.filter((entry) => entry.kind === "notice" || !state.muted.has(entry.userId));
+
+/** The pin to show over the room shown: only the Alliance room's, and never a muted player's words. */
+export const shownPin = (state: ChatState): ChatPin | null =>
+  state.pin && state.channel === ALLIANCE_ROOM && !state.muted.has(state.pin.userId) ? state.pin : null;
+
+const pinOf = (wire: ChatPinState | null | undefined): ChatPin | null => {
+  const pin = wire?.pin;
+  if (!pin || typeof pin.id !== "string" || !pin.id) return null;
+  return {
+    lineId: pin.id,
+    userId: Number(pin.userId),
+    name: String(pin.displayName ?? ""),
+    body: String(pin.body ?? ""),
+    ts: Number(pin.ts) || 0,
+    by: typeof pin.by === "string" && pin.by ? pin.by : null,
+  };
+};
 
 const sameConfig = (a: ChatConfig | null, b: ChatConfig): boolean =>
   !!a &&
@@ -266,6 +313,8 @@ const OFF_STATE: ChatState = {
   rooms: [],
   unread: new Set(),
   bounced: null,
+  pin: null,
+  canPin: false,
 };
 
 export class ChatSession {
@@ -303,6 +352,8 @@ export class ChatSession {
   >();
   /** The Alliance room's real name on the server (`chat:alliance:<id>`), once it said "joined". */
   private allianceKey: string | null = null;
+  /** Which change of the pin was heard last on this socket ({@link ChatPinState.rev}); -1 before any. */
+  private pinRev = -1;
   private state: ChatState = {
     status: ChatStatus.OFF,
     entries: [],
@@ -312,6 +363,8 @@ export class ChatSession {
     rooms: [],
     unread: new Set(),
     bounced: null,
+    pin: null,
+    canPin: false,
   };
 
   constructor(private readonly openSocket: ChatSocketFactory = browserSocket) {}
@@ -390,6 +443,7 @@ export class ChatSession {
       this.state.status === ChatStatus.OFF || this.state.status === ChatStatus.SIGNED_OUT;
     const moved = !previous || previous.url !== config.url || previous.userId !== config.userId;
     if (waiting || moved) {
+      if ((previous?.alliance?.id ?? null) !== (config.alliance?.id ?? null)) this.forgetPin();
       this.connect();
       return;
     }
@@ -407,7 +461,10 @@ export class ChatSession {
       this.roomEntries.delete(room.channel);
       this.joined.delete(room.channel);
       if (online) this.sendRaw({ type: "leave", channel: this.wireOf(room.channel) });
-      if (room.kind === "alliance") this.allianceKey = null;
+      if (room.kind === "alliance") {
+        this.allianceKey = null;
+        this.forgetPin();
+      }
     }
     for (const room of after) {
       if (kept(room, before)) continue;
@@ -532,6 +589,20 @@ export class ChatSession {
     return true;
   }
 
+  /** Asks the server to pin a member's line at the top of the Alliance room; everyone's box hears it when it is. */
+  pin(line: ChatLine): void {
+    if (line.lineId !== null && !line.auto) this.askPin("pin", line.lineId);
+  }
+
+  /** Asks the server to take the pin off. */
+  unpin(): void {
+    if (this.state.pin) this.askPin("unpin", this.state.pin.lineId);
+  }
+
+  private askPin(type: "pin" | "unpin", id: string): void {
+    if (this.state.canPin && this.joined.has(ALLIANCE_ROOM)) this.sendRaw({ type, channel: this.wireOf(ALLIANCE_ROOM), id });
+  }
+
   /** Mutes a player: their lines leave the box, here and on the server's list. */
   mute(userId: number): void {
     this.setMuted(userId, true);
@@ -597,6 +668,8 @@ export class ChatSession {
     }
     this.joined.clear();
     this.allianceKey = null;
+    // The pin stays up while the socket comes back; the rejoin's word on it wins.
+    this.pinRev = -1;
     if (this.retryTimer !== null) clearTimeout(this.retryTimer);
     this.retryTimer = null;
     if (this.pingTimer !== null) clearInterval(this.pingTimer);
@@ -655,7 +728,11 @@ export class ChatSession {
         const channel = this.roomOf(message.channel);
         const room = this.state.rooms.find((candidate) => candidate.channel === channel);
         if (!room) return;
-        if (room.kind === "alliance") this.allianceKey = message.channel;
+        if (room.kind === "alliance") {
+          this.allianceKey = message.channel;
+          this.takePin(message.pinned ?? { rev: 0, pin: null });
+          this.update({ canPin: message.mayPin === true });
+        }
         this.joined.add(room.channel);
         this.roomEntries.set(
           room.channel,
@@ -677,6 +754,12 @@ export class ChatSession {
       }
       case "left":
         if (this.roomOf(message.channel) === ALLIANCE_ROOM) this.dropAllianceRoom();
+        return;
+      case "pinned":
+        if (this.roomOf(message.channel) === ALLIANCE_ROOM) this.takePin(message);
+        return;
+      case "pin_rights":
+        if (this.roomOf(message.channel) === ALLIANCE_ROOM) this.update({ canPin: message.may === true });
         return;
       case "removed":
         this.dropLine(this.roomOf(message.channel), message);
@@ -710,6 +793,8 @@ export class ChatSession {
         } else if (message.code === "muted") {
           this.update({ bounced: this.lastSaid });
           this.notice(mutedText(message.until));
+        } else if (message.code === "pin_refused") {
+          this.notice(PIN_REFUSED_TEXT[message.reason ?? ""] ?? PIN_FAILED_TEXT);
         }
         return;
       case "kicked": {
@@ -787,7 +872,21 @@ export class ChatSession {
   private dropAllianceRoom(): void {
     if (this.config) this.config = { ...this.config, alliance: null };
     this.allianceKey = null;
+    this.forgetPin();
     this.dropRoom("alliance");
+  }
+
+  /** The server's word on the pin, unless a newer one was already heard (a change crossing the join). */
+  private takePin(wire: ChatPinState): void {
+    const rev = Number(wire.rev) || 0;
+    if (rev < this.pinRev) return;
+    this.pinRev = rev;
+    this.update({ pin: pinOf(wire) });
+  }
+
+  private forgetPin(): void {
+    this.pinRev = -1;
+    this.update({ pin: null, canPin: false });
   }
 
   /** Takes a room's tab and lines away; Global shows instead if it was the one showing. */
@@ -850,6 +949,10 @@ export class ChatSession {
    * vanishes, name and all, with no trace in the box.
    */
   private dropLine(channel: string, gone: { id?: string; userId: number; ts: number }): void {
+    const { pin } = this.state;
+    if (channel === ALLIANCE_ROOM && pin && pin.userId === Number(gone.userId) && (gone.id ? pin.lineId === gone.id : pin.ts === Number(gone.ts))) {
+      this.update({ pin: null });
+    }
     const before = this.roomEntries.get(channel);
     if (!before) return;
     const id = typeof gone.id === "string" && gone.id ? gone.id : null;

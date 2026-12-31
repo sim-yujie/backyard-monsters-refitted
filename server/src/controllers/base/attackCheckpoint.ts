@@ -9,11 +9,13 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { checkAttackBinding } from "../../services/base/attackSession.js";
 import { readAttackSession } from "../../services/base/attackSessionStore.js";
 import {
+  checkpointAhead,
   checkpointExtends,
   newCheckpoint,
   parseCheckpoint,
 } from "../../services/base/attackCheckpoint.js";
 import { readCheckpoint, storeCheckpoint } from "../../services/base/attackCheckpointStore.js";
+import { holdForLanding } from "../../services/base/attackHold.js";
 import { BaseType } from "../../enums/Base.js";
 import { combatConfig } from "../../config/CombatConfig.js";
 import { requireFlingsInRoom } from "../../services/base/combat/recordFlingRoom.js";
@@ -41,7 +43,8 @@ import {
  * finished by the server from here (`services/base/finaliseAttack.ts`) rather
  * than undone. Bound exactly as the attack save is (issue #25): only the
  * attacker the session names, inside its window, against the attack the row
- * still carries. It writes no game state; the checkpoint is kept in Redis.
+ * still carries. It writes no game state but the
+ * mark that the attack has something to land (`attackHold.ts`); the checkpoint is kept in Redis.
  *
  * An attack with nothing dropped yet has nothing to keep (#79), so an empty
  * log is answered `stored: false` rather than refused.
@@ -68,9 +71,11 @@ export const attackCheckpoint: KoaController = async (ctx) => {
   const baseSave = await postgres.em.findOne(
     Save,
     { basesaveid },
-    { fields: ["basesaveid", "attackid", "saveuserid", "type", "baseid"] }
+    { fields: ["basesaveid", "attackid", "attacks", "saveuserid", "type", "baseid"] }
   );
-  if (!baseSave || baseSave.attackid === 0 || baseSave.saveuserid === user.userid) throw permissionErr();
+  if (!baseSave || baseSave.saveuserid === user.userid) throw permissionErr();
+  // The attack has landed or was given up while its page was away: the page stops its battle and asks what counted.
+  if (baseSave.attackid === 0) throw attackNotBoundErr("no-session");
 
   const now = getCurrentDateTime();
   const inferno = baseSave.type === BaseType.INFERNO;
@@ -94,6 +99,8 @@ export const attackCheckpoint: KoaController = async (ctx) => {
     return;
   }
 
+  if (checkpointAhead(session.startedat, input.tick, now)) throw attackCheckpointRefusedErr("ahead");
+
   // One left by an earlier attack on this row belongs to that attack, not this one.
   const stored = inferno ? await readInfernoPlayerCheckpoint(basesaveid) : await readCheckpoint(basesaveid);
   const refusal = checkpointExtends(stored?.attackid === session.attackid ? stored : null, input);
@@ -116,7 +123,10 @@ export const attackCheckpoint: KoaController = async (ctx) => {
 
   const checkpoint = newCheckpoint(session, baseSave.saveuserid, input, now);
   if (inferno) await storeInfernoPlayerCheckpoint(basesaveid, checkpoint);
-  else await storeCheckpoint(basesaveid, checkpoint);
+  else {
+    await storeCheckpoint(basesaveid, checkpoint);
+    await holdForLanding(baseSave);
+  }
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, stored: true, tick: input.tick };
@@ -156,6 +166,8 @@ const rowlessCheckpoint = async (
     ctx.body = { error: 0, stored: false };
     return;
   }
+
+  if (checkpointAhead(session.startedat, input.tick, now)) throw attackCheckpointRefusedErr("ahead");
 
   if (kind === "mr1" || kind === "event" || kind === "wasteland") {
     await requireFlingsInRoom(

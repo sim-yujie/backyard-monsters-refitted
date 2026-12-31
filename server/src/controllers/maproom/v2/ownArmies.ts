@@ -53,6 +53,7 @@ const FIELDS = [
   "points",
   "attackid",
   "attacks",
+  "yardclock",
 ] as const;
 
 export const ownArmies: KoaController = async (ctx) => {

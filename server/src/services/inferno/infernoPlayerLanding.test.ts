@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { afterPlaying } from "../../testing/afterPlaying.js";
 import type { Context } from "koa";
 import { RULES_VERSION } from "../defences/rulesVersion.js";
 
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
-import { attackWindowSeconds } from "../base/attackWindow.js";
+import { attackWindowSeconds, LANDING_HOLD_SECONDS } from "../base/attackWindow.js";
 
 /**
  * The landing of an attack on another player's Inferno yard (WP 3.3,
@@ -89,6 +90,7 @@ mock.module("../../server.js", () => ({
   postgres: { em, orm: { em: fakeOrmEm } },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -192,7 +194,8 @@ const {
   INFERNO_CLOSE_ATTEMPTS,
 } = await import("./infernoPlayerFinalise.js");
 const { infernoPlayerRetryKey, readInfernoPlayerCloseFailures } = await import("./infernoPlayerSession.js");
-const { REPLAY_TIMEOUT_GRACE_SECONDS, readReplayTimeoutMark } = await import("../base/replayTimeoutMark.js");
+const { readInfernoPlayerCheckpoint } = await import("./infernoPlayerSession.js");
+const { readReplayTimeoutMark } = await import("../base/replayTimeoutMark.js");
 const { landingRetryDelaySeconds } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -574,7 +577,7 @@ const checkpoint = async (tick = 900, log = SCRATCH) => {
       },
     },
   } as unknown as Context & { body: { stored?: boolean } };
-  await attackCheckpoint(ctx, async () => {});
+  await afterPlaying(tick, async () => attackCheckpoint(ctx, async () => {}));
   return ctx.body;
 };
 
@@ -753,8 +756,9 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     // The reloaded page's yard load (`baseLoad.ts`) asks for the attacker's attacks.
     expect(await closeInfernoPlayerAttacksOf(ATTACKER, "build")).toBe(1);
 
-    // Fought on from the checkpoint's log to the battle's natural end (patch 10.2).
-    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+    // To the moment the attacker was last seen, and no further (owner, 28 Dec 2026).
+    expect(inputs[0]).toMatchObject({ tick: 900, left: true });
+    expect(inputs[0]!.fightOn).toBeUndefined();
     expect(inputs[0]!.left).toBe(true);
     expect(inferno.monsters.housed).toEqual({ IC1: 4 });
     expect(target).toMatchObject({ attackid: 0, damage: 30, buildinghealthdata: { "50": 400 } });
@@ -800,7 +804,7 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     expect(inferno.points).toBe("400");
   });
 
-  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+  describe("a page gone mid-fight, back after the window (owner, 28 Dec 2026)", () => {
     /** The whole army, flung at once. */
     const ARMY_LOG = { v: 1, seed: 11, events: [{ kind: "fling", t: 40, x: 300, y: 150, r: 100, monsters: { IC1: 10 } }] };
     const ASLEEP_TICK = 100;
@@ -814,7 +818,7 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
       });
     const pastWindow = () => setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
 
-    test("the sweep lands the whole battle: the defender loses what it does, once, and the late save is told it is saved", async () => {
+    test("the sweep lands the battle to its last checkpoint: the defender loses that, once, and the late save is told so", async () => {
       try {
         startSession();
         expect((await checkpoint(ASLEEP_TICK, ARMY_LOG)).stored).toBe(true);
@@ -823,16 +827,16 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
         expect(await closeExpiredInfernoPlayerAttacks()).toBe(1);
 
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
-        const plain = { ...inputs[0]!, fightOn: undefined };
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
+        const plain = inputs[0]!;
         const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
         const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
-        expect(cut.damage).toBeLessThanOrEqual(whole.damage);
         expect(whole.buildinghealthdata).not.toEqual(before);
+        expect(whole.buildinghealthdata).not.toEqual(cut.buildinghealthdata);
 
-        // The defender's side: the whole battle's damage, loss, report, notice,
+        // The defender's side: that battle's damage, loss, report, notice,
         // protection and revenge, each once.
-        expect(target).toMatchObject({ attackid: 0, buildinghealthdata: whole.buildinghealthdata });
+        expect(target).toMatchObject({ attackid: 0, buildinghealthdata: cut.buildinghealthdata });
         // Its report ends where the battle did, not at the countdown's end.
         expect(target.attackreport).toEqual(replayAbandonedAttack(inputs[0]!).attackreport);
         expect(notices).toHaveLength(1);
@@ -848,7 +852,7 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
         // The phone wakes and sends its save: told it is saved, nothing more lands.
         const late = wokenSave();
         expect(await run(late)).toBeNull();
-        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, player: { damage: Math.floor(whole.damage) } });
+        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, player: { damage: Math.floor(cut.damage) }, landedbattle: { damage: cut.damage, sent: 10 } });
         expect(
           structuredClone({
             attacker: userSave.iresources,
@@ -866,7 +870,41 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
       }
     });
 
-    test("a late save that beats the sweep closes the attack itself, then is told it is saved", async () => {
+    test("a final save whose replay is put off: its own battle lands, not the last checkpoint's (28 Dec 2026)", async () => {
+      try {
+        startSession();
+        await checkpoint(ASLEEP_TICK, ARMY_LOG);
+        const finished = () => finalSave({ tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+        replayTimesOut = true;
+        // Ahead of the clock: the checkpoint stays.
+        expect((await run(finished()))?.data?.reason).toBe("replayTimeout");
+        expect((await readInfernoPlayerCheckpoint(TARGET_SAVEID))?.tick).toBe(ASLEEP_TICK);
+        // Naming another attack: refused.
+        expect((await afterPlaying(24_000, () => run(finalSave({ attackid: String(ATTACK_ID + 1), tick: "24000" }))))?.data?.reason).toBe("stale-attack");
+        expect((await readInfernoPlayerCheckpoint(TARGET_SAVEID))?.tick).toBe(ASLEEP_TICK);
+
+        expect((await afterPlaying(24_000, () => run(finished())))?.data?.reason).toBe("replayTimeout");
+        replayTimesOut = false;
+        expect(transactions).toBe(0);
+        inputs.length = 0;
+        pastWindow();
+        expect(await closeExpiredInfernoPlayerAttacks()).toBe(1);
+        expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+        const whole = replayAbandonedAttack(inputs[0]!);
+        expect(whole.buildinghealthdata).not.toEqual(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).buildinghealthdata);
+        expect(target).toMatchObject({ attackid: 0, buildinghealthdata: whole.buildinghealthdata });
+
+        const again = finished();
+        expect(await run(again)).toBeNull();
+        expect(again.body).toMatchObject({ alreadysaved: 1, landedbattle: { damage: whole.damage, saved: 1 } });
+        expect(transactions).toBe(1);
+      } finally {
+        replayTimesOut = false;
+        setSystemTime();
+      }
+    });
+
+    test("a late save that beats the sweep closes the attack itself, then is told so", async () => {
       try {
         startSession();
         await checkpoint(ASLEEP_TICK, ARMY_LOG);
@@ -877,7 +915,7 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
         expect(await run(late)).toBeNull();
         expect(late.body).toMatchObject({ alreadysaved: 1, player: { damage: 45, lootcredited: { r1: 500 } } });
         expect(inputs).toHaveLength(1);
-        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
         expect(transactions).toBe(1);
         expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
         expect(await closeExpiredInfernoPlayerAttacks()).toBe(0);
@@ -1057,10 +1095,10 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
       expect(await closeInfernoPlayerAttacksOf(ATTACKER, "build")).toBe(0);
       expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(true);
     }
-    // Given up on the replay, the attack still counts: it lands with no battle, its army spent.
+    // Given up on the replay, the attack still counts: it lands with no battle, the six its log flung spent.
     expect(await closeInfernoPlayerAttack(TARGET_SAVEID, "build")).toBe("landed");
     expect(inputs).toHaveLength(INFERNO_CLOSE_ATTEMPTS);
-    expect(inferno.monsters.housed).toEqual({ IC1: 0 });
+    expect(inferno.monsters.housed).toEqual({ IC1: 4 });
     expect(target.attackid).toBe(0);
     expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
     // The count goes with the session.
@@ -1077,39 +1115,23 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
       defenderDelta: { r1: -1_000, r2: 0, r3: 0, r4: 0 },
     };
 
-    test("is not a failed close: loads and the sweep wait, then it lands with its battle", async () => {
+    test("is not a failed close: loads and the sweep wait two minutes, then it lands with its battle", async () => {
       startSession();
       await checkpoint(900);
       replayTimesOut = true;
-      // Its window closed, so the sweep may take it too.
-      later(attackWindowSeconds() + 1);
       try {
-        // Past the three failed closes that would land it with no battle: the
-        // five misses of its first hour (waits of 2, 4, 8, 16 and 30 minutes).
-        const misses = 5;
-        expect(misses).toBeGreaterThan(INFERNO_CLOSE_ATTEMPTS);
-        for (let attempt = 1; attempt <= misses; attempt++) {
-          const tries = inputs.length;
-          expect(await yardLoad()).toBe(0);
-          expect(inputs).toHaveLength(tries + 1);
-          expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
-          const mark = await readReplayTimeoutMark(infernoPlayerRetryKey(TARGET_SAVEID));
-          expect(mark).toMatchObject({ attackid: ATTACK_ID, timeouts: attempt });
-          expect(mark!.notBefore - Math.floor(Date.now() / 1000)).toBe(landingRetryDelaySeconds(attempt));
-          // Inside the wait a yard load, the defender's load and the sweep leave it alone.
-          expect(await yardLoad()).toBe(0);
-          later(landingRetryDelaySeconds(attempt) - 1);
-          await closeBeforeInfernoLoad(DEFENDER);
-          expect(await closeExpiredInfernoPlayerAttacks()).toBe(0);
-          expect(inputs).toHaveLength(tries + 1);
-          later(1);
-        }
-        expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(true);
-        expect(inferno.monsters.housed).not.toEqual({ IC1: 0 });
-
-        // The pile-up is over: the battle is replayed, not skipped.
+        expect(await yardLoad()).toBe(0);
+        expect(inputs).toHaveLength(1);
+        expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
+        const mark = await readReplayTimeoutMark(infernoPlayerRetryKey(TARGET_SAVEID));
+        expect(mark).toMatchObject({ attackid: ATTACK_ID, timeouts: 1 });
+        // Inside the wait a yard load leaves it alone.
+        later(landingRetryDelaySeconds(1) - 1);
+        expect(await yardLoad()).toBe(0);
+        expect(inputs).toHaveLength(1);
         replayTimesOut = false;
         canned = BATTLE;
+        later(1);
         expect(await yardLoad()).toBe(1);
       } finally {
         setSystemTime();
@@ -1137,29 +1159,26 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
       expect(target).toMatchObject({ attackid: 0, damage: 30 });
     });
 
-    test("not for ever: an hour after the first miss, misses count, and it lands with no battle", async () => {
+    test("never past two minutes after the window (owner, 28 Dec 2026): the defender loses nothing, what was flung is spent", async () => {
       startSession();
       await checkpoint(900);
       replayTimesOut = true;
+      const before = structuredClone({ bank: defenderMain.iresources, yard: target.buildinghealthdata });
       try {
-        expect(await yardLoad()).toBe(0);
-        later(REPLAY_TIMEOUT_GRACE_SECONDS - 1);
-        expect(await yardLoad()).toBe(0);
-        expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(0);
-        for (let attempt = 1; attempt <= INFERNO_CLOSE_ATTEMPTS; attempt++) {
-          later(30 * 60);
-          expect(await yardLoad()).toBe(0);
-          expect(await readInfernoPlayerCloseFailures(TARGET_SAVEID)).toBe(attempt);
-        }
-        later(30 * 60);
-        expect(await yardLoad()).toBe(1);
+        later(attackWindowSeconds() + LANDING_HOLD_SECONDS - 1);
+        expect(await closeExpiredInfernoPlayerAttacks()).toBe(0);
+        expect(target.attackid).toBe(ATTACK_ID);
+        later(1);
+        // The defender's own load is enough.
+        await closeBeforeInfernoLoad(DEFENDER);
       } finally {
         setSystemTime();
       }
-      // Landed with no battle: its army spent.
-      expect(inferno.monsters.housed).toEqual({ IC1: 0 });
-      expect(target.attackid).toBe(0);
-      expect(store.has(infernoPlayerRetryKey(TARGET_SAVEID))).toBe(false);
+      expect(target).toMatchObject({ attackid: 0, damage: 0 });
+      expect({ bank: defenderMain.iresources, yard: target.buildinghealthdata }).toEqual(before);
+      const sent = SCRATCH.events.reduce((sum, event) => sum + (event.monsters.IC1 ?? 0), 0);
+      expect(inferno.monsters.housed).toEqual({ IC1: ARMY.IC1 - sent });
+      expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
     });
   });
 
@@ -1181,6 +1200,58 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     expect(await closeInfernoPlayerAttack(TARGET_SAVEID, "test")).toBe("stale");
     expect(transactions).toBe(0);
     expect(target.attackid).toBe(999);
+  });
+});
+
+describe("the weekly quest \"Win N fights\" (owner, 31 Dec 2026)", () => {
+  /** The attacker's main save with that quest, nothing done yet. */
+  const withWeeklyFights = async () => {
+    const { emptyQuests, questsJson } = await import("../quests/state.js");
+    const { utcDay, utcWeek } = await import("../quests/period.js");
+    const quest = { slot: 0, kind: "weeklyFights", need: 5, have: 0, claimed: false, rewards: [] };
+    userSave.type = BaseType.MAIN;
+    userSave.dailyquests = questsJson({
+      ...emptyQuests(),
+      daily: { period: utcDay(now()), quests: [], bonus: false, swaps: 0 },
+      weekly: { period: utcWeek(now()), quests: [quest], bonus: false, swaps: 0 },
+    } as never);
+  };
+  const fightsWon = async () => {
+    const { readQuests } = await import("../quests/state.js");
+    return readQuests(userSave.dailyquests as never).weekly?.quests[0]?.have;
+  };
+
+  test("a win on a player's Inferno yard counts once", async () => {
+    await withWeeklyFights();
+    startSession();
+    canned = { damage: 50 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(1);
+    // The same save again lands nothing more.
+    await run(finalSave());
+    expect(await fightsWon()).toBe(1);
+  });
+
+  test("so does one the attacker left, landed from its checkpoint", async () => {
+    await withWeeklyFights();
+    startSession();
+    await checkpoint(900);
+    canned = { damage: 80 };
+    await closeInfernoPlayerAttack(TARGET_SAVEID, "test");
+    expect(await fightsWon()).toBe(1);
+  });
+
+  test("under 50% damage, or no more than the yard already had, is no win", async () => {
+    await withWeeklyFights();
+    startSession();
+    canned = { damage: 49 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(0);
+    target.damage = 60;
+    startSession();
+    canned = { damage: 60 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(0);
   });
 });
 

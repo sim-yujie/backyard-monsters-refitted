@@ -8,6 +8,7 @@ import { readInfernoProgress } from "../inferno/infernoProgress.js";
 import { townHallLevel, yardKindOf, type ResourceAmounts } from "../yardplanner/costs.js";
 import { capsOf, funded, PURSE_KEYS, purseOf, withPurse, type PurseAmounts } from "./siege.js";
 import { yardRefusedErr } from "./yardErrors.js";
+import { buildingsNow } from "./yardNow.js";
 
 /**
  * The Inferno buildings of the main yard (Inferno WP 6.1, `docs/design/inferno.md`
@@ -102,7 +103,7 @@ export const readUnderHall = async (
   const baseid = progress.infernoBaseid ?? (Number(main.baseid_inferno) > 0 ? String(main.baseid_inferno) : null);
   if (!baseid) return 0;
   const yard = await em.findOne(Save, { baseid, type: BaseType.INFERNO, userid });
-  return yard ? underHallLevelOf(yard.buildingdata) : 0;
+  return yard ? underHallLevelOf(buildingsNow(yard)) : 0;
 };
 
 /**

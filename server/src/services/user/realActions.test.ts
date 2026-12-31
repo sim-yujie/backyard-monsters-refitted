@@ -109,6 +109,7 @@ describe("REAL_ACTION_ROUTES", () => {
     ["POST", "/worldmapv2/getarea"],
     ["POST", "/worldmapv2/takeoverquote"],
     ["POST", "/base/checkpoint"],
+    ["POST", "/base/leave"],
     ["POST", "/base/updatesaved"],
     ["GET", "/api/:apiVersion/bm/notifications/unread"],
     ["POST", "/api/:apiVersion/bm/yard/state"],
@@ -134,6 +135,18 @@ describe("REAL_ACTION_ROUTES", () => {
     expect(isRealActionRequest(answered({ error: 0, solved: false }), route)).toBe(false);
     expect(isRealActionRequest(answered(undefined), route)).toBe(false);
     expect(isRealActionRequest(ctxOf("POST"), "/api/:apiVersion/bm/presence/check")).toBe(false);
+  });
+
+  test("Claim All counts as its single claims do: a quest, bonus or tier, not turning up", () => {
+    const answered = (claimed: string[]) =>
+      ({ method: "POST", request: { body: {} }, body: { error: 0, report: { claimed } } }) as unknown as Context;
+    const quests = `${YARD_ROUTE_PREFIX}quests/claim-all`;
+    expect(isRealActionRequest(answered(["login"]), quests)).toBe(false);
+    expect(isRealActionRequest(answered(["login", "daily:0"]), quests)).toBe(true);
+    const events = `${YARD_ROUTE_PREFIX}events/claim-all`;
+    expect(isRealActionRequest(answered(["calendar:x", "weekend", "rookie"]), events)).toBe(false);
+    expect(isRealActionRequest(answered(["calendar:x", "tier:x:0"]), events)).toBe(true);
+    expect(isRealActionRequest(ctxOf("POST"), events)).toBe(false);
   });
 
   test("matches the method as well as the route", () => {

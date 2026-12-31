@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 
 import { AttackPermission } from "../../enums/MapRoom.js";
@@ -152,6 +152,48 @@ describe("the attack fact by Map Room", () => {
     expect(await sqlAttackable(em, mr2Save({ mapversion: 1, points: "0", basevalue: "0" }), NOW)).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.query).toContain("bym.maproom");
+  });
+});
+
+describe("the attack fact in the Inferno (owner, 31 Dec 2026)", () => {
+  const saved = process.env.INFERNO_ENABLED;
+  beforeEach(() => {
+    process.env.INFERNO_ENABLED = "on";
+  });
+  afterEach(() => {
+    if (saved === undefined) delete process.env.INFERNO_ENABLED;
+    else process.env.INFERNO_ENABLED = saved;
+  });
+
+  /** Map Room 3 closes the Overworld, so only the Inferno can answer. */
+  const infernoOnly = (overrides: Partial<QuestFactsSave> = {}) => mr2Save({ mapversion: 3, baseid_inferno: 6000, ...overrides });
+
+  test("a player on the kept Inferno list is enough, for one read of one row", async () => {
+    const { em, calls } = fakeEm([{ neighbors: [{ userid: 7, level: 12 }] }]);
+    expect(await sqlAttackable(em, infernoOnly(), NOW)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.query).toContain("bym.maproom_inferno");
+    expect(calls[0]!.params).toEqual([501]);
+  });
+
+  test("nobody on it, or no list yet: not able", async () => {
+    expect(await sqlAttackable(fakeEm([{ neighbors: [] }]).em, infernoOnly(), NOW)).toBe(false);
+    expect(await sqlAttackable(fakeEm([{ neighbors: [{ userid: 501 }] }]).em, infernoOnly(), NOW)).toBe(false);
+    expect(await sqlAttackable(fakeEm([]).em, infernoOnly(), NOW)).toBe(false);
+  });
+
+  test("without an Inferno yard, or with the Inferno off, nothing is read", async () => {
+    const none = fakeEm([{ neighbors: [{ userid: 7 }] }]);
+    expect(await sqlAttackable(none.em, infernoOnly({ baseid_inferno: 0 }), NOW)).toBe(false);
+    process.env.INFERNO_ENABLED = "off";
+    expect(await sqlAttackable(none.em, infernoOnly(), NOW)).toBe(false);
+    expect(none.calls).toHaveLength(0);
+  });
+
+  test("an Overworld yard in reach answers without looking there", async () => {
+    const { em, calls } = fakeEm([{ neighbors: [{ userid: 7, level: 1 }] }]);
+    expect(await sqlAttackable(em, infernoOnly({ mapversion: 1, points: "0", basevalue: "0" }), NOW)).toBe(true);
+    expect(calls).toHaveLength(1);
   });
 });
 

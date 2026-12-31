@@ -32,6 +32,8 @@ export interface CaseFact {
   readonly source: string;
   /** When it happened; the page shows it in the owner's own time. */
   readonly at: string | null;
+  /** An error, or something stuck, full or on an old game version: the page shows these first. Left out when it is nothing of the kind. */
+  readonly unusual?: true;
   /** The errors as they were recorded, whole, so the page need not read `value`'s wording. The owner's only. */
   readonly errors?: readonly CaseError[];
 }
@@ -146,8 +148,8 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   const { player } = subject;
   const facts: CaseFact[] = [];
   const names = [player?.username];
-  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string; errors?: readonly CaseError[] } = {}): void => {
-    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null, ...(more.errors && { errors: more.errors }) });
+  const add = (id: string, label: string, source: string, value: string, more: { at?: Date | string | null; plain?: string; errors?: readonly CaseError[]; unusual?: boolean } = {}): void => {
+    facts.push({ id, label, value, plain: more.plain ?? value, source, at: more.at ? iso(more.at) : null, ...(more.unusual && { unusual: true }), ...(more.errors && { errors: more.errors }) });
   };
   const report = "The report";
 
@@ -160,13 +162,13 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   } else {
     const at = main?.last_seen_at ?? null;
     add("seen", "Last in the game", "The account", at ? "Seen" : "Not recorded", { at });
-    if (main?.banned) add("banned", "Ban", "The account", "Banned right now");
+    if (main?.banned) add("banned", "Ban", "The account", "Banned right now", { unusual: true });
   }
 
   const version = shortVersion(subject.gameVersion);
   if (subject.gameVersion) {
     const behind = version !== "" && compareVersions(version, LIVE_VERSION) < 0;
-    add("version", "Game version", report, behind ? `${version}, older than the live ${LIVE_VERSION}` : `${version || subject.gameVersion}, the live one`);
+    add("version", "Game version", report, behind ? `${version}, older than the live ${LIVE_VERSION}` : `${version || subject.gameVersion}, the live one`, { unusual: behind });
   }
   const device = [subject.device, subject.browser, subject.screenSize && `Screen ${subject.screenSize}`].filter(Boolean).join("\n");
   if (device) add("device", "Device", report, device);
@@ -174,6 +176,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
   if (subject.errors.length) {
     // The page gets them all, whole; Claude the last few, kept short.
     add("sent", "Errors just before", report, subject.errors.join("\n"), {
+      unusual: true,
       plain: subject.errors.slice(-MOST.sentErrors).map((line) => clip(line)).join("\n"),
       errors: subject.errors.map((line) => ({ message: line, place: "", screen: "", gameVersion: version, lastSeen: null, others: 0 })),
     });
@@ -192,6 +195,7 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
         .join("\n");
     if (errors.length) {
       add("errors", "Errors in their game", "Error log", words((text) => text, errors), {
+        unusual: true,
         at: errors[0]!.last_seen,
         plain: words(clip, errors.slice(0, MOST.plainErrors)),
         errors: errors.map((error) => ({
@@ -218,15 +222,15 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
       // An outpost's place on the map would name its owner.
       const nameless = yard.baseid === null ? "Main yard" : yard.name.replace(/ at .*/, "");
       const what = `${problem.what}${problem.job ? `, ${problem.job.toLowerCase()}` : ""}\n${problem.why}`;
-      add(`stuck-${yard.baseid ?? "main"}-${problem.id}`, "Stuck", "The yard now", `${where}, ${what}`, { plain: `${nameless}, ${what}` });
+      add(`stuck-${yard.baseid ?? "main"}-${problem.id}`, "Stuck", "The yard now", `${where}, ${what}`, { unusual: true, plain: `${nameless}, ${what}` });
     }
-    if (stuck.length > MOST.stuck) add("stuck-more", "Stuck", "The yard now", `${stuck.length - MOST.stuck} more stuck jobs`);
+    if (stuck.length > MOST.stuck) add("stuck-more", "Stuck", "The yard now", `${stuck.length - MOST.stuck} more stuck jobs`, { unusual: true });
     if (stuck.length === 0) add("stuck-none", "Stuck", "The yard now", yards.length > 1 ? `Nothing, in all ${yards.length} yards` : "Nothing in the yard");
     const home = yards[0];
     if (home) {
       const { running, waiting, busy } = home.jobs;
       const parts = [`${running} running`, waiting ? `${waiting} waiting for a repair the player has to press` : "", `${busy} of ${home.workers} workers busy`];
-      add("jobs", "Building jobs", "The yard now", parts.filter(Boolean).join("\n"));
+      add("jobs", "Building jobs", "The yard now", parts.filter(Boolean).join("\n"), { unusual: waiting > 0 });
     }
 
     const { save } = main;
@@ -236,11 +240,12 @@ export const gatherFacts = async (em: EntityManager, subject: CaseSubject, now: 
       "storage",
       "Storage",
       "The yard now",
-      RESOURCES.map(([key, name]) => `${name}: ${num(resources.held[key]!)} of ${num(resources.cap)}${resources.held[key]! >= resources.cap ? ", full" : ""}`).join("\n")
+      RESOURCES.map(([key, name]) => `${name}: ${num(resources.held[key]!)} of ${num(resources.cap)}${resources.held[key]! >= resources.cap ? ", full" : ""}`).join("\n"),
+      { unusual: full.length > 0 }
     );
     const used = housingUsedBy(housedCounts(save.monsters), highestAcademyLevels([save.academy]));
     const space = housingCapacityNow(save as never, housingExpansionActive(save.storedata, seconds), seconds);
-    add("housing", "Housing", "The yard now", `${num(used)} of ${num(space)} space used${used > space ? ", more than it holds" : ""}`);
+    add("housing", "Housing", "The yard now", `${num(used)} of ${num(space)} space used${used > space ? ", more than it holds" : ""}`, { unusual: space > 0 && used >= space });
     add("shiny", "Shiny", "The yard now", `${num(shiny)} held`);
     holdings = { room: { resources: full.length < RESOURCES.length, housing: space > used } };
   } else if (player) add("no-yard", "Yard", "The account", "This account has no yard");

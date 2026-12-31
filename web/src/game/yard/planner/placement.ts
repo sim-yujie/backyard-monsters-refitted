@@ -1,5 +1,7 @@
 import { wildYardSize, yardSize } from "../YardGrid";
+import { DECORATION_HEIGHT, DECORATION_WIDTH, inDecorationArea, onKeptGround } from "../decorationArea";
 import { isRevampDecoration } from "../revampDecorations";
+import type { YardKind } from "../buildingCostData";
 
 /**
  * Placement rules for the planner, as arithmetic and nothing else.
@@ -12,11 +14,11 @@ import { isRevampDecoration } from "../revampDecorations";
  *   axes, so a node at `(x, y)` covers `[x, x + width) x [y, y + height)`
  *   (`GRID.as:86-98`).
  * - The plot spans `[-w/2, w/2) x [-h/2, h/2)` for the current expansion.
- * - Decorations are held to the plot too (owner decision 2026-09-29, #128).
- *   The Flash planner let them anywhere in its larger `MAX_YARD_DIMENSIONS`
- *   of 3240 x 2600 (`BASE.as:4635-4640`, `PlannerDesignView.as:104`), so a
- *   save can hold one outside the plot: it may stay exactly at that spot
- *   ({@link PlanNode.home}), and nothing moves it on its own.
+ * - A decoration on the main yard may stand outside the plot, anywhere in the
+ *   Flash planner's larger `MAX_YARD_DIMENSIONS` of 3240 x 2600
+ *   (`BASE.as:4635-4640`, `PlannerDesignView.as:104`), but for ground kept
+ *   free (`decorationArea.ts`; owner, 31 Dec 2026). One a save holds anywhere
+ *   else may stay exactly there ({@link PlanNode.home}).
  * - Mushrooms are not obstacles (#263, owner decision 2026-10-04). The
  *   Flash planner skipped them (`BASE.as:5097-5109`); here they never block
  *   either, and Apply moves any mushroom a building lands on.
@@ -39,16 +41,10 @@ import { isRevampDecoration } from "../revampDecorations";
 export const GRID_STEP = 5;
 
 /**
- * The area the occupancy grid and the blueprint cover: the Flash planner's
- * decoration bounds, `MAX_YARD_DIMENSIONS`
- * (`client/scripts/com/monsters/baseplanner/PlannerDesignView.as:104`).
- *
- * Nothing new may be put outside the plot any more (#128), but a decoration
- * a Flash save left out here still stands on cells, so the grid keeps the
- * whole area.
+ * The area the occupancy grid and the blueprint cover: the whole of where a
+ * decoration may stand (`decorationArea.ts`).
  */
-export const DECORATION_WIDTH = 3240;
-export const DECORATION_HEIGHT = 2600;
+export { DECORATION_HEIGHT, DECORATION_WIDTH };
 
 const GRID_COLUMNS = DECORATION_WIDTH / GRID_STEP;
 const GRID_ROWS = DECORATION_HEIGHT / GRID_STEP;
@@ -85,9 +81,9 @@ export interface PlanNode {
   /** Decorations are not required to be placed: Apply puts one left in the drawer into storage. */
   readonly decoration: boolean;
   /**
-   * A decoration's spot as the save has it. One outside the plot may stay
-   * exactly here (owner decision 2026-09-29, #128); any other spot is held
-   * to the plot. Absent for everything else.
+   * A decoration's spot as the save has it: it may stay exactly here
+   * wherever that is; any other spot follows the rules. Absent for
+   * everything else.
    */
   home?: Position;
   /**
@@ -150,6 +146,8 @@ export interface YardArea {
 export interface PlotBounds {
   readonly halfWidth: number;
   readonly halfHeight: number;
+  /** Decorations may stand past it, in their larger area: the main yard's plot (`decorationArea.ts`). */
+  readonly decorationsPast?: boolean;
 }
 
 /** Plot half-extents for an expansion level. */
@@ -163,18 +161,23 @@ export interface PlotSource {
   readonly expansionLevel: number;
   /** A wild monster camp's plot (the tribe yard editor's yards): the grown one. */
   readonly wild?: boolean;
+  /** Only a main yard's decorations may stand past the plot. */
+  readonly kind?: YardKind;
 }
 
 /** A yard's plot size in yard units: the store's, or the grown one of a wild yard (`wildYardSize`). */
 export const plotSizeOf = (yard: PlotSource): readonly [number, number] =>
   yard.wild ? wildYardSize(yard.expansionLevel) : yardSize(yard.expansionLevel);
 
-/** A yard's plot half-extents ({@link plotSizeOf}). */
+/** A yard's plot half-extents ({@link plotSizeOf}), and whether its decorations may stand past them. */
 export const plotBoundsOf = (yard: PlotSource): PlotBounds => {
   const [width, height] = plotSizeOf(yard);
-  return { halfWidth: width / 2, halfHeight: height / 2 };
+  return {
+    halfWidth: width / 2,
+    halfHeight: height / 2,
+    ...(yard.kind === "main" && !yard.wild ? { decorationsPast: true } : {}),
+  };
 };
-
 
 /** Rounds a yard coordinate onto the 5-unit grid. */
 export const snap = (value: number): number => Math.round(value / GRID_STEP) * GRID_STEP;
@@ -196,6 +199,8 @@ export const isDecoration = (type: number): boolean =>
 export const InvalidReason = {
   OVERLAP: "overlap",
   BOUNDS: "bounds",
+  /** A decoration on ground that has to stay free (`decorationArea.ts` `KEPT_FREE`). */
+  KEPT: "kept",
 } as const;
 export type InvalidReason = (typeof InvalidReason)[keyof typeof InvalidReason];
 
@@ -214,23 +219,32 @@ export interface PlacementResult {
 const VALID: PlacementResult = { valid: true, issues: [] };
 
 /**
- * Whether a node placed at `(x, y)` lies wholly inside the plot, or is a
- * decoration at its {@link PlanNode.home}.
+ * What is wrong with where a node placed at `(x, y)` stands, whatever else is
+ * there: null when it lies wholly inside the plot, is a decoration at its
+ * {@link PlanNode.home}, or is one somewhere it may stand past the plot.
  *
  * The far edge is inclusive because a footprint ending exactly at `w / 2`
  * occupies its last cell at `w / 2 - 5`, which is the last cell inside the
  * plot. Both are multiples of 5 in every yard, so the two readings never differ.
  */
-export const inBounds = (node: PlanNode, x: number, y: number, plot: PlotBounds): boolean => {
-  if (node.home && node.home.x === x && node.home.y === y) return true;
+export const boundsIssue = (
+  node: PlanNode,
+  x: number,
+  y: number,
+  plot: PlotBounds,
+): typeof InvalidReason.BOUNDS | typeof InvalidReason.KEPT | null => {
+  if (node.home && node.home.x === x && node.home.y === y) return null;
   const { halfWidth, halfHeight } = plot;
-  return (
-    x >= -halfWidth &&
-    x + node.width <= halfWidth &&
-    y >= -halfHeight &&
-    y + node.height <= halfHeight
-  );
+  if (x >= -halfWidth && x + node.width <= halfWidth && y >= -halfHeight && y + node.height <= halfHeight) return null;
+  if (!plot.decorationsPast || !node.decoration || !inDecorationArea(x, y, node.width, node.height)) {
+    return InvalidReason.BOUNDS;
+  }
+  return onKeptGround(x, y, node.width, node.height) ? InvalidReason.KEPT : null;
 };
+
+/** Whether a node may stand at `(x, y)`, whatever else is there ({@link boundsIssue}). */
+export const inBounds = (node: PlanNode, x: number, y: number, plot: PlotBounds): boolean =>
+  boundsIssue(node, x, y, plot) === null;
 
 /**
  * The 5-unit occupancy bitmap, holding `id + 1` per cell so 0 reads as empty.
@@ -388,8 +402,9 @@ export const validateOffset = (
     const x = node.x + dx;
     const y = node.y + dy;
 
-    if (!inBounds(node, x, y, plot)) {
-      issues.push({ id: node.id, reason: InvalidReason.BOUNDS });
+    const outside = boundsIssue(node, x, y, plot);
+    if (outside) {
+      issues.push({ id: node.id, reason: outside });
       continue;
     }
     const other = occupancy.blockedBy(node, x, y);
@@ -417,8 +432,9 @@ export const validatePlan = (
     // A fixed node stands where the server put it and nothing here can move
     // it: the Trojan Horse waits outside the plot by design, and blocking
     // Apply on it would block it for good (`docs/design/trojan-horse.md` §7).
-    if (!node.fixed && !inBounds(node, node.x, node.y, plot)) {
-      issues.push({ id: node.id, reason: InvalidReason.BOUNDS });
+    const outside = node.fixed ? null : boundsIssue(node, node.x, node.y, plot);
+    if (outside) {
+      issues.push({ id: node.id, reason: outside });
       // Still stamped: a node that is out of bounds can also be sitting on top
       // of one that is not, and the player needs to see both problems.
     }

@@ -66,9 +66,20 @@ interface Placed {
 const KEEP_CLEAR_X = 70;
 const KEEP_CLEAR_Y = 45;
 
-/** The spots that stand clear of every point in `keepClear` (buildings' centres, world px). */
-export const clearOf = <S extends Point>(spots: readonly S[], keepClear: readonly Point[]): S[] =>
-  spots.filter((spot) => !keepClear.some((point) => Math.abs(spot.x - point.x) < KEEP_CLEAR_X && Math.abs(spot.y - point.y) < KEEP_CLEAR_Y));
+/** Something a prop keeps off: a building's centre, world px, and for a wide one how far its ground reaches across. */
+export interface KeepClear extends Point {
+  readonly reach?: number;
+}
+
+/** The spots that stand clear of everything in `keepClear`. A `reach` counts half as far down, as the ground is drawn. */
+export const clearOf = <S extends Point>(spots: readonly S[], keepClear: readonly KeepClear[]): S[] =>
+  spots.filter(
+    (spot) =>
+      !keepClear.some(
+        ({ x, y, reach = 0 }) =>
+          Math.abs(spot.x - x) < Math.max(KEEP_CLEAR_X, reach) && Math.abs(spot.y - y) < Math.max(KEEP_CLEAR_Y, reach / 2),
+      ),
+  );
 
 export class YardDressUp {
   private placed: Placed[] = [];
@@ -98,7 +109,7 @@ export class YardDressUp {
     seed: number,
     set: DressUpSet | null,
     classic: boolean,
-    keepClear: readonly Point[] = [],
+    keepClear: readonly KeepClear[] = [],
   ): Promise<void> {
     // A building that stands past the plot's edge (a Trojan Horse, say) keeps its ground: no prop under it.
     const spots = bounds && set ? clearOf(propSpots(set, bounds.corners, seed), keepClear) : [];

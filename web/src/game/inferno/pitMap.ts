@@ -1,7 +1,7 @@
 import { artUrl } from "@/artUrl";
 
 /**
- * Moloch's Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
+ * The Cinder Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
  * "Its meant to be a game. Do it drawing based similar to the inferno
  * descent"). Codex sol painted three takes and ranked them; this is its first,
  * "The Spiral Well": a well cut open, a stair spiralling down past the ten
@@ -35,7 +35,13 @@ export const PIT_FLOOR_SPOTS: readonly { readonly x: number; readonly y: number 
   { x: 750, y: 1177 },
 ];
 
-/** Gobbard's cage at the bottom: the last floor's reward. */
+/** Gobbard's shape behind the cage's bars, cut to {@link PIT_CAGE_BOX}. */
+export const pitCageArt = (classic: boolean): string => artUrl(`${import.meta.env.BASE_URL}ui/pit/pit-cage-${classic ? "classic" : "modern"}.webp`);
+
+/** Where {@link pitCageArt} lies on the painting. */
+export const PIT_CAGE_BOX = { x: 370, y: 1290, width: 290, height: 180 } as const;
+
+/** Gobbard's cage at the bottom. */
 export const PIT_LAIR_SPOT = { x: 512, y: 1350 } as const;
 
 /** A spot as CSS percentages of the map. */

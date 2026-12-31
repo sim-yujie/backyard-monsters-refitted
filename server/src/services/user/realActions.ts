@@ -19,7 +19,8 @@ import { MessageType } from "../../enums/MessageType.js";
  *   still: `/base/load` outside an attack, the yard's `state`, Map Room 1's
  *   re-read, Map Room 2's cells and quotes, notifications, attack logs;
  * - an attack's `/base/checkpoint`, sent by itself every few seconds (the
- *   attack's start and its save count);
+ *   attack's start and its save count), and its `/base/leave`, sent as the
+ *   page goes;
  * - reading (a mail thread, another yard), marking something seen, reports,
  *   tutorial tips, and the account's own settings and sign-in;
  * - writes that change no game state and so could be repeated for nothing
@@ -120,6 +121,9 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "events/clear/pick",
   "quests/claim",
   "quests/bonus/claim",
+  // Claim All, when it claimed one of the above (YARD_WHEN below).
+  "quests/claim-all",
+  "events/claim-all",
   "siege/lab/start",
   "siege/lab/cancel",
   "siege/lab/finish",
@@ -178,6 +182,20 @@ const isTruceMail = (ctx: Context): boolean =>
 const isAttackLoad = (ctx: Context): boolean => {
   const body = ctx.request.body as { type?: unknown } | undefined;
   return typeof body?.type === "string" && ATTACK_MODES.has(body.type);
+};
+
+/** What a Claim All's answer says it claimed. */
+const claimedKeys = (ctx: Context): string[] =>
+  (ctx.body as { report?: { claimed?: string[] } } | undefined)?.report?.claimed ?? [];
+
+/**
+ * Claim All counts as its single claims do: a quest, a bonus or a ladder tier
+ * is an action; the login card, a calendar day, the weekend check-in and the
+ * Rookie Pass's coupon are turning up.
+ */
+const YARD_WHEN: Readonly<Record<string, (ctx: Context) => boolean>> = {
+  "quests/claim-all": (ctx) => claimedKeys(ctx).some((key) => key !== "login"),
+  "events/claim-all": (ctx) => claimedKeys(ctx).some((key) => key.startsWith("tier:")),
 };
 
 export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
@@ -244,7 +262,11 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   // The in-game check (#273), answered right: the player is there after all.
   { method: "POST", path: "/api/:apiVersion/bm/presence/check/answer", when: isSolvedCheck },
   // Yard actions.
-  ...REAL_ACTION_YARD_PATHS.map((path): RealActionRoute => ({ method: "POST", path: `${YARD_ROUTE_PREFIX}${path}` })),
+  ...REAL_ACTION_YARD_PATHS.map((path): RealActionRoute => ({
+    method: "POST",
+    path: `${YARD_ROUTE_PREFIX}${path}`,
+    ...(YARD_WHEN[path] && { when: YARD_WHEN[path] }),
+  })),
 ];
 
 /**
@@ -316,6 +338,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Reads, looks and polls a client sends while the player sits still.
   "POST /base/updatesaved",
   "POST /base/checkpoint",
+  "POST /base/leave",
   "POST /api/:apiVersion/bm/base/updatesaved",
   "POST /api/:apiVersion/bm/getnewmap",
   "POST /api/:apiVersion/bm/neighbours/get",
@@ -348,6 +371,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   // Marked seen.
   "POST /api/:apiVersion/bm/inferno/korath/seen",
   "POST /api/:apiVersion/bm/wasteland/krampus/seen",
+  "POST /api/:apiVersion/bm/wasteland/everyday/gone",
   "POST /api/:apiVersion/bm/login-tip/claim",
   "POST /api/:apiVersion/bm/login-tip/shown",
   "POST /api/:apiVersion/bm/login-tip/quiet",

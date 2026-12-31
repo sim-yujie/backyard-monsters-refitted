@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../mikro-orm.config.js";
 import type { User } from "../../database/models/user.model.js";
+import { setClockSwitches, withClock } from "../../testing/clockSwitches.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
 /**
@@ -137,7 +138,13 @@ describe.skipIf(!dbName)("the help engine on a real database (issue #373)", () =
     }
   });
 
-  beforeEach(reset);
+  // The helper is told the seconds saved only with YARD_CLOCK_VISITS off, whatever this run has on.
+  let restore = () => {};
+  beforeEach(async () => {
+    restore = setClockSwitches();
+    await reset();
+  });
+  afterEach(() => restore());
 
   afterAll(async () => {
     if (!orm) return;
@@ -183,6 +190,14 @@ describe.skipIf(!dbName)("the help engine on a real database (issue #373)", () =
 
     await help(H2, 2, "speedup");
     expect(await redis.get(`sight:${OWNER}`)).toBeNull();
+  });
+
+  test("with YARD_CLOCK_VISITS on the same help is given, and the helper is not told how long it still takes", async () => {
+    await setYard(OWNER, { buildingdata: { "1": upgrading(1, 10_000) } });
+    const answer = await withClock(["visits"], () => help(H1, 1, "speedup"));
+    expect(answer).toMatchObject({ error: 0, rewardsLeft: 4, building: { id: 1, busy: "upgrade", hl: [H1] } });
+    expect(JSON.stringify(answer)).not.toMatch(/secondsSaved|"cU"|"cL"|500/);
+    expect((await yardOf(OWNER)).buildingdata["1"]).toMatchObject({ cU: 9500, hl: [H1] });
   });
 
   test("the countdown is caught up first: 5% of the time left now, not at the last save", async () => {

@@ -2095,6 +2095,56 @@ describe("drawing walls from the drawer as a line (owner, 16 Nov 2026)", () => {
     expect(harness.session.selectedIds()).toEqual([]);
   });
 
+  it("puts single walls down one click each with the switch on Single (owner, 31 Dec 2026)", () => {
+    const harness = drawing();
+    expect(harness.session.state().walls).toEqual({ mode: "row", left: 4 });
+    // A corner put down and not placed goes with the switch.
+    harness.click(block(-100, 20));
+    harness.session.setWallMode("single");
+    expect(harness.session.state()).toMatchObject({
+      line: null,
+      placing: true,
+      carrying: true,
+      walls: { mode: "single", left: 4 },
+    });
+
+    harness.click(block(-100, 20));
+    expect(harness.placements.get(10)).toEqual({ x: -100, y: 20 });
+    expect(harness.session.state()).toMatchObject({ storedCount: 3, walls: { mode: "single", left: 3 } });
+    // On tower one: refused, still in hand.
+    harness.click(block(20, 20));
+    expect(harness.session.state()).toMatchObject({ storedCount: 3, placing: true });
+
+    // Back to Row: the wall put down stays, the rest are a line again.
+    harness.session.setWallMode("row");
+    expect(harness.session.state()).toMatchObject({
+      storedCount: 3,
+      placing: false,
+      carrying: false,
+      line: { type: 17, anchors: 0, stock: 3 },
+      walls: { mode: "row", left: 3 },
+    });
+    harness.session.undo();
+    expect(harness.session.state().storedCount).toBe(4);
+  });
+
+  it("starts on the mode chosen before, and leaves other buildings alone", () => {
+    const harness = planner({ buildings: WALLS });
+    harness.session.setWallMode("single");
+    harness.session.selectOnly([1, 10]);
+    harness.session.store();
+    expect(harness.session.state().walls).toBeNull();
+    harness.session.startPlacing(1);
+    expect(harness.session.state()).toMatchObject({ placing: true, walls: null });
+    harness.session.setWallMode("row");
+    expect(harness.session.state()).toMatchObject({ placing: true, line: null });
+    harness.session.setWallMode("single");
+    harness.session.startPlacing(10);
+    expect(harness.session.state().walls).toEqual({ mode: "single", left: 1 });
+    harness.click(block(-100, 20));
+    expect(harness.session.state()).toMatchObject({ placing: false, walls: null });
+  });
+
   it("draws Rime Walls (165) as a line too, in a Frozen Wasteland yard (owner, 11 Dec 2026)", () => {
     const harness = planner({
       buildings: [

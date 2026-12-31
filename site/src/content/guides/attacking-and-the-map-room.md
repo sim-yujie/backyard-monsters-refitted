@@ -4,7 +4,7 @@ description: "Try a wild tribe in Map Room 1 first. You can take home loot and k
 topic: Raids and the map
 order: 15
 icon: /images/monsters/C7.webp
-updated: 2026-12-25
+updated: 2027-01-01
 ---
 
 ## What you need
@@ -34,6 +34,14 @@ Tap **Map**. In Map Room 1, pick a tribe camp and tap **Attack**. If you pick a 
 With a **Catapult** you can also throw Twigs, Pebbles, Putty or Goo. A **Goo Jam** stops towers and Monster Bunkers for a while.
 
 [Goo Jam and the Catapult](/guides/goo-jam/)
+
+## If you leave an attack
+
+Quit an attack or close the game, and the battle ends there. Only what happened up to that moment counts.
+
+- If you lose your connection and the page is still open, you can come back until the attack's time is up: 8 minutes after it started, or 10 with Declare War.
+- You can start a new attack only when the result of your last one is ready.
+- A **Repeat attack** always plays to its end.
 
 <span id="tips-for-your-first-raids"></span>
 
@@ -72,6 +80,10 @@ Tap one of your outposts on the map and choose **Move main yard here**. Your mai
 Play an attack yourself to save a plan for wild camps of that tribe and level. **Repeat attack** uses the plan for a Putty fee. A plan with a Goo Jam pays its Goo each time too. The plan shows the health of each champion in it.
 
 You can start **100 Repeats in 23 hours**. Each one comes back 23 hours after you start it. Attacks you play by hand don’t count.
+
+## Go to X and Y
+
+Open **Find**, type **X** and **Y** and tap **Go**. Both go from 0 to 799. You can also paste a pair such as 123, 456.
 
 ## Filter the map and find idle workers
 

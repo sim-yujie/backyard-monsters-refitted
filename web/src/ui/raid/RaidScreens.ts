@@ -65,12 +65,10 @@ import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import {
   INFERNO_ALERT_TITLE,
-  INFERNO_FREQUENCY_HINTS,
   INFERNO_FREQUENCY_QUESTION,
   INFERNO_GOOD_DEFENCE,
   INFERNO_LOCK_LINE,
   INFERNO_LOCK_TITLE,
-  INFERNO_MORE_LABEL,
   INFERNO_POOR_DEFENCE,
   INFERNO_RAID_TRIBE,
   INFERNO_SPOTTED_TITLE,
@@ -217,7 +215,7 @@ export interface RaidAlertRaid {
   readonly mystery?: true;
   /** Moloch's raid on the Inferno yard (beta 11): the ember-tinted alert. */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12): his title and the 90% rule. */
+  /** The Cinder Pit raid (beta 12): his title and the 90% rule. */
   readonly pit?: true;
 }
 
@@ -282,7 +280,7 @@ export class RaidAlert {
     const mystery = isMystery(raid);
     // Moloch's raid on the Inferno yard (beta 11, neon's direction 1): the same alert, ember-tinted.
     const inferno = isInfernoRaid(raid);
-    // Moloch's pit raid (beta 12): his own title, and what holding it wins.
+    // The Cinder Pit raid (beta 12): his own title, and what holding it wins.
     const pit = raid.pit === true;
     this.popup = new Popup({
       title: pit ? PIT_RAID_TITLE : inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
@@ -670,7 +668,7 @@ export const raidResultPopup = (
   // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
   const mystery = hidesFrostmaw(result);
   const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
-  // Moloch's pit raid (beta 12): whether his pit opened, and nothing stolen.
+  // The Cinder Pit raid (beta 12): whether the pit opened, and nothing stolen.
   const pit = result.pit;
   const popup = new Popup({
     title: letter ? letter.title : pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,
@@ -755,7 +753,9 @@ export const raidResultPopup = (
   if (result.housedLost > 0) {
     const fact = element("span", "raid-result__fact kit-figure raid-result__fact--lost");
     fact.append(gameIcon("lost", { size: 24, decorative: true }), `−${result.housedLost} housed`);
-    fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} lost with a fallen Housing.`;
+    // On the Inferno yard they fight from their Compounds, so they can die with every Compound standing.
+    const how = result.inferno ? "lost defending your yard" : "lost with a fallen Housing";
+    fact.title = `${result.housedLost} housed ${result.housedLost === 1 ? "monster was" : "monsters were"} ${how}.`;
     fact.setAttribute("aria-label", fact.title);
     facts.push(fact);
   }
@@ -874,8 +874,8 @@ export const raidFrequencyPopup = (
     const option = element("button", `btn raid-frequency__choice raid-frequency__choice--${choice.preference}`);
     option.type = "button";
     option.append(
-      element("span", "raid-frequency__label", inferno && choice.preference === "more" ? INFERNO_MORE_LABEL : choice.label),
-      element("span", "raid-frequency__hint", inferno ? INFERNO_FREQUENCY_HINTS[choice.preference] : choice.hint),
+      element("span", "raid-frequency__label", choice.label),
+      element("span", "raid-frequency__hint", choice.hint),
     );
     option.addEventListener("click", () => {
       answered = true;

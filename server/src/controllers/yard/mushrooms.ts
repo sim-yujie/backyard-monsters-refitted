@@ -61,8 +61,8 @@ export const mushroomPickAction = (
   });
 
 /**
- * `POST /bm/yard/mushroom/pick` — pick one mushroom with a free worker; the
+ * `POST /bm/yard/mushroom/pick` — pick one mushroom, no worker needed; the
  * server rolls the reward (`docs/design/yard-buildings.md` §5.6, D14). Refusals:
- * 400 `badRequest`, 409 `moved`, 409 `workers`.
+ * 400 `badRequest`, 409 `moved`.
  */
 export const yardMushroomPickAction = mushroomPickAction(Math.random);

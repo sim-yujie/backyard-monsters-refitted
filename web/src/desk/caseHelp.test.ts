@@ -64,7 +64,7 @@ describe("a case that thinks along", () => {
     const box = document.querySelector(".guess")!;
     expect(box.textContent).toContain("Claude's suggestion, likely");
     expect(box.querySelector("b")).toBeNull();
-    await press("fact 2");
+    await press("Stuck");
     expect(document.querySelector(".pointed")!.textContent).toContain("Sniper Tower");
   });
 
@@ -76,6 +76,17 @@ describe("a case that thinks along", () => {
     expect(fold.open).toBe(false);
     expect(fold.textContent).toContain("4 more facts");
     expect([...document.querySelectorAll("ol.facts > li")].map((one) => one.getAttribute("value"))).toEqual(["2", "1", "3", "4", "5"]);
+  });
+
+  it("puts errors and what is stuck, full or old first, and says what was found in order on the fold", async () => {
+    const fact = (id: string, label: string, unusual?: boolean) => ({ id, label, value: `${label} words`, source: "The yard now", at: null, ...(unusual && { unusual }) });
+    view = base({ suggestion: suggestion({ cause: null }), facts: [fact("version", "Game version"), fact("device", "Device"), fact("stuck-none", "Stuck"), fact("storage", "Storage", true), fact("shiny", "Shiny")] });
+    await open();
+    const fold = document.querySelector<HTMLDetailsElement>('[data-key="more-facts"]')!;
+    expect(document.querySelector("ol.facts")!.textContent).toContain("Storage words");
+    expect(fold.querySelector("summary")!.textContent).toBe("4 more factsThe game is the live version, nothing is stuck. Device, Shiny");
+    // Folded, never dropped.
+    expect(document.querySelectorAll("ol.facts > li")).toHaveLength(5);
   });
 
   it("gives each sentence of a longer cause a line of its own", async () => {

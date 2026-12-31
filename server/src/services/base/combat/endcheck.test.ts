@@ -5,12 +5,12 @@ import { replayAbandonedAttack as frozen } from "./abandonedAttack.frozen.js";
 import { goldenCases, randomCase } from "./endcheck.cases.js";
 
 /**
- * The battle without `harvesterLoss`, a note on it the frozen copy never made
- * (which producer gave what of the loss, for `defenderLoss.ts`): everything
+ * The battle without `harvesterLoss` and `felled`, notes on it the frozen copy never made
+ * (which producer gave what of the loss, how many buildings fell): everything
  * the battle did must still be the frozen one's.
  */
 const replayed = (input: AbandonedInput) => {
-  const { harvesterLoss: _note, ...battle } = replayAbandonedAttack(input);
+  const { harvesterLoss: _note, felled: _felled, ...battle } = replayAbandonedAttack(input);
   return battle;
 };
 

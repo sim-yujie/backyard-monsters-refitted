@@ -3,6 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { ZodError } from "zod";
 
 import ormConfig from "../../mikro-orm.config.js";
+import { behindWrite } from "../../testing/behindWrite.js";
 import type { User } from "../../database/models/user.model.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
@@ -46,7 +47,7 @@ const BASE_CAP = 10_000;
 /** One outpost adds 2,000,000 to the cap. */
 const BIG_CAP = BASE_CAP + 2_000_000;
 const HALL = { id: 0, t: 14, x: -70, y: 0, l: 1 };
-/** What every sender holds of each resource at the start of a test: a gift (300) comes out of it. B starts empty. */
+/** What every sender holds of each resource at the start of a test: gifts leave it alone. B starts empty. */
 const STOCK = 5_000;
 const STOCKED = { r1: STOCK, r2: STOCK, r3: STOCK, r4: STOCK };
 
@@ -157,12 +158,21 @@ describe.skipIf(!dbName)("daily gifts on a real database (issue #375)", () => {
     await orm.close(true);
   });
 
-  test("a gift is taken from the sender, worth 3% of the cap, waits 7 days and leaves the receiver a notice", async () => {
+  // Its second is read before it waits for the yard's lock; the write it waited for began a job 5 seconds later.
+  test("a gift sent or collected behind another write never takes the yard back in time (review 3, no. 2)", async () => {
+    const building = JSON.stringify({ "0": HALL, "7": { id: 7, t: 20, x: 9, y: 9, l: 2, cU: 100, cL: 100 } });
+    for (const [userid, act] of [[A, () => send(A, B)], [B, () => collect(B, { all: true })]] as const) {
+      expect(await behindWrite(orm, `UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE userid = ? AND type = 'main'`, [T0 + 5, building, userid], act)).toMatchObject({ error: 0 });
+      const [row] = await sql(`SELECT savetime, buildingdata FROM bym.save WHERE userid = ? AND type = 'main'`, [userid]);
+      expect([Number(row.savetime), row!.buildingdata["7"].cU]).toEqual([T0 + 5, 100]);
+    }
+  });
+
+  test("a gift is free for the sender, worth 3% of the cap, waits 7 days and leaves the receiver a notice", async () => {
     const answer = await send(A, B, "r3");
     expect(answer).toMatchObject({ error: 0, gift: { resource: "r3", amount: 300, userid: B, username: `zz_fg_${B}`, createdAt: T0, expiresAt: T0 + 7 * DAY } });
-    // Owner, 7 Nov 2026: the gift comes out of the sender's main yard, and the answer says what is left.
-    expect(answer.resources).toEqual({ ...STOCKED, r3: STOCK - 300 });
-    expect(await resourcesOf(A)).toMatchObject({ ...STOCKED, r3: STOCK - 300 });
+    // Owner, 31 Dec 2026: "All gifts free". Nothing leaves the sender's yard.
+    expect(await resourcesOf(A)).toEqual(STOCKED);
 
     const [row] = await giftRows(A);
     expect(row).toMatchObject({ to_userid: B, resource: "r3", amount: 300, collected_at: null });
@@ -229,34 +239,21 @@ describe.skipIf(!dbName)("daily gifts on a real database (issue #375)", () => {
     expect(answers.filter((answer) => answer === "not refused")).toHaveLength(1);
     expect(answers.filter((answer) => answer?.reason === "giftSentToday")).toHaveLength(1);
     expect(await giftRows(A)).toHaveLength(1);
-    // Only the gift that went was paid for.
-    const held = await resourcesOf(A);
-    expect(held.r1 + held.r2).toBe(2 * STOCK - 300);
   });
 
-  test("a sender without enough of the resource is refused, and nothing is taken or sent", async () => {
-    await setSave(A, { resources: { ...STOCKED, r2: 299 } });
-    expect(await refusalOf(send(A, B, "r2"))).toEqual({ reason: "notEnough", need: 300, have: 299 });
-    expect(await resourcesOf(A)).toMatchObject({ ...STOCKED, r2: 299 });
-    expect(await giftRows(A)).toHaveLength(0);
-    expect(await sql(`SELECT 1 FROM bym.notification WHERE userid = ?`, [B])).toHaveLength(0);
-    // Exactly enough is fine, and leaves none.
-    await setSave(A, { resources: { ...STOCKED, r2: 300 } });
-    expect((await send(A, B, "r2")).resources).toMatchObject({ r2: 0 });
+  test("a sender with an empty store can still send", async () => {
+    await setSave(A, { resources: { r1: 0, r2: 0, r3: 0, r4: 0 } });
+    expect((await send(A, B, "r2")).gift).toMatchObject({ resource: "r2", amount: 300 });
+    expect(await resourcesOf(A)).toMatchObject({ r2: 0 });
   });
 
-  test("a second gift the same day costs nothing more", async () => {
-    await send(A, B, "r1");
-    expect(await reasonOf(send(A, B, "r1", T0 + 60))).toBe("giftSentToday");
-    expect(await resourcesOf(A)).toMatchObject({ r1: STOCK - 300 });
-  });
-
-  test("sending is refused while the sender's yard is under attack", async () => {
+  test("sending works while the sender's yard is under attack, and leaves the fight's row as it was", async () => {
     // The attack check reads the real clock.
-    await setSave(A, { attackid: 1, attacks: [{ starttime: Math.floor(Date.now() / 1000) }] });
-    expect(await reasonOf(send(A, B))).toBe("underAttack");
-    expect(await resourcesOf(A)).toMatchObject(STOCKED);
-    expect(await giftRows(A)).toHaveLength(0);
+    const attacks = [{ starttime: Math.floor(Date.now() / 1000) }];
+    await setSave(A, { attackid: 1, attacks });
+    expect((await send(A, B)).gift.amount).toBe(300);
+    const [row]: any[] = await sql(`SELECT attackid, attacks, resources, savetime FROM bym.save WHERE userid = ? AND type = 'main'`, [A]);
+    expect({ ...row, savetime: Number(row!.savetime) }).toEqual({ attackid: 1, attacks, resources: STOCKED, savetime: T0 });
   });
 
   test("removing and re-adding a friend the same day does not give a second gift", async () => {

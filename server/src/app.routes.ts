@@ -87,6 +87,7 @@ import { baseLoad } from "./controllers/base/load/baseLoad.js";
 import { baseSave } from "./controllers/base/save/baseSave.js";
 import { updateSaved } from "./controllers/base/save/updateSaved.js";
 import { attackCheckpoint } from "./controllers/base/attackCheckpoint.js";
+import { leaveAttackRoute } from "./controllers/base/leaveAttack.js";
 import { migrateBase } from "./controllers/maproom/v2/migrateBase.js";
 import { randomMove } from "./controllers/maproom/v2/randomMove.js";
 import { migrateToFriend, rejectMigrateToFriend } from "./controllers/maproom/v2/migrateToFriend.js";
@@ -105,6 +106,7 @@ import { wastelandDevAttack, wastelandHelp, wastelandHelpedSeen, wastelandState,
 import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { loginTipClaim, loginTipQuiet, loginTipShown } from "./controllers/loginTip/loginTip.js";
 import { krampusNoticeSeen } from "./controllers/wasteland/krampusNotice.js";
+import { everydayWastelandGone } from "./controllers/wasteland/everydayWasteland.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -163,6 +165,8 @@ import { getModerationNotice, seeModerationNotice } from "./controllers/moderati
 import { getDefenceReplay, getDefences } from "./controllers/defences/routes.js";
 import { mountFriendsRoutes } from "./controllers/friends/routes.js";
 import { mountBaiterRoutes } from "./controllers/baiter/routes.js";
+import { mountDiscordLinkRoutes } from "./controllers/discordLink/routes.js";
+import { mountRadioRoutes } from "./controllers/radio/routes.js";
 import { mountEventsRoutes } from "./controllers/events/routes.js";
 import { mountSupportRoutes } from "./controllers/support/routes.js";
 import { adminOnly, moderationEffects, mountAdminRoutes } from "./controllers/admin/routes.js";
@@ -266,6 +270,8 @@ router.post("/base/migratetofriend", verifyUserAuth, verifyAccountStatus, logReq
 router.post("/base/rejectmigratetofriend", verifyUserAuth, verifyAccountStatus, logRequest, rejectMigrateToFriend);
 // Every few seconds during a web attack, so it is not echoed by logRequest (issue #138).
 router.post("/base/checkpoint", verifyUserAuth, attackCheckpoint);
+// The attack page left with no result to save: its yard is free at once.
+router.post("/base/leave", verifyUserAuth, leaveAttackRoute);
 
 /**  ────────────────────────────────────────────────
 * 📦 Map Room 1 / Inferno
@@ -338,6 +344,8 @@ router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, ve
 router.post("/api/:apiVersion/bm/wasteland/helped/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandHelpedSeen);
 // The helper's thank-you note shown (patch 11.10), likewise.
 router.post("/api/:apiVersion/bm/wasteland/thanks/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, wastelandThanksSeen);
+// The everyday Wasteland's portal is gone under the snow (`controllers/wasteland/everydayWasteland.ts`).
+router.post("/api/:apiVersion/bm/wasteland/everyday/gone", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, everydayWastelandGone);
 // Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
 router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
 // The player's answer to Frostmaw after a landed attack (owner, 13 Dec 2026): trash talk makes the next yard angry.
@@ -538,6 +546,10 @@ router.get("/alliance/news", verifyUserAuth, logRequest, allianceNewsController)
 * ──────────────────────────────────────────────── */
 // The Events page and "What's new" (`controllers/events/routes.ts`); the claims are yard actions.
 mountEventsRoutes(router);
+// "Connect Discord" (`controllers/discordLink/routes.ts`), off until its keys and its switch are on.
+mountDiscordLinkRoutes(router);
+// The Radio Tower's window (`controllers/radio/routes.ts`), off until `RADIO_TOWER=on` and Connect Discord are.
+mountRadioRoutes(router);
 // The rare "Support the game" reminder's record (`controllers/support/routes.ts`).
 mountSupportRoutes(router);
 

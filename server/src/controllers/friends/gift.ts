@@ -6,6 +6,7 @@ import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { friendRefusedErr } from "../../errors/errors.js";
+import { recordAchievementEvents } from "../../services/achievements/events.js";
 import { builtEvents, recordAchievements } from "../../services/achievements/record.js";
 import { addAmounts, noAmounts, storageCap, type StorageCapSave } from "../../services/base/economy/resourceBudget.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
@@ -29,27 +30,27 @@ import { gateRefusal, refusalDetails } from "../../services/friends/helpRules.js
 import { raidFighting } from "../../services/raids/raidLock.js";
 import { creditResources } from "../../services/yard/credit.js";
 import { notMainYardErr, yardRaidInProgressErr, yardUnderAttackErr } from "../../services/yard/yardErrors.js";
-import type { BuildingDataMap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
+import { logger } from "../../utils/logger.js";
 import { catchUpLockedRow } from "../yard/yardAction.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import type { FriendsBody } from "./friends.js";
 import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
+import { buildingsNow, type TimedRow } from "../../services/yard/yardNow.js";
 
 /**
  * The gift routes (`docs/design/friends.md` §3.4, §5 and §6.2, issue #375):
  *
  * - `POST /bm/friends/gift` `{ userid, resource }`: a gift to a friend,
  *   once per friend per UTC day, worth 3% of the lower of the two storage
- *   caps, fixed when sent and taken from the sender's main yard (owner,
- *   7 Nov 2026: gifts cost the sender; an uncollected gift that lapses is
- *   not given back). Refusals in order: `self`, `noSuchPlayer`,
- *   `notFriends`, `cannotSend` (so a stranger learns nothing more), `tooNew`
- *   (the help gates: 12 hours of friendship, both level 5; `rule` says
- *   which holds, `from` when the friendship's age lifts), the sender's yard
- *   under attack or being raided (as the yard actions), `notEnough`
- *   (`need`: the gift's amount), then `giftSentToday`. The answer carries
- *   the sender's `resources` after the gift left.
+ *   caps, fixed when sent. It costs the sender nothing (owner, 31 Dec 2026:
+ *   "All gifts free"; from 7 Nov until then it was taken from their yard).
+ *   Nothing in the sender's yard moves, so sending neither locks nor catches
+ *   it up, and works while it is under attack or being raided. Refusals in
+ *   order: `self`, `noSuchPlayer`, `notFriends`, `cannotSend` (so a stranger
+ *   learns nothing more), `tooNew` (the help gates: 12 hours of friendship,
+ *   both level 5; `rule` says which holds, `from` when the friendship's age
+ *   lifts), then `giftSentToday`.
  * - `GET /bm/friends/gifts`: the gifts waiting, oldest first, and how many
  *   more can be collected today.
  * - `POST /bm/friends/wishes` `{ wishes: ["r1", "r3"] }`: the player's gift
@@ -65,8 +66,8 @@ import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
  *   9 Nov 2026): the receiver throws waiting gifts away. Nothing is credited
  *   and no daily collect is used; the sender's one-a-day key still holds.
  *   One gift not waiting for the caller is `noSuchGift`.
- * - `GET /bm/friends/gift/cost?userid=` (owner, 13 Nov 2026): one gift's
- *   amount and the sender's resources, so the picker greys what is too dear.
+ * - `GET /bm/friends/gift/cost?userid=`: one gift's size (`size`), for the
+ *   picker's line. The name is from when a gift cost the sender.
  *
  * Gift all, many gifts in one go, is `giftAll.ts`.
  */
@@ -97,12 +98,18 @@ export const DeleteGiftsSchema = CollectSchema;
 /** The storage-cap slice of each main save, by save id. */
 export const readCaps = async (em: EntityManager, basesaveids: readonly number[]): Promise<Map<number, number>> => {
   const rows = await em.execute<
-    { basesaveid: number | string; buildingdata: BuildingDataMap | null; storedata: JsonObject | null; outposts: unknown[] | null }[]
+    (TimedRow & { basesaveid: number | string; storedata: JsonObject | null; outposts: unknown[] | null })[]
   >(
-    `SELECT basesaveid, buildingdata, storedata, outposts FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
+    `SELECT basesaveid, buildingdata, storedata, outposts, type, buildinghealthdata, savetime, yardclock
+       FROM bym.save WHERE basesaveid IN (${placeholders(basesaveids)})`,
     [...basesaveids]
   );
-  return new Map(rows.map((row) => [Number(row.basesaveid), storageCap(row as StorageCapSave)]));
+  return new Map(
+    rows.map((row) => {
+      const { storedata, outposts } = row;
+      return [Number(row.basesaveid), storageCap({ storedata, outposts, buildingdata: buildingsNow(row) } as StorageCapSave)];
+    })
+  );
 };
 
 /**
@@ -117,7 +124,7 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
   const from = user.userid;
   if (to === from) throw friendRefusedErr("self");
 
-  const done = await countAfterCommit(() => em.transactional(async (tx) => {
+  const done = await em.transactional(async (tx) => {
     const sides = await readSides(tx, [from, to]);
     const mine = sides.get(from);
     const theirs = sides.get(to);
@@ -131,35 +138,13 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     if (gate) throw friendRefusedErr(gate.reason, refusalDetails(gate));
     if (!theirs.basesaveid) throw friendRefusedErr("cannotSend");
 
-    // The gift comes out of the sender's main yard: lock it, refuse it as the
-    // yard actions do while it is fought over, and catch it up before reading what it holds.
-    const save = await lockSave(tx, mine.basesaveid);
-    if (!save || save.type !== BaseType.MAIN || save.userid !== from) throw notMainYardErr();
-    if (isAttackActive(save)) throw yardUnderAttackErr();
-    if (raidFighting(save, now)) throw yardRaidInProgressErr();
-    const completed = await catchUpLockedRow(tx, save, now);
-    await recordAchievements(tx, save, now, builtEvents(completed));
-
     const caps = await readCaps(tx, [mine.basesaveid, theirs.basesaveid]);
     const amount = giftAmountOf(caps.get(mine.basesaveid) ?? 0, caps.get(theirs.basesaveid) ?? 0);
-    const held = heldOf(save, resource);
-    if (held < amount) throw friendRefusedErr("notEnough", { need: amount, have: held });
-
+    // The unique key on sender, receiver and day decides: two presses at once still send one.
     const gift = await insertGift(tx, { from, to, resource, amount, now, expiresAt: giftExpiresAt(now) });
     if (!gift) throw friendRefusedErr("giftSentToday");
-    save.resources = { ...(save.resources ?? {}), [resource]: held - amount };
-    save.savetime = now;
-    // Gift Machine (beta 13); a friend takes one gift a UTC day, so no pair can farm it.
-    await recordAchievements(tx, save, now, { gifts: 1 });
-    await tx.flush();
-    return {
-      gift,
-      senderName: mine.username,
-      senderBasesaveid: mine.basesaveid,
-      receiver: theirs,
-      resources: resourcesOf(save),
-    };
-  }));
+    return { gift, senderName: mine.username, senderBasesaveid: mine.basesaveid, receiver: theirs };
+  });
 
   await dropFriendsHelp(from, now);
   await notifyFriend(
@@ -168,28 +153,28 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     { event: "gift", userid: from, username: done.senderName, giftid: done.gift.giftid, resource, amount: done.gift.amount },
     new Date(now * 1000)
   );
-  // Quests: a gift sent, on the sender's main row under its own lock (logged, never thrown).
-  await recordQuestEvents(em, done.senderBasesaveid, { friendGift: 1 }, now);
+  await countGiftsSent(em, done.senderBasesaveid, 1, now);
 
   // The sender's answer names the receiver, as a sent request does.
   return {
     error: 0,
     gift: { ...done.gift, userid: to, username: done.receiver.username },
-    resources: done.resources,
   };
 };
 
-/** One resource as the save holds it; anything unreadable is zero. */
-export const heldOf = (save: Save, key: string): number => {
-  const value = Number(save.resources?.[key]);
-  return Number.isFinite(value) ? value : 0;
-};
-
-/** The four resources a save holds, as whole numbers. */
-export const resourcesOf = (save: Save) => {
-  const amounts = noAmounts();
-  for (const key of GIFT_RESOURCES) amounts[key] = heldOf(save, key);
-  return amounts;
+/**
+ * Counts gifts sent towards the sender's Gift Machine achievement (a friend
+ * takes one gift a UTC day, so no pair can farm it) and their gift quests,
+ * each on the main row under its own short lock. The gifts have gone: a
+ * failure is logged, never thrown.
+ */
+export const countGiftsSent = async (em: EntityManager, senderBasesaveid: number, gifts: number, now: number): Promise<void> => {
+  try {
+    await recordAchievementEvents(em, senderBasesaveid, { gifts }, now);
+  } catch (err) {
+    logger.error(`Counting ${gifts} gifts on main save ${senderBasesaveid} failed: ${err}`);
+  }
+  await recordQuestEvents(em, senderBasesaveid, { friendGift: gifts }, now);
 };
 
 /** `GET /bm/friends/gifts`. */
@@ -209,7 +194,7 @@ export const wishesAnswer = async (em: EntityManager, user: User, body: unknown)
 };
 
 /** `SELECT … FOR UPDATE` on one save row, refreshed into the identity map. */
-export const lockSave = (tx: EntityManager, basesaveid: number) =>
+const lockSave = (tx: EntityManager, basesaveid: number) =>
   tx.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
 
 /**
@@ -248,7 +233,6 @@ export const collectGiftsAnswer = async (em: EntityManager, user: User, body: un
     const total = noAmounts();
     for (const gift of taking) addAmounts(total, { ...noAmounts(), [gift.resource]: gift.amount });
     const credited = creditResources(save, total).credited;
-    save.savetime = now;
     await markCollected(
       tx,
       taking.map((gift) => gift.id),
@@ -295,11 +279,11 @@ export const deleteGiftsAnswer = async (em: EntityManager, user: User, body: unk
 export const GiftCostSchema = z.object({ userid: id });
 
 /**
- * `GET /bm/friends/gift/cost?userid=` (owner, 13 Nov 2026): what one gift to
- * this friend is worth now (`amount`, the same for every resource) and what
- * the sender's main yard holds as last saved (`resources`), so the picker
- * can grey out what the player cannot afford instead of being refused.
- * Writes nothing; sending still checks everything (`sendGiftAnswer`).
+ * `GET /bm/friends/gift/cost?userid=`: what one gift to this friend is worth
+ * now (`size`, the same for every resource). Writes nothing; sending still
+ * checks everything (`sendGiftAnswer`). A page opened before gifts were free
+ * reads `amount` as a price and greys what the player holds less of: 0 greys
+ * nothing.
  */
 export const giftCostAnswer = async (em: EntityManager, user: User, query: unknown): Promise<FriendsBody> => {
   const { userid: to } = GiftCostSchema.parse(query);
@@ -313,12 +297,9 @@ export const giftCostAnswer = async (em: EntityManager, user: User, query: unkno
   if (!mine?.basesaveid) throw notMainYardErr();
   if (!theirs.basesaveid) throw friendRefusedErr("cannotSend");
   const caps = await readCaps(em, [mine.basesaveid, theirs.basesaveid]);
-  const [row] = await em.execute<{ resources: Save["resources"] }[]>(`SELECT resources FROM bym.save WHERE basesaveid = ?`, [
-    mine.basesaveid,
-  ]);
   return {
     error: 0,
-    amount: giftAmountOf(caps.get(mine.basesaveid) ?? 0, caps.get(theirs.basesaveid) ?? 0),
-    resources: resourcesOf({ resources: row?.resources ?? null } as Save),
+    size: giftAmountOf(caps.get(mine.basesaveid) ?? 0, caps.get(theirs.basesaveid) ?? 0),
+    amount: 0,
   };
 };

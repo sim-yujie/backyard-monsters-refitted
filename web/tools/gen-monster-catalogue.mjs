@@ -495,10 +495,10 @@ const infernoRows = INFERNO.map((id) => {
 });
 /*
  * The revamp's own Inferno monsters, with no Flash original (beta 12): written
- * here by hand, after the Flash roster. Gobbard (IC9) is Moloch's Pit's floor
- * 10 reward (owner, 12-13 Dec 2026, `server/src/config/PitConfig.ts`
+ * here by hand, after the Flash roster. Gobbard (IC9) is the Cinder Pit's floor
+ * 20 reward (owner, 12-13 Dec 2026, `server/src/config/PitConfig.ts`
  * PIT_MONSTER_1): `pitFloor` says the pit unlocks it, so the Strongbox never
- * sells it (`resource`/`time` 0) and lists it as "Clear Moloch's Pit floor 10".
+ * sells it (`resource`/`time` 0) and lists it as "Clear Cinder Pit floor 20".
  * Level 1 only for now (an empty academy ladder). Hatch and housing from the
  * server's `monsterStats.ts`, like every Inferno row's balance.
  */
@@ -507,12 +507,12 @@ const REVAMP_INFERNO = [
     id: "IC9",
     name: "Gobbard",
     description:
-      "A siege-mortar toad from the floor of Moloch's Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
+      "A siege-mortar toad from the floor of the Cinder Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
     page: 4,
     order: 2,
     index: 9,
     level: 1,
-    pitFloor: 10,
+    pitFloor: 20,
     decided: "beta 12, owner, 13 Dec 2026",
   },
 ];
@@ -880,7 +880,7 @@ export interface MonsterEntry {
   /** Housing space, by academy level. */
   readonly cStorage: readonly number[];
   /**
-   * Moloch's Pit floor whose clear unlocks it (beta 12: Gobbard, IC9, at 10).
+   * Cinder Pit floor whose clear unlocks it (beta 12: Gobbard, IC9, at 10).
    * Such a monster is never sold in the Strongbox; absent for every other one.
    */
   readonly pitFloor?: number;
@@ -912,7 +912,7 @@ ${rows.map(monsterRow).join("\n")}
 
 /**
  * The Inferno roster, \`IC1\`..\`IC9\`: unlocked in the Inferno's Monster Locker
- * (Gobbard, IC9, by clearing Moloch's Pit floor 10 instead) and trained in its
+ * (Gobbard, IC9, by clearing Cinder Pit floor 20 instead) and trained in its
  * Academy for Sulfur, hatched in its Incubators for Magma.
  */
 export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [

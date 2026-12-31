@@ -50,12 +50,12 @@ export const yardHatcheryAddAction = defineYardAction({
   inferno: "allow",
 });
 
-/** `POST /bm/yard/hatchery/remove` — take monsters off a slot for the goo paid (capped). */
+/** `POST /bm/yard/hatchery/remove` — take monsters off a slot, or a held run of slots, for the goo paid (capped). */
 export const yardHatcheryRemoveAction = defineYardAction({
   schema: YardHatcheryRemoveSchema,
   run: ({ save, main, body, now }) => {
     checkRemote(save, main, body.remote);
-    return planHatcheryRemove(save, body.hatchery, body.slot, body.count, now);
+    return planHatcheryRemove(save, body.hatchery, body.slot, body.count, now, undefined, body.stacks);
   },
   outposts: "allow",
   inferno: "allow",

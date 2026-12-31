@@ -39,6 +39,13 @@ export const LONGEST_ATTACK_WINDOW_SECONDS = attackWindowSeconds(true);
 /** An attack as the defender's row records it (`AttackDetails`). */
 export interface RecordedAttackStart {
   starttime: number;
+  /** The second the yard was settled at for it (`settleAndClaim.ts`), when it lands by the yard clock. */
+  asof?: number;
+  /**
+   * Set once the server holds something of it to land (its first checkpoint):
+   * the yard then waits for the landing, not only for the window ({@link attackHeldUntil}).
+   */
+  fought?: boolean;
   /** Set when Declare War ran for the attacker; absent otherwise. */
   declarewar?: boolean;
 }
@@ -51,3 +58,21 @@ export interface RecordedAttackStart {
  */
 export const attackEndsAt = (attack: RecordedAttackStart): number =>
   Number(attack.starttime) + attackWindowSeconds(attack.declarewar === true);
+
+/**
+ * How long past its window the server has to land an attack its attacker left
+ * (owner, 28 Dec 2026). The sweep lands it within a minute and has time for a
+ * second try. After it the attack is given up: the defender loses nothing,
+ * the monsters flung stay spent, and an attack that lands by the yard clock
+ * lets go of its yard, so its owner has it back whatever became of the server.
+ */
+export const LANDING_HOLD_SECONDS = 2 * 60;
+
+/**
+ * The second the attack recorded on a yard's row stops holding it, if nothing
+ * ends it sooner (its landing sets `attackid` to 0). Until then nobody writes
+ * the yard and its timers stand at the attack's start, so what the landing
+ * finds is the yard the battle was fought on (`settleAndClaim.ts`).
+ */
+export const attackHeldUntil = (attack: RecordedAttackStart): number =>
+  attackEndsAt(attack) + (attack.asof && attack.fought ? LANDING_HOLD_SECONDS : 0);

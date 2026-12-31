@@ -90,9 +90,39 @@ export const openReadSuggestions = async (em: EntityManager): Promise<string[]> 
 const dropEmptyGroups = (em: EntityManager) =>
   em.execute(`DELETE FROM bym.discord_suggestion_group g WHERE NOT EXISTS (SELECT 1 FROM bym.discord_suggestion s WHERE s.group_id = g.id)`);
 
+/** Both notes, one under the other. */
+const joined = (column: string): string => `concat_ws(E'\\n', nullif(${column}, ''), ?::text)`;
+
+/** A post goes: the owner's note on it moves to another post of the idea, or to the idea's record when it was the last. */
+const keepNoteOf = async (em: EntityManager, threadId: string): Promise<void> => {
+  const [row] = await em.execute<{ owner_note: string; group_id: string | null }[]>(`SELECT owner_note, group_id FROM bym.discord_suggestion WHERE thread_id = ?`, [threadId]);
+  if (!row?.owner_note) return;
+  await em.execute(`UPDATE bym.discord_suggestion SET owner_note = '' WHERE thread_id = ?`, [threadId]);
+  if (row.group_id === null) return;
+  const moved = await em.execute<unknown[]>(
+    `UPDATE bym.discord_suggestion SET owner_note = ${joined("owner_note")}
+      WHERE thread_id = (SELECT thread_id FROM bym.discord_suggestion WHERE group_id = ? AND thread_id <> ? AND state <> 'gone' ORDER BY posted_at, thread_id LIMIT 1) RETURNING 1`,
+    [row.owner_note, row.group_id, threadId]
+  );
+  if (!moved.length) await em.execute(`UPDATE bym.discord_idea_record SET note = ${joined("note")} WHERE group_id = ?`, [row.owner_note, row.group_id]);
+};
+
+/** The owner's note on an idea (`g12`, or `t123` for a post not on a line yet); it replaces the one before. False: no such idea. */
+export const saveIdeaNote = (em: EntityManager, key: string, note: string): Promise<boolean> =>
+  em.transactional(async (tx) => {
+    const posts = await tx.execute<{ thread_id: string }[]>(
+      `SELECT thread_id FROM bym.discord_suggestion WHERE coalesce('g' || group_id, 't' || thread_id) = ? AND state <> 'gone' ORDER BY posted_at, thread_id FOR UPDATE`,
+      [key]
+    );
+    if (!posts.length) return false;
+    for (const [at, post] of posts.entries()) await tx.execute(`UPDATE bym.discord_suggestion SET owner_note = ? WHERE thread_id = ?`, [at === 0 ? note : "", post.thread_id]);
+    return true;
+  });
+
 /** The thread is gone on Discord. */
 export const deleteSuggestion = async (em: EntityManager, threadId: string): Promise<void> => {
   await keepRecordOf(em, threadId);
+  await keepNoteOf(em, threadId);
   await em.execute(`DELETE FROM bym.discord_suggestion WHERE thread_id = ?`, [threadId]);
   await dropEmptyGroups(em);
 };
@@ -100,6 +130,7 @@ export const deleteSuggestion = async (em: EntityManager, threadId: string): Pro
 /** The opening post was deleted while its thread stays: nothing made from its words is kept but the idea's record. */
 export const forgetSuggestionWords = async (em: EntityManager, threadId: string): Promise<void> => {
   await keepRecordOf(em, threadId);
+  await keepNoteOf(em, threadId);
   await em.execute(
     `UPDATE bym.discord_suggestion SET state = 'gone', title = '', summary = '', reason = '', suggested_status = NULL, version = NULL,
             author_id = NULL, group_id = NULL, words_hash = NULL WHERE thread_id = ?`,
@@ -244,8 +275,8 @@ export const takeOutOfGroup = (em: EntityManager, threadId: string): Promise<[fr
     return [Number(row.group_id), Number(made!.id)];
   });
 
-export const saveOwnerStatus = async (em: EntityManager, threadId: string, status: SuggestionStatus | null): Promise<void> => {
-  await em.execute(`UPDATE bym.discord_suggestion SET status = ? WHERE thread_id = ?`, [status, threadId]);
+export const saveOwnerStatus = async (em: EntityManager, threadId: string, status: SuggestionStatus | null, done: boolean): Promise<void> => {
+  await em.execute(`UPDATE bym.discord_suggestion SET status = ?, marked_done = ? WHERE thread_id = ?`, [status, done, threadId]);
 };
 
 export const hasSuggestion = async (em: EntityManager, threadId: string): Promise<boolean> =>

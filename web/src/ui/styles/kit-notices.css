@@ -1,6 +1,6 @@
 /*
  * The junkyard kit (kit.css) on the pop-ups and cards that were still in the
- * old look: "Veni, Vidi, Vici!" after a takeover, Moloch's Pit (the map and
+ * old look: "Veni, Vidi, Vici!" after a takeover, the Cinder Pit (the map and
  * the sealed pit's note), a warning or chat pause from the game team, the
  * maintenance countdown under the resource bar (card and pill), Frostmaw's
  * "Stay indoors!" and the own yard's under-attack lock. Window roll-out
@@ -110,26 +110,11 @@
   flex: none;
 }
 
-/* ── Moloch's Pit: the map and the sealed pit's note ─────────────────────── */
+/* ── The Cinder Pit: the map and the sealed pit's note ─────────────────────── */
 
-/* The progress line lies on the patchwork. Its own font: the display face
-   is wider and would push the pips and Gobbard's cue onto a second row (the
-   window then ran 24 px past a 694x768 iPad split screen). */
-.pit-window.kit .pit-window__count {
+/* The line once every floor is cleared lies on the patchwork, in its own font. */
+.pit-window.kit .pit-window__progress {
   color: var(--kit-ink);
-  text-shadow: var(--kit-stroke-text);
-}
-
-/* Floor 10's prize, a tap away: the kit's dark rounded pill. */
-:root[data-skin] .pit-window.kit .pit-window__cue {
-  /* Its old height: the window is a few px under the screen on a 768 px
-     desktop (layout check), so the cue may not grow. */
-  padding: 0.15rem var(--space-3);
-  border: 0 solid transparent;
-  border-radius: 0;
-  border-image: var(--kit-pill) var(--kit-pill-slice) fill / 10px 18px stretch;
-  background: none;
-  color: #ffd27a;
   text-shadow: var(--kit-stroke-text);
 }
 

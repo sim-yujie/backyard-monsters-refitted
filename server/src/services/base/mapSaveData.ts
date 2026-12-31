@@ -12,6 +12,8 @@ import { liveFiredTraps } from "../yardplanner/firedTraps.js";
 import { freeMoveEnds } from "../maproom/v2/relocateRules.js";
 import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
 import { watchVisit } from "../yard/clockWatch.js";
+import { visitedRow } from "../yard/yardNow.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
 
 type OwnerSave = Pick<Save, "resources">;
 
@@ -148,8 +150,16 @@ export const buildSaveData = (
   // own start has seen to (`catchUpArmiesForAttack`): the page and the server fight the same list.
   if (!options.attack && filteredSave.buildingdata && Number(save.savetime) > 0 && masksFor(save, user.userid)) {
     const now = getCurrentDateTime();
-    filteredSave.buildingdata = finishEndedTimers(filteredSave.buildingdata, save.buildinghealthdata, now - save.savetime);
-    watchVisit(save, filteredSave.buildingdata, now);
+    const { buildingdata } = filteredSave;
+    const finished = () => finishEndedTimers(buildingdata, save.buildinghealthdata, now - save.savetime);
+    // With `YARD_CLOCK_VISITS` on, a repair that has ended counts too, and a yard under attack stands as at its start.
+    if (yardClockConfig.visits) {
+      const { type, savetime, createtime, attackid, attacks, yardclock } = save;
+      const { buildinghealthdata } = filteredSave;
+      const row = { type, savetime, createtime, attackid, attacks, yardclock, buildingdata, buildinghealthdata };
+      Object.assign(filteredSave, visitedRow(row, now));
+    } else filteredSave.buildingdata = finished();
+    watchVisit(save, finished, now);
   }
 
   // Someone only looking at a player's yard gets no traps and no levels

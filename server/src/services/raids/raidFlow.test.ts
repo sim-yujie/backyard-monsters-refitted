@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { withClock } from "../../testing/clockSwitches.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
 import type { User } from "../../database/models/user.model.js";
+import { EVERYDAY_RUN } from "../../game-data/events/everydayWasteland.js";
 import { experiencePoints } from "../../game-data/stats/experiencePoints.js";
 import { memoryRedis } from "../../testing/memoryRedis.js";
 
@@ -102,6 +104,8 @@ const db = {
   inferno: null as Row | null,
   /** The player has a Frostmaw chain and has not had its trophy. */
   trophyOpen: false,
+  /** The steps the everyday Wasteland's chain was moved to (`markEverydayStep`). */
+  everydaySteps: [] as unknown[],
   tail: Promise.resolve() as Promise<void>,
   /** Unlocked reads of the whole row (no `fields`), and locked reads. */
   fullReads: 0,
@@ -152,12 +156,18 @@ const em = {
         if (entity) pending = structuredClone(entity);
       },
       transactional: (inner: (fork: unknown) => Promise<unknown>) => inner(fork),
+      // The bell's notices for what a catch-up finished: not under test here.
+      find: async () => [],
+      insertMany: async () => [],
+      nativeDelete: async () => 0,
+      getConnection: () => ({ execute: async () => [] }),
       // Moloch's landing marks its stage played (`clearEmergencePending`), in this transaction.
       async execute(sql: string, params: unknown[]) {
         // Params: the landing time (unix seconds), the user, the stage.
         if (/SET emergence_pending = NULL/.test(sql) && db.inferno?.emergence_pending === params[2]) {
           db.inferno = { ...db.inferno, emergence_pending: null, emergence_last_at: params[0] };
         }
+        if (/UPDATE bym.everyday_wasteland/.test(sql)) db.everydaySteps.push(params[0]);
         // Frostmaw's trophy, once ever (`markFrostPrize`).
         if (/SET prize_at = /.test(sql) && db.trophyOpen) {
           db.trophyOpen = false;
@@ -745,17 +755,45 @@ describe("the finish", () => {
     },
     FIGHT_TIMEOUT_MS
   );
+
+  for (const on of [false, true]) {
+    test(
+      `with YARD_CLOCK_ATTACKS ${on ? "on, a building it hit keeps the time its upgrade had as the fight began" : "off, the upgrade of a building it hit runs on through the fight"}`,
+      async () => {
+        await withClock(on ? ["attacks"] : [], async () => {
+          const buildingdata = Object.fromEntries(
+            Object.entries(structuredClone(OPEN_YARD) as Record<string, Record<string, unknown>>).map(([id, one]) => [id, { ...one, cU: 9_000 }])
+          );
+          db.row = rowOf({ buildingdata: buildingdata as never });
+          const { id, finishFrom } = await toFight(OPEN_YARD_FALLS);
+          const began = structuredClone(db.row!.buildingdata) as Record<string, { cU: number }>;
+          const from = Number(db.row!.savetime);
+          await finishOnTime(id, finishFrom);
+
+          const passed = Number(db.row!.savetime) - from;
+          expect(passed).toBeGreaterThan(10);
+          const hit = damagedBuildings(db.row as never).map((damage) => String(damage.id));
+          const after = db.row!.buildingdata as Record<string, { cU?: number }>;
+          expect(hit.length).toBeGreaterThan(0);
+          for (const key of Object.keys(began)) {
+            if (began[key]!.cU) expect(after[key]!.cU, key).toBe(began[key]!.cU - (on && hit.includes(key) ? 0 : passed));
+          }
+        });
+      },
+      FIGHT_TIMEOUT_MS
+    );
+  }
 });
 
 describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {
   /** A raid the sandbox holds, landed as the frost tribe's: after the chain, or its step `chainStep`. */
-  const land = async (chainStep?: number) => {
+  const land = async (chainStep?: number, chainRun = NOW - DAY) => {
     redis.clear();
     at(NOW);
     db.row = rowOf({ researchdata: { b12: 2 } });
     const { id, finishFrom } = await toFight();
     const open = (await readOpenRaid(USER))!;
-    const plan = { ...(open.plan as object), tribe: "Frost", ...(chainStep !== undefined && { chainStep, chainRun: NOW - DAY }) };
+    const plan = { ...(open.plan as object), tribe: "Frost", ...(chainStep !== undefined && { chainStep, chainRun }) };
     await updateOpenRaid(USER, { ...open, plan: plan as never, tribe: "Frost" }, NOW, "fighting");
     return finishOnTime(id, finishFrom);
   };
@@ -781,6 +819,20 @@ describe("the Krampus Skull Shrine from a frost raid (patch 12.6)", () => {
       expect((await land(5)).decoration).toBe(237);
     },
     FIGHT_TIMEOUT_MS * 2
+  );
+
+  test(
+    "the everyday Wasteland's step 5 counts on its own chain and pays no trophy",
+    async () => {
+      db.trophyOpen = true;
+      db.everydaySteps = [];
+      const landed = await land(5, EVERYDAY_RUN);
+      expect(landed.defended).toBe(true);
+      expect(landed.decoration).toBeUndefined();
+      expect(db.trophyOpen).toBe(true);
+      expect(db.everydaySteps).toEqual([5]);
+    },
+    FIGHT_TIMEOUT_MS
   );
 });
 

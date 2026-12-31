@@ -6,7 +6,7 @@ import { discordBotSetup, type DiscordBotSetup } from "../../config/DiscordBotCo
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
 import type { BotRedis } from "../../services/discordBot/bot.js";
-import { SUGGESTION_STATUSES, type SuggestionStatus } from "../../services/discordBot/claude.js";
+import { isIdeaAnswer } from "../../services/discordBot/tags.js";
 import {
   applyStatusTag,
   botPanel,
@@ -39,10 +39,11 @@ import { parseBridgeSwitch } from "./telegramBridge.js";
  * Owner-only, like every dashboard route (`adminOnly`).
  */
 
+const IDEA_NOTE_MAX = 4_000;
 const TAG_WORDS: Readonly<Record<TagRefusal, string>> = {
   switchedOff: "The bot is switched off. Switch it on first.",
   notFound: "This post is not on Discord any more.",
-  alreadyTagged: "This post already has a status tag on Discord.",
+  alreadyTagged: "Its tag on Discord was changed a moment ago. Look at it again first.",
   noSuchTag: "The suggestions channel has no tag with that name.",
   tooManyTags: "This post already has five tags, the most Discord allows.",
   noPermission: "Discord does not let the bot set tags. It needs the Manage Threads permission there.",
@@ -119,13 +120,22 @@ export const mountAdminDiscordBotRoutes = (
   router.post(`${admin}/discordbot/suggestions/:id/tag`, apiVersion, adminOnly, async (ctx) => {
     const id = threadId(ctx);
     if (id === null) return;
-    const status = (ctx.request.body as Record<string, unknown> | undefined)?.status;
-    if (!(SUGGESTION_STATUSES as readonly unknown[]).includes(status)) return refuse(ctx, Status.BAD_REQUEST, "Choose one of the status tags.", "badStatus");
+    const { status, was = null } = (ctx.request.body ?? {}) as Record<string, unknown>;
+    if (!isIdeaAnswer(status) || (was !== null && !isIdeaAnswer(was))) return refuse(ctx, Status.BAD_REQUEST, "Choose one of the status tags.", "badStatus");
     const { config, off } = setup();
     if (!config) return refuse(ctx, Status.CONFLICT, `The Discord bot is ${off}.`, "notSetUp");
-    const result = await applyStatusTag(em(), rest(config), config, id, status as SuggestionStatus);
+    const result = await applyStatusTag(em(), rest(config), config, id, status, was);
     if (!result.ok) return refuse(ctx, result.reason === "notFound" ? Status.NOT_FOUND : Status.CONFLICT, TAG_WORDS[result.reason], result.reason);
     logger.info(`Dashboard: suggestion ${id} tagged ${status} by ${ctx.authUser.userid}`);
+    ok(ctx, {});
+  });
+
+  // The owner's private note on an idea: never sent to Discord or to Claude.
+  router.post(`${admin}/discordbot/suggestions/:id/note`, apiVersion, adminOnly, async (ctx) => {
+    const note = (ctx.request.body as Record<string, unknown> | undefined)?.note;
+    if (typeof note !== "string" || note.length > IDEA_NOTE_MAX) return refuse(ctx, Status.BAD_REQUEST, `A note has at most ${IDEA_NOTE_MAX} characters.`, "badNote");
+    const saved = /^[gt]\d{1,21}$/.test(ctx.params.id ?? "") && (await store.saveIdeaNote(em(), ctx.params.id!, note.trim()));
+    if (!saved) return refuse(ctx, Status.NOT_FOUND, TAG_WORDS.notFound, "notFound");
     ok(ctx, {});
   });
 

@@ -37,6 +37,7 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { CONTROL_CHANNEL as DISCORD_BOT_CONTROL } from "../../services/discordBot/bot.js";
+import { mountAdminDiscordLinkRoutes } from "./discordLink.js";
 import { mountAdminDeskRoutes } from "./desk.js";
 import { mountAdminCaseRoutes } from "./cases.js";
 import { mountAdminMoreRoutes } from "./more.js";
@@ -56,6 +57,7 @@ import { mountAdminDiscordBotRoutes } from "./discordBot.js";
 import { mountAdminServiceAccountRoutes } from "./serviceAccount.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
 import { mountAdminPepeEmojiRoutes } from "./pepeEmojis.js";
+import { mountAdminEverydayWastelandRoutes } from "./everydayWasteland.js";
 import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminBanWaveRoutes } from "./banWave.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
@@ -82,6 +84,7 @@ import {
 import { ChatControlType } from "../../enums/Chat.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { endAllSessions } from "../../services/auth/sessions.js";
+import { dropPinsOfBanned } from "../../chat/chatPins.js";
 import { dismissChatFlags, listChatFlags, readChatLog } from "../../services/admin/chatWatchAdmin.js";
 import {
   actOnCase,
@@ -212,8 +215,10 @@ const INBOX_REFUSAL_WORDS = {
 /** What a ban, mute or warning does outside the database; the game's Reports window for moderators uses it too. */
 export const moderationEffects: ModerationEffects = {
   endSessions: endAllSessions,
-  kickFromChat: (userId, until, text, banReason) =>
-    publishModeration({ type: ChatControlType.Kick, userId, until, text, banReason }),
+  kickFromChat: async (userId, until, text, banReason) => {
+    await dropPinsOfBanned(userId);
+    await publishModeration({ type: ChatControlType.Kick, userId, until, text, banReason });
+  },
   muteInChat: (userId, until) => publishModeration({ type: ChatControlType.Mute, userId, until }),
   nudge: (userId) => publishModeration({ type: ChatControlType.Notice, userId }),
 };
@@ -299,6 +304,9 @@ export const mountAdminRoutes = (router: Router): void => {
     announce: async () => void (await redis.publish(DISCORD_BOT_CONTROL, String(Date.now()))),
   });
 
+  // "Connect Discord": its switch and figures (owner, 27 Dec 2026, `discordLink.ts`).
+  mountAdminDiscordLinkRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
   // The new dashboard's cases: facts, Claude's suggestion, repeats, handing over (`cases.ts`).
   mountAdminCaseRoutes(router, admin, adminOnly, {
     em: () => postgres.em.fork(),
@@ -317,6 +325,8 @@ export const mountAdminRoutes = (router: Router): void => {
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
   mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
   mountAdminPepeEmojiRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // The everyday Frozen Wasteland's switch, on the Events page (`everydayWasteland.ts`).
+  mountAdminEverydayWastelandRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The picture checks' cursor replays (beta 12, `botCheckReplays.ts`).
   mountAdminBotCheckReplayRoutes(router, admin, adminOnly, () => postgres.em.fork());

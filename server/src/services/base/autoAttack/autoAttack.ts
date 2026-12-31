@@ -22,7 +22,8 @@ import { MAX_CHECKPOINT_TICK, newCheckpoint } from "../attackCheckpoint.js";
 import { storeCheckpoint } from "../attackCheckpointStore.js";
 import { readAttackSession } from "../attackSessionStore.js";
 import { playerLevelOf } from "../calculateBaseLevel.js";
-import { finaliseAttacksFor, finaliseExpiredOnBase, landCheckpointedAttack } from "../finaliseAttack.js";
+import { finaliseExpiredOnBase, landCheckpointedAttack } from "../finaliseAttack.js";
+import { startOnceLanded } from "../ownAttacks.js";
 import { isAttackActive } from "../isAttackActive.js";
 import { mapSaveData } from "../mapSaveData.js";
 import { academyLevels } from "../combat/abandonedAttack.js";
@@ -505,12 +506,28 @@ export const runAutoAttack = async (
   const userid = user.userid;
   const locked = await redis.set(autoAttackLockKey(userid), "1", "EX", String(AUTO_ATTACK_LOCK_SECONDS), "NX");
   if (locked !== "OK") throw autoAttackRefusedErr("inFlight");
+  try {
+    // As an attack load does: every attack the player left has landed first,
+    // so its monsters are spent before this one counts what they have, and the
+    // camp's own expired attack lands before this one begins (`baseLoad.ts`).
+    return await startOnceLanded(userid, "auto-attack", () => repeatAttack(user, baseid, clock, acceptedMoves, signal, shown));
+  } finally {
+    await redis.del(autoAttackLockKey(userid));
+  }
+};
+
+/** The Repeat itself, holding the player's one place for it ({@link runAutoAttack}). */
+const repeatAttack = async (
+  user: User,
+  baseid: string,
+  clock: ReturnType<typeof stepClock>,
+  acceptedMoves: string | undefined,
+  signal: AbortSignal | undefined,
+  shown: ShownPlan
+): Promise<AutoAttackResult> => {
+  const userid = user.userid;
   let release: (() => void) | null = null;
   try {
-    // As an attack load does: an attack the player left lands first, so its
-    // monsters are spent before this one counts what they have, and the
-    // camp's own expired attack lands before this one begins (`baseLoad.ts`).
-    await finaliseAttacksFor(userid, "auto-attack");
     await finaliseExpiredOnBase(baseid);
     await postgres.em.populate(user, ["save"]);
     const userSave = user.save!;
@@ -780,7 +797,6 @@ export const runAutoAttack = async (
     return result;
   } finally {
     release?.();
-    await redis.del(autoAttackLockKey(userid));
   }
 };
 

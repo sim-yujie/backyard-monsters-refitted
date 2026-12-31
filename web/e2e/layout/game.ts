@@ -1281,15 +1281,16 @@ export const openWastelandViewBar = async (page: Page, look: "modern" | "classic
   return true;
 };
 
-export const openWastelandRoom = async (page: Page, look: "modern" | "classic", helpedNote = false, thanksNote = false): Promise<boolean> => {
-  const opened = await page.evaluate(async ([which, note, thanks]) => {
+export const openWastelandRoom = async (page: Page, look: "modern" | "classic", helpedNote = false, thanksNote = false, everyday = false): Promise<boolean> => {
+  const opened = await page.evaluate(async ([which, note, thanks, solo]) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
     if (typeof open !== "function") return false;
-    const shut = await (open as (look: string, pick: string | null, helpedNew: boolean, thanksNew: boolean) => Promise<() => void>)(
+    const shut = await (open as (look: string, pick: string | null, helpedNew: boolean, thanksNew: boolean, everyday: boolean) => Promise<() => void>)(
       which,
       "307",
       note,
-      thanks
+      thanks,
+      solo
     );
     (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
       for (const backdrop of document.querySelectorAll(".popup-backdrop:has(> .wl-helped-note)")) backdrop.remove();
@@ -1297,7 +1298,7 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic", 
       shut();
     };
     return typeof shut === "function";
-  }, [look, helpedNote, thanksNote] as const);
+  }, [look, helpedNote, thanksNote, everyday] as const);
   if (!opened) return false;
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
   // The "who helped" note (patch 11.9) pops over the room once its map is read; the thank-you (11.10) likewise.
@@ -1306,7 +1307,7 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic", 
 };
 
 /**
- * Moloch's pit raid alert (beta 12), from the build's preview
+ * The Cinder Pit raid alert (beta 12), from the build's preview
  * (`__raidAlert(0, 0, "pit")`): his title and the 90% rule line.
  */
 export const openPitAlert = async (page: Page): Promise<boolean> => {
@@ -1323,7 +1324,7 @@ export const openPitAlert = async (page: Page): Promise<boolean> => {
 };
 
 /**
- * Moloch's Pit's floor window (beta 12) at its busiest, from the build's
+ * The Cinder Pit's floor window (beta 12) at its busiest, from the build's
  * preview (`__pitWindow(4)`): four floors cleared, floor 5 next with its
  * reward, five locked. Closed by `closeAll` the way it opened.
  */

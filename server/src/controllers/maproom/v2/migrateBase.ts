@@ -1,7 +1,5 @@
-import { LockMode } from "@mikro-orm/core";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
-import { Save } from "../../../database/models/save.model.js";
 import { postgres } from "../../../server.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { Status } from "../../../enums/StatusCodes.js";
@@ -28,7 +26,11 @@ import {
   randomRelocateRefusal,
   relocateTargetRefusal,
 } from "../../../services/maproom/v2/relocateRules.js";
-import { catchUpLockedYard } from "../../yard/yardAction.js";
+import { countAfterCommit } from "../../../services/alliance/allianceProgress.js";
+import { lockToSettle } from "../../../services/base/lockYards.js";
+import { tellFinished } from "../../../services/notifications/notifications.js";
+import { outpostJobs } from "../../../services/yard/finishedOnOutposts.js";
+import { catchUpLockedYard, settleLockedOutpost } from "../../yard/yardAction.js";
 
 /**
  * Handles user base migration.
@@ -122,17 +124,20 @@ export const migrateBase: KoaController = async (ctx) => {
 
   await catchUpLockedYard(postgres.em, userSave);
 
-  const outcome = await postgres.em.transactional(async (em) => {
-    const save = await em.findOne(
-      Save,
-      { basesaveid: userSave.basesaveid },
-      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-    );
+  const outcome = await countAfterCommit(() => postgres.em.transactional(async (em) => {
+    // Every cell with this base id, preferring the caller's world, so a base id
+    // from another world is refused as such rather than as missing.
+    const candidates = await em.find(WorldMapCell, { baseid }, { populate: ["save"] });
+    const outpostCell =
+      candidates.find((cell) => cell.world.uuid === userSave.worldid) ?? candidates[0] ?? null;
+    const outpostSave = outpostCell?.save ?? null;
+
+    // Both yards, in the one order (`lockYards.ts`): an outpost can be older than its owner's main yard.
+    const { locked, now } = await lockToSettle(em, [userSave.basesaveid, outpostSave?.basesaveid ?? null]);
+    const save = locked.get(userSave.basesaveid) ?? null;
 
     if (!save || save.type !== BaseType.MAIN || save.userid !== currentUser.userid || !save.worldid)
       throw relocateRefusedErr("noHomeCell");
-
-    const now = getCurrentDateTime();
 
     const free = freeMoveEnds(save.freemoveuntil, now) !== null;
 
@@ -149,22 +154,7 @@ export const migrateBase: KoaController = async (ctx) => {
 
     if (!homeCell) throw relocateRefusedErr("noHomeCell");
 
-    // Every cell with this base id, preferring the caller's world, so a base id
-    // from another world is refused as such rather than as missing.
-    const candidates = await em.find(WorldMapCell, { baseid }, { populate: ["save"] });
-    const outpostCell =
-      candidates.find((cell) => cell.world.uuid === save.worldid) ?? candidates[0] ?? null;
-    const outpostSave = outpostCell?.save ?? null;
-
-    // The outpost's row is locked after the main yard's, the order every route
-    // that touches two of a player's yards takes (outposts plan, WP7).
-    const lockedOutpost = outpostSave
-      ? await em.findOne(
-          Save,
-          { basesaveid: outpostSave.basesaveid },
-          { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
-        )
-      : null;
+    const lockedOutpost = outpostSave ? (locked.get(outpostSave.basesaveid) ?? null) : null;
 
     // Either yard under attack: the attack's save would land on a yard that has
     // moved or no longer exists.
@@ -172,7 +162,8 @@ export const migrateBase: KoaController = async (ctx) => {
       (await yardUnderAttack(save)) || (lockedOutpost !== null && (await yardUnderAttack(lockedOutpost)));
     // The destroyer's 10-minute takeover chance on it still runs (desk card pvp-war1).
     const grant = lockedOutpost ? await readTakeoverGrant(lockedOutpost.basesaveid) : null;
-    const takeoverOpen = grant !== null && grant.expiresAt > now;
+    // Their own, already used, is no one's chance.
+    const takeoverOpen = grant !== null && grant.attackerid !== currentUser.userid && grant.expiresAt > now;
 
     const refusal = relocateTargetRefusal({
       userid: currentUser.userid,
@@ -213,6 +204,9 @@ export const migrateBase: KoaController = async (ctx) => {
       save.resources = charge.resources;
     }
 
+    // What finished on the outpost is paid before it goes (owner, 28 Dec 2026): it is the mover's.
+    const finished = lockedOutpost ? await settleLockedOutpost(em, save, lockedOutpost, now) : [];
+
     const [outpostX, outpostY] = [outpostCell.x, outpostCell.y];
 
     // The home cell takes the outpost's place; its old spot is left to the wild monsters.
@@ -234,9 +228,10 @@ export const migrateBase: KoaController = async (ctx) => {
     em.persist([homeCell, save]);
     em.remove([outpostSave, outpostCell]);
     await em.flush();
+    await tellFinished(em, currentUser.userid, null, outpostJobs(String(outpostSave.baseid), finished));
 
     return { coords: [outpostX, outpostY] };
-  });
+  }));
 
   // The main yard just moved onto the outpost's cell, and the outpost it
   // used is gone: both change the caller's own sight (issue #329, #330 WP1).

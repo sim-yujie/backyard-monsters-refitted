@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterPlaying } from "../../../testing/afterPlaying.js";
 import type { Context } from "koa";
 
 import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
@@ -50,6 +51,7 @@ mock.module("../../../server.js", () => ({
   postgres: { em, orm: { em: {} } },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    mget: async (...keys: string[]) => keys.map((key) => store.get(key) ?? null),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -93,12 +95,14 @@ mock.module("../../base/reportManager.js", () => ({
 const REAL_RUNNER = "../../base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../../base/combat/replayRunner.js");
 let canned: Partial<AbandonedOutcome> | null = null;
+let replayTimesOut = false;
 /** Every battle the landings fought. */
 const inputs: import("../../base/combat/abandonedAttack.js").AbandonedInput[] = [];
 mock.module("../../base/combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
     inputs.push(args[0]);
+    if (replayTimesOut) throw new realRunner.ReplayTimeoutError(5_000);
     return canned ? outcome(canned) : realRunner.replayAbandonedInWorker(...args);
   },
 }));
@@ -334,7 +338,7 @@ describe("an event yard's landing", () => {
   test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
     setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
     for (const [rules, powers] of [
-      [RULES_VERSION, { twinTesla: true, burningLaser: true, mist: 0.02 }],
+      [RULES_VERSION, { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.02 }],
       ["6911a2cd02932ea0", undefined],
     ] as const) {
       yards.clear();
@@ -371,7 +375,7 @@ describe("an event yard's landing", () => {
       const landed = await land(id);
       expect(landed).toMatchObject({ won: true, beaten: 5, total: 5, bonus: index + 1 });
       expect(landed.bonusOpen).toBe(index < 2 ? index + 2 : undefined);
-      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 });
       paid.push(landed.prizes);
     }
     expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }]]);
@@ -435,7 +439,7 @@ describe("an event yard's landing", () => {
   });
 });
 
-describe("an event yard attack left mid-fight by a phone put to sleep (owner's fix A, patch 10.2)", () => {
+describe("an event yard attack left mid-fight, its page back after it landed (owner, 28 Dec 2026)", () => {
   /** Twenty Pokeys: the whole army, flung at once. */
   const ARMY_LOG = { v: 1, seed: 5, events: [{ kind: "fling", t: 40, x: 500, y: 0, r: 100, monsters: { C1: 20 } }] };
   const ASLEEP_TICK = 100;
@@ -456,11 +460,11 @@ describe("an event yard attack left mid-fight by a phone put to sleep (owner's f
       },
       ip: "127.0.0.1",
     } as unknown as Context & { body: Record<string, unknown> };
-    await attackCheckpoint(ctx, async () => {});
+    await afterPlaying(ASLEEP_TICK, async () => attackCheckpoint(ctx, async () => {}));
     return ctx.body;
   };
 
-  test("the finaliser lands the whole battle the woken phone plays, and its late save is told it is saved", async () => {
+  test("the finaliser lands the battle to its last checkpoint, never what the page played on, and its late save is told so", async () => {
     startSession("906");
     expect(await checkpoint("906")).toMatchObject({ stored: true });
     const stored = await readRowlessCheckpoint({ kind: "event", userid: ATTACKER, baseid: "906" });
@@ -469,13 +473,13 @@ describe("an event yard attack left mid-fight by a phone put to sleep (owner's f
     // As the finaliser lands it (`finaliseRowlessAttack.ts`, holding the lock).
     const landing = await landEventYardFromCheckpoint({ userid: ATTACKER, username: "raider", save: userSave } as never, stored!, now());
     expect(inputs).toHaveLength(1);
-    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
-    const plain = { ...inputs[0]!, fightOn: undefined };
+    expect(inputs[0]).toMatchObject({ tick: ASLEEP_TICK, left: true });
+    const plain = inputs[0]!;
     const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
     const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
     expect(cut.damage).toBeLessThan(whole.damage);
-    expect(landing.landed.damage).toBe(Math.floor(whole.damage));
-    expect(yards.get("906")).toMatchObject({ health: whole.buildinghealthdata });
+    expect(landing.landed.damage).toBe(Math.floor(cut.damage));
+    expect(yards.get("906")).toMatchObject({ health: cut.buildinghealthdata });
     const landed = structuredClone({ resources: userSave.resources, monsters: userSave.monsters, yard: yards.get("906") });
 
     // The woken phone's save, its battle played on: told it is saved, nothing more lands.
@@ -486,11 +490,30 @@ describe("an event yard attack left mid-fight by a phone put to sleep (owner's f
       alreadysaved: 1,
       lootcredited: landing.credited,
       eventyard: { damage: landing.landed.damage, won: landing.landed.won },
+      landedbattle: { damage: cut.damage, sent: 20, loot: cut.attackloot },
     });
     expect(structuredClone({ resources: userSave.resources, monsters: userSave.monsters, yard: yards.get("906") })).toEqual(
       landed
     );
     expect(inputs).toHaveLength(1);
+  });
+
+  test("a final save whose replay is put off: its own battle is kept to land from (28 Dec 2026)", async () => {
+    startSession("906");
+    await checkpoint("906");
+    const finished = finalSave("906");
+    Object.assign(finished.request.body as object, { tick: "24000", flinglog: JSON.stringify(ARMY_LOG) });
+    replayTimesOut = true;
+    const caught = await afterPlaying(24_000, () => run(finished));
+    replayTimesOut = false;
+    expect(caught?.data?.reason).toBe("replayTimeout");
+    const stored = await readRowlessCheckpoint({ kind: "event", userid: ATTACKER, baseid: "906" });
+    expect(stored?.checkpoint).toMatchObject({ tick: 24_000, saved: "ended", flinglog: ARMY_LOG });
+    inputs.length = 0;
+    const landing = await landEventYardFromCheckpoint({ userid: ATTACKER, username: "raider", save: userSave } as never, stored!, now());
+    expect(inputs[0]).toMatchObject({ tick: 24_000, left: false });
+    expect(landing.landed.damage).toBe(Math.floor(replayAbandonedAttack(inputs[0]!).damage));
+    expect(landing.landed.damage).toBeGreaterThan(Math.floor(replayAbandonedAttack({ ...inputs[0]!, tick: ASLEEP_TICK }).damage));
   });
 
   test("a late save naming another attack keeps its refusal", async () => {

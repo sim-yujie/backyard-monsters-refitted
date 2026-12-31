@@ -17,6 +17,7 @@ import { catalogueFor } from "@/game/yard/buildCatalogue";
 import type { YardKind } from "@/game/yard/buildingCostData";
 import { maxLevel } from "@/game/yard/buildingCosts";
 import { DECORATION_MODERN_ART } from "@/game/yard/decorationModernArt";
+import { RADIO_TOWER_TYPE } from "@/game/yard/radioTowerArt";
 import { isRevampDecoration, REVAMP_DECORATION_ROWS } from "@/game/yard/revampDecorations";
 
 /** The level whose look the menu shows: the one a new building has, as Flash's buttons did. */
@@ -36,6 +37,14 @@ const TOP_LEVEL_TYPES: ReadonlySet<number> = new Set([15, 114]);
  */
 const INFERNO_TOP_LEVEL_TYPES: ReadonlySet<number> = new Set([1]);
 
+/**
+ * Inferno types with no new look there, whose old buttons have a ground of
+ * their own (owner, 31 Dec 2026), and the yard whose art their picture shows:
+ * the Monster Juicer (9) the main yard's, which it shares, and the Yard
+ * Planner (10) its own painting.
+ */
+const INFERNO_PICTURE_FROM: Readonly<Record<number, YardKind>> = { 9: "main", 10: "inferno" };
+
 const pictureLevel = (type: number, kind: YardKind): number =>
   TOP_LEVEL_TYPES.has(type) || (kind === "inferno" && INFERNO_TOP_LEVEL_TYPES.has(type))
     ? maxLevel(type, kind)
@@ -49,11 +58,14 @@ for (const kind of ["main", "inferno"] as const satisfies readonly YardKind[]) {
   if (kind === "main") {
     for (const row of REVAMP_DECORATION_ROWS) types.add(row[0]);
     for (const type of Object.keys(DECORATION_MODERN_ART)) types.add(Number(type));
+    // Its picture is made whether or not a tab lists the Radio Tower yet.
+    types.add(RADIO_TOWER_TYPE);
   }
   for (const type of [...types].sort((a, b) => a - b)) {
     const level = pictureLevel(type, kind);
-    if (!newLookFor(type, level, kind)) continue;
-    const art = resolveArt(type, level, ArtState.DEFAULT, kind);
+    const from = kind === "inferno" ? INFERNO_PICTURE_FROM[type] : undefined;
+    if (!from && !newLookFor(type, level, kind)) continue;
+    const art = resolveArt(type, level, ArtState.DEFAULT, from ?? kind);
     if (!art) continue;
     const whole = art.still ?? art.top;
     const over = !art.still && (type in DECORATION_MODERN_ART || isRevampDecoration(type)) ? art.anims : [];

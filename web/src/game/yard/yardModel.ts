@@ -98,6 +98,8 @@ export interface YardCountdown {
    * it would be were it running from `savetime`; `seconds` is the time left.
    */
   readonly paused: boolean;
+  /** A visited building that is busy, its time kept from the visitor: `endsAt` and `seconds` are Infinity. */
+  readonly untold?: true;
 }
 
 export interface YardMushroom {
@@ -316,6 +318,11 @@ export const countdownOf = (
   savedAt: number,
   health: BaseLoadResponse["buildinghealthdata"] = null,
 ): YardCountdown | null => {
+  const { busy } = building;
+  if (busy && busy !== "repair") {
+    const never = Number.POSITIVE_INFINITY;
+    return { kind: busy, endsAt: never, seconds: never, paused: isCountdownPaused(building, health), untold: true };
+  }
   const pairs: readonly [YardCountdown["kind"], number | undefined][] = [
     ["build", building.cB],
     ["upgrade", building.cU],
@@ -427,7 +434,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
     // The Christmas present stands east of the plot (beta 13, `game/gift/christmasGift.ts`).
     kind === "main" && holdsChristmasGift(response.buildingdata) ? giftYardMargin(expansionLevel) : 0,
-    // Moloch's Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
+    // The Cinder Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
     // Only when the load carries the pit: the Inferno load leaves it out while the server's `INFERNO_NEXT` is off.
     inferno && !foreign && (response as { pit?: unknown }).pit != null ? pitYardMargin(expansionLevel) : 0,
   );
@@ -462,7 +469,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
 
     // Absent level means 1; a running build countdown means 0.
     const stored = typeof raw.l === "number" ? raw.l : 1;
-    const level = typeof raw.cB === "number" && raw.cB > 0 ? 0 : stored;
+    const level = (typeof raw.cB === "number" && raw.cB > 0) || raw.busy === "build" ? 0 : stored;
 
     // A used trap is not damaged: the 0 it went off with is not its health.
     const hp = isUsed ? null : (raw.hp ?? health[String(id)] ?? null);

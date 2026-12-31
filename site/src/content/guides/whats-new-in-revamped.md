@@ -4,7 +4,7 @@ description: "If you played on Flash, here’s where to find the old look and wh
 topic: Start here
 order: 2
 icon: /images/guides/new-card.webp
-updated: 2026-12-25
+updated: 2027-01-01
 ---
 
 <span id="new-in-beta-5"></span><span id="account-menu-and-settings"></span><span id="sound-and-volume"></span><span id="easier-to-read"></span><span id="quality-for-slow-internet"></span><span id="shiny-lock"></span><span id="painted-windows"></span>
@@ -13,7 +13,7 @@ updated: 2026-12-25
 
 <img class="illustration" src="/images/yard/settings.webp" alt="" loading="lazy">
 
-In **Settings**, open **Look and sound**. Set **Style** to **Classic** for the Flash buildings, monsters and effects. The windows stay the same. **Music** lets you pick the old yard tune even in Modern.
+In **Settings**, open **Look and sound**. Set **Style** to **Classic** for the Flash buildings, monsters and effects. The windows stay the same. Your Style is saved on your account, so it comes back when you sign in. **Music** lets you pick the old yard tune even in Modern.
 
 For smaller downloads, choose **Low** under **Quality**. To change the lettering, try **Clear** or **Extra readable** under **Font**.
 

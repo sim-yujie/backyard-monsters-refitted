@@ -25,6 +25,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { EverydayWastelandView } from "./everydayWasteland";
 import { PepeEmojisView } from "./pepeEmojis";
 import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
@@ -55,6 +56,7 @@ import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
 import { DiscordBotView } from "./discordBot";
+import { DiscordLinkView } from "./discordLink";
 import { ServiceAccountView } from "./serviceAccount";
 import { SuggestionsView } from "./suggestions";
 import { MonstersView } from "./monsters";
@@ -282,6 +284,8 @@ class Dashboard {
   private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   /** The Pepe emojis' switch, last on the Chat page (`pepeEmojis.ts`). */
   private readonly pepeEmojis = new PepeEmojisView({ say: (message) => this.say(message) });
+  /** The everyday Frozen Wasteland's switch, last on the Events page (`everydayWasteland.ts`). */
+  private readonly everydayWasteland = new EverydayWastelandView({ say: (message) => this.say(message) });
   /** Players' suggestions from Discord (`suggestions.ts`), and the bot that reads them (`discordBot.ts`). */
   private readonly suggestions = new SuggestionsView({
     say: (message) => this.say(message),
@@ -291,6 +295,8 @@ class Dashboard {
     say: (message) => this.say(message),
     onSwitch: () => void this.suggestions.refresh(),
   });
+  /** "Connect Discord", under the bot on the same page (`discordLink.ts`). */
+  private readonly discordLink = new DiscordLinkView({ say: (message) => this.say(message) });
   /** The service account: its switch, what waits for the owner and its log (`serviceAccount.ts`). */
   private readonly service = new ServiceAccountView({
     say: (message) => this.say(message),
@@ -310,6 +316,9 @@ class Dashboard {
     onLive: (running, now) =>
       this.setLive({ now, count: running.length, running: running.map((r) => ({ ref: r.ref, name: r.name, kind: r.kind, endsAt: r.endsAt, playersToday: r.live?.playersToday ?? null })) }),
   });
+  private async refreshDiscord(): Promise<void> {
+    await Promise.all([this.discord.refresh(), this.discordLink.refresh()]);
+  }
   /** Whether the Events page has read the schedule once. */
   private eventsRead = false;
   /** The events running now, for the menu badge and Home, or null before they are read. */
@@ -519,11 +528,11 @@ class Dashboard {
     replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element, this.pepeEmojis.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.suggestions.body, this.suggestions.element);
-    replace(this.sections.discord.body, this.discord.element);
+    replace(this.sections.discord.body, this.discord.element, this.discordLink.element);
     replace(this.sections.service.body, this.service.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.serverfund.body, this.serverFund.element);
-    replace(this.sections.events.body, this.events.element);
+    replace(this.sections.events.body, this.events.element, this.everydayWasteland.element);
     // "+ Schedule event" beside the page title.
     const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
     if (eventsTitle) {
@@ -622,7 +631,7 @@ class Dashboard {
       void this.loadLive();
       // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
       if (this.view === "service") void this.service.refresh();
-      if (this.view === "discord") void this.discord.refresh();
+      if (this.view === "discord") void this.refreshDiscord();
       if (this.view === "bugs") void this.bugs.poll();
       if (this.view === "events" && this.eventsRead && !this.events.hasSheet) void this.events.refresh();
     }, HEALTH_REFRESH_MS);
@@ -662,6 +671,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.serverFund.refresh(),
@@ -671,7 +681,7 @@ class Dashboard {
       this.maintenance.refresh(),
       this.service.refresh(),
       route.view === "suggestions" ? this.suggestions.show(route.params) : Promise.resolve(),
-      route.view === "discord" ? this.discord.refresh() : Promise.resolve(),
+      route.view === "discord" ? this.refreshDiscord() : Promise.resolve(),
     ]);
   }
 
@@ -682,7 +692,7 @@ class Dashboard {
     if (route.view === "bugs") void this.bugs.show(route.bug, route.params);
     if (route.view === "moderation") void this.queue.show(route.params);
     if (route.view === "suggestions") void this.suggestions.show(route.params);
-    if (route.view === "discord") void this.discord.refresh();
+    if (route.view === "discord") void this.refreshDiscord();
     if (route.view === "attacks") void this.attacks.show(route.params);
     if (route.view === "monsters") void this.monsters.show();
     // The live feed is open only while its tab is.
@@ -805,6 +815,7 @@ class Dashboard {
       this.modMail.refresh(),
       this.telegramBridge.refresh(),
       this.pepeEmojis.refresh(),
+      this.everydayWasteland.refresh(),
       this.shiny.refresh(),
       this.serverFund.refresh(),
       this.photos.refresh(),
@@ -813,7 +824,7 @@ class Dashboard {
       this.maintenance.refresh(),
       this.service.refresh(),
       this.suggestions.refresh(),
-      this.discord.refresh(),
+      this.refreshDiscord(),
       this.monsters.reload(),
     ]);
     this.refreshButton.classList.remove("is-busy");

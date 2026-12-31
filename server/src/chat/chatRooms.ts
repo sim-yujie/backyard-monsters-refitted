@@ -276,7 +276,7 @@ export const postMessage = async (client: ChatClient, channel: string, body: str
     const em = postgres.orm.em.fork();
     const stored = await addAllianceMessage(record, em);
 
-    entry = { ...fields, displayName: client.username, ts: stored.created_at.getTime() };
+    entry = { id: String(stored.id), ...fields, displayName: client.username, ts: stored.created_at.getTime() };
   } else {
     entry = { id: newLineId(), ...fields, displayName: client.displayName, ts: now };
 

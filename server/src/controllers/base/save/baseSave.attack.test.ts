@@ -120,7 +120,10 @@ mock.module("../../../server.js", () => ({
       return "OK";
     },
     del: async (key: string) => (store.delete(key) ? 1 : 0),
+    // The takeover price's script (`takeoverGrantStore.ts`): no lower price was shown before.
+    send: async () => null,
     srem: async () => 0,
+    sadd: async () => 1,
   },
 }));
 
@@ -205,6 +208,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const { baseSave } = await import("./baseSave.js");
 const { watchedHour } = await import("../../../testing/clockWatching.js");
+const { withClock } = await import("../../../testing/clockSwitches.js");
 const { combatConfig, dropCheckConfig } = await import("../../../config/CombatConfig.js");
 /** The mode the suite runs in, put back after a test changes it (C7). */
 const MODE = combatConfig.mode;
@@ -1226,6 +1230,22 @@ describe("a replay past its deadline (#23, C5)", () => {
     // The row still carries the attack, for the finaliser to finish.
     expect(defender.attackid).toBe(ATTACK_ID);
   });
+
+  test("keeps the save's own battle for the finaliser, unless its tick is ahead of the clock (28 Dec 2026)", async () => {
+    replayTimesOut = true;
+    const key = `attack-checkpoint:${defender.basesaveid}`;
+    const send = (tick: number) =>
+      baseSave(ctxFor({ over: "1", tick: String(tick), flinglog: JSON.stringify(LOG) }), async () => {}).catch(() => {});
+    await send(80 * 60);
+    expect(store.has(key)).toBe(false);
+
+    await send(400);
+    expect(JSON.parse(store.get(key)!)).toMatchObject({ attackid: ATTACK_ID, tick: 400, saved: "ended", flinglog: LOG });
+    // One shorter than it never takes its place.
+    await send(300);
+    expect(JSON.parse(store.get(key)!).tick).toBe(400);
+    store.delete(key);
+  });
 });
 
 describe("the battle is the server's (#23, C3)", () => {
@@ -1695,7 +1715,7 @@ describe("a countdown the attack save's catch-up finishes", () => {
   test("a finished Flinger upgrade raises the yard's flinger level and drops its owner's cached sight", async () => {
     withFinishingFlinger();
 
-    await baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {});
+    await withClock([], () => baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {}));
 
     expect(defender.buildingdata["2"].l).toBe(4);
     expect(defender.flinger).toBe(4);
@@ -1704,10 +1724,55 @@ describe("a countdown the attack save's catch-up finishes", () => {
 
   test("the silent timer comparison sees the landing, its unpaid finish by its cause (D5)", async () => {
     withFinishingFlinger();
-    const { points, failed } = await watchedHour(() => baseSave(ctxFor({ over: "1", tick: "3200", flinglog: JSON.stringify(LOG) }), async () => {}));
+    const save = () => watchedHour(() => baseSave(ctxFor({ over: "1", tick: "3200", flinglog: JSON.stringify(LOG) }), async () => {}));
+    const { points, failed } = await withClock([], save);
     expect(defender.buildingdata["2"].l).toBe(4);
     expect(failed).toBe(0);
     expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D5: 1 } });
+  });
+
+  /** The attack settled the yard as it started (`settleAndClaim.ts`). */
+  const settled = () => void (defender.attacks = [{ name: "a", starttime: defender.savetime, asof: defender.savetime }]);
+
+  // `YARD_CLOCK_ATTACKS` on (W1 and W2 of `docs/design/yard-clock.md`): nothing is finished here, so nothing goes unpaid.
+  // The attack's own entry says so: the switch turned off, or on, while it runs changes nothing.
+  test("started before the switch was turned on: saved the old way", async () => {
+    withFinishingFlinger();
+    defender.attacks = [{ name: "a", starttime: defender.savetime }];
+    await withClock(["attacks"], () => baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {}));
+    expect(defender.buildingdata["2"].l).toBe(4);
+  });
+
+  test.each([[["attacks"]], [[]]] as const)("on, the switch now %p: a save in mid-attack leaves the timers and `savetime` alone", async (on) => {
+    withFinishingFlinger();
+    settled();
+    const { savetime } = defender;
+    await withClock(on, () => baseSave(ctxFor({ flinglog: JSON.stringify(LOG) }), async () => {}));
+    expect(defender.buildingdata["2"]).toMatchObject({ l: 3, cU: 30 });
+    expect(defender.savetime).toBe(savetime);
+    expect(defender.flinger).toBe(3);
+  });
+
+  test.each([[["attacks"]], [[]]] as const)("on, the switch now %p: the last save finishes nothing; the owner's next load does, and is paid; the Flinger that fell keeps its time", async (on) => {
+    withFinishingFlinger();
+    settled();
+    // A wall the attackers walk past.
+    defender.buildingdata["9"] = { id: 9, t: 17, l: 1, X: 900, Y: 900, cU: 30 };
+    Object.assign(defender, { points: "0", storedata: {} });
+    const { savetime } = defender;
+    const save = () => watchedHour(() => baseSave(ctxFor({ over: "1", tick: "3200", flinglog: JSON.stringify(LOG) }), async () => {}));
+    const { points, failed } = await withClock(on, save);
+    expect(defender.buildingdata["2"]).toMatchObject({ l: 3, cU: 30 });
+    expect(defender.savetime).toBeLessThan(savetime + 65);
+    // The comparison still sees what today's code would have made of it.
+    expect(failed).toBe(0);
+    expect(points.landing).toMatchObject({ compared: 1, unexplained: 0, causes: { D5: 2 } });
+
+    const { catchUpYard } = await import("../../../services/yard/catchUp.js");
+    catchUpYard(defender as never, Math.floor(Date.now() / 1000) + 3_600);
+    expect(defender.buildingdata["9"].l).toBe(2);
+    expect(Number(defender.points)).toBeGreaterThan(0);
+    expect(defender.buildingdata["2"]).toMatchObject({ l: 3, cU: 30, hp: 0 });
   });
 
   test("a wild camp's flinger column is left alone", async () => {
@@ -1793,6 +1858,17 @@ describe("the Flinger's room (owner, 12 Nov 2026)", () => {
     expect(reports).toEqual([]);
     expect(defender.attackid).toBe(0);
   });
+
+  // Owner, 28 Dec 2026: the yard attacked is free as the result is saved, with nothing asked of the attacker.
+  for (const type of ["tribe", "main", "outpost"]) {
+    test(`the save that ends a ${type} attack frees the yard at once`, async () => {
+      defender.type = type;
+      defender.attacks = [];
+      expect(defender.attackid).toBe(ATTACK_ID);
+      await baseSave(ctxFor(honestBody(flingLog(EXACT, GORGO))), async () => {});
+      expect(defender.attackid).toBe(0);
+    });
+  }
 
   test("reject: a page from before the release, its champion on top of a full Flinger, lands", async () => {
     setMode("reject");

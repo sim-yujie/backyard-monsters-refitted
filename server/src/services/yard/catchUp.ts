@@ -20,6 +20,8 @@ import {
 } from "./catchUpLocker.js";
 import { catchUpMonsters, type CatchUpMonstersSave, type MonsterJob } from "./catchUpMonsters.js";
 import { catchUpMushrooms } from "./catchUpMushrooms.js";
+import { yardClockConfig } from "../../config/YardClockConfig.js";
+import { catchUpOnClock } from "./catchUpOnClock.js";
 import { watchCatchUp } from "./clockWatch.js";
 import { catchUpRepairs, type RepairJob } from "./catchUpRepairs.js";
 import {
@@ -32,7 +34,6 @@ import {
 import {
   migrateYard,
   type MapRoomAddedJob,
-  type RadioRemovedJob,
 } from "./mapRoom.js";
 import type { MushroomYardSave } from "./mushrooms.js";
 import { clearOutpostMushrooms, placeOutpostCore } from "./outpostYard.js";
@@ -42,8 +43,6 @@ import { catchUpSiege, type SiegeCompletedJob, type SiegeSave } from "./siege.js
 import { yardKindOf } from "../yardplanner/costs.js";
 import { pruneFiredTraps } from "../yardplanner/firedTraps.js";
 import type { ProductionFactor } from "../alliance/productionHistory.js";
-import { grantCompoundExpansion } from "../inferno/compoundGrant.js";
-import { infernoConfig } from "../../config/InfernoConfig.js";
 
 /**
  * `catchUpYard(save, now)`: advances a main yard from its `savetime` to `now`
@@ -61,7 +60,7 @@ import { infernoConfig } from "../../config/InfernoConfig.js";
  * | Step | Module | Phase |
  * | --- | --- | --- |
  * | 0 | `starterBase.ts` `addStarterBase` — an empty main yard gets the starter set once (#154) | 1 |
- * | 0 | `mapRoom.ts` `migrateYard` — Map Room cap, `mr2upgraded`, Radio removal, a missing Map Room added (§2.5) | 3 |
+ * | 0 | `mapRoom.ts` `migrateYard` — Map Room cap, `mr2upgraded`, a missing Map Room added (§2.5) | 3 |
  * | 1 | `catchUpBuildings.ts` — countdowns, points, `flinger`/`catapult`, store buffs | 1 |
  * | 2 | `catchUpLocker.ts` — `unlockStarterMonster`, the Pokey always unlocked (#218); unlocks and the Locker Overdrive (runs first, see there) | 2 |
  * | 2 | `catchUpMonsters.ts` — HCC queue refund, hatchery production, housing cull (after the buildings) | 2 |
@@ -121,7 +120,6 @@ export type CompletedJob =
   | StoreItemJob
   | UnlockJob
   | MonsterJob
-  | RadioRemovedJob
   | MapRoomAddedJob
   | TrainJob
   | ResearchJob
@@ -149,6 +147,20 @@ export interface CatchUpSave
   createtime?: number | null;
 }
 
+/** A `savetime` further ahead than this is a broken row, not a write that came first. */
+const AHEAD_SECONDS = 10 * 60;
+
+/**
+ * The second to advance to: never one before the row's own. A caller that
+ * read the time and then waited for the row can hold an older one than the
+ * write it waited for, and going back to it would run the jobs begun since
+ * twice.
+ */
+const notBefore = (save: CatchUpSave, now: number): number => {
+  const saved = Number(save.savetime);
+  return saved > now && saved - now <= AHEAD_SECONDS ? saved : now;
+};
+
 /**
  * Advances the yard to `now` and returns what finished, oldest first.
  *
@@ -160,12 +172,13 @@ export interface CatchUpSave
  * either: its new Twig Snapper must not fill for the time it did not stand.
  *
  * @param save - The yard, mutated in place; `savetime` ends at `now`.
- * @param now - Unix seconds to advance to.
+ * @param asked - Unix seconds to advance to ({@link notBefore}).
  * @param productionFactor - The owner's alliance production bonus as a
  *   factor on the main yard's harvesters (`allianceBonuses.ts`); 1 for none.
  *   A schedule when it changed while they were away (`productionHistory.ts`).
  */
-export const catchUpYard = (save: CatchUpSave, now: number, productionFactor: ProductionFactor = 1): CompletedJob[] => {
+export const catchUpYard = (save: CatchUpSave, asked: number, productionFactor: ProductionFactor = 1): CompletedJob[] => {
+  const now = notBefore(save, asked);
   // First, so every step below sees the used traps the yard really has.
   pruneFiredTraps(save);
   const kind = yardKindOf(save);
@@ -240,12 +253,22 @@ export const catchUpOutpostBuildings = (
   now: number
 ): CompletedJob[] => [...catchUpRepairs(save, from, now), ...catchUpBuildings(save, from, now)];
 
-/** {@link catchUpOutpostBuildings} for every kind of yard, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
+/** {@link catchUpOutpostBuildings} for every kind of yard, or {@link catchUpOnClock} with `YARD_CLOCK_STORE` on, with the yard clock compared beside it while that is on (`clockWatch.ts`). */
 const catchUpTimers = (save: CatchUpSave, from: number, now: number): CompletedJob[] => {
   const compared = watchCatchUp(save, from, now);
-  const completed = catchUpOutpostBuildings(save, from, now);
-  compared?.(completed);
-  return completed;
+  if (!yardClockConfig.store) {
+    const completed = catchUpOutpostBuildings(save, from, now);
+    compared?.(completed);
+    return completed;
+  }
+  // The comparison still wants what the old replay makes of the row, on a copy.
+  if (compared) {
+    const { type, buildingdata, buildinghealthdata } = save;
+    const old = { type, buildingdata, buildinghealthdata, points: "0" };
+    const completed = catchUpOutpostBuildings(old, from, now);
+    compared(completed, old);
+  }
+  return catchUpOnClock(save, from, now);
 };
 
 /**
@@ -267,12 +290,6 @@ export const catchUpInferno = (save: CatchUpSave, now: number): CompletedJob[] =
     ...catchUpLocker(save, from, now),
     ...catchUpTimers(save, from, now),
   ];
-  // Beta 12's level 6 Compound grant, once per yard: after the buildings (a
-  // running upgrade to level 6 may have finished) and before the monsters, so
-  // the cull already counts its Housing Expansion (`compoundGrant.ts`). Only
-  // with `INFERNO_NEXT` on (the 1,500 room it makes up for), so the yard's
-  // CPD6 mark is not spent while the Compound still holds 1,820.
-  if (infernoConfig.next) grantCompoundExpansion(save, now);
   completed.push(...catchUpMonsters(save, from, now, completed));
   catchUpHarvesters(save, from, now, completed, "inferno");
   completed.push(...catchUpTraining(save, from, now));

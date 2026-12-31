@@ -82,7 +82,7 @@ describe.skipIf(!dbName)("Inferno progress on a real database", () => {
       "updated_at",
       "descent_yards",
       "emergence_pending",
-      // Moloch's Pit (beta 12).
+      // The Cinder Pit (beta 12).
       "pit_opened_at",
       "pit_raid",
       "pit_destroyed",

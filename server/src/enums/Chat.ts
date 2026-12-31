@@ -19,6 +19,8 @@ export enum ChannelType {
  */
 export enum ChatControlType {
   AllianceEvict = "alliance_evict",
+  /** The player's alliance rank changed: tell their chat box whether they may pin (`chat/chatPins.ts`). */
+  AllianceRank = "alliance_rank",
   /** The player changed their country: out of the old country room. */
   CountryEvict = "country_evict",
   /** The game team banned the player: tell them and close the connection. */

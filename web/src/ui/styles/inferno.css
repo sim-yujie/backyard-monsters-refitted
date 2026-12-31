@@ -901,7 +901,7 @@
   }
 }
 
-/* ── Moloch's Pit (beta 12, `ui/inferno/PitScreen.ts`): the painted map ── */
+/* ── The Cinder Pit (beta 12, `ui/inferno/PitScreen.ts`): the painted map ── */
 
 .pit-window {
   width: min(94vw, 34rem);
@@ -929,6 +929,10 @@
   gap: var(--space-1);
 }
 
+.pit-window__head[hidden] {
+  display: none;
+}
+
 .pit-window__progress {
   display: flex;
   flex-wrap: wrap;
@@ -937,43 +941,6 @@
   gap: var(--space-2);
   margin: 0;
   font-weight: 700;
-}
-
-/* One pip per floor: lit once cleared, glowing for the next. */
-.pit-window__pips {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
-/* Floor 10's prize named in the head: a tap scrolls down to it. */
-.pit-window__cue {
-  min-height: 2rem;
-  padding: 0.15rem var(--space-3);
-  border: 2px solid var(--colour-warning-bright);
-  border-radius: var(--radius-pill);
-  background: #2a0f08;
-  color: #ffe08a;
-  font: 400 var(--text-sm) / 1 var(--font-display);
-  cursor: pointer;
-}
-
-.pit-window__pip {
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid var(--colour-border);
-  border-radius: 50%;
-  background: var(--colour-surface-sunken);
-}
-
-.pit-window__pip--cleared {
-  border-color: var(--colour-success);
-  background: var(--colour-success);
-}
-
-.pit-window__pip--next {
-  border-color: var(--colour-warning-bright);
-  background: var(--colour-danger);
-  box-shadow: 0 0 6px var(--colour-warning-bright);
 }
 
 .pit-window__status {
@@ -1075,30 +1042,10 @@
   outline-offset: 2px;
 }
 
-/* Gobbard's cage at the bottom: the last floor's prize, named. */
-.pit-map__prize {
+/* The shape behind the bars of the cage at the bottom. */
+.pit-map__caged {
   position: absolute;
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-  translate: -50% -50%;
-  padding: var(--space-1) var(--space-3);
-  border: 2px solid var(--colour-warning-bright);
-  border-radius: var(--radius-pill);
-  background: rgb(26 8 4 / 0.85);
-  color: #ffe08a;
-  cursor: pointer;
-  box-shadow: 0 0 14px rgb(255 120 30 / 0.6);
-}
-
-.pit-map__prize-name {
-  font: 400 var(--text-md) / 1.1 var(--font-display);
-}
-
-.pit-map__prize-line {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: #f5d7b8;
+  pointer-events: none;
 }
 
 /* A floor's card, docked at the foot of the window over the map (it sticks

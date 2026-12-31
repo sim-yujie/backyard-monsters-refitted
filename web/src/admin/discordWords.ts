@@ -28,6 +28,13 @@ export type SuggestionStatus = (typeof STATUSES)[number];
 export const STATUS_WORDS: Readonly<Record<SuggestionStatus, string>> = {
   under_review: "Under review",
   planned: "Planned",
-  not_doing: "Not doing",
+  not_doing: "Not planned",
   already_exists: "Already exists",
 };
+
+/** What the owner can answer: a status, or Done. */
+export const ANSWERS = [...STATUSES, "done"] as const;
+export type IdeaAnswer = (typeof ANSWERS)[number];
+export const ANSWER_WORDS: Readonly<Record<IdeaAnswer, string>> = { ...STATUS_WORDS, done: "Done" };
+/** The answer a post has on Discord. */
+export const answerOf = (post: { readonly status: SuggestionStatus | null; readonly done: boolean }): IdeaAnswer | null => (post.done ? "done" : post.status);

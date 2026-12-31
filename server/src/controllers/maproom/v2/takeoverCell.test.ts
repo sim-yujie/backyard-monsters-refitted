@@ -1,4 +1,6 @@
+import { memoryRedis } from "../../../testing/memoryRedis.js";
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { withClock } from "../../../testing/clockSwitches.js";
 import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
 import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import {
@@ -93,6 +95,7 @@ const txEm = {
   },
   insertMany: async (_entity: unknown, rows: Row[]) => {
     bell.push(...rows);
+    return rows.map((_, i) => i + 1);
   },
   nativeDelete: async () => 0,
   getConnection: () => ({ execute: async () => [] }),
@@ -124,6 +127,7 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
+    send: (command: string, args: string[]) => memoryRedis(store).send(command, args),
     setex: async (key: string, _ttl: number, value: string) => {
       store.set(key, value);
       return "OK";
@@ -192,6 +196,15 @@ beforeEach(() => {
     type: "main",
     outposts: [[240, 208, OUTPOST]],
     buildingresources: { [`b${OUTPOST}`]: {} },
+    attackid: 0,
+    attacks: [],
+    points: "0",
+    basevalue: "0",
+    savetime: now() - 60,
+    resources: {},
+    buildingdata: {},
+    quests: {},
+    stats: {},
   };
   cells = [
     cellRow(OUTPOST, OWNER, 3, {
@@ -451,6 +464,32 @@ describe("takeoverCell achievements (#204)", () => {
     expect(record().s.wmoutpost).toBe(0);
     expect(record().c["8"]).toBeUndefined();
   });
+
+  // With `YARD_CLOCK_ATTACKS` on it is the old owner's (`services/yard/yardOwners.db.test.ts`).
+  for (const on of [[], ["map", "visits", "planner", "store"]] as const) {
+    test(`the clock ${on.length ? "on" : "off"}: an outpost with a finished upgrade nobody had seen pays its old owner, once, and the new one never`, async () => {
+      const { catchUpYard } = await import("../../../services/yard/catchUp.js");
+      const { poolView } = await import("../../../services/yard/poolView.js");
+      takerSave.points = "0";
+      ownerSave.points = "0";
+      Object.assign(outpost(), {
+        savetime: now() - 7_200,
+        points: "0",
+        buildingdata: { "1": { id: 1, t: 112, X: 0, Y: 0, l: 1 }, "2": { id: 2, t: 20, X: 200, Y: 0, l: 1, cU: 3_600 } },
+        buildinghealthdata: {},
+      });
+      await withClock(on, async () => {
+        expect(await run({ baseid: OUTPOST })).toMatchObject({ ok: true });
+        expect(outpost().userid).toBe(TAKER);
+        expect((outpost().buildingdata as Row)["2"]).toMatchObject({ l: 2 });
+        const paid = Number(ownerSave.points);
+        expect(paid).toBeGreaterThan(0);
+        const load = () => catchUpYard(poolView(outpost() as never, takerSave as never), now());
+        expect(load().filter((job) => job.kind === "upgrade")).toEqual([]);
+        expect([takerSave.points, Number(ownerSave.points)]).toEqual(["0", paid]);
+      });
+    });
+  }
 
   test("the fifth player outpost unlocks Empire Builder", async () => {
     achievementConfig.rewards = true;

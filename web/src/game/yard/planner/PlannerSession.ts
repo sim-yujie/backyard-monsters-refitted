@@ -26,6 +26,7 @@ import type { CompareDiff } from "./PlannerOverlay";
 import { Plan, PlaceBlock, type AbsorbResult } from "./plan";
 import { PlannerWallLine } from "./plannerWallLine";
 import { plannerAction } from "./shortcuts";
+import type { PlannerWallsState, WallMode } from "./wallMode";
 import { allWallIds, boxPick, isPickableWall, togglePick, wallsOnly } from "./wallPick";
 
 /** The clock a double-tap is timed by. */
@@ -124,6 +125,8 @@ export interface PlannerState {
    * While it is up nothing is in hand: taps put corners down, a drag pans.
    */
   readonly line: PlannerLineState | null;
+  /** Walls being put down, either way (Row or Single), or null. */
+  readonly walls: PlannerWallsState | null;
 }
 
 /** Where a Planner wall line stands, for the bar (`plannerWallLine.ts`). */
@@ -230,6 +233,8 @@ export class PlannerSession {
    * and a click or tap that did not travel puts a corner down.
    */
   private line: PlannerWallLine | null = null;
+  /** Row or Single: what taking a wall out of the drawer starts ({@link setWallMode}). */
+  private walls: WallMode = "row";
   /** The stored walls drawn at the line's green Blocks, to hide again on the next draw. */
   private lineGhosts: number[] = [];
   /**
@@ -383,6 +388,7 @@ export class PlannerSession {
       view: this.view.view,
       wallPicking: this.wallPick,
       line: this.lineState(),
+      walls: this.wallsState(),
     };
   }
 
@@ -581,13 +587,52 @@ export class PlannerSession {
     if (this.input.isGrabbing) this.cancel();
     // A wall is drawn as a line, corner to corner (owner, 16 Nov 2026); the
     // Frozen Wasteland's Rime Wall (165) too, in the tribe editor's Wasteland mode.
-    if (isWall(node.type)) return this.startLine(node);
+    // With the switch on Single it is carried like any other building.
+    if (isWall(node.type) && this.walls === "row") return this.startLine(node);
     if (this.line) this.endLine();
     this.selection = new Set([id]);
-    this.moveGhost(node, node.x, node.y);
+    // A single wall starts mid-view, as the line's does, so a finger sees it.
+    const middle = isWall(node.type) ? this.input.middleWorld() : null;
+    const start = middle ? this.spotUnder(middle, node.width) : node;
+    this.moveGhost(node, start.x, start.y);
     this.input.beginCarry();
     this.refresh();
     return true;
+  }
+
+  /* ── Row or Single (owner, 31 Dec 2026) ─────────────────────────────── */
+
+  get wallMode(): WallMode {
+    return this.walls;
+  }
+
+  /**
+   * The bar's Row / Single switch. With walls in hand the same stack goes on
+   * the other way at once: corners not placed yet go, walls put down stay.
+   */
+  setWallMode(mode: WallMode): void {
+    if (this.walls === mode) return;
+    this.walls = mode;
+    const next = this.wallInHand();
+    if (!next) return;
+    if (this.placing) this.abandonPlacement();
+    this.startPlacing(next.id);
+  }
+
+  /** The wall that goes down next: the one in hand, or the line's first. */
+  private wallInHand(): PlanNode | null {
+    if (this.line) return this.lineStack()[0] ?? null;
+    const node = this.placing ? this.plan.get(this.placing.id) : undefined;
+    return node && isWall(node.type) ? node : null;
+  }
+
+  private wallsState(): PlannerWallsState | null {
+    const held = this.wallInHand();
+    if (!held) return null;
+    const left = this.plan
+      .storedNodes()
+      .filter((node) => node.type === held.type && node.level === held.level).length;
+    return { mode: this.line ? "row" : "single", left };
   }
 
   /* ── The wall line (owner, 16 Nov 2026) ─────────────────────────────── */
@@ -627,7 +672,7 @@ export class PlannerSession {
     return {
       x,
       y,
-      problem: check.reason === PlaceBlock.BOUNDS ? "outOfBounds" : "overlap",
+      problem: check.reason === PlaceBlock.OCCUPIED ? "overlap" : "outOfBounds",
       blockedBy: check.blockedBy,
     };
   };
