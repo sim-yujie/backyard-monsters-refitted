@@ -5,9 +5,10 @@
  * each entry in `_yardProps` (declared at :9), with the Map Room 2 price
  * changes from `GLOBAL.changeNotMaproom3SpecificBuildings()`
  * (`client/scripts/GLOBAL.as:615-714`) applied on top, because this project
- * runs Map Room 2 as the default overworld. Two rows are this project's own
- * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113)
- * needs Town Hall 2 (`docs/design/yard-buildings.md` §5.7). Types 201 and up are this
+ * runs Map Room 2 as the default overworld. Four rows are this project's own
+ * decisions: the Map Room (11) stops at level 2, the Radio Tower (113)
+ * needs Town Hall 2 (`docs/design/yard-buildings.md` §5.7), and Town Hall 10
+ * allows a fourth Laser Tower (23) and Tesla Tower (25). Types 201 and up are this
  * project's own decorations, which Flash never had. Regenerate with
  * `node tools/gen-building-costs.mjs` from `web/`.
  *
@@ -315,7 +316,7 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
     [16000000,8000000,3200000,0,777600,[[14,1,9]]],
     [24000000,16000000,6400000,0,1036800,[[14,1,10]]],
     [27000000,25000000,12800000,0,1209600,[[14,1,10]]],
-  ], [0,0,0,0,1,2,3,3,3,3,3]],
+  ], [0,0,0,0,1,2,3,3,3,3,4]],
   // 24 Booby Trap (trap) — YARD_PROPS.as:2695
   [24, "Booby Trap", "trap", 3, [
     [1000,1000,1000,0,5,[[14,1,2]]],
@@ -330,7 +331,7 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
     [18000000,15000000,5000000,0,691200,[[14,1,9]]],
     [24000000,20000000,6500000,0,864000,[[14,1,10]]],
     [30000000,25000000,7800000,0,1209600,[[14,1,10]]],
-  ], [0,0,0,0,1,2,3,3,3,3,3]],
+  ], [0,0,0,0,1,2,3,3,3,3,4]],
   // 26 Monster Academy (special) — YARD_PROPS.as:2933
   [26, "Monster Academy", "special", 2, [
     [100000,100000,0,0,10800,[[14,1,3],[8,1,2]]],
