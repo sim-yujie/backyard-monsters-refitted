@@ -96,7 +96,7 @@ export class PitScreen {
     this.popup.mount(host);
   }
 
-  /** Lays the painting `maps` times under each other: one for every ten floors. */
+  /** Lays `maps` paintings under each other, one for every ten floors, each deeper one its own. */
   private setDepth(maps: number): void {
     if (this.maps === maps) return;
     this.maps = maps;
@@ -104,7 +104,9 @@ export class PitScreen {
     for (const old of this.map.querySelectorAll(".pit-map__art")) old.remove();
     for (let i = 0; i < maps; i++) {
       const art = element("img", "pit-map__art");
-      art.src = pitMapArt(this.classic);
+      // A deeper painting (250 KB) loads when the player scrolls near it.
+      art.loading = "lazy";
+      art.src = pitMapArt(this.classic, i);
       art.alt = "";
       art.decoding = "async";
       art.style.height = `${100 / maps}%`;

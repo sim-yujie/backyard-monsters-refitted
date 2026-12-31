@@ -5,8 +5,9 @@ import { artUrl } from "@/artUrl";
  * "Its meant to be a game. Do it drawing based similar to the inferno
  * descent"). Codex sol painted three takes and ranked them; this is its first,
  * "The Spiral Well": a well cut open, a stair spiralling down past the ten
- * floors' landings to Gobbard's cage at the bottom. One painting per look,
- * Modern and Classic, the landings on the same spots in both.
+ * floors' landings to Gobbard's cage at the bottom. Every ten floors have their
+ * own painting (owner, 1 Jan 2027), in Modern and Classic, the landings on the
+ * same spots in all.
  *
  * Spots are pixels on the 1024 x 1536 painting; the window draws the map at
  * its own width and places each floor's badge by percentage.
@@ -14,8 +15,14 @@ import { artUrl } from "@/artUrl";
 
 export const PIT_MAP_SIZE = { width: 1024, height: 1536 } as const;
 
-/** The painting for the look in use. */
-export const pitMapArt = (classic: boolean): string => artUrl(`${import.meta.env.BASE_URL}ui/pit/pit-map-${classic ? "classic" : "modern"}.webp`);
+/** The depths with their own painting: floors 1-10, 11-20 (bone halls), 21-30 (black glass), 31-40 (the furnace). */
+export const PIT_DEPTHS = 4;
+
+/** The painting of a depth (0 = floors 1-10) in the look in use; below the last one it repeats. */
+export const pitMapArt = (classic: boolean, depth = 0): string => {
+  const at = Math.min(Math.max(depth, 0), PIT_DEPTHS - 1);
+  return artUrl(`${import.meta.env.BASE_URL}ui/pit/pit-map-${at > 0 ? `${at + 1}-` : ""}${classic ? "classic" : "modern"}.webp`);
+};
 
 /** The floor badge's picture for a state and look (painted by sol; the number is drawn over it). */
 export const pitBadgeArt = (state: "next" | "cleared" | "locked", classic: boolean): string =>
