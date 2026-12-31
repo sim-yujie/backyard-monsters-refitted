@@ -156,7 +156,7 @@ describe("the plan", () => {
   }, 60_000);
 
   test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place, but no type goes missing", () => {
-    const named = DESIGNS.get("cross/citadel")!;
+    const named = DESIGNS.get("keep/moat")!;
     const kinds = (ground: number) => {
       const { yard } = build(named, 20, 1, { power: 0.8, ground });
       const n = (...types: number[]) => yard.buildings.filter(([t]) => types.includes(t)).length;

@@ -4,7 +4,7 @@ Makes one pit floor from a floor number, an idea and a seed. Run from `server/`:
 
 ```sh
 bun scripts/pit/maker/make.ts --ideas
-bun scripts/pit/maker/make.ts --floor 14 [--idea <name>] [--harder <-2..2>] [--seed <n>] --out <file.json> [--nearest] [--save]
+bun scripts/pit/maker/make.ts --floor 14 [--idea <name>] [--harder <-2..2>] [--seed <n>] --out <file.json> [--nearest] [--magma] [--save]
 bun scripts/pit/maker/make.ts --ladder 1-5 --out <folder> [--save]
 ```
 

@@ -24,7 +24,7 @@ The maker is `server/scripts/pit/maker/` (its README explains it). Work in a wor
 - If a floor cannot be hard or easy enough that way, do not bend the row. Make it with `--nearest`, and tell the owner how far off it is and which cell would fix it.
 - A full town on every floor.
 - New yards, not copies: `scripts/pit/player-yards.local.json` (players' yards without names) must be there for the comparison. It never leaves this PC and is never committed. If the output says "NOT compared", the floor is not ready.
-- Look at every wall outline for a shape nobody may see in the game (swastika, SS, hate symbols, rude shapes), also mirrored and turned. The checker refuses four arms bent the same way (owner, 30 Dec: the old floor 4); your eyes do the rest.
+- Look at every wall outline for a shape nobody may see in the game (swastika, SS, a cross in a ring (Celtic cross), other hate symbols, rude shapes), also mirrored and turned by 45 and 90 degrees. Look at towers and town too, not only walls. The checker refuses four arms bent the same way (owner, 30 Dec: the old floor 4); your eyes do the rest.
 - About 300 floors in the end, forty for each Under Hall (owner, 31 Dec 2026): 1-40 hall 4, 41-80 hall 5, up to 241-280 hall 10. A guide, never a lock. How hard each floor is: `server/scripts/pit/plan.ts`.
 - A floor need not fall in one attack. Inside a forty the attacks only go up: after changing a floor, compare its attacks with both neighbours'.
 - No dead ends: a player of that hall without Balthazar beats every floor, in about 10 attacks, 12 by floor 40. A new monster makes the next floors easier; it is never the only way.
@@ -38,6 +38,6 @@ The maker is `server/scripts/pit/maker/` (its README explains it). Work in a wor
 
 ## Into the game
 
-Repeat the chosen command with `--save`. It writes `server/src/game-data/tribes/inferno/gauntlet/yard-NN.ts` and the index, in the Inferno yard editor's own format, so the owner can still change it there. `--save` overwrites: a floor the owner changed in the editor is lost, so ask first. Put the choice in `maker/ladder.ts` (idea, seed, harder, nearest), then run `bun test --isolate ./scripts/pit ./src/services/inferno/pit.test.ts ./src/services/inferno/pitFloors.test.ts`.
+Repeat the chosen command with `--save`. It writes `server/src/game-data/tribes/inferno/gauntlet/yard-NN.ts` and the index, in the Inferno yard editor's own format, so the owner can still change it there. `--save` overwrites: a floor the owner changed in the editor is lost, so ask first. Put the choice in `maker/ladder.ts` (idea, seed, harder, nearest, magma), then run `bun test --isolate ./scripts/pit ./src/services/inferno/pit.test.ts ./src/services/inferno/pitFloors.test.ts`.
 
 A new floor opens to players only when `PIT_FLOORS_OPEN` and its milestone in `server/src/config/PitConfig.ts` say so. Those numbers are the owner's (`review-desk/drafts/inferno-numbers.md`); never make them up.
