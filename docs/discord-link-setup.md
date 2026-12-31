@@ -56,6 +56,8 @@ Also copy your server's number: on Discord, open **User Settings**, **Advanced**
    bash server/deploy/set-discord-link-keys.sh
    ```
 
+   Did you already test Connect Discord on this PC? Then add `--from-dev` at the end: it copies the same keys to the game server, and you can skip number 3.
+
 3. Paste each thing it asks for and press Enter. The two keys stay invisible while you paste.
 4. It ends with **Done**.
 

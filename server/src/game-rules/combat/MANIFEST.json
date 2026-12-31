@@ -1,7 +1,7 @@
 {
   "files": {
     "brain.ts": "d2c7886a4178074e20e26fbb3c5a51cb2096d2a932402e3da0d440e346865061",
-    "brukkarg.ts": "15018fdfb59025dee27599e8f2f13bb862fdd42aa24ce082f497dde3dd0a661f",
+    "brukkarg.ts": "77f8193b7bc71eff00310e9c155dcb78ec55724dbf34560d4633669789747615",
     "championAbilities.ts": "85ea1b247904cad64b304997fabce516bb348d6bd054a546accff6745e92a54b",
     "champions.ts": "e7778d94d21e42e67839d8ba07bd4de660ce4541ffff21843800808a4b7933c5",
     "combatStatsData.ts": "4bb4bc85fb22af6c9ec5be61869b831470217acb140314473410f0d78561adad",
@@ -11,7 +11,7 @@
     "descentBurn.ts": "2ac69175de2f35de659649071858dc26a4b552c909df70a0c0bea900fe2e4a5c",
     "digest.ts": "5b989c2765d079953fa20f07589fa378c11af5ab28885e2cfa7fba6e63e5b752",
     "dropZone.ts": "149570c396a34d3b6ce40100e9750fb98ff0e7f2834acf2cd5eedebf0d2ba907",
-    "engine.ts": "499d24eaec1fdd3184f4e9879b411ebd50ff1f79c7058f4c8a49971b74f20855",
+    "engine.ts": "14de52dce65d1b7cd1b42cbce0ad11b6936844705ed1fd16cd16e453c1985660",
     "frost.ts": "317661cf69ad395dadb72d8b9b4c9542e3983a22f6493fe55ba88165606b60c0",
     "frostmaw.ts": "3346bf73238e6ad753d8c84a9327a66acce29b101d4b3c41d43f06dc9a73602e",
     "grid.ts": "6fc90bca8b8720eec27ab285c44363c1df9277a4426ffd91f081f75eee3a8c5e",
@@ -37,5 +37,5 @@
     "yard.ts": "55b1a4045a7f78eb787c06f909c03fb63a40e24cfdd327b8b2214de7ae4110bc"
   },
   "count": 35,
-  "version": "1c232e1fd2ecab8c"
+  "version": "a5622ac22594adc8"
 }

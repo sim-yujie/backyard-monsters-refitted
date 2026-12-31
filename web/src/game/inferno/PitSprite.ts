@@ -1,8 +1,8 @@
-import { Assets, Container, Sprite, Text, type Texture } from "pixi.js";
+import { Assets, Container, Sprite, type Texture } from "pixi.js";
 import { classicLook } from "@/game/classicLook";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import { artUrl } from "../../artUrl";
-import { PIT_ART_TOP, PIT_SIZE, pitCentreFor } from "./pitText";
+import { PIT_SIZE, pitCentreFor } from "./pitText";
 
 /**
  * Moloch's Pit on the Inferno yard (beta 12), north of the plot, in the
@@ -16,7 +16,8 @@ import { PIT_ART_TOP, PIT_SIZE, pitCentreFor } from "./pitText";
  * `@2x` and halves it, and the sprite's scale is `PIT_SIZE`) and holds the
  * rift over its own soft shadow; `x`, `y` is the pit's middle in the picture.
  * Like the cave it is no building of the save, so it stands among the
- * buildings as a guest (`YardRenderer.standAmongBuildings`).
+ * buildings as a guest (`YardRenderer.standAmongBuildings`). It has no name
+ * over it: its window and its note say it (owner, 31 Dec 2026).
  */
 export interface PitPicture {
   readonly file: string;
@@ -50,24 +51,15 @@ const ART_SCALE = 2;
 export class PitSprite {
   readonly view = new Container();
   private readonly art = new Sprite();
-  /** Its name over it, so it reads as a place to tap (astra r1). */
-  private readonly label = new Text({
-    text: "",
-    // The yard's own label face (`YardJobBars`); sharp when zoomed in.
-    style: { fontFamily: "Titan One, sans-serif", fontSize: 22, fill: 0xffe2b8, stroke: { color: 0x2a0f08, width: 5 } },
-    resolution: 2,
-  });
   private bounds: YardBounds | null = null;
   private open = false;
   private destroyed = false;
 
   constructor(open: boolean) {
     this.view.eventMode = "none";
-    this.label.anchor.set(0.5, 1);
-    this.label.position.set(0, -PIT_ART_TOP);
     this.art.scale.set(PIT_SIZE);
     this.art.visible = false;
-    this.view.addChild(this.art, this.label);
+    this.view.addChild(this.art);
     this.setOpen(open);
   }
 
@@ -84,7 +76,6 @@ export class PitSprite {
 
   setOpen(open: boolean): void {
     this.open = open;
-    this.label.text = open ? "Moloch's Pit" : "Moloch's Pit · sealed";
     void this.paint(open);
   }
 

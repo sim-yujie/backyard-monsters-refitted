@@ -40,8 +40,8 @@ describe("PitScreen: the pit's map", () => {
     expect(badges[4]!.textContent).toBe("5");
     expect(badges[4]!.style.backgroundImage).toContain("badge-next-modern");
     expect(document.querySelector<HTMLImageElement>(".pit-map__art")!.src).toContain("pit-map-modern");
-    expect(document.querySelector(".pit-window__progress")!.textContent).toContain("Floors cleared: 4 of 40");
-    expect(document.querySelectorAll(".pit-window__pip")).toHaveLength(10);
+    // Only a player with every floor cleared gets a line over the map.
+    expect(document.querySelector<HTMLElement>(".pit-window__head")!.hidden).toBe(true);
   });
 
   it("opens the next floor's card by itself, with its loot, reward and Attack", () => {

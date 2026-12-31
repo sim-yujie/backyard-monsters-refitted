@@ -956,17 +956,16 @@ export const INFERNO_BUILDING_3D_ART: Readonly<Record<number, readonly TierArt[]
     { from: 3, top: ["top.3d3@2x.webp", -20, -24], shadow: ["shadow.3d3.jpg", -20, -3], lift: 0,
       damaged: { top: ["top.3d3.damaged@2x.webp", -20, -24], shadow: ["shadow.3d3.damaged.jpg", -20, -3] },
       destroyed: { top: ["top.3d3.destroyed@2x.webp", -20, -3], shadow: ["shadow.3d3.destroyed.jpg", -17, 7] } },
-    // Levels 4 and 5 (beta 12): painted by Codex sol, the owner's pick of round 4's two takes (take A, 13 Dec 2026),
-    // on level 3's footprint (`art-samples/b12-iblock/blocks-r5/make_final.py`): 4 "Verdigris Deepstone", a teal stone
-    // block with one thick rampart wedge on top, a broad copper-patina fissure in each face and a gold base edge; 5
-    // "Obsidian Sunforge", glossy black obsidian in brass trim with lava seams up the corners and a domed lava pool in a
-    // brass ring. Damaged (holes and gouges, as levels 1-3's) and destroyed (a low slab of its rubble) painted to match.
-    { from: 4, top: ["top.p4@2x.webp", -19, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
-      damaged: { top: ["top.p4.damaged@2x.webp", -19, -27], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
-      destroyed: { top: ["top.p4.destroyed@2x.webp", -19, -4], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
-    { from: 5, top: ["top.p5@2x.webp", -20, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
-      damaged: { top: ["top.p5.damaged@2x.webp", -20, -27], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
-      destroyed: { top: ["top.p5.destroyed@2x.webp", -19, -5], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    // Levels 4 and 5 (beta 14): the owner's picks of round 6 (31 Dec 2026), painted by Astra on level 3's footprint
+    // (`art-samples/b12-iblock/blocks-r6/make_final.py`): 4 "Ember Spike", dark riveted steel with a glowing slot round
+    // the middle and one big steel spike hot at its foot; 5 "Dragon Scale", black scales under a gold band with a row of
+    // thorns. Damaged and destroyed (a low slab of its rubble) painted to match.
+    { from: 4, top: ["top.q4@2x.webp", -20, -26], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
+      damaged: { top: ["top.q4.damaged@2x.webp", -20, -26], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
+      destroyed: { top: ["top.q4.destroyed@2x.webp", -20, -4], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    { from: 5, top: ["top.q5@2x.webp", -20, -32], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
+      damaged: { top: ["top.q5.damaged@2x.webp", -20, -32], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
+      destroyed: { top: ["top.q5.destroyed@2x.webp", -20, -4], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
   ],
   // 116 Monster Lab, the Infernal Monster Lab: 3D (the owner's pick, round 2's look E, "Bone and Brimstone"), the
   // surface Lab's own shape in the Inferno's materials: a basalt lower tier with magma in its joints, bone columns, iron
@@ -1175,14 +1174,14 @@ export const INFERNO_CLASSIC_OWN_ART: Readonly<Record<number, readonly TierArt[]
       damaged: { top: ["top.k10.damaged.png", -62, -81], shadow: ["shadow.3.damaged.v2.jpg", -73, 33] },
       destroyed: { top: ["top.k10.destroyed.png", -77, 23], shadow: ["shadow.3.destroyed.v2.jpg", -75, 29] } },
   ],
-  // 17 Block: the Modern paintings at Flash's size and finish (levels 4-5, `blocks-r5/make_final.py`)
+  // 17 Block: the Modern paintings at Flash's size and finish (levels 4-5, `blocks-r6/make_final.py`)
   17: [
-    { from: 4, top: ["top.kp4.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
-      damaged: { top: ["top.kp4.damaged.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1] },
-      destroyed: { top: ["top.kp4.destroyed.png", -19, -4], shadow: ["shadow.3.v2.jpg", -20, -1] } },
-    { from: 5, top: ["top.kp5.png", -20, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
-      damaged: { top: ["top.kp5.damaged.png", -20, -27], shadow: ["shadow.3.v2.jpg", -20, -1] },
-      destroyed: { top: ["top.kp5.destroyed.png", -19, -5], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    { from: 4, top: ["top.kq4.png", -20, -26], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
+      damaged: { top: ["top.kq4.damaged.png", -20, -26], shadow: ["shadow.3.v2.jpg", -20, -1] },
+      destroyed: { top: ["top.kq4.destroyed.png", -20, -4], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    { from: 5, top: ["top.kq5.png", -20, -32], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
+      damaged: { top: ["top.kq5.damaged.png", -20, -32], shadow: ["shadow.3.v2.jpg", -20, -1] },
+      destroyed: { top: ["top.kq5.destroyed.png", -20, -4], shadow: ["shadow.3.v2.jpg", -20, -1] } },
   ],
 };
 
