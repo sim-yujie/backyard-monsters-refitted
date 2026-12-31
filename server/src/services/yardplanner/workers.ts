@@ -34,10 +34,9 @@ import type { JsonObject } from "../../types/JsonObject.js";
  *
  * Every build, upgrade and fortify countdown holds a worker while it runs
  * (spec `:774-782`). A repair does not (`:784-786`), which is why `rE` and a
- * rebuild countdown are not counted. Picking a mushroom holds one in the Flash
- * client (`client/scripts/MUSHROOMS.as:197-206`) but leaves nothing in the
- * save, so no server can see it; the plan records that as a known gap (§8,
- * item 6).
+ * rebuild countdown are not counted. Picking a mushroom held one in the Flash
+ * client (`client/scripts/MUSHROOMS.as:197-206`); here it needs none (owner,
+ * 31 Dec 2026).
  */
 
 /** The most workers a main yard can ever have (`QUEUE.as:42-53`). */

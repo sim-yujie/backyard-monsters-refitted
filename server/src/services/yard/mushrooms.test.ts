@@ -363,17 +363,8 @@ describe("planMushroomPick", () => {
     expect(err.data).toEqual({ reason: "moved", id: 0, at: { x: 300, y: 200 } });
   });
 
-  test("every worker busy is 409 workers", () => {
+  test("needs no worker: picks while every worker is busy (owner, 31 Dec 2026)", () => {
     const save = yard();
-    save.buildingdata!["1"] = { id: 1, t: 20, x: 0, y: 0, X: 300, Y: 300, l: 1, cU: 100 };
-
-    const err = refusal(() => planMushroomPick(save, 0, {}, Math.random));
-    expect(err.status).toBe(409);
-    expect(err.data).toEqual({ reason: "workers", workers: { total: 1, busy: 1 } });
-  });
-
-  test("a second worker picks while the first is busy", () => {
-    const save = yard({ storedata: { BEW: { q: 1 } } });
     save.buildingdata!["1"] = { id: 1, t: 20, x: 0, y: 0, X: 300, Y: 300, l: 1, cU: 100 };
 
     expect(planMushroomPick(save, 0, {}, sequence(0.9)).report.id).toBe(0);

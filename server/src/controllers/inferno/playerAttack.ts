@@ -19,6 +19,7 @@ import { closeExpiredInfernoPlayerAttackOn } from "../../services/inferno/infern
 import { endInfernoPlayerSession, startInfernoPlayerSession } from "../../services/inferno/infernoPlayerSession.js";
 import { infernoAttackPermission, permitsAttack, vengeanceLeft } from "../../services/inferno/infernoPvp.js";
 import { infernoTribeFlingCapacity, infernoYardLevel } from "../../services/inferno/infernoTribes.js";
+import { recordQuestEvents } from "../../services/quests/record.js";
 import { ATTACK_ONLINE_SECONDS, isPlayerOnline } from "../../services/user/online.js";
 import { countsOf, type Counts } from "../../services/yard/attackRoster.js";
 import { catchUpYard } from "../../services/yard/catchUp.js";
@@ -53,7 +54,8 @@ import { caughtUpInfernoYard } from "./tribeAttack.js";
  * (`baseModeAttack.ts`). Its housed monsters defend from its Housing Bunkers
  * at its own academy's levels. The loot comes from the defender's Inferno
  * purse (their main save's `iresources`), frozen in the session. Attacking
- * ends the attacker's own Inferno protection (`map_msg_protection`).
+ * ends the attacker's own Inferno protection (`map_msg_protection`), and the
+ * launch counts for the daily "attack a player" quest.
  */
 
 /** What the start answers for a player: the yard and everything the client fights it with. */
@@ -227,6 +229,11 @@ export const startInfernoPlayerAttack = async (
     if (minted !== null) await endInfernoPlayerSession(target.yard.basesaveid, minted);
     throw err;
   });
+
+  // Daily quest: an attack launched on a player's Inferno yard counts as one
+  // on their main yard does (owner, 31 Dec 2026; `baseModeAttack.ts`), won or
+  // not. After the start has committed, so a refused start counts nothing.
+  await recordQuestEvents(em, main.basesaveid, { attackLaunch: 1 });
 
   // Attacking anyone ends one's own Inferno protection (`map_msg_protection`).
   if (Number(inferno.protected) > 0) {
