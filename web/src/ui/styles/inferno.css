@@ -929,6 +929,10 @@
   gap: var(--space-1);
 }
 
+.pit-window__head[hidden] {
+  display: none;
+}
+
 .pit-window__progress {
   display: flex;
   flex-wrap: wrap;
@@ -937,31 +941,6 @@
   gap: var(--space-2);
   margin: 0;
   font-weight: 700;
-}
-
-/* One pip per floor: lit once cleared, glowing for the next. */
-.pit-window__pips {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
-.pit-window__pip {
-  width: 0.7rem;
-  height: 0.7rem;
-  border: 2px solid var(--colour-border);
-  border-radius: 50%;
-  background: var(--colour-surface-sunken);
-}
-
-.pit-window__pip--cleared {
-  border-color: var(--colour-success);
-  background: var(--colour-success);
-}
-
-.pit-window__pip--next {
-  border-color: var(--colour-warning-bright);
-  background: var(--colour-danger);
-  box-shadow: 0 0 6px var(--colour-warning-bright);
 }
 
 .pit-window__status {

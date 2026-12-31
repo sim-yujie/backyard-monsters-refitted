@@ -33,7 +33,7 @@ import "@/ui/styles/inferno.css";
  * ticked once cleared, chained while locked; Gobbard's shape waits in the
  * cage at the bottom. A tap on a badge opens its card beside it: the floor's loot and
  * reward, and Attack on the next one, whose card opens by itself. Only the
- * map scrolls; the title, the progress line and the close button stay
+ * map scrolls; the title and the close button stay
  * (layout rules).
  */
 
@@ -61,7 +61,7 @@ const STATE_WORD: Readonly<Record<PitFloorState, string>> = { cleared: "Cleared"
 
 export class PitScreen {
   private readonly popup: Popup;
-  private readonly progress: HTMLElement;
+  private readonly head: HTMLElement;
   private readonly map: HTMLElement;
   private readonly status: HTMLElement;
   private readonly classic = classicLook();
@@ -80,10 +80,10 @@ export class PitScreen {
       className: `inferno-popup kit win-inferno pit-window pit-map${this.classic ? " pit-map--classic" : ""}`,
       onClose: () => actions.onClose?.(),
     });
-    const head = element("div", "pit-window__head");
-    this.progress = element("p", "pit-window__progress");
-    head.append(this.progress);
-    this.popup.setHead(head);
+    this.head = element("div", "pit-window__head");
+    this.head.hidden = true;
+    this.head.append(element("p", "pit-window__progress", PIT_DONE));
+    this.popup.setHead(this.head);
 
     this.map = element("div", "pit-map__map");
     this.setDepth(1);
@@ -128,11 +128,8 @@ export class PitScreen {
     this.floors = pit.floors;
     this.next = pit.next;
     this.busy = false;
-    const cleared = pit.floors.filter((floor) => floor.cleared).length;
-    this.progress.replaceChildren(
-      element("span", "pit-window__count", pit.next === null && pit.floors.length > 0 ? PIT_DONE : `Floors cleared: ${cleared} of ${pit.floors.length}`),
-      this.pips(),
-    );
+    // The badges show how far the player is; only the end has a line (owner, 31 Dec 2026).
+    this.head.hidden = pit.next !== null || pit.floors.length === 0;
     this.closeCard();
     for (const old of this.map.querySelectorAll(".pit-floor, .pit-map__caged")) old.remove();
     this.setDepth(Math.max(1, Math.ceil(pit.floors.length / FLOORS_A_MAP)));
@@ -161,18 +158,6 @@ export class PitScreen {
 
   private stateOf(floor: PitFloorView): PitFloorState {
     return pitFloorState(floor, this.next);
-  }
-
-  /** Ten pips beside the count, for the painting the player is on: one lit per cleared floor. */
-  private pips(): HTMLElement {
-    const row = element("span", "pit-window__pips");
-    row.setAttribute("aria-hidden", "true");
-    const at = this.next === null ? this.floors.length - 1 : this.floors.findIndex((floor) => floor.floor === this.next);
-    const first = Math.floor(Math.max(0, at) / FLOORS_A_MAP) * FLOORS_A_MAP;
-    for (const floor of this.floors.slice(first, first + FLOORS_A_MAP)) {
-      row.append(element("span", `pit-window__pip pit-window__pip--${this.stateOf(floor)}`));
-    }
-    return row;
   }
 
   private badge(floor: PitFloorView, at: { left: string; top: string }): HTMLButtonElement {
