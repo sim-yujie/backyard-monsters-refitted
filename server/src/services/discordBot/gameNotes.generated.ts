@@ -1028,6 +1028,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","Radio Tower","If your yard is attacked just after a building finishes, you may get no message about that building."],
   ["14","Radio Tower","You cannot recycle the tower. A switch in its window turns all messages off."],
   ["14","Also","Brukkarg War: his yards 1 to 4 now have a few traps too."],
+  ["14","Also","Yard Planner: while you place walls, you can now switch between Row and Single."],
   ["14","Also","You cannot apply a layout in the Yard Planner while your main yard is attacked or raided."],
   ["14","Also","Clearer pictures: Brukkarg's Twin Teslas and Burning Lasers are now green instead of carrying a flag."],
   ["14","Also","Frostmaw's towers have plain plates and crystals at their highest level."],
@@ -1261,5 +1262,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
-  ["14","2026-12-31T15:12:40Z"],
+  ["14","2026-12-31T15:22:07Z"],
 ];

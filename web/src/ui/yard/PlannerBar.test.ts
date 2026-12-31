@@ -56,6 +56,7 @@ const stateOf = (overrides: Partial<PlannerState> = {}): PlannerState => ({
   readOnly: false,
   wallPicking: false,
   line: null,
+  walls: null,
   ...overrides,
 });
 
@@ -942,6 +943,51 @@ describe("the wall line's controls (owner, 16 Nov 2026)", () => {
     expect(onLineUndo).toHaveBeenCalledOnce();
     expect(onLineClear).toHaveBeenCalledOnce();
     expect(onLinePlace).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the Row / Single switch for walls (owner, 31 Dec 2026)", () => {
+  const LINE = { type: 17, level: 5, anchors: 0, place: 0, blocked: 0, short: 0, stock: 6, finished: false };
+  const parts = (bar: PlannerBar) => ({
+    group: bar.actionBar.querySelector<HTMLElement>(".planner-bar__wall-modes"),
+    modes: [...bar.actionBar.querySelectorAll<HTMLButtonElement>(".planner-bar__wall-mode")],
+    left: bar.actionBar.querySelector<HTMLElement>(".planner-bar__walls-left"),
+    done: bar.actionBar.querySelector<HTMLButtonElement>(".planner-bar__put-back"),
+  });
+
+  it("is hidden without walls in hand, also while another building is", () => {
+    const bar = mount();
+    bar.update(stateOf({ carrying: true, placing: true }));
+    const { group, left, done } = parts(bar);
+    expect(group?.hidden).toBe(true);
+    expect(left?.hidden).toBe(true);
+    expect(done?.textContent).toBe("Put back");
+  });
+
+  it("presses Row over a line, and Single with the walls left and Done", () => {
+    const bar = mount();
+    bar.update(stateOf({ line: LINE, walls: { mode: "row", left: 6 } }));
+    expect(parts(bar).group?.hidden).toBe(false);
+    expect(parts(bar).modes.map((mode) => [mode.textContent, mode.getAttribute("aria-pressed")])).toEqual([
+      ["Row", "true"],
+      ["Single", "false"],
+    ]);
+    expect(parts(bar).left?.hidden).toBe(true);
+
+    bar.update(stateOf({ carrying: true, placing: true, walls: { mode: "single", left: 5 } }));
+    expect(parts(bar).modes.map((mode) => mode.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
+    expect(parts(bar).left?.textContent).toBe("5 left");
+    expect(parts(bar).done?.hidden).toBe(false);
+    expect(parts(bar).done?.textContent).toBe("Done");
+  });
+
+  it("hands the choice to the scene", () => {
+    const { bar, fired } = mountWith();
+    const onWallMode = vi.fn();
+    Object.assign(fired, { onWallMode });
+    bar.update(stateOf({ line: LINE, walls: { mode: "row", left: 6 } }));
+    parts(bar).modes[1]?.click();
+    expect(onWallMode).toHaveBeenCalledExactlyOnceWith("single");
   });
 });
 
