@@ -11,7 +11,7 @@ const memory = (): Storage => {
 };
 
 describe("The Pit test page's player", () => {
-  it("holds the biggest Compound in full and the extra ones by their own row", () => {
+  it("adds up the Compounds, each by its level", () => {
     expect(compoundRoom([4])).toBe(640);
     expect(compoundRoom([4, 4])).toBe(1280);
     expect(compoundRoom([2, 5])).toBe(300 + 900);
@@ -38,8 +38,8 @@ describe("The Pit test page's player", () => {
     expect(roomOf(typed)).toBe(900);
     expect(roomUsed(typed)).toBeLessThanOrEqual(900);
     expect(roomOf(typeRoom(typed, null))).toBe(1280);
-    expect(roomOf(setCompoundCount(typed, 3))).toBe(780 + 500 + 500);
-    expect(roomOf(setCompoundLevel(typed, 1, 1))).toBe(780 + 200);
+    expect(roomOf(setCompoundCount(typed, 3))).toBe(3 * 640);
+    expect(roomOf(setCompoundLevel(typed, 1, 1))).toBe(640 + 200);
   });
 
   it("never picks more than fits, fills the rest, clears, and drops a monster that is locked again", () => {
