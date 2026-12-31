@@ -461,7 +461,12 @@ export class YardBuildings {
           layer.progress = place.progress;
         }
       });
-      for (const layer of anims) this.tops.addChild(layer.sprite);
+      const ownTints = brukkargTintsOf(building.type, yard.brukkarg);
+      for (const layer of anims) {
+        // A top takes its tint as its picture comes; a strip would stay plain until the first hit.
+        if (ownTints) layer.sprite.tint = ownTints[0] ?? 0xffffff;
+        this.tops.addChild(layer.sprite);
+      }
       if (fort) this.tops.addChild(fort.front);
 
       // Under the art's own shadow, so the two darken the snow together.
@@ -511,7 +516,7 @@ export class YardBuildings {
         fort,
         plate,
         plateTier,
-        ownTints: brukkargTintsOf(building.type, yard.brukkarg),
+        ownTints,
         plateResolved: plate === null,
         // A building with no art row at all is named at once: nothing is coming.
         label: art ? null : this.addLabel(building),
