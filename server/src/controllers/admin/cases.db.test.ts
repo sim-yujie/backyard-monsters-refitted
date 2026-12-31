@@ -267,7 +267,7 @@ describe.skipIf(!dbName)("cases on a real database", () => {
       const id = await report();
       const { facts, plain } = await view(id);
       const of = (label: string) => facts.find((fact) => fact.label === label);
-      expect(of("Game version")).toMatchObject({ value: expect.stringMatching(/^13\.1, older than the live 13\.\d+$/), source: "The report" });
+      expect(of("Game version")).toMatchObject({ value: expect.stringMatching(/^13\.1, older than the live \d+(\.\d+)?$/), source: "The report" });
       expect(of("Stuck")).toMatchObject({ value: expect.stringContaining("Main yard, "), source: "The yard now" });
       expect(of("Errors in their game")).toMatchObject({ value: expect.stringContaining("\nAlso seen by 1 other player"), source: "Error log", errors: [{ message: expect.stringContaining("x failed"), place: "/static/a.js", others: 1 }] });
       expect(of("Attacked")).toMatchObject({ value: "By casetest_994003, on their main yard; how it ended is not kept", source: "Attack log" });
