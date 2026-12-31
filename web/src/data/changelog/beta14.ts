@@ -19,7 +19,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-pit.webp"),
       title: "Cinder Pit",
-      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open the pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open.",
+      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open the pit: 40 floors with loot, Shiny and Gobbard, a new monster. Moloch's other raids wait until the pit is open.",
     },
     {
       image: artUrl("/whats-new/beta14-underhall.webp"),
@@ -34,7 +34,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-compounds.webp"),
       title: "A second Compound",
-      text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. One you already have keeps its old room until all your Compounds together hold more.",
+      text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. If you already have one, it keeps its old room until all your Compounds together hold more.",
     },
     {
       image: artUrl("/whats-new/beta14-raids.webp"),
@@ -54,7 +54,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-claimall.webp"),
       title: "Claim All and free gifts",
-      text: "Claim All on the Notice Board claims every reward that is ready on a tab. Gifts to friends no longer cost you resources.",
+      text: "Claim All on the Notice Board claims the rewards that are ready on a tab together. Prizes you have to choose keep their own button. Gifts to friends no longer cost you resources.",
     },
     {
       image: artUrl("/whats-new/beta14-search.webp"),
@@ -74,7 +74,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-discord.webp"),
       title: "Connect Discord",
-      text: "Tap your picture to link your Discord account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
+      text: "Tap your picture, then Connect Discord, to link your account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
     },
     {
       image: artUrl("/whats-new/beta14-radio.webp"),
