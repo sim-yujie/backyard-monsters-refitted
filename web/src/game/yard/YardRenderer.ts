@@ -86,6 +86,7 @@ import { loadMushroomArt, mushroomAnchor, mushroomArtIndex, mushroomPictureFor }
 import { mushroomAt, mushroomKey, mushroomZIndex } from "./mushroomPick";
 import { MUSHROOM_POP_SECONDS, mushroomPopScale, newMushroomKeys } from "./mushroomPop";
 import { isFrostYard, type Yard, type YardBuilding, type YardMushroom } from "./yardModel";
+import { isDecoration } from "./planner/placement";
 import { rangeRadii } from "./planner/RangeLayer";
 import {
   SNAPSHOT_BACKGROUND,
@@ -910,7 +911,13 @@ export class YardRenderer {
       : this.season === "christmas" ? winterDressUp()
       : null;
     const keepClear =
-      set && yard ? yard.buildings.map((one) => yardToWorld(yard.bounds, one.x + one.footprint[0] / 2, one.y + one.footprint[1] / 2)) : [];
+      set && yard
+        ? yard.buildings.map((one) => ({
+            ...yardToWorld(yard.bounds, one.x + one.footprint[0] / 2, one.y + one.footprint[1] / 2),
+            // A decoration may stand on the props' own ground: they keep off all of it.
+            ...(isDecoration(one.type) ? { reach: one.footprint[0] + 30 } : {}),
+          }))
+        : [];
     void this.dressUp.layout(set ? yard!.bounds : null, yard?.seed || 1, set, classicLook(), keepClear);
   }
 
@@ -2211,7 +2218,7 @@ export class YardRenderer {
 
   /**
    * Draws the whole isometric yard into a picture to share, whichever view is
-   * showing: every building in frame and centred (`snapshotFrame`), and no
+   * showing: every building on the plot in frame and centred (`snapshotFrame`), and no
    * trap in any form. The traps are concealed the way an enemy's are, so no
    * sprite, shadow, strip or tile of one is drawn, and they are left out of
    * the framing; only the ground, the shadows and the buildings are drawn, so
@@ -2238,7 +2245,11 @@ export class YardRenderer {
       this.buildings.draw(EVERYWHERE, 0, this.work?.now() ?? 0);
       const keep = new Set<Container>([this.ground.root, this.buildings.shadows, this.buildings.runes, this.buildings.tops]);
       for (const child of this.root.children) child.visible = keep.has(child);
-      const { frame, scale } = snapshotFrame(unionRect(this.buildings.drawnBoxes()), yardFitRect(yard.bounds), size);
+      // A decoration far out on the grass would shrink the yard to a speck: only what is on the plot sets the frame.
+      const { yardWidth, yardHeight } = yard.bounds;
+      const farOut = (one: YardBuilding): boolean =>
+        isDecoration(one.type) && (Math.abs(one.x) > yardWidth / 2 || Math.abs(one.y) > yardHeight / 2);
+      const { frame, scale } = snapshotFrame(unionRect(this.buildings.drawnBoxes(farOut)), yardFitRect(yard.bounds), size);
       const picture = pixi.extract.canvas({
         target: this.root,
         frame: new Rectangle(frame.x, frame.y, frame.width, frame.height),

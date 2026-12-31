@@ -2,7 +2,7 @@ import type { Layout, LayoutNode, LayoutPayload, LayoutStoredNode } from "@/api/
 import { LAYOUT_VERSION } from "@/api/types";
 import type { MoveEntry, StoreEntry } from "./commands";
 import type { Plan } from "./plan";
-import { inBounds, Occupancy, snap, type PlanNode } from "./placement";
+import { boundsIssue, InvalidReason, Occupancy, snap, type PlanNode } from "./placement";
 
 /**
  * Turning a plan into a saved layout and back.
@@ -191,8 +191,10 @@ export const planLoad = (plan: Plan, layout: Layout): LoadResult => {
     if (seen.has(node.id)) continue;
     seen.add(node.id);
 
-    if (!inBounds(node, x, y, plan.plot)) {
-      waiting.push({ node, reason: MissReason.BOUNDS });
+    const outside = boundsIssue(node, x, y, plan.plot);
+    if (outside) {
+      // Ground kept free reads as a spot already taken, which it is meant for.
+      waiting.push({ node, reason: outside === InvalidReason.KEPT ? MissReason.BLOCKED : MissReason.BOUNDS });
       continue;
     }
     if (grid.blockedBy(node, x, y) !== null) {

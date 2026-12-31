@@ -74,10 +74,12 @@ describe("Plan and storage", () => {
     expect(payload.fromStorage).toEqual([{ t: 28, x: 100, y: 100 }]);
   });
 
-  it("goes inside the plot only: storage has no saved spot to keep", () => {
+  it("goes where a decoration may stand, past the plot too, and no further", () => {
     const plan = planOf({ b28: 1 });
     const [node] = plan.storedNodes();
-    expect(plan.place(node!.id, 900, 300)).toBeNull();
+    expect(plan.place(node!.id, 1610, 300)).toBeNull();
+    expect(plan.place(node!.id, -1100, -100)).toBeNull();
+    expect(plan.place(node!.id, 900, 300)).not.toBeNull();
   });
 
   it("no fromStorage when nothing came out of storage", () => {

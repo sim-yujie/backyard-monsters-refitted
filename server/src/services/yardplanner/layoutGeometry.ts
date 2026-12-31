@@ -91,12 +91,8 @@ export const overlaps = (a: FootprintRect, b: FootprintRect): boolean =>
  * origin (`client/scripts/GRID.as:86-98`), so the origin must be at least a
  * whole footprint short of the far edge.
  *
- * Decorations too (owner decision 2026-09-29, #128). The Flash planner let
- * them go anywhere in a 3240 x 2600 area (`MAX_YARD_DIMENSIONS`,
- * `client/scripts/com/monsters/baseplanner/PlannerDesignView.as:104`); one
- * already outside the plot may stay exactly where it is, which the layout
- * check allows ({@link checkNodePlacement}'s `saved`), but nothing moves or is
- * placed outside.
+ * The plot alone: a decoration on the main yard may stand outside it, which
+ * is `decorationArea.ts`'s rule (`areaProblem`).
  */
 export const withinBounds = (rect: FootprintRect, expansion: number): boolean => {
   const [width, height] = yardSize(expansion);

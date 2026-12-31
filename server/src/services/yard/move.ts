@@ -15,8 +15,9 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * `:6791`, `:7788-7903`, `INFERNOYARDPROPS.as:2409`, `:5929`), and puts the
  * building back where it was when the new spot is blocked (`BASE.BuildBlockers`).
  * Here the new spot takes the build's own placement rule (gate 6,
- * {@link placementGate}): inside the plot, clear of every other building, in
- * the yard's own footprints. A building still being built or upgraded may move:
+ * {@link placementGate}): inside the plot (a decoration on the main yard may
+ * go past it, `decorationArea.ts`), clear of every other building, in the
+ * yard's own footprints. A building still being built or upgraded may move:
  * Flash never checked (the Yard Planner's Apply moves them too,
  * `controllers/yardplanner/applyLayout.ts`). Nothing is paid and no countdown
  * changes; only `X` and `Y` do. A used trap moves like any building and stays
