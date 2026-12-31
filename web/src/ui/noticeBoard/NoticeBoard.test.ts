@@ -28,6 +28,7 @@ const ctxOf = (): BoardContext =>
     markSeen: vi.fn(),
     claiming: () => null,
     claimLogin: async () => null,
+    claimAll: async () => undefined,
     claimQuest: async () => null,
     claimBonus: async () => null,
     swapQuest: async () => null,

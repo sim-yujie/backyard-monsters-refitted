@@ -121,6 +121,9 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "events/clear/pick",
   "quests/claim",
   "quests/bonus/claim",
+  // Claim All, when it claimed one of the above (YARD_WHEN below).
+  "quests/claim-all",
+  "events/claim-all",
   "siege/lab/start",
   "siege/lab/cancel",
   "siege/lab/finish",
@@ -179,6 +182,20 @@ const isTruceMail = (ctx: Context): boolean =>
 const isAttackLoad = (ctx: Context): boolean => {
   const body = ctx.request.body as { type?: unknown } | undefined;
   return typeof body?.type === "string" && ATTACK_MODES.has(body.type);
+};
+
+/** What a Claim All's answer says it claimed. */
+const claimedKeys = (ctx: Context): string[] =>
+  (ctx.body as { report?: { claimed?: string[] } } | undefined)?.report?.claimed ?? [];
+
+/**
+ * Claim All counts as its single claims do: a quest, a bonus or a ladder tier
+ * is an action; the login card, a calendar day, the weekend check-in and the
+ * Rookie Pass's coupon are turning up.
+ */
+const YARD_WHEN: Readonly<Record<string, (ctx: Context) => boolean>> = {
+  "quests/claim-all": (ctx) => claimedKeys(ctx).some((key) => key !== "login"),
+  "events/claim-all": (ctx) => claimedKeys(ctx).some((key) => key.startsWith("tier:")),
 };
 
 export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
@@ -245,7 +262,11 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   // The in-game check (#273), answered right: the player is there after all.
   { method: "POST", path: "/api/:apiVersion/bm/presence/check/answer", when: isSolvedCheck },
   // Yard actions.
-  ...REAL_ACTION_YARD_PATHS.map((path): RealActionRoute => ({ method: "POST", path: `${YARD_ROUTE_PREFIX}${path}` })),
+  ...REAL_ACTION_YARD_PATHS.map((path): RealActionRoute => ({
+    method: "POST",
+    path: `${YARD_ROUTE_PREFIX}${path}`,
+    ...(YARD_WHEN[path] && { when: YARD_WHEN[path] }),
+  })),
 ];
 
 /**

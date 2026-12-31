@@ -164,6 +164,16 @@
   .nb__strip { padding: 10px 0 0; }
 }
 
+/* Claim All, beside the tab's small line when it has one. */
+.nb__strip { gap: 10px; }
+.nb-claim-all { flex: none; min-height: 44px; padding-inline: 18px; white-space: nowrap; }
+
+/* "Storage is too full": what would be lost, then the three answers. */
+.claim-all-ask__lost { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin: 4px 0; }
+.claim-all-ask__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.claim-all-ask__actions > .btn { min-width: 0; min-height: 44px; justify-content: center; white-space: nowrap; }
+.claim-all-ask__actions > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
 .nb-steps {
   display: inline-flex;
   align-items: center;

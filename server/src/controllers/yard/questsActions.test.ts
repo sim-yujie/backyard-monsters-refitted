@@ -341,3 +341,106 @@ describe("progress counted by other yard actions", () => {
     expect(cancelled.body.questsClaimable).toBe(1);
   });
 });
+
+describe("POST /bm/yard/quests/claim-all", () => {
+  const twigs = (amount: number) => ({ kind: "resources" as const, amounts: { r1: amount } });
+  /** Fills the store so `room` Twigs fit. */
+  const leaveRoom = (room: number) => {
+    const cap = capOf(db.row as unknown as Parameters<typeof capOf>[0]);
+    db.row!.resources = { r1: cap - room, r2: 0, r3: 0, r4: 0 };
+    return cap;
+  };
+  const done = (overrides: Partial<QuestEntry>): QuestEntry => quest({ need: 1, have: 1, ...overrides });
+
+  test("takes the login day, finished quests and both bonuses in one go, and leaves unfinished ones", async () => {
+    withQuests(
+      [done({ slot: 0, rewards: [twigs(100)] }), done({ slot: 1, rewards: [{ kind: "shiny", amount: 3 }] })],
+      [done({ slot: 0, kind: "weeklyFights", rewards: [{ kind: "shiny", amount: 4 }] }), quest({ slot: 1, kind: "weeklyNewFriends", need: 9, have: 1 })]
+    );
+    const answer = await call(actions.claimAll);
+    expect(answer.status).toBe(200);
+    expect(reportOf(answer).claimed).toEqual(["login", "daily:0", "daily:1", "bonus:daily", "weekly:0"]);
+    // 100 + login day 1 + 3 + daily bonus 5 + 4.
+    expect(db.row!.credits).toBe(100 + LOGIN_CARD_SHINY[0]! + 3 + 5 + 4);
+    expect(db.row!.resources).toMatchObject({ r1: 60_100 });
+    expect(record().login).toMatchObject({ claimed: 1, total: 1 });
+    expect(record().daily!.quests.every((one) => one.claimed)).toBe(true);
+    expect(record().daily!.bonus).toBe(true);
+    expect(record().weekly!.bonus).toBe(false);
+    expect(claimableCount(record(), MONDAY)).toBe(0);
+  });
+
+  test("a second press finds nothing and pays nothing", async () => {
+    withQuests([done({ rewards: [twigs(100)] })]);
+    await call(actions.claimAll);
+    const before = structuredClone(db.row);
+    expect(await call(actions.claimAll)).toMatchObject({ status: 409, body: { reason: "nothingToClaim" } });
+    expect(db.row).toEqual(before);
+  });
+
+  test("asks when the rewards together do not fit, though each would alone, and claims nothing", async () => {
+    withQuests([done({ slot: 0, rewards: [twigs(600)] }), done({ slot: 1, rewards: [twigs(600)] })]);
+    leaveRoom(1_000);
+    expect(await call(actions.claimAll)).toMatchObject({
+      status: 409,
+      body: { reason: "wontFit", lost: { r1: 200, r2: 0, r3: 0, r4: 0 }, ready: 4, fitting: 3 },
+    });
+    expect(record().daily!.quests.some((one) => one.claimed)).toBe(false);
+    expect(record().login.claimed).toBe(0);
+  });
+
+  test("Only what fits leaves a reward that does not fit whole claimable", async () => {
+    withQuests([
+      done({ slot: 0, rewards: [twigs(600)] }),
+      done({ slot: 1, rewards: [twigs(600)] }),
+      done({ slot: 2, rewards: [twigs(400)] }),
+    ]);
+    const cap = leaveRoom(1_000);
+    const answer = await call(actions.claimAll, { fit: "fits" });
+    expect(reportOf(answer).claimed).toEqual(["login", "daily:0", "daily:2", "bonus:daily"]);
+    expect(db.row!.resources).toMatchObject({ r1: cap });
+    expect(record().daily!.quests.map((one) => one.claimed)).toEqual([true, false, true]);
+  });
+
+  test("Only what fits with nothing that fits is refused", async () => {
+    withQuests([quest({ slot: 0, need: 5 }), done({ slot: 1, rewards: [twigs(600)] })]);
+    await call(actions.loginClaim);
+    leaveRoom(10);
+    expect(await call(actions.claimAll, { fit: "fits" })).toMatchObject({ body: { reason: "nothingFits" } });
+  });
+
+  test("Claim all fills the store and lets the rest go, as a single claim does", async () => {
+    withQuests([done({ slot: 0, rewards: [twigs(600)] }), done({ slot: 1, rewards: [twigs(600)] })]);
+    const cap = leaveRoom(1_000);
+    await call(actions.claimAll, { fit: "all" });
+    expect(db.row!.resources).toMatchObject({ r1: cap });
+    expect(record().daily!.quests.every((one) => one.claimed)).toBe(true);
+  });
+
+  test("leaves a reward that starts a timer to its own button", async () => {
+    withQuests([done({ slot: 0, rewards: [{ kind: "shopItem", item: "BST" }] }), done({ slot: 1, rewards: [twigs(1)] })]);
+    const answer = await call(actions.claimAll);
+    expect(reportOf(answer).claimed).toEqual(["login", "daily:1", "bonus:daily"]);
+    expect(record().daily!.quests[0]!.claimed).toBe(false);
+    expect(db.row!.storedata).toEqual({});
+  });
+
+  test("Glimmers are paid once per quest, each its own line in the coin log", async () => {
+    const coins = memoryCoinStore();
+    const lines: [number, string][] = [];
+    const previous = useCoinStore({
+      ...coins,
+      grant: (tx, userid, amount, reason, key) => {
+        lines.push([amount, reason]);
+        return coins.grant(tx, userid, amount, reason, key);
+      },
+    });
+    withQuests([
+      done({ slot: 0, rewards: [{ kind: "eventCoins", amount: 10 }] }),
+      done({ slot: 1, rewards: [{ kind: "eventCoins", amount: 7 }] }),
+    ]);
+    await call(actions.claimAll);
+    expect(lines).toEqual([[10, "quest"], [7, "quest"]]);
+    useCoinStore(previous);
+  });
+});

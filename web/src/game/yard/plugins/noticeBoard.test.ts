@@ -540,6 +540,24 @@ describe("in the Inferno (owner, 15 Dec 2026: \"Yes appear in inferno too\")", (
   });
 });
 
+describe("Today's Claim All", () => {
+  it("one press, one request, one notice; a second press while it is sent does nothing", async () => {
+    const report = { quests: quests(true), claimed: ["login", "daily:0"], granted: [{ kind: "shiny", amount: 4 }] };
+    const claimAll = vi.fn(async () => ({ ok: true as const, report: report as never, completed: [] }));
+    const yard = mountsOf();
+    const door = doorOf(yard.mounts, fakeActions(view({ autoOpen: false })).actions, () => false, {
+      quests: { claimAll } as unknown as QuestsActions,
+    });
+    await Promise.all([door.claimAll(), door.claimAll()]);
+    expect(claimAll.mock.calls).toEqual([["ask"]]);
+    const show = yard.mounts.notices.show as Mock;
+    expect(show).toHaveBeenCalledTimes(1);
+    expect((show.mock.calls[0]![1] as HTMLElement).textContent).toContain("2 rewards claimed");
+    expect(door.quests?.login.claimedToday).toBe(true);
+    expect(door.claiming()).toBeNull();
+  });
+});
+
 describe("whenScreenFree", () => {
   it("waits while busy, then runs once", async () => {
     let busy = true;

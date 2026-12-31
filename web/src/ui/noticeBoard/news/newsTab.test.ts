@@ -74,6 +74,7 @@ const ctxOf = (): BoardContext => {
     markSeen: () => undefined,
     claiming: () => null,
     claimLogin: async () => null,
+    claimAll: async () => undefined,
     claimQuest: async () => null,
     claimBonus: async () => null,
     swapQuest: async () => null,

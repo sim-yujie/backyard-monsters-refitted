@@ -61,11 +61,14 @@ import {
   checkinWaiting,
   currentWeekend,
   onWeekendChange,
+  readCheckin,
   runningWeekend,
+  setWeekendCheckin,
   weekendCheckin,
   type WeekendRun,
 } from "@/game/weekend";
 import { checkInWeekendMessage } from "@/api/weekend";
+import { CLAIM_ALL, claimedAllLine, sendClaimAll } from "@/ui/noticeBoard/claimAll";
 import { latestRelease, localSeen, markSeen, whatsNewDecision } from "@/game/events/whatsNew";
 import { gameIcon } from "@/ui/gameIcon";
 import {
@@ -294,6 +297,7 @@ export class EventsDoor {
       onClaimCalendar: (event) => void this.claimCalendar(event),
       onClaimTier: (event, tier) => void this.claimTier(event, tier),
       onClaimRookie: () => void this.claimRookie(),
+      onClaimAll: () => void this.claimAll(),
       onChecklistDiscord: () => void this.tapDiscord(),
       onRetry: () => void this.load(),
       onGoToMapRoom2: () => {
@@ -711,6 +715,30 @@ export class EventsDoor {
     }
     this.refresh();
     await this.load();
+  }
+
+  /** The Notice Board's Claim All on its Events tab: one request, the "won't fit" question if needed, one notice. */
+  private async claimAll(): Promise<void> {
+    const send = this.actions.claimAll;
+    if (this.claiming !== null || this.checkingIn || !send) return;
+    this.claiming = CLAIM_ALL;
+    this.refusal = null;
+    this.render();
+    const result = await sendClaimAll(this.mounts.overlay.modal, send);
+    if (this.destroyed) return;
+    this.claiming = null;
+    if (result?.ok) {
+      const { claimed, granted, rewards, checkin } = result.report;
+      // Crystals land in the yard's prizes, which no yard answer carries.
+      if (rewards) this.mounts.store.mergeWrite({ rewards });
+      const checkedIn = readCheckin(checkin);
+      if (checkedIn) setWeekendCheckin(checkedIn);
+      this.mounts.notices.show(EVENTS_NOTICE, claimedAllLine(claimed.length, granted), { level: "info", timeoutMs: 6_000 });
+    } else if (result) {
+      this.mounts.notices.show(EVENTS_NOTICE, result.refusal.message, { timeoutMs: 6_000 });
+    }
+    this.refresh();
+    if (result) await this.load();
   }
 
   /** Every second: the page's countdowns, and a fresh read when the list has gone stale. */

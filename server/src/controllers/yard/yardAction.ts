@@ -277,8 +277,8 @@ export interface YardOutcome<Report> {
    * are earned, never bought.
    */
   coins?: CoinChange;
-  /** Event coins to give: an event reward. Never refused. */
-  grantCoins?: CoinChange;
+  /** Event coins to give: an event reward, or several (Claim All), each its own line in the coin log. Never refused. */
+  grantCoins?: CoinChange | readonly CoinChange[];
   /** Empire points to add. */
   points?: number;
   /**
@@ -358,8 +358,10 @@ export const applyCoins = async (tx: EntityManager, user: User, outcome: YardOut
       });
     }
   }
-  const give = amount(outcome.grantCoins?.amount);
-  if (give > 0) await coinStore().grant(tx, user.userid, give, outcome.grantCoins!.reason);
+  for (const change of [outcome.grantCoins ?? []].flat()) {
+    const give = amount(change.amount);
+    if (give > 0) await coinStore().grant(tx, user.userid, give, change.reason);
+  }
 };
 
 /** Identity helper so `run`'s `body` is typed from `schema`. */
