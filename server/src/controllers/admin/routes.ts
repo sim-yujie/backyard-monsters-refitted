@@ -85,6 +85,7 @@ import {
 import { ChatControlType } from "../../enums/Chat.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { endAllSessions } from "../../services/auth/sessions.js";
+import { dropPinsOfBanned } from "../../chat/chatPins.js";
 import { dismissChatFlags, listChatFlags, readChatLog } from "../../services/admin/chatWatchAdmin.js";
 import {
   actOnCase,
@@ -215,8 +216,10 @@ const INBOX_REFUSAL_WORDS = {
 /** What a ban, mute or warning does outside the database; the game's Reports window for moderators uses it too. */
 export const moderationEffects: ModerationEffects = {
   endSessions: endAllSessions,
-  kickFromChat: (userId, until, text, banReason) =>
-    publishModeration({ type: ChatControlType.Kick, userId, until, text, banReason }),
+  kickFromChat: async (userId, until, text, banReason) => {
+    await dropPinsOfBanned(userId);
+    await publishModeration({ type: ChatControlType.Kick, userId, until, text, banReason });
+  },
   muteInChat: (userId, until) => publishModeration({ type: ChatControlType.Mute, userId, until }),
   nudge: (userId) => publishModeration({ type: ChatControlType.Notice, userId }),
 };

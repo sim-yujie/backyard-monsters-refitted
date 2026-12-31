@@ -36,6 +36,8 @@ export enum AllianceAction {
    * (UTC day) and how many outposts they hold (owner, 9 Dec 2026).
    */
   VIEW_MEMBER_ACTIVITY = "viewMemberActivity",
+  /** Pin a message at the top of the alliance's chat, or take the pin off (beta 14). */
+  PIN_MESSAGE = "pinMessage",
 }
 
 const LEADER_ONLY = [AllianceRole.LEADER] as const;
@@ -65,6 +67,7 @@ export const ALLIANCE_PERMISSIONS: Record<AllianceAction, readonly AllianceRole[
   [AllianceAction.SET_RELATIONSHIP]: LEADER_ONLY,
   [AllianceAction.SUGGESTED_MEMBERS]: LEADER_AND_OFFICERS,
   [AllianceAction.VIEW_MEMBER_ACTIVITY]: LEADER_AND_OFFICERS,
+  [AllianceAction.PIN_MESSAGE]: LEADER_AND_OFFICERS,
 };
 
 /**

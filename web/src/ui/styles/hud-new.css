@@ -440,7 +440,7 @@ html[data-hud="new"]:not(#_) section.chat-box .chat-box__page-tab:focus-visible 
 }
 
 /* My yards: the chat's own parts step aside for the yards list. */
-html[data-hud="new"]:not(#_) section.chat-box.chat-box--open[data-page="yards"] > :is(.chat-box__rooms, .chat-box__rule, .chat-box__lines, .chat-box__status, .chat-box__player, .chat-box__form) {
+html[data-hud="new"]:not(#_) section.chat-box.chat-box--open[data-page="yards"] > :is(.chat-box__rooms, .chat-box__rule, .chat-box__pin, .chat-box__lines, .chat-box__status, .chat-box__player, .chat-box__form) {
   display: none;
 }
 

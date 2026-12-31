@@ -8,9 +8,11 @@ import type { ChatApi } from "@/api/chat";
 import {
   ALLIANCE_ROOM,
   ChatStatus,
+  shownPin,
   visibleEntries,
   type ChatEntry,
   type ChatLine,
+  type ChatPin,
   type ChatRoom,
   type ChatSession,
   type ChatState,
@@ -69,7 +71,9 @@ import {
  * shield. Its automatic lines (joins, leaves, under-attack alerts) read as
  * plain notes, an alert with a Map button that opens the map on the yard.
  * Lines there cannot be reported (members kick instead; the server takes no
- * alliance reports).
+ * alliance reports). One of its messages may be pinned (beta 14): a line of
+ * its own over the room, tapped to read it whole. The Leader and Officers pin
+ * from a message's strip, their own messages' too, and unpin there or on the pin.
  */
 
 export interface ChatBoxOptions {
@@ -174,7 +178,23 @@ export const CHAT_STRIP_TEXT = {
   viewYard: "View yard",
   report: "Report",
   ban: "Ban",
+  pin: "Pin",
+  unpin: "Unpin",
+  /** Pin's tooltip while another message is up: there is one pin, so it goes. */
+  replacePin: "Pin this message in place of the one pinned now",
 } as const;
+
+/** The pinned message's words (beta 14). */
+export const CHAT_PIN_TEXT = {
+  open: "Pinned message: read it all",
+  close: "Pinned message: fold it up",
+  said: (when: string, by: string | null): string => (by ? `${when} · Pinned by ${by}` : when),
+  unpin: "Unpin",
+} as const;
+
+/** When a pinned message was said, in the player's own time: "31 Dec, 20:05". */
+const saidAt = (ts: number): string =>
+  new Date(ts).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The Alliance room's words: its tab, and an alert's map button (word and tooltip). */
 export const ALLIANCE_ROOM_TEXT = {
@@ -308,6 +328,12 @@ export class ChatBox {
   private readonly rooms: HTMLElement;
   /** "Global chat is in English", over Global's lines. */
   private readonly rule: HTMLElement;
+  /** The Alliance room's pinned message, over its lines; hidden while there is none. */
+  private readonly pin: HTMLElement;
+  /** The pin shown whole rather than on its one line. */
+  private pinOpen = false;
+  /** What the pin was last drawn from. */
+  private pinKey = "";
   private readonly lines: HTMLOListElement;
   private readonly status: HTMLElement;
   private readonly statusText: HTMLElement;
@@ -388,6 +414,7 @@ export class ChatBox {
     readonly channel: string | null;
     readonly open: boolean;
     readonly me: string | null;
+    readonly canPin: boolean;
   } | null = null;
 
   constructor(private readonly options: ChatBoxOptions) {
@@ -500,6 +527,10 @@ export class ChatBox {
     this.rule.className = "chat-box__rule";
     this.rule.hidden = true;
 
+    this.pin = document.createElement("div");
+    this.pin.className = "chat-box__pin";
+    this.pin.hidden = true;
+
     this.lines = document.createElement("ol");
     this.lines.className = "chat-box__lines";
     this.lines.setAttribute("aria-live", "polite");
@@ -608,7 +639,7 @@ export class ChatBox {
     // A phone's sheet goes full height while typing, its input kept over the keyboard.
     if (this.ticker) this.input.addEventListener("focus", () => this.typing());
 
-    this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
+    this.element.append(this.tab, this.rooms, this.rule, this.pin, this.lines, this.status, this.player, this.form);
     if (this.head) this.tab.after(this.head);
     if (options.messages) {
       this.element.append(options.messages.element);
@@ -671,6 +702,7 @@ export class ChatBox {
       this.followKeyboard(open);
     }
     if (!open) {
+      this.pinOpen = false;
       this.pick(null);
       this.emojis.close();
     }
@@ -933,6 +965,7 @@ export class ChatBox {
     this.dot.title = online ? "Connected" : (statusText(state.status) ?? "");
 
     this.renderRooms(state);
+    this.renderPin(state);
     this.renderLines(state);
     if (this.ticker) this.renderTicker(state);
 
@@ -1045,6 +1078,83 @@ export class ChatBox {
     this.input.setAttribute("aria-label", where ? `Message to ${where} chat` : "Message to world chat");
   }
 
+  /** The pinned message over the Alliance room: one line, or the whole of it once tapped. */
+  private renderPin(state: ChatState): void {
+    const pin = this.open ? shownPin(state) : null;
+    const me = this.me(state);
+    const key = pin ? [pin.lineId, pin.name, pin.by, state.canPin, me].join("|") : "";
+    if (key === this.pinKey) return;
+    // Another message, or none: back to one line.
+    if (pin?.lineId !== this.pin.dataset["line"]) this.pinOpen = false;
+    this.pinKey = key;
+    this.pin.hidden = !pin;
+    if (pin) this.drawPin(pin, state.canPin, me);
+    else {
+      delete this.pin.dataset["line"];
+      this.pin.replaceChildren();
+    }
+  }
+
+  private drawPin(pin: ChatPin, canPin: boolean, me: string | null): void {
+    this.pin.dataset["line"] = pin.lineId;
+    this.pin.classList.toggle("chat-box__pin--open", this.pinOpen);
+
+    const words = (className: string): HTMLElement => {
+      const body = document.createElement("span");
+      body.className = className;
+      body.append(...withEmojis(bodyNodes(pin.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node]))));
+      return body;
+    };
+
+    const line = document.createElement("button");
+    line.type = "button";
+    line.className = "chat-box__pin-line";
+    line.setAttribute("aria-expanded", String(this.pinOpen));
+    line.title = this.pinOpen ? CHAT_PIN_TEXT.close : CHAT_PIN_TEXT.open;
+    const name = document.createElement("span");
+    name.className = "chat-box__pin-name";
+    name.textContent = pin.name;
+    line.append(gameIcon("pin", { size: 16, decorative: true, className: "chat-box__pin-icon" }), name);
+    if (!this.pinOpen) line.append(words("chat-box__pin-words"));
+    const arrow = document.createElement("span");
+    arrow.className = "chat-box__pin-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    line.append(arrow);
+    line.addEventListener("click", () => {
+      const wasAtEnd = this.atEnd;
+      this.pinOpen = !this.pinOpen;
+      // A phone's half sheet has no room for the whole message and the chat: full height, as for typing.
+      if (this.pinOpen) this.typing();
+      this.drawPin(pin, canPin, me);
+      // The lines just changed height: read to the newest, they stay there.
+      if (wasAtEnd) this.scrollToEnd();
+      this.pin.querySelector<HTMLElement>(".chat-box__pin-line")?.focus({ preventScroll: true });
+    });
+    this.pin.replaceChildren(line);
+    if (!this.pinOpen) return;
+
+    const foot = document.createElement("div");
+    foot.className = "chat-box__pin-foot";
+    const said = document.createElement("span");
+    said.className = "chat-box__pin-said";
+    said.textContent = CHAT_PIN_TEXT.said(saidAt(pin.ts), pin.by);
+    foot.append(said);
+    if (canPin) {
+      const off = document.createElement("button");
+      off.type = "button";
+      off.className = "btn chat-box__unpin";
+      off.textContent = CHAT_PIN_TEXT.unpin;
+      off.addEventListener("click", () => this.options.session.unpin());
+      foot.append(off);
+    }
+    this.pin.append(words("chat-box__pin-whole"), foot);
+  }
+
+  /** Whether this player may pin from the room shown (the Alliance room, as its Leader or an Officer). */
+  private pinsHere(state: ChatState): boolean {
+    return state.canPin && state.channel === ALLIANCE_ROOM;
+  }
+
   /**
    * Brings the lines up to `state`: a line that came in is added and the ones
    * the history dropped are taken off the top; anything else (another room,
@@ -1053,12 +1163,14 @@ export class ChatBox {
   private renderLines(state: ChatState): void {
     const drawn = this.drawn;
     const me = this.me(state);
-    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open, me };
+    const canPin = this.pinsHere(state);
+    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open, me, canPin };
     if (
       drawn &&
       drawn.muted === state.muted &&
       drawn.channel === state.channel &&
       drawn.open === this.open &&
+      drawn.canPin === canPin &&
       drawn.me === me
     ) {
       if (drawn.entries === state.entries) return;
@@ -1112,7 +1224,10 @@ export class ChatBox {
     else if (entry.mod) item.classList.add("chat-line--mod");
     item.dataset["line"] = String(entry.id);
 
-    const name = document.createElement(entry.own ? "span" : "button");
+    // Their own lines have a strip only for who may pin them.
+    const pinOwn = entry.own && entry.lineId !== null && this.pinsHere(this.state);
+    if (pinOwn) item.classList.add("chat-line--pinnable");
+    const name = document.createElement(entry.own && !pinOwn ? "span" : "button");
     name.className = "chat-line__name";
     name.textContent = entry.name;
     const level = this.ticker ? levelOf(entry.name) : null;
@@ -1129,7 +1244,7 @@ export class ChatBox {
       // Folded, the lines take no clicks; open, Tab can reach the names.
       name.tabIndex = this.open ? 0 : -1;
     }
-    if (entry.own) name.title = "You";
+    if (entry.own) name.title = pinOwn ? "You: pin this message" : "You";
 
     const body = document.createElement("span");
     body.className = "chat-line__body";
@@ -1233,20 +1348,29 @@ export class ChatBox {
   private onLinesClick(event: MouseEvent): void {
     if (!this.open || !(event.target instanceof Element)) return;
     // The speaker's name or their picture (not their own line's: that has no strip).
-    const name = event.target.closest("button.chat-line__name, .chat-line:not(.chat-line--own) > .chat-line__pic");
+    const name = event.target.closest("button.chat-line__name, .chat-line:is(:not(.chat-line--own), .chat-line--pinnable) > .chat-line__pic");
     const item = name?.closest<HTMLElement>(".chat-line");
     if (!item) return;
     const id = Number(item.dataset["line"]);
     const line = this.state.entries.find(
       (entry): entry is ChatLine => entry.kind === "line" && entry.id === id,
     );
-    if (line && !line.own) this.pick(this.picked?.id === line.id ? null : line);
+    if (line && (!line.own || (line.lineId !== null && this.pinsHere(this.state)))) this.pick(this.picked?.id === line.id ? null : line);
   }
 
   /** Shows (or, with null, hides) the strip for a line's speaker. */
   private pick(line: ChatLine | null): void {
     this.picked = line;
     this.pickedNote = null;
+    // The strip needs the room an open pin takes: back to its one line.
+    if (line && this.pinOpen) {
+      this.pinOpen = false;
+      this.pinKey = "";
+      this.renderPin(this.state);
+    }
+    // Pin is about the one message, not its speaker: mark which.
+    for (const old of this.lines.querySelectorAll(".chat-line--picked")) old.classList.remove("chat-line--picked");
+    if (line && this.pinsHere(this.state)) this.lines.querySelector(`[data-line="${line.id}"]`)?.classList.add("chat-line--picked");
     this.renderPlayer();
     // Ticker Dock: the strip is taller than the input it replaces; the picked line stays in view.
     if (line && this.ticker) {
@@ -1336,6 +1460,8 @@ export class ChatBox {
       } else {
         actions.append(this.button("OK", () => this.pick(null)));
       }
+    } else if (line.own) {
+      actions.append(...this.pinActions(line));
     } else {
       const muted = this.state.muted.has(line.userId);
       const friend = addFriendButton({
@@ -1359,6 +1485,7 @@ export class ChatBox {
       // Muted, the same picture sits on a lit button and the word turns to Unmute.
       mute.classList.toggle("chat-box__action--on", muted);
       actions.append(friend, mute, this.iconButton(CHAT_STRIP_TEXT.viewYard, "townhall", () => void this.viewYard(line)));
+      actions.append(...this.pinActions(line));
       // Trading is swaps only (owner, 16 Nov 2026): a mate's name has no Send; their request lines carry Trade.
       // The Alliance room's lines are not reported: the server takes no alliance reports, and members kick.
       if (this.state.channel !== ALLIANCE_ROOM) {
@@ -1422,6 +1549,21 @@ export class ChatBox {
     button.append(gameIcon(picture, { size: 24, decorative: true }), word);
     button.addEventListener("click", onClick);
     return button;
+  }
+
+  /** Pin, or Unpin on the pinned message, for the Leader and Officers in the Alliance room. */
+  private pinActions(line: ChatLine): HTMLButtonElement[] {
+    if (!this.pinsHere(this.state) || line.lineId === null) return [];
+    const { session } = this.options;
+    const pinned = this.state.pin?.lineId === line.lineId;
+    const button = this.iconButton(pinned ? CHAT_STRIP_TEXT.unpin : CHAT_STRIP_TEXT.pin, "pin", () => {
+      if (pinned) session.unpin();
+      else session.pin(line);
+      this.pick(null);
+    });
+    button.classList.toggle("chat-box__action--on", pinned);
+    if (!pinned && this.state.pin) button.title = CHAT_STRIP_TEXT.replacePin;
+    return [button];
   }
 
   private openBan(line: ChatLine): void {
