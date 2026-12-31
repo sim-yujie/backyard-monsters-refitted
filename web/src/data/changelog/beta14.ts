@@ -17,9 +17,19 @@ export const BETA_14: ChangelogRelease = {
   moreLabel: "Full details",
   cards: [
     {
+      image: artUrl("/whats-new/beta14-discord.webp"),
+      title: "Connect Discord",
+      text: "Tap your picture, then Connect Discord, to link your account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
+    },
+    {
+      image: artUrl("/whats-new/beta14-radio.webp"),
+      title: "Radio Tower",
+      text: "Build it from Town Hall 2 and connect Discord. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day.",
+    },
+    {
       image: artUrl("/whats-new/beta14-pit.webp"),
       title: "Cinder Pit",
-      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open the pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open.",
+      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open the pit: 40 floors with loot and Shiny, where you unlock new Inferno monsters. Moloch's other raids wait until the pit is open.",
     },
     {
       image: artUrl("/whats-new/beta14-underhall.webp"),
@@ -34,7 +44,7 @@ export const BETA_14: ChangelogRelease = {
     {
       image: artUrl("/whats-new/beta14-compounds.webp"),
       title: "A second Compound",
-      text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. One you already have keeps its old room until all your Compounds together hold more.",
+      text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. If you already have one, it keeps its old room until all your Compounds together hold more.",
     },
     {
       image: artUrl("/whats-new/beta14-raids.webp"),
@@ -42,44 +52,9 @@ export const BETA_14: ChangelogRelease = {
       text: "Their size now depends on what stands in your Inferno yard. Their Threat starts at 0: it goes up when you keep 90% of the yard, and down when you don't.",
     },
     {
-      image: artUrl("/whats-new/beta14-leave.webp"),
-      title: "Leaving an attack",
-      text: "If you quit an attack or close the game, the battle ends there. Only what happened up to that moment counts. Repeat attacks still play to their end.",
-    },
-    {
       image: artUrl("/whats-new/beta14-towers.webp"),
-      title: "Fourth Laser and Tesla Tower",
-      text: "Town Hall 10 allows a fourth Laser Tower and a fourth Tesla Tower.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-claimall.webp"),
-      title: "Claim All and free gifts",
-      text: "Claim All on the Notice Board claims every reward that is ready on a tab. Gifts to friends no longer cost you resources.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-search.webp"),
-      title: "Go to X and Y",
-      text: "On Map Room 2, open Find, type X and Y and tap Go.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-decor.webp"),
-      title: "Decorations outside the line",
-      text: "On your main yard, you can place decorations outside the yard's line. You can also pick mushrooms while all your workers are busy.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-pin.webp"),
-      title: "Pinned alliance message",
-      text: "The Leader and Officers can pin one message at the top of the alliance chat.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-discord.webp"),
-      title: "Connect Discord",
-      text: "Tap your picture to link your Discord account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
-    },
-    {
-      image: artUrl("/whats-new/beta14-radio.webp"),
-      title: "Radio Tower",
-      text: "Build it from Town Hall 2 and connect Discord. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day.",
+      title: "Also new",
+      text: "A fourth Laser and Tesla Tower at Town Hall 10. Claim All on the Notice Board. Free gifts to friends. And if you quit an attack, the battle ends there. See Full details for the rest.",
     },
   ],
 };
