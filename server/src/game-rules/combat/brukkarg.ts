@@ -74,6 +74,11 @@ export interface BrukkargPowers {
   /** Its Laser Towers set what they hit on fire. */
   readonly burningLaser?: boolean;
   /**
+   * Its traps hold as a Root Tower does ({@link ROOT_HOLD_SECONDS}): every
+   * monster on foot the blast touches and leaves alive (owner, 31 Dec 2026).
+   */
+  readonly rootTraps?: boolean;
+  /**
    * The swamp mist: the share of its full health every attacking monster and
    * champion loses each {@link MIST_SECONDS} it has been on the field.
    */
@@ -87,17 +92,17 @@ export interface BrukkargPowers {
  * (2 and 3 in the layouts of 903 and 904, then {@link COPY_ROOT_TOWERS}). The
  * fifth is the player's own yard, captured. 916-918 are
  * the three bonus yards (owner, 24 Dec 2026), which fight as the fifth does;
- * 906-915 are Creature Carnage's.
+ * 906-915 are Creature Carnage's. Only the copies of a player's yard hold traps.
  */
 export const BRUKKARG_YARD_POWERS: Readonly<Record<string, BrukkargPowers>> = {
   "901": { twinTesla: true },
   "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
   "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
   "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
-  "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
-  "916": { twinTesla: true, burningLaser: true, mist: 0.025 },
-  "917": { twinTesla: true, burningLaser: true, mist: 0.025 },
-  "918": { twinTesla: true, burningLaser: true, mist: 0.025 },
+  "905": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
+  "916": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
+  "917": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
+  "918": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
 };
 
 /** How many Root Towers the yards copied from a player's get (owner), on from 904's three. */

@@ -445,6 +445,13 @@ describe("an attack started under older rules replays exactly as it was fought",
     for (const old of ["6911a2cd02932ea0", "9a8915907a969c6d", undefined]) expect(at(old).brukkarg).toBeUndefined();
   });
 
+  test("an attack started on 13.3 to 13.12 keeps Brukkarg's powers, but his traps hold nobody", () => {
+    const powers = { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 };
+    const at = (rules: string) => battleReplayInput({ flinglog: sent, session: sessionOf(rules), defender, attacker, tick: 1_800, brukkarg: powers })!;
+    expect(at(RULES_VERSION).brukkarg).toEqual(powers);
+    expect(at("a5846452f7f1bcf1").brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+  });
+
   test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);
