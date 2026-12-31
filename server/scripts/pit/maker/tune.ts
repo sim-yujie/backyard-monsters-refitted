@@ -22,6 +22,8 @@ export interface Request {
   readonly seed?: number;
   /** Take the nearest yard when the floor's row in the table cannot be as hard as it should: the owner decides whether the row changes. */
   readonly nearest?: true;
+  /** Only mixes with Magma Towers for Sharpshooters: for a floor where the player without flyers barely gets through the usual ones. */
+  readonly magma?: true;
 }
 
 /** What went wrong, in words for whoever asked. */
@@ -98,7 +100,7 @@ export const makeFloor = (request: Request, say: (what: string) => void = () => 
   };
   // As drawn first; fewer guns that only hit walkers when the player without flyers would get stuck.
   const cap = levelCap(WALL, hallFor(floor));
-  const mixes = MIXES.filter(({ magma }) => !magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132)));
+  const mixes = MIXES.filter(({ magma }) => (magma || !request.magma) && (!magma || (rowFor(floor).towers.includes(21) && rowFor(floor).towers.includes(132))));
   for (const mix of mixes) {
     const called = `ground guns ${mix.ground}${mix.magma ? ", Magma" : ""}`;
     const about = (step: number) => {
