@@ -355,18 +355,84 @@ describe("the swamp mist", () => {
   });
 });
 
+describe("his traps", () => {
+  /** Traps side by side, so whoever lands among them trips one. */
+  const traps = (t: number): CombatBuildingDataMap =>
+    Object.fromEntries(
+      Array.from({ length: 49 }, (_, i) => [
+        String(i + 100),
+        { id: i + 100, t, l: 1, X: (i % 7) * 20 - 60, Y: Math.floor(i / 7) * 20 - 60 },
+      ]),
+    );
+  const TRAP: CombatBuildingDataMap = { "1": { id: 1, t: 24, l: 1, X: 0, Y: 0 } };
+  const ROOTS = { brukkarg: { rootTraps: true } } as const;
+  /** Ticks each creep was held, by id. */
+  const holds = (battle: Battle, ticks = 5 * TICKS_PER_SECOND): Map<number, number> => {
+    const out = new Map<number, number>();
+    run(battle, ticks, () => {
+      for (const creep of held(battle)) out.set(creep.id, (out.get(creep.id) ?? 0) + 1);
+    });
+    return out;
+  };
+
+  it("hold every monster on foot they leave alive for 3 s, though the trap is gone", () => {
+    const battle = battleOf(TRAP, ROOTS);
+    battle.apply(fling({ C12: 5 }, 10, 10));
+    const ticks = [...holds(battle).values()];
+    expect(ticks).toHaveLength(5);
+    for (const one of ticks) expect(Math.abs(one - 3 * TICKS_PER_SECOND)).toBeLessThanOrEqual(1);
+  });
+
+  it("never hold a monster the blast kills", () => {
+    const battle = battleOf(traps(24), ROOTS);
+    battle.apply(fling({ C1: 20, C12: 1 }, 10, 10));
+    const rooted = new Set<number>();
+    const dead = new Set<number>();
+    run(battle, 5 * TICKS_PER_SECOND, () => {
+      for (const event of battle.recentEvents(battle.tick - 1)) {
+        if (event.kind === "root") rooted.add(event.creepId);
+      }
+      const alive = new Set(battle.creeps().map((creep) => creep.id));
+      for (const creep of held(battle)) expect(creep.hp).toBeGreaterThan(0);
+      for (const id of rooted) if (!alive.has(id)) dead.add(id);
+    });
+    // The Pokeys fall to the first blast; the D.A.V.E. outlives it and is held.
+    expect(battle.creeps()).toHaveLength(1);
+    expect(rooted.size).toBe(1);
+    expect(dead.size).toBe(0);
+  });
+
+  it("hold a champion half as long", () => {
+    const battle = battleOf(traps(117), ROOTS);
+    battle.apply(champion(1, 10, 10));
+    const ticks = [...holds(battle).values()];
+    expect(ticks).toHaveLength(1);
+    expect(Math.abs(ticks[0]! - 1.5 * TICKS_PER_SECOND)).toBeLessThanOrEqual(1);
+  });
+
+  it("hold no flyer, and nobody in any other yard", () => {
+    const flyers = battleOf(traps(24), ROOTS);
+    flyers.apply(fling({ C14: 3, C12: 1 }, 10, 10));
+    const caught = holds(flyers);
+    expect(caught.size).toBe(1);
+    const plain = battleOf(traps(24), { brukkarg: { twinTesla: true } });
+    plain.apply(fling({ C12: 5 }, 10, 10));
+    expect(holds(plain).size).toBe(0);
+  });
+});
+
 describe("the table of yards", () => {
   it("keeps each power from the yard that first shows it (owner)", () => {
     expect(BRUKKARG_YARD_POWERS).toEqual({
-      "901": { twinTesla: true },
-      "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
-      "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
-      "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
-      "905": { twinTesla: true, burningLaser: true, mist: 0.025 },
+      "901": { twinTesla: true, rootTraps: true },
+      "902": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.02 },
+      "903": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.03 },
+      "904": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.04 },
+      "905": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
       // The bonus yards (owner, 24 Dec 2026): exactly as the fifth.
-      "916": { twinTesla: true, burningLaser: true, mist: 0.025 },
-      "917": { twinTesla: true, burningLaser: true, mist: 0.025 },
-      "918": { twinTesla: true, burningLaser: true, mist: 0.025 },
+      "916": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
+      "917": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
+      "918": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
     });
     expect(brukkargPowersOf(904)?.mist).toBe(0.04);
     // Creature Carnage, a player's yard, nothing at all.

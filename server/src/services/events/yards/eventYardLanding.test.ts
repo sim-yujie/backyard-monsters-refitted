@@ -338,7 +338,7 @@ describe("an event yard's landing", () => {
   test("a Brukkarg War yard is replayed with its powers, an attack from before them without", async () => {
     setYardEventRuns([{ event: "brukwar", startsAt: RUN_START, endsAt: RUN_START + 7 * 86_400 }]);
     for (const [rules, powers] of [
-      [RULES_VERSION, { twinTesla: true, burningLaser: true, mist: 0.02 }],
+      [RULES_VERSION, { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.02 }],
       ["6911a2cd02932ea0", undefined],
     ] as const) {
       yards.clear();
@@ -375,7 +375,7 @@ describe("an event yard's landing", () => {
       const landed = await land(id);
       expect(landed).toMatchObject({ won: true, beaten: 5, total: 5, bonus: index + 1 });
       expect(landed.bonusOpen).toBe(index < 2 ? index + 2 : undefined);
-      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, mist: 0.025 });
+      expect(inputs.at(-1)!.brukkarg).toEqual({ twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 });
       paid.push(landed.prizes);
     }
     expect(paid).toEqual([[{ yards: 6, glimmers: 40 }], [{ yards: 7, glimmers: 60 }], [{ yards: 8, glimmers: 80 }]]);
