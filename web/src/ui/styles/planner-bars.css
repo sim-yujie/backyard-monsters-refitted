@@ -229,6 +229,24 @@
   padding: 0;
 }
 
+/* Row / Single: the kit's two joined keys, the pressed one lit. */
+:root[data-skin] .planner-bar.kit .btn.planner-bar__wall-mode {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-image: var(--kit-seg) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+}
+
+:root[data-skin] .planner-bar.kit .btn.planner-bar__wall-mode[aria-pressed="true"]:not(.btn--primary) {
+  border-image: var(--kit-seg-on) var(--kit-seg-slice) fill / var(--kit-seg-width) stretch;
+  color: var(--kit-ink-dark);
+  text-shadow: 0 1px 0 rgb(255 214 150 / 70%);
+}
+
+.planner-bar.kit .planner-bar__walls-left {
+  text-shadow: var(--kit-stroke-text);
+}
+
 /* ── The View and Yard drop-downs ───────────────────────────────────────── */
 
 :root[data-skin] .kit.planner-menu__list {

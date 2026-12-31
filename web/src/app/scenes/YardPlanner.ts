@@ -28,6 +28,7 @@ import {
   saveOverlays,
   type OverlayToggles,
 } from "@/game/yard/planner/RangeLayer";
+import { loadWallMode, saveWallMode } from "@/game/yard/planner/wallMode";
 import { computeCoverage, coverageTowers, type Coverage } from "@/game/yard/planner/coverage";
 import { DeadZoneLayer } from "@/game/yard/planner/DeadZoneLayer";
 import { sameTypeIds } from "@/game/yard/planner/selectType";
@@ -509,6 +510,10 @@ export class YardPlanner {
       onLineUndo: () => this.session.undoCorner(),
       onLineClear: () => this.session.clearLine(),
       onLinePlace: () => this.session.placeLine(),
+      onWallMode: (mode) => {
+        saveWallMode(mode);
+        this.session.setWallMode(mode);
+      },
       onStore: () => this.storeSelection(),
       onClearYard: () => this.confirmClearYard(),
       onInventory: () => this.toggleInventory(),
@@ -573,6 +578,7 @@ export class YardPlanner {
       document.addEventListener("visibilitychange", this.onVisibility);
     }
 
+    this.session.setWallMode(loadWallMode());
     this.session.attach();
     this.mountOverlays();
     // The crosshair holds its size on screen, so it has to hear about a wheel
