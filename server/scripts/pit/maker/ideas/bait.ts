@@ -38,7 +38,7 @@ export const bait: Idea = {
         });
         p.prize([10.5, 10.5]);
         if (t >= 2) p.prize([15, 10.5], [10.5, 15]);
-        if (t >= 3) p.compound([-20, -20]);
+        if (p.guards > 1) p.compound([-20, -20]);
       },
     },
     {
@@ -51,8 +51,11 @@ export const bait: Idea = {
         const wide = t >= 3 ? 9 : 5;
         const x = 5 + wide + 1;
         const lip = p.pick(0, 2);
-        p.hall = [-4.5, -6];
-        p.compound([4.5, -6]);
+        // Two Compounds: one on each side of the Under Hall.
+        const two = p.guards > 1 && wide === 9;
+        p.hall = two ? [0, -6] : [-4.5, -6];
+        p.compound([two ? 9.25 : 4.5, -6]);
+        if (two) p.compound([-9.25, -6]);
         p.repeat(mirrorX, 2, () => {
           // The back, and an arm with a room for guns all along the mouth.
           p.wall([0, -11], [x, -11], [x, long], [5, long], [5, -1], [0, -1]);
@@ -61,7 +64,7 @@ export const bait: Idea = {
             p.post(i, i % 2 ? Q : B, [wide === 9 ? 7.5 : 8, y]);
             if (wide === 9) p.post(i + 3, i % 2 ? S : M, [11.75, y]);
           }
-          if (wide === 9) p.post(2, S, [11.75, -2.75], [11.75, -7.25]);
+          if (wide === 9 && !two) p.post(2, S, [11.75, -2.75], [11.75, -7.25]);
           p.trap([1, 2], [3, 4], [1, 6]);
           for (let y = 13; y < long; y += 3) p.trap([1, y], [3, y + 1]);
           p.post(1, M, [x + 3, -7]);
@@ -80,23 +83,36 @@ export const bait: Idea = {
       draw: (p) => {
         const t = p.size;
         const half = 8 + (t >= 3 ? 4 : 0);
-        const end = 12 + 4 * Math.min(t, 3);
-        p.hall = [-4.75, -7];
-        p.compound([4.75, -7]);
+        // Two Compounds: one on each side of the Under Hall, and the guns closer in, three deep.
+        const two = p.guards > 1;
+        const end = two ? 17 : 12 + 4 * Math.min(t, 3);
+        p.hall = two ? [0, -7] : [-4.75, -7];
+        p.compound([two ? 9.25 : 4.75, -7]);
+        if (two) p.compound([-9.25, -7]);
         const w = 14;
         p.wall([-w, -12], [w, -12], [w, -2], [-w, -2], [-w, -12]);
+        if (two) p.gate([-2, -12], [2, -12]);
         p.repeat(mirrorX, 2, () => {
           p.wall([half, -2], [half, end]);
           if (p.size) p.wall([half, end], [half - 2, end]);
-          p.post(0, S, [11.25, -4.75]);
-          p.post(2, M, [11.25, -9.25]);
+          if (!two) {
+            p.post(0, S, [11.25, -4.75]);
+            p.post(2, M, [11.25, -9.25]);
+          }
           for (let y = 1.5, i = 0; y < end; y += 4.25, i++) {
             p.post(1 + i, i % 2 ? Q : B, [half + 2.75, y]);
             if (t >= 2) p.post(4 + i, i % 2 ? M : S, [half + 7, y]);
+            if (two) p.post(2 + i, i % 2 ? S : M, [half + 11.25, y]);
           }
           p.trap([half - 1, end - 2], [half - 3, end], [half - 5, end - 2]);
           p.trap([half - 1, 2], [half - 1, 6], [2, end - 1]);
-          p.town(1, [w + 1.5, -12], [w + 1.5, -2], [1, 0]);
+          if (two) {
+            p.post(3, S, [w + 2.5, -4.75]);
+            p.post(4, M, [w + 2.5, -9.25]);
+            p.post(5, B, [w + 6.75, -4.75]);
+            p.post(6, Q, [w + 6.75, -9.25]);
+          }
+          p.town(1, [w + (two ? 9 : 1.5), -12], [w + (two ? 9 : 1.5), -2], [1, 0]);
         });
         p.prize([-2.25, 4], [2.25, 4]);
         p.big([0, 9]);

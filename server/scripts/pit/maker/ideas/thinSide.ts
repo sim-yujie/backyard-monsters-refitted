@@ -16,8 +16,11 @@ export const thinSide: Idea = {
         const front = 11;
         const thick = t >= 2 ? 2 : 1;
         const corner = p.pick(true, false);
-        p.compound([0, -4.75]);
-        p.hall = [0, 4.75];
+        // Two Compounds: in a row behind the Under Hall, all the way to the strong side.
+        const two = p.guards > 1 && t >= 2;
+        p.compound([0, two ? -2 : -4.75]);
+        if (two) p.compound([0, -10.75]);
+        p.hall = [0, two ? 6.5 : 4.75];
         for (let k = 0; k < thick; k++) p.wall([w + k, front], [w + k, back - k], [-w - k, back - k], [-w - k, front]);
         p.repeat(mirrorX, 2, () => {
           if (t) p.wall([w, front], [4, front]);
@@ -29,7 +32,7 @@ export const thinSide: Idea = {
               else p.post(c * 2 + (r % 2 ? 2 : 0), r % 2 ? M : S, [x, y]);
             }
           if (t >= 2) {
-            for (let k = 0; k < cols; k++) p.post(4, k % 2 ? B : Q, [2.25 + 4.25 * k, -13]);
+            for (let k = two ? 1 : 0; k < cols; k++) p.post(4, k % 2 ? B : Q, [2.25 + 4.25 * k, -13]);
           }
           // Heavy corners on the strong side.
           if (corner && t >= 2) p.wall([w + 2, back + 3], [w + 4, back + 3], [w + 4, back - 4], [w - 3, back - 4], [w - 3, back - 2]);

@@ -55,5 +55,36 @@ export const vaults: Idea = {
         }
       },
     },
+    {
+      name: "honeycomb",
+      idea: "Ten locked rooms, packed like a honeycomb.",
+      answer: "No wall runs straight through, so every room you break leads to two more. Dig or fly to the Under Hall in the middle of the back row.",
+      from: 16,
+      draw: (p) => {
+        const flip = p.pick(true, false);
+        const room = (x: number, y: number, k: number) => {
+          p.ring(x - 5, y - 5, x + 5, y + 5);
+          if (k < 0) return;
+          p.post(k % 3, (k + Number(flip)) % 2 ? S : M, [x - 2, y - 2], [x + 2, y + 2]);
+          p.post(2 + (k % 3), (k + Number(flip)) % 2 ? Q : B, [x + 2, y - 2], [x - 2, y + 2]);
+        };
+        p.hall = [0, -10];
+        room(0, -10, -1);
+        room(0, 10, 0);
+        for (const s of [1, -1]) {
+          room(s * 15, 0, -1);
+          p.compound([s * 15, 0]);
+          room(s * 5, 0, s > 0 ? 1 : 2);
+          room(s * 10, 10, s > 0 ? 3 : 4);
+          room(s * 10, -10, s > 0 ? 4 : 5);
+          p.post(6, S, [s * 23, 2.25], [s * 23, -2.25]);
+          for (let y = -14; y <= 14; y += 4) p.trap([s * (Math.abs(y) > 5 ? 18 : 22), y]);
+          for (let x = 1; x < 16; x += 4) p.trap([s * x, 17]);
+          p.town(1, [s * 26, -12], [s * 26, 12], [s, 0]);
+        }
+        p.town(0, [-16, -16.5], [16, -16.5], [0, -1]);
+        p.town(2, [-16, 18.5], [16, 18.5], [0, 1]);
+      },
+    },
   ],
 };
