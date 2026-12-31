@@ -408,6 +408,10 @@ describe("an attack started under older rules replays exactly as it was fought",
     }
   });
 
+  test("an attack started on 13.3 to 13.12 lands under beta 14 with every rule as it was fought", () => {
+    expect(inputOf(sent, sessionOf("a5846452f7f1bcf1"))).toEqual(inputOf(sent, sessionOf(RULES_VERSION)));
+  });
+
   test("an attack started on beta 13 to 13.2 and landed after patch 13.3 keeps every other rule it was fought with", () => {
     const now = inputOf(sent, sessionOf(RULES_VERSION));
     const before = inputOf(sent, sessionOf("263b5454c9a18c59"));
