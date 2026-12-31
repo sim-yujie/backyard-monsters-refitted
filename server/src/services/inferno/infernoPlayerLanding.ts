@@ -35,6 +35,8 @@ import { housedDefenders } from "../base/combat/defenderForces.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
 import { keepDeferredSave } from "../base/deferredSave.js";
 import { startedOnOldPage, stampOf } from "../base/combat/rulesStamp.js";
+import { fightWon } from "../quests/hooks.js";
+import { recordQuests } from "../quests/state.js";
 import { recordMonsterUsage } from "../stats/monsterUsage.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { lockYards, yardIdOf } from "../base/lockYards.js";
@@ -422,6 +424,11 @@ export const writePlayerLanding = async (
     await damageProtection(target, undefined, tx);
 
     await countRevenge(tx, user, inferno, target, now);
+
+    // The weekly quest "Win N fights" counts a win on a player's Inferno yard.
+    // Plain `attackWin`, never `attackWin:player`: the alliance goal "Win attacks
+    // on players" and the loot quests stay Overworld only (owner, 31 Dec 2026).
+    if (fightWon(damageBefore, Number(target.damage) || 0)) recordQuests(main, now, { attackWin: 1 });
 
     await tx.flush();
     return {

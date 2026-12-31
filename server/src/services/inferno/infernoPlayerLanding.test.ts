@@ -1203,6 +1203,58 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
   });
 });
 
+describe("the weekly quest \"Win N fights\" (owner, 31 Dec 2026)", () => {
+  /** The attacker's main save with that quest, nothing done yet. */
+  const withWeeklyFights = async () => {
+    const { emptyQuests, questsJson } = await import("../quests/state.js");
+    const { utcDay, utcWeek } = await import("../quests/period.js");
+    const quest = { slot: 0, kind: "weeklyFights", need: 5, have: 0, claimed: false, rewards: [] };
+    userSave.type = BaseType.MAIN;
+    userSave.dailyquests = questsJson({
+      ...emptyQuests(),
+      daily: { period: utcDay(now()), quests: [], bonus: false, swaps: 0 },
+      weekly: { period: utcWeek(now()), quests: [quest], bonus: false, swaps: 0 },
+    } as never);
+  };
+  const fightsWon = async () => {
+    const { readQuests } = await import("../quests/state.js");
+    return readQuests(userSave.dailyquests as never).weekly?.quests[0]?.have;
+  };
+
+  test("a win on a player's Inferno yard counts once", async () => {
+    await withWeeklyFights();
+    startSession();
+    canned = { damage: 50 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(1);
+    // The same save again lands nothing more.
+    await run(finalSave());
+    expect(await fightsWon()).toBe(1);
+  });
+
+  test("so does one the attacker left, landed from its checkpoint", async () => {
+    await withWeeklyFights();
+    startSession();
+    await checkpoint(900);
+    canned = { damage: 80 };
+    await closeInfernoPlayerAttack(TARGET_SAVEID, "test");
+    expect(await fightsWon()).toBe(1);
+  });
+
+  test("under 50% damage, or no more than the yard already had, is no win", async () => {
+    await withWeeklyFights();
+    startSession();
+    canned = { damage: 49 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(0);
+    target.damage = 60;
+    startSession();
+    canned = { damage: 60 };
+    expect(await run(finalSave())).toBeNull();
+    expect(await fightsWon()).toBe(0);
+  });
+});
+
 describe("the dashboard's monster counts (owner, 23 Nov 2026)", () => {
   test("the final save counts the server's battle, on a player", async () => {
     startSession();
