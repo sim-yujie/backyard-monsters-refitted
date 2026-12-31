@@ -92,13 +92,14 @@ export interface BrukkargPowers {
  * (2 and 3 in the layouts of 903 and 904, then {@link COPY_ROOT_TOWERS}). The
  * fifth is the player's own yard, captured. 916-918 are
  * the three bonus yards (owner, 24 Dec 2026), which fight as the fifth does;
- * 906-915 are Creature Carnage's. Only the copies of a player's yard hold traps.
+ * 906-915 are Creature Carnage's. Every yard's traps hold monsters (owner, 31 Dec
+ * 2026), so the first one already teaches it.
  */
 export const BRUKKARG_YARD_POWERS: Readonly<Record<string, BrukkargPowers>> = {
-  "901": { twinTesla: true },
-  "902": { twinTesla: true, burningLaser: true, mist: 0.02 },
-  "903": { twinTesla: true, burningLaser: true, mist: 0.03 },
-  "904": { twinTesla: true, burningLaser: true, mist: 0.04 },
+  "901": { twinTesla: true, rootTraps: true },
+  "902": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.02 },
+  "903": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.03 },
+  "904": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.04 },
   "905": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
   "916": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },
   "917": { twinTesla: true, burningLaser: true, rootTraps: true, mist: 0.025 },

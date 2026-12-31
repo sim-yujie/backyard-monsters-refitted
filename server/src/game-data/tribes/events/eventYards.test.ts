@@ -59,6 +59,9 @@ describe("event yard ids", () => {
   });
 });
 
+/** The Booby Traps of each fortress (owner, 31 Dec 2026: a few, to teach that his traps hold monsters). */
+const TRAPS: Readonly<Record<string, number>> = { "901": 8, "902": 8, "903": 8, "904": 10 };
+
 describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", () => {
   test("Town Halls 6, 7, 8 and 10, every building of the layout one this game has, at a level it has", () => {
     expect(brukkargBases.map((yard) => buildingsOf(yard).find((b) => b.t === 14)?.l)).toEqual([6, 7, 8, 10]);
@@ -68,7 +71,7 @@ describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", (
       // 903's layout has no Champion Cage, and a champion fights only from one.
       const cage = layout.some(([type]) => type === 114) ? 0 : 1;
       expect(buildingsOf(yard).filter((b) => b.t === 114)).toHaveLength(1);
-      expect(buildingsOf(yard).length - vines - cage).toBe(layout.length);
+      expect(buildingsOf(yard).length - vines - cage - TRAPS[yard.baseid as string]!).toBe(layout.length);
       for (const b of buildingsOf(yard)) {
         if (b.t === ROOT_TOWER_TYPE) continue;
         expect({ t: b.t, known: Boolean(COSTS[b.t]) }).toEqual({ t: b.t, known: true });
@@ -94,6 +97,13 @@ describe("the Brukkarg fortresses (Refitted's layouts, `brukkargLayouts.ts`)", (
       expect(count(yard, ROOT_TOWER_TYPE)).toBe(0);
       expect(brukkargPowersOf(yard.baseid)).toBeUndefined();
     }
+  });
+
+  test("each has a few traps, and they hold monsters in every one of his yards (owner, 31 Dec 2026)", () => {
+    for (const yard of brukkargBases) {
+      expect(buildingsOf(yard).filter((b) => b.t === 24)).toHaveLength(TRAPS[yard.baseid as string]!);
+    }
+    for (const id of eventYardOrder("brukwar")) expect(brukkargPowersOf(id)?.rootTraps).toBe(true);
   });
 
   test("no two buildings overlap", () => {
