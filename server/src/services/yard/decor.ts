@@ -3,7 +3,7 @@ import { decorationPrice } from "../../game-data/store/decorationsForSale.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { levelOf } from "../yardplanner/costs.js";
-import { nextBuildingId, placementProblem, type BuildRequest, type BuildSave } from "./build.js";
+import { KEPT_FREE_MESSAGE, nextBuildingId, placementProblem, type BuildRequest, type BuildSave } from "./build.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
 
 /**
@@ -19,8 +19,9 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  *
  * Owner decisions of 2026-09-29: placing from storage is free and finished
  * at once, holds no worker, awards no points and has no Town Hall limit (the
- * count is the limit); it goes inside the plot, clear of buildings (a
- * mushroom moves out of the way, #263); main yard only. A totem comes back at its stored level, else
+ * count is the limit); it goes clear of buildings (a mushroom moves out of
+ * the way, #263); main yard only. Since 31 Dec 2026 it may stand outside the
+ * plot's line, in the original's larger area (`decorationArea.ts`). A totem comes back at its stored level, else
  * level 1, and `bl<type>` goes once its count is 0.
  *
  * Owner decision of 2026-11-04: the decorations Flash sold can be bought
@@ -109,13 +110,14 @@ export interface PlaceDecorationReport {
 
 const PLACEMENT_MESSAGES = {
   outOfBounds: "That spot is outside your yard.",
+  keptFree: KEPT_FREE_MESSAGE,
   overlap: "Something is already there.",
 } as const;
 
 /**
  * Takes one decoration out of storage and puts it at `x`, `y`: `400
  * notDecoration` for a type that is not one, `409 notInStorage { type }` when
- * none is stored, `409 placement` (outside the plot, on a building), the
+ * none is stored, `409 placement` (outside its area, on ground kept free, on a building), the
  * `build` route's placement rule and detail. A mushroom under it moves away
  * (#263, the action wrapper).
  */

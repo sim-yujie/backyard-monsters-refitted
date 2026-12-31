@@ -2,6 +2,9 @@ import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM } from "@/config";
 import type { Point } from "./HexGrid";
 
 export interface CameraBounds {
+  /** The area's top-left corner; 0, 0 when left out. */
+  x?: number;
+  y?: number;
   width: number;
   height: number;
 }
@@ -238,15 +241,15 @@ export class Camera {
     // What the screen shows, in this camera's screen pixels: the viewport, or
     // the larger area a tilted view sees (`setViewExtent`).
     const seen = this.viewExtent ?? { left: 0, top: 0, right: this.viewportWidth, bottom: this.viewportHeight };
-    const axis = (at: number, low: number, high: number, size: number): number => {
-      const min = (0 - low) / this.zoom;
-      const max = size - high / this.zoom;
+    const axis = (at: number, low: number, high: number, size: number, from = 0): number => {
+      const min = from - low / this.zoom;
+      const max = from + size - high / this.zoom;
       return max <= min ? (min + max) / 2 : clamp(at, min, max);
     };
 
     return {
-      x: axis(x, seen.left, seen.right, this.bounds.width),
-      y: axis(y, seen.top, seen.bottom, this.bounds.height),
+      x: axis(x, seen.left, seen.right, this.bounds.width, this.bounds.x),
+      y: axis(y, seen.top, seen.bottom, this.bounds.height, this.bounds.y),
     };
   }
 

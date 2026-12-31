@@ -6,6 +6,8 @@ import { overlaps, rectOf } from "../../services/yardplanner/layoutGeometry.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { memoryCoinStore, useCoinStore, type EventCoinStore } from "../../services/events/eventCoins.js";
 import { yardBuyDecorationAction, yardPlaceDecorationAction } from "./decor.js";
+import { yardBuildAction } from "./build.js";
+import { yardMoveAction } from "./move.js";
 import { yardRecycleAction } from "./recycle.js";
 import { runYardAction, type YardAnswer } from "./yardAction.js";
 
@@ -118,7 +120,45 @@ describe("POST /bm/yard/decor/place", () => {
     expect(db.row!.researchdata).toEqual({});
   });
 
-  test("refusals: not a decoration, none in storage, outside the plot, on a building", async () => {
+  test("may go outside the plot's line; past its larger area or on kept ground is refused (31 Dec 2026)", async () => {
+    expect(await place({ type: 28, x: 600, y: -700 })).toMatchObject({ status: 200, body: { report: { x: 600, y: -700 } } });
+    expect(buildings()["5"]).toMatchObject({ t: 28, X: 600, Y: -700 });
+    expect(await place({ type: 28, x: -1100, y: -100 })).toMatchObject({
+      status: 409,
+      body: { reason: "placement", placement: "keptFree" },
+    });
+    // On the flag that already stands at (900, 0).
+    expect(await place({ type: 28, x: 910, y: 0 })).toMatchObject({
+      status: 409,
+      body: { reason: "placement", placement: "overlap", with: 4 },
+    });
+    expect(db.row).toMatchObject({ researchdata: { b28: 1 } });
+  });
+
+  test("moving: a decoration may go outside, a building may not", async () => {
+    const move = (body: Row) => runYardAction(em as unknown as EntityManager, user, yardMoveAction, body);
+    expect((await move({ id: 4, x: 1200, y: 1000 })).status).toBe(200);
+    expect(buildings()["4"]).toMatchObject({ X: 1200, Y: 1000 });
+    expect(await move({ id: 4, x: 0, y: -750 })).toMatchObject({ status: 409, body: { placement: "keptFree" } });
+    expect(await move({ id: 0, x: 600, y: 0 })).toMatchObject({ status: 409, body: { placement: "outOfBounds" } });
+  });
+
+  test("after More Yardage a building may not go on a decoration the plot grew over", async () => {
+    // Expansion 6: x in [-890, 890). The flag at (700, 0) stood outside before.
+    db.row = rowOf({
+      storedata: { ENL: { q: 6 } },
+      resources: { r1: 1e7, r2: 1e7, r3: 1e7, r4: 1e7 },
+      buildingdata: { "0": { id: 0, t: 14, X: -100, Y: -100, l: 3 }, "4": { id: 4, t: 28, X: 700, Y: 0 } },
+    });
+    const build = (body: Row) => runYardAction(em as unknown as EntityManager, user, yardBuildAction, body);
+    expect(await build({ type: 17, x: 700, y: 0 })).toMatchObject({
+      status: 409,
+      body: { reason: "placement", placement: "overlap", with: 4 },
+    });
+    expect((await build({ type: 17, x: 740, y: 0 })).status).toBe(200);
+  });
+
+  test("refusals: not a decoration, none in storage, outside its area, on a building", async () => {
     expect(await place({ type: 20, x: 200, y: 200 })).toMatchObject({
       status: 400,
       body: { reason: "notDecoration" },
@@ -127,7 +167,7 @@ describe("POST /bm/yard/decor/place", () => {
       status: 409,
       body: { reason: "notInStorage", type: 29 },
     });
-    expect(await place({ type: 28, x: 600, y: 0 })).toMatchObject({
+    expect(await place({ type: 28, x: 1610, y: 0 })).toMatchObject({
       status: 409,
       body: { reason: "placement", placement: "outOfBounds" },
     });
@@ -266,8 +306,8 @@ describe("POST /bm/yard/decor/buy", () => {
     expect(balance()).toBe(850);
   });
 
-  test("a refused spot charges nothing: outside the plot, on a building", async () => {
-    expect(await buy({ type: 29, x: 600, y: 0 })).toMatchObject({
+  test("a refused spot charges nothing: outside its area, on a building", async () => {
+    expect(await buy({ type: 29, x: 1610, y: 0 })).toMatchObject({
       status: 409,
       body: { reason: "placement", placement: "outOfBounds" },
     });

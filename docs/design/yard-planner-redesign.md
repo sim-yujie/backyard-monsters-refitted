@@ -502,7 +502,7 @@ row is a check with a status and, where relevant, a "show me" link that selects 
 | Every non-decoration building is placed | Blocking | `BasePlannerPopup.checkIfApplicable:132-143` |
 | No building overlaps another | Blocking | `PlannerDesignView.validateBuilding:558-582` |
 | Every building is inside the yard bounds for the current expansion | Blocking | `YARD_EXPANSIONS` by `STORE._storeData.ENL.q`, `PlannerDesignView.as:106,571-577` |
-| Decorations are inside the yard bounds too, unless left at their saved spot | Blocking | Flash used `MAX_YARD_DIMENSIONS` 3240 x 2600, `PlannerDesignView.as:104,578-580`; owner decision 2026-09-29 (#128) |
+| Decorations are inside the larger decoration area and off ground kept free, unless left at their saved spot | Blocking | Flash's `MAX_YARD_DIMENSIONS` 3240 x 2600, `PlannerDesignView.as:104,578-580`; owner decision 2026-12-31 (main yard only) |
 | Enough resources for the queued upgrades | Warning | Summary totals, F3 |
 | Enough free workers for the queued upgrades | Warning | `QUEUE.CanDo:76-113`, `WORKERS.Assign:65-102` |
 | No queued upgrade is blocked by a prerequisite | Warning | `BASE.CanUpgrade:3828+`, `costs[level].re` |
