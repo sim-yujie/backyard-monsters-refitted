@@ -95,7 +95,7 @@ export const MONSTER_STORIES: Readonly<Record<string, string>> = {
   IC8: "Long ago, one Wormzer kept digging down after all the others had turned back. He dug until he came out in Inferno. The heat baked his skin into armor, and years of fighting made him big, ugly and mean. One day he dug his way back up to visit his cousins. They took one look at him and made him their king. Nobody wanted to be the one to say no.",
 
   // Gobbard
-  IC9: "Gobbard lives at the bottom of Moloch's Pit, beside a lake of magma. It is soft and slow, so it has learned to fight from far away. It takes a big gulp from the lake, puffs up its throat, and spits the magma high over the enemy's wall. The people inside never see who did it. They only hear a loud gulp, and then something very hot lands on the roof.",
+  IC9: "Gobbard lives at the bottom of the Cinder Pit, beside a lake of magma. It is soft and slow, so it has learned to fight from far away. It takes a big gulp from the lake, puffs up its throat, and spits the magma high over the enemy's wall. The people inside never see who did it. They only hear a loud gulp, and then something very hot lands on the roof.",
 };
 
 /** The monster's story, or null for one with none. */

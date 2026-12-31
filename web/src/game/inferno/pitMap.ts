@@ -1,7 +1,7 @@
 import { artUrl } from "@/artUrl";
 
 /**
- * Moloch's Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
+ * The Cinder Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
  * "Its meant to be a game. Do it drawing based similar to the inferno
  * descent"). Codex sol painted three takes and ranked them; this is its first,
  * "The Spiral Well": a well cut open, a stair spiralling down past the ten

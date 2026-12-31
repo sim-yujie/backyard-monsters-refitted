@@ -143,7 +143,7 @@ export interface RaidView {
    * fought on the Inferno yard only; `tribe` is "Inferno".
    */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12, `pitRaid.ts`): held with 90% standing, it opens the pit. */
+  /** The Cinder Pit raid (beta 12, `pitRaid.ts`): held with 90% standing, it opens the pit. */
   readonly pit?: true;
 }
 
@@ -508,7 +508,7 @@ const infernoRaidOnPing = async (
     readPresenceMarks(user.userid, now),
   ]);
   if (!scheduled || scheduled.userid !== user.userid) return undefined;
-  // Moloch's pit raid (beta 12) comes before his other raids, which wait
+  // The Cinder Pit raid (beta 12) comes before his other raids, which wait
   // until the pit is open. Only with `INFERNO_NEXT` on: off, there is no pit
   // and his Inferno raids come as in beta 11.
   if (infernoConfig.next && (await readInfernoProgress(em, user.userid)).pitOpenedAt === null) {
@@ -616,7 +616,7 @@ const infernoRaidOnPing = async (
 };
 
 /**
- * Moloch's pit raid on a ping from the Inferno yard (beta 12, `pitRaid.ts`):
+ * The Cinder Pit raid on a ping from the Inferno yard (beta 12, `pitRaid.ts`):
  * "notWaiting" while the Under Hall is below 3 (the other raids go on as
  * usual); otherwise the pit raid opens in its warning as soon as the player
  * is on the Inferno yard with the Planner closed, the yard whole (repaired

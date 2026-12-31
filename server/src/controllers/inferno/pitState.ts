@@ -11,7 +11,7 @@ import type { KoaController } from "../../utils/KoaController.js";
 import { buildingsNow } from "../../services/yard/yardNow.js";
 
 /**
- * `GET /bm/inferno/pit` (beta 12, `services/inferno/pit.ts`): Moloch's Pit
+ * `GET /bm/inferno/pit` (beta 12, `services/inferno/pit.ts`): the Cinder Pit
  * for the pit's window: sealed or open, the raid's tries, and each open
  * floor (cleared, best damage, loot, milestone). The Inferno load carries
  * the same view as `pit`; the window reads it afresh. `409 noInfernoYard`

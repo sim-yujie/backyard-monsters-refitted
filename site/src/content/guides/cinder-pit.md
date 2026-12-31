@@ -1,6 +1,6 @@
 ---
-title: Moloch's Pit
-description: Hold off Moloch's raid to open his pit, then fight down its 40 floors.
+title: Cinder Pit
+description: Hold off Moloch's raid to open the pit, then fight down its 40 floors.
 topic: Raids and the map
 order: 19.5
 icon: /images/guides/moloch-card.webp
@@ -11,7 +11,7 @@ updated: 2027-01-01
 
 > **Needs an Under Hall at level 3** in your Inferno yard.
 
-Then visit your Inferno yard, with your buildings repaired and the Yard Planner closed. Moloch comes to guard his pit.
+Then visit your Inferno yard, with your buildings repaired and the Yard Planner closed. Moloch comes to guard the pit.
 
 ## 2. Hold off the raid
 

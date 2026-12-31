@@ -37,7 +37,7 @@ export const inRealm = (id: string, realm: MonsterRealm): boolean =>
 /**
  * Whether `monster` shows in the Inferno's lists now: a pit monster
  * (`pitFloor`, Gobbard) only while the server's `INFERNO_NEXT` is on, since
- * Moloch's Pit is closed off (beta 12, owner 18 Dec 2026).
+ * The Cinder Pit is closed off (beta 12, owner 18 Dec 2026).
  */
 const shownNow = (monster: MonsterEntry): boolean => monster.pitFloor === undefined || infernoNextOn();
 

@@ -105,7 +105,7 @@ describe("the monster catalogue", () => {
     expect(hatchCost("IC8", 6)).toBe(1204000);
   });
 
-  it("gives Gobbard (IC9, beta 12) to Moloch's Pit floor 20: no Strongbox price, level 1 only, Sabnox's room", () => {
+  it("gives Gobbard (IC9, beta 12) to Cinder Pit floor 20: no Strongbox price, level 1 only, Sabnox's room", () => {
     const gobbard = monsterEntry("IC9")!;
     expect(gobbard.pitFloor).toBe(20);
     expect([gobbard.resource, gobbard.time]).toEqual([0, 0]);

@@ -901,7 +901,7 @@
   }
 }
 
-/* ── Moloch's Pit (beta 12, `ui/inferno/PitScreen.ts`): the painted map ── */
+/* ── The Cinder Pit (beta 12, `ui/inferno/PitScreen.ts`): the painted map ── */
 
 .pit-window {
   width: min(94vw, 34rem);

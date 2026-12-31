@@ -23,7 +23,7 @@ import {
   underHallLevelOf,
 } from "./pit.js";
 
-/** Moloch's Pit's rules (beta 12, `pit.ts`, `config/PitConfig.ts`). */
+/** The Cinder Pit's rules (beta 12, `pit.ts`, `config/PitConfig.ts`). */
 
 const NOW = 1_800_000_000;
 const OPEN: InfernoProgressRecord = { ...NO_INFERNO_PROGRESS, pitOpenedAt: NOW - 100 };

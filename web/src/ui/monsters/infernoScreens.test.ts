@@ -212,7 +212,7 @@ describe("Inferno monster screens: Unlock", () => {
     expect(gobbard.classList.contains("locker-card--pit")).toBe(true);
     expect(gobbard.textContent).toContain("Pit 20");
     gobbard.click();
-    expect(element.querySelector(".monsters-gate")!.textContent).toBe("Moloch's Pit floor 20 reward");
+    expect(element.querySelector(".monsters-gate")!.textContent).toBe("Cinder Pit floor 20 reward");
     expect([...element.querySelectorAll("button")].some((one) => one.textContent === "Unlock")).toBe(false);
   });
 });

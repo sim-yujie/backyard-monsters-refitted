@@ -1,6 +1,6 @@
 /*
  * The junkyard kit (kit.css) on the pop-ups and cards that were still in the
- * old look: "Veni, Vidi, Vici!" after a takeover, Moloch's Pit (the map and
+ * old look: "Veni, Vidi, Vici!" after a takeover, the Cinder Pit (the map and
  * the sealed pit's note), a warning or chat pause from the game team, the
  * maintenance countdown under the resource bar (card and pill), Frostmaw's
  * "Stay indoors!" and the own yard's under-attack lock. Window roll-out
@@ -110,7 +110,7 @@
   flex: none;
 }
 
-/* ── Moloch's Pit: the map and the sealed pit's note ─────────────────────── */
+/* ── The Cinder Pit: the map and the sealed pit's note ─────────────────────── */
 
 /* The line once every floor is cleared lies on the patchwork, in its own font. */
 .pit-window.kit .pit-window__progress {

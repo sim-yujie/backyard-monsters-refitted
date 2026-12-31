@@ -114,7 +114,7 @@ const capWithout = (
   }
   const bought = Math.max(0, Number(save.storedata?.["BIP"]?.q) || 0);
   const packing = Math.trunc((1 + 0.1 * bought) * 100) / 100;
-  // Storage won in Moloch's Pit (`PITS`, whole percent; only an Inferno yard has it).
+  // Storage won in the Cinder Pit (`PITS`, whole percent; only an Inferno yard has it).
   const pit = 100 + Math.max(0, Number(save.storedata?.["PITS"]?.q) || 0);
   const held = (room: number): number => Math.floor((Math.floor(room * packing) * pit) / 100);
   return cap - (held(pool) - held(pool - siloAt(building)));

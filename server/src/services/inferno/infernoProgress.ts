@@ -41,7 +41,7 @@ export interface InfernoProgressRecord {
   readonly korathNoticeAt: number | null;
   /** One-time story popups shown, by key: unix seconds each. */
   readonly popupsSeen: Readonly<Record<string, number>>;
-  /** Unix seconds the pit raid was won and Moloch's Pit opened, or null (beta 12, `pit.ts`). */
+  /** Unix seconds the pit raid was won and the Cinder Pit opened, or null (beta 12, `pit.ts`). */
   readonly pitOpenedAt: number | null;
   /** The pit raid's tries so far. */
   readonly pitRaid: PitRaidRecord;

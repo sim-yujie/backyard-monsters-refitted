@@ -17,8 +17,8 @@ export const BETA_14: ChangelogRelease = {
   cards: [
     {
       image: artUrl("/whats-new/beta14-pit.webp"),
-      title: "Moloch's Pit",
-      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open his pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open.",
+      title: "Cinder Pit",
+      text: "From Under Hall 3, Moloch raids your Inferno yard. Keep 90% of it standing to open the pit: 40 floors with loot, Shiny and Gobbard, a new monster. His other raids wait until the pit is open.",
     },
     {
       image: artUrl("/whats-new/beta14-underhall.webp"),

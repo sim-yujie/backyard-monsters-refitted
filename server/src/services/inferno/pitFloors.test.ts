@@ -6,7 +6,7 @@ import { gauntletYards } from "../../game-data/tribes/inferno/gauntlet/index.js"
 import { closeWallGaps } from "./wallGaps.js";
 
 /**
- * Moloch's Pit floors (Gauntlet yards from 401), made by the yard maker
+ * Cinder Pit floors (Gauntlet yards from 401), made by the yard maker
  * (`scripts/pit/maker`, owner 29 Dec 2026). All its rules, and the battles that
  * keep the floors in order, are tested there.
  */

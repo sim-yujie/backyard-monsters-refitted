@@ -5,7 +5,7 @@ import { artUrl } from "../../artUrl";
 import { PIT_SIZE, pitCentreFor } from "./pitText";
 
 /**
- * Moloch's Pit on the Inferno yard (beta 12), north of the plot, in the
+ * The Cinder Pit on the Inferno yard (beta 12), north of the plot, in the
  * Cinder Rift look (owner's pick, desk pit-pick2, 13 Dec 2026): a volcanic
  * fault Moloch fused shut under a bone brand; open, the crust has fallen into
  * a ledge going down. Painted by Codex sol in round 1 (Modern and Classic),
@@ -98,7 +98,7 @@ export class PitSprite {
     try {
       texture = await Assets.load<Texture>(artUrl(`/assets/inferno/pit/${picture.file}`));
     } catch (error) {
-      console.error("Moloch's Pit's art did not load:", picture.file, error);
+      console.error("The Cinder Pit's art did not load:", picture.file, error);
       return;
     }
     // A later state or a teardown got here first.

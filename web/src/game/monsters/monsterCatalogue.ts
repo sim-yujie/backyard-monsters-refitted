@@ -68,7 +68,7 @@ export interface MonsterEntry {
   /** Housing space, by academy level. */
   readonly cStorage: readonly number[];
   /**
-   * Moloch's Pit floor whose clear unlocks it (beta 12: Gobbard, IC9, at 10).
+   * Cinder Pit floor whose clear unlocks it (beta 12: Gobbard, IC9, at 10).
    * Such a monster is never sold in the Strongbox; absent for every other one.
    */
   readonly pitFloor?: number;
@@ -441,7 +441,7 @@ export const MONSTER_CATALOGUE: readonly MonsterEntry[] = [
 
 /**
  * The Inferno roster, `IC1`..`IC9`: unlocked in the Inferno's Monster Locker
- * (Gobbard, IC9, by clearing Moloch's Pit floor 20 instead) and trained in its
+ * (Gobbard, IC9, by clearing Cinder Pit floor 20 instead) and trained in its
  * Academy for Sulfur, hatched in its Incubators for Magma.
  */
 export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
@@ -593,7 +593,7 @@ export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
   {
     id: "IC9",
     name: "Gobbard",
-    description: "A siege-mortar toad from the floor of Moloch's Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
+    description: "A siege-mortar toad from the floor of the Cinder Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
     page: 4,
     order: 2,
     index: 9,

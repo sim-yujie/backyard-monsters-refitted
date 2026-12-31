@@ -75,7 +75,7 @@ export class InfernoProgress {
   @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
   popups_seen: Opt<Record<string, number>> = {};
 
-  /** When the pit raid was won and Moloch's Pit opened (beta 12, `services/inferno/pit.ts`); null until then. */
+  /** When the pit raid was won and the Cinder Pit opened (beta 12, `services/inferno/pit.ts`); null until then. */
   @Property({ type: Date, nullable: true })
   pit_opened_at?: Date | null;
 

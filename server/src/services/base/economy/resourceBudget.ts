@@ -333,7 +333,7 @@ export const packingMultiplier = (storedata: JsonObject | null | undefined): num
 };
 
 /**
- * The Inferno yard's `storedata` entry for storage won in Moloch's Pit, `{ q }`
+ * The Inferno yard's `storedata` entry for storage won in the Cinder Pit, `{ q }`
  * in whole percent (owner, 31 Dec 2026). It has no end, so it never expires,
  * and no shop sells it. The page reads it by the same name (`recycle.ts`).
  */

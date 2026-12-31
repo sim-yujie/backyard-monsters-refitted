@@ -9,7 +9,7 @@ updated: 2027-01-01
 
 Wild tribes raid your main yard. Down in the Inferno, **Moloch** raids your **Inferno yard** with his Inferno monsters. Every Inferno yard gets these raids.
 
-> From **Under Hall 3**, Moloch first comes to guard his pit. These raids start again once you have opened it. See [Moloch's Pit](/guides/moloch-pit/).
+> From **Under Hall 3**, Moloch first comes to guard the pit. These raids start again once you have opened it. See [Cinder Pit](/guides/cinder-pit/).
 
 ## When a raid comes
 
