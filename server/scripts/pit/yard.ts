@@ -6,7 +6,7 @@ import { yardSize } from "../../src/services/yardplanner/layoutGeometry.js";
 import { hallFor, LAST_FLOOR, roomOf, rowFor, shareOf, type Mix } from "./table.js";
 
 /**
- * A pit floor (Moloch's Pit, the Inferno gauntlet) as the yard makers write
+ * A pit floor (the Cinder Pit, the Inferno gauntlet) as the yard makers write
  * it, and the rules every one must keep. No building-count limits (owner, 29
  * Dec 2026): Moloch may stand more towers, walls and traps than a player.
  */

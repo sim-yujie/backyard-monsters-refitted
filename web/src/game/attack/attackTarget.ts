@@ -200,7 +200,7 @@ export interface AttackTarget {
    */
   readonly infernoTribe?: boolean;
   /**
-   * A floor of Moloch's Pit (beta 12), 1-based: fought as a Moloch tribe
+   * A floor of the Cinder Pit (beta 12), 1-based: fought as a Moloch tribe
    * (`infernoTribe`), cleared at 90% damage. Absent for anything else.
    */
   readonly pitFloor?: number;

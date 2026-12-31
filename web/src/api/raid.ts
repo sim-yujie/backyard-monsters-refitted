@@ -53,7 +53,7 @@ export interface RaidView {
    * Inferno yard only, never on the main yard; `tribe` is "Inferno".
    */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12): held with 90% standing, it opens his pit. */
+  /** The Cinder Pit raid (beta 12): held with 90% standing, it opens the pit. */
   readonly pit?: true;
 }
 
@@ -107,7 +107,7 @@ export interface RaidResult {
   readonly inferno?: true;
   /** The Christmas present's sender by name (beta 13), for its closing letter (`trapLetters.ts`). */
   readonly from?: string;
-  /** Moloch's pit raid (beta 12): `won` opened the pit. */
+  /** The Cinder Pit raid (beta 12): `won` opened the pit. */
   readonly pit?: { readonly won: boolean };
 }
 

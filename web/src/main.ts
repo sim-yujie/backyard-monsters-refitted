@@ -208,8 +208,8 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
-  // Moloch's Pit's window at its busiest (beta 12): four floors cleared, the
-  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is his pit raid.
+  // The Cinder Pit's window at its busiest (beta 12): four floors cleared, the
+  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is the pit raid.
   void import("@/ui/inferno/pitPreview").then(({ previewPitWindow }) => {
     (globalThis as Record<string, unknown>)["__pitWindow"] = (cleared?: number) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");

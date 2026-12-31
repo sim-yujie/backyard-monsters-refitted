@@ -1000,13 +1000,13 @@ export const infernoOffErr = () =>
   });
 
 /**
- * A route of the Inferno's next part (Moloch's Pit, beta 12) while the
+ * A route of the Inferno's next part (the Cinder Pit, beta 12) while the
  * server's `INFERNO_NEXT` switch is off (`infernoConfig.next`). The client
  * shows no pit then, so only a hand-made request meets it.
  */
 export const infernoNextOffErr = () =>
   new ClientSafeError({
-    message: "Moloch's Pit is not open yet.",
+    message: "The Cinder Pit is not open yet.",
     status: Status.FORBIDDEN,
     data: { reason: "infernoNextOff" },
     isClientFriendly: true,
@@ -1106,12 +1106,12 @@ const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
     "You can't attack this person because their level is too low compared to yours. You will receive better loot for attacking someone closer to your level.",
   ownerOnline: "This player is currently in their yard. Try attacking later when the coast is clear.",
   kindNotReady: "That kind of Inferno attack is not open yet.",
-  // Moloch's Pit (beta 12, `services/inferno/pit.ts`).
-  pitSealed: "Moloch's Pit is still sealed. Hold off his pit raid to open it.",
-  notPitFloor: "That is not a floor of Moloch's Pit.",
-  floorClosed: "That floor of Moloch's Pit is not open yet.",
-  pitDone: "You have cleared every open floor of Moloch's Pit. More floors are coming.",
-  notNextFloor: "Only the next floor of Moloch's Pit can be attacked.",
+  // The Cinder Pit (beta 12, `services/inferno/pit.ts`).
+  pitSealed: "The Cinder Pit is still sealed. Hold off the pit raid to open it.",
+  notPitFloor: "That is not a floor of the Cinder Pit.",
+  floorClosed: "That floor of the Cinder Pit is not open yet.",
+  pitDone: "You have cleared every open floor of the Cinder Pit. More floors are coming.",
+  notNextFloor: "Only the next floor of the Cinder Pit can be attacked.",
 };
 
 /**

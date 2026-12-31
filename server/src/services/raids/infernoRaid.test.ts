@@ -687,7 +687,7 @@ describe("an Inferno raid end to end", () => {
   });
 });
 
-describe("Moloch's pit raid (beta 12, pitRaid.ts)", () => {
+describe("The Cinder Pit raid (beta 12, pitRaid.ts)", () => {
   /** The open yard with its Under Hall at 3: the pit raid waits for it. */
   const HALL_3: Row = { ...structuredClone(OPEN_INFERNO), "1": { id: 1, t: 14, X: -100, Y: 0, l: 3 } };
   /** An Inferno schedule not due for days. */

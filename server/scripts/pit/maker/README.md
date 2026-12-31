@@ -1,4 +1,4 @@
-# The yard maker for Moloch's Pit
+# The yard maker for the Cinder Pit
 
 Makes one pit floor from a floor number, an idea and a seed. Run from `server/`:
 

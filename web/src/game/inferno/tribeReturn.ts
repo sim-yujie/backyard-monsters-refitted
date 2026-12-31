@@ -15,7 +15,7 @@ export const backToInferno = (openMap: boolean): void => {
   if (openMap) setYardIntent({ kind: "infernoMap" });
 };
 
-/** Whether the Inferno yard opened next should open Moloch's Pit's window (beta 12). */
+/** Whether the Inferno yard opened next should open the Cinder Pit's window (beta 12). */
 let pitWanted = false;
 
 /** The way out of a pit floor's attack: down to the Inferno yard, with the pit's window open over it. */

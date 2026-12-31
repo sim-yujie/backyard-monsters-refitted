@@ -215,7 +215,7 @@ export interface RaidAlertRaid {
   readonly mystery?: true;
   /** Moloch's raid on the Inferno yard (beta 11): the ember-tinted alert. */
   readonly inferno?: true;
-  /** Moloch's pit raid (beta 12): his title and the 90% rule. */
+  /** The Cinder Pit raid (beta 12): his title and the 90% rule. */
   readonly pit?: true;
 }
 
@@ -280,7 +280,7 @@ export class RaidAlert {
     const mystery = isMystery(raid);
     // Moloch's raid on the Inferno yard (beta 11, neon's direction 1): the same alert, ember-tinted.
     const inferno = isInfernoRaid(raid);
-    // Moloch's pit raid (beta 12): his own title, and what holding it wins.
+    // The Cinder Pit raid (beta 12): his own title, and what holding it wins.
     const pit = raid.pit === true;
     this.popup = new Popup({
       title: pit ? PIT_RAID_TITLE : inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
@@ -668,7 +668,7 @@ export const raidResultPopup = (
   // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
   const mystery = hidesFrostmaw(result);
   const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
-  // Moloch's pit raid (beta 12): whether his pit opened, and nothing stolen.
+  // The Cinder Pit raid (beta 12): whether the pit opened, and nothing stolen.
   const pit = result.pit;
   const popup = new Popup({
     title: letter ? letter.title : pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,

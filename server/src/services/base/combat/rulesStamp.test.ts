@@ -96,11 +96,11 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
   const PATCH_11_4 = "e44cabcd987c9e9c";
   // Beta 12's (Brimstone runes) before main's 11.4 was merged back (and before Gobbard, IC9).
   const BEFORE_11_4_MERGE = "3337ce6a175ddb8c";
-  // Gobbard's (IC9, Moloch's Pit), before his range was cut to 240 (owner, 13 Dec 2026).
+  // Gobbard's (IC9, the Cinder Pit), before his range was cut to 240 (owner, 13 Dec 2026).
   const GOBBARD_280 = "e402ea236443c957";
   // Gobbard's with the 240 range, before main's 11.4 came in.
   const GOBBARD_240 = "860507092423084b";
-  // Beta 12's after main's 11.4 was merged back, before Moloch's Pit and Gobbard.
+  // Beta 12's after main's 11.4 was merged back, before the Cinder Pit and Gobbard.
   const BEFORE_PIT_MERGE = "70195a43d1495a5f";
   // Beta 12's with the Pit and 11.4 together, before the owner raised the version for
   // Inferno monsters at their Inferno Academy level (14 Dec 2026, "Hide safe replay").

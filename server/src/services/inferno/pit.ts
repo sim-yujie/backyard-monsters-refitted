@@ -19,7 +19,7 @@ import type { DescentYardState } from "./descent.js";
 import type { InfernoProgressRecord } from "./infernoProgress.js";
 
 /**
- * Moloch's Pit's rules (beta 12, `config/PitConfig.ts`), pure: when the pit
+ * The Cinder Pit's rules (beta 12, `config/PitConfig.ts`), pure: when the pit
  * raid comes, which floor is next, what an attack on a floor leaves, and what
  * a cleared floor pays. The routes are `controllers/inferno/pitAttack.ts`
  * (start), `pitLanding.ts` (the save that ends a floor attack) and the raid
@@ -74,7 +74,7 @@ export const underHallLevelOf = (buildingdata: JsonObject | BuildingDataMap | nu
 export const pitOpen = (progress: InfernoProgressRecord): boolean => progress.pitOpenedAt !== null;
 
 /**
- * Whether Moloch's pit raid is waiting for this Inferno yard: the Under Hall
+ * Whether the Cinder Pit raid is waiting for this Inferno yard: the Under Hall
  * is at {@link PIT_RAID_UNDER_HALL} or more and the pit is still sealed.
  * Every yard already past hall 3 when beta 12 ships gets it too (owner 5 Dec).
  */

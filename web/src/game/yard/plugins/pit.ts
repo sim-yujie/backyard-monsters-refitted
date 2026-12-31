@@ -11,7 +11,7 @@ import { YardView } from "../YardRenderer";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
- * Moloch's Pit on the player's own Inferno yard (beta 12,
+ * The Cinder Pit on the player's own Inferno yard (beta 12,
  * `game/inferno/pitText.ts`): drawn north of the plot (sealed or open, as
  * the load's `pit` says), and a tap on it: the pit's window once it is open,
  * else Moloch's note on how to open it. Back from a floor's attack the

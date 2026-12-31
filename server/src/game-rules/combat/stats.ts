@@ -876,7 +876,7 @@ export const KING_WORMZER_ID = "IC8";
 export const KING_WORMZER_MULTIPLIER = 4;
 
 /**
- * IC9 Gobbard (beta 12, Moloch's Pit floor 10; the revamp's first Inferno
+ * IC9 Gobbard (beta 12, Cinder Pit floor 10; the revamp's first Inferno
  * monster with no Flash original): a siege mortar. Its shot is a lobbed magma
  * blob, so walls never block it (`canShootBuilding` lets it fire over them as
  * a flyer does), and it splashes the other standing buildings round where it

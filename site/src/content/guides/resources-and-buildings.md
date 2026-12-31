@@ -4,7 +4,7 @@ description: "If your workers are free but you still can’t build, check your s
 topic: Your yard
 order: 5
 icon: /images/monsters/C12.webp
-updated: 2026-12-25
+updated: 2027-01-01
 ---
 
 ## The four resources
@@ -41,6 +41,8 @@ Open **Build** and choose a building. If it’s grey, check what it needs. To im
 
 Most jobs need a free worker. If a build or upgrade has **5 minutes or less** left, you can finish it for free and put the worker on the next job.
 
+Walls, traps and mushrooms need no worker. You can pick mushrooms while all your workers are busy.
+
 ## The Town Hall
 
 A higher Town Hall lets you build more of some buildings and opens up new ones. Check the level you need in **Build** before you save up for it.
@@ -62,5 +64,7 @@ After an attack, **Repair now** in the repairman’s window starts all repairs f
 <img class="illustration" src="/images/yard/layout.webp" alt="" loading="lazy">
 
 Open **Layout** to move buildings in the Yard Planner. Try keeping your Silos inside the range of your towers.
+
+On your main yard, you can place decorations outside the yard's line. Buildings, walls and traps stay inside.
 
 [How to upgrade a whole wall](/guides/upgrade-many-walls/)

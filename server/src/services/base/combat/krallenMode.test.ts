@@ -474,7 +474,7 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.fomorAerialFirst).toBe(false);
   });
 
-  test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before Moloch's Pit and Gobbard (IC9), keeps all of them", () => {
+  test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before the Cinder Pit and Gobbard (IC9), keeps all of them", () => {
     const input = inputOf(sent, sessionOf("70195a43d1495a5f"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);

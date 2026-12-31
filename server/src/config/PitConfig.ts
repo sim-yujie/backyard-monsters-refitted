@@ -1,7 +1,7 @@
 import type { ResourceAmounts } from "../game-rules/combat/types.js";
 
 /**
- * Moloch's Pit (beta 12, owner 5 Dec + 12 Dec 2026; numbers from the desk
+ * The Cinder Pit (beta 12, owner 5 Dec + 12 Dec 2026; numbers from the desk
  * card inferno-numbers, `review-desk/drafts/inferno-numbers.md` §6-§8):
  *
  * 1. The pit raid. At Under Hall 3 Moloch raids the Inferno yard once with

@@ -47,7 +47,7 @@ const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
   inferno: true,
 };
 
-/** Moloch's pit raid (beta 12, the server's `PIT_RAID_WAVES`): 21 monsters from the north. */
+/** The Cinder Pit raid (beta 12, the server's `PIT_RAID_WAVES`): 21 monsters from the north. */
 const PIT_RAID: RaidAlertRaid = {
   id: "preview-pit-raid",
   tribe: "Inferno",
@@ -57,7 +57,7 @@ const PIT_RAID: RaidAlertRaid = {
 };
 
 /**
- * `frost`: "pit" for Moloch's pit raid (beta 12); "mystery" for a frost raid the player has not met Frostmaw in
+ * `frost`: "pit" for the Cinder Pit raid (beta 12); "mystery" for a frost raid the player has not met Frostmaw in
  * (silhouettes, "???"), "open" for a later one, "inferno" for Moloch's raid
  * on the Inferno yard (beta 11); absent, the Abunakki raid.
  */

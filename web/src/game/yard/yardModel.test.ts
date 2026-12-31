@@ -185,7 +185,7 @@ describe("whose yard it is", () => {
     expect(hell.foreign).toBe(false);
     // ENL + ENLI, as STORE.as:2346 adds them in the Inferno.
     expect(hell.expansionLevel).toBe(1);
-    // Moloch's Pit north of the plot (beta 12) may need more grass than the cave.
+    // The Cinder Pit north of the plot (beta 12) may need more grass than the cave.
     expect(hell.bounds.margin).toBe(Math.max(caveYardMargin(1), pitYardMargin(1)));
     // A load without the pit (the server's INFERNO_NEXT off, beta 12): the cave's grass only.
     const noPit = yardWith(

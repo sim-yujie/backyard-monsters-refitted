@@ -36,7 +36,7 @@ export type TitleRule =
   | { readonly kind: "ladderClaimed"; readonly prefix: string; readonly tier: number }
   /** The whole Descent passed (`bym.inferno_progress.descent_passed_at`). */
   | { readonly kind: "descentPassed" }
-  /** Moloch's Pit floor `floor` cleared (`bym.inferno_progress.pit_destroyed`, 1 per cleared floor). */
+  /** Cinder Pit floor `floor` cleared (`bym.inferno_progress.pit_destroyed`, 1 per cleared floor). */
   | { readonly kind: "pitFloor"; readonly floor: number }
   /** Frostmaw's throne yard cleared in a Wasteland run (`bym.frostmaw_wasteland.throne_cleared_at`). */
   | { readonly kind: "frostmawThrone" }
@@ -67,7 +67,7 @@ export interface TitleDef {
   readonly group: TitleGroup;
   readonly rule: TitleRule;
   /**
-   * The title needs content that ships behind `INFERNO_NEXT` (Moloch's Pit
+   * The title needs content that ships behind `INFERNO_NEXT` (the Cinder Pit
    * and its floors). While that switch is off the title is not listed, not
    * earned and not counted for rarity ({@link titlesInPlay}); a player who
    * already holds one keeps it (owner, 18 Dec 2026: beta 12 hides the new
@@ -91,7 +91,7 @@ export const TITLES: readonly TitleDef[] = [
   { id: "present-hoarder", name: "Sleigh Boss", how: "Find 200 presents at Christmas", group: "season", rule: { kind: "ladderTop", prefix: "christmas-" } },
   { id: "krallen-keeper", name: "Krallen Tamer", how: "Win Krallen (or level her up) in a Krallen Hunt", group: "season", rule: { kind: "ladderClaimed", prefix: "krallen-", tier: 0 } },
   { id: "deep-diver", name: "Fireproof", how: "Pass the whole Inferno Descent", group: "inferno", rule: { kind: "descentPassed" } },
-  { id: "pit-boss", name: "Pit Boss", how: "Clear floor 10 of Moloch's Pit", group: "inferno", rule: { kind: "pitFloor", floor: 10 }, infernoNext: true },
+  { id: "pit-boss", name: "Pit Boss", how: "Clear floor 10 of the Cinder Pit", group: "inferno", rule: { kind: "pitFloor", floor: 10 }, infernoNext: true },
   { id: "monster-mentor", name: "Champ Maker", how: "Fully evolve one champion", group: "feat", rule: { kind: "achievement", id: 4 } },
   { id: "beastmaster", name: "Beastmaster", how: "Fully evolve all three champions", group: "feat", rule: { kind: "achievement", id: 5 } },
   { id: "juice-master", name: "Blender Boss", how: "Juice 5,000 monsters", group: "feat", rule: { kind: "achievement", id: 11 } },

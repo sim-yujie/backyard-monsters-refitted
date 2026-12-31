@@ -5,7 +5,7 @@ import { PIT_FLOOR_SPOTS } from "@/game/inferno/pitMap";
 import { PitScreen } from "./PitScreen";
 import { previewPit } from "./pitPreview";
 
-/** Moloch's Pit's painted map (beta 12, round 2), as the DOM shows it. */
+/** The Cinder Pit's painted map (beta 12, round 2), as the DOM shows it. */
 
 const host = (): HTMLElement => {
   const node = document.createElement("div");

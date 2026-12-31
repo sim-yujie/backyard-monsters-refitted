@@ -213,7 +213,7 @@ export const baseSave: KoaController = async (ctx) => {
     return;
   }
 
-  // Nor does a floor of Moloch's Pit (beta 12): bound as a tribe's
+  // Nor does a floor of the Cinder Pit (beta 12): bound as a tribe's
   // (`services/inferno/pitLanding.ts`), answered in the same `tribe` block.
   if (!baseSave && isPitBaseid(saveData.baseid)) {
     const { save: yardSave, tribe, alreadySaved } = await landPitAttack(ctx, user, saveData);
