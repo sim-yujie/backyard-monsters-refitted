@@ -123,14 +123,14 @@ describe("chat.css: a short screen keeps the folded line and the open room reada
 
   it("up to 720px tall a player's strip is one row of pictures and the room tabs step aside", () => {
     expect(strip).toMatch(/\.chat-box__action--icon \.chat-box__action-label\s*\{[^}]*clip-path:\s*inset\(50%\);/);
-    expect(strip).toMatch(/:has\(> \.chat-box__player:not\(\[hidden\]\)\) > :is\(\.chat-box__rooms, \.chat-box__rule\)\s*\{\s*display:\s*none;/);
+    expect(strip).toMatch(/:has\(> \.chat-box__player:not\(\[hidden\]\)\) > :is\(\.chat-box__rooms, \.chat-box__rule, \.chat-box__pin\)\s*\{\s*display:\s*none;/);
   });
 });
 
 describe("chat.css: only the room gives way, and a strip never spills out of the frame", () => {
   it("the tab (with its ×), notice, status, input and strip keep their height", () => {
     expect(chatCss).toMatch(
-      /\.chat-box--open > :is\(\.chat-box__tab, \.chat-box__rule, \.chat-box__status, \.chat-box__form, \.chat-box__player\)\s*\{\s*flex:\s*none;/,
+      /\.chat-box--open > :is\(\.chat-box__tab, \.chat-box__rule, \.chat-box__pin, \.chat-box__status, \.chat-box__form, \.chat-box__player\)\s*\{\s*flex:\s*none;/,
     );
   });
 

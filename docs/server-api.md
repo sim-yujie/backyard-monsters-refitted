@@ -2177,12 +2177,13 @@ chatenabled: 1, chattoken, chatchannel             // only when the caller owns 
 
 Client → server (`ClientMessageType`): `auth {userId, token}`, `join {channel}`,
 `say {channel, message}`, `leave {channel}`, `getignore {}`, `ignore {targetId}`,
-`unignore {targetId}`, `updatename {}` (accepted but a no-op — display names are
+`unignore {targetId}`, `pin {channel, id}` and `unpin {channel, id}` (the Alliance room only, below), `updatename {}` (accepted but a no-op — display names are
 server-computed, not client-settable), `ping {}` (also currently a no-op, no pong reply).
 
 Server → client (`ServerMessageType`): `auth_ok {userId, displayName}`,
 `auth_fail {reason: "invalid_token" | "user_not_found"}`,
-`joined {channel, history: HistoryEntry[]}`,
+`joined {channel, history: HistoryEntry[]}` (the Alliance room adds `pinned: {rev, pin}` and `mayPin`),
+`pinned {channel, rev, pin}`, `pin_rights {channel, may}`,
 `message {channel, messageType, userId, displayName, picSquare, allianceImage, body, ts}`,
 `user_enter {channel, userId, displayName}`, `user_exit {channel, userId}`,
 `ignore_list {list: [{target, displayname}]}`,
@@ -2240,6 +2241,20 @@ Global channels: Redis list, capped at the 100 most recent messages, **30-day TT
 on every push. Alliance channels: Postgres (`AllianceMessage` table), capped at the 50 most
 recent rows per alliance (older rows deleted), durable (no TTL). Delivered automatically in the
 `joined` message's `history` field.
+
+### The Alliance room's pinned message (beta 14)
+
+One message at a time, any member's, pinned and unpinned by the Leader and Officers
+(`AllianceAction.PIN_MESSAGE`). `chat/chatPins.ts` takes the frames, `services/alliance/alliancePin.ts`
+decides under the alliance's lock. `id` is the line's id in the history (`alliance_message.id`; the
+room's automatic lines carry none and cannot be pinned). `bym.alliance_pin` keeps a copy of the
+words, so the pin outlives the line in the rolling history; it goes when the alliance disbands,
+when its author is banned or their account deleted, and stays when its author or pinner leaves.
+A change is published to the room as `pinned`; `rev` goes up with each, and a client keeps the
+higher. An unpin names the pin it takes off, so it never removes a newer one. A refusal is
+`{ type: "error", code: "pin_refused", reason: "rights" | "gone" | "tooFast" | "muted" }`; pins and
+unpins share a limit of 30 an hour per player (`SPAM_LIMITS.alliancePin`). A pin by someone the
+viewer has ignored is hidden by the client, as their lines are. `pin_rights` follows a rank change.
 
 ### Ignore list
 

@@ -504,6 +504,50 @@
   white-space: nowrap;
 }
 
+/* The Alliance room's pinned message: the lines' own ground, edged in amber. */
+:root section.chat-box.chat-box--ticker.chat-box--open:has(> .chat-box__pin--open) > .chat-box__lines {
+  flex-shrink: 9999;
+  min-height: 48px;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__pin {
+  margin: 0;
+  border: 1px solid var(--tk-well-edge);
+  border-left: 3px solid var(--colour-warning-bright);
+  border-radius: 6px;
+  background: var(--tk-well);
+  color: var(--tk-text);
+  font-family: var(--tk-body);
+  font-weight: var(--tk-body-weight);
+  font-size: 14px;
+  line-height: 1.32;
+  text-shadow: none;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__pin-name {
+  color: var(--tk-name);
+  font-weight: 800;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__pin-foot {
+  color: var(--tk-muted);
+  font-size: 12px;
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__pin-line:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+/* The message whose strip is up, for who may pin it. */
+:root section.chat-box.chat-box--ticker .chat-line--picked {
+  background: rgb(255 255 255 / 10%);
+}
+
+:root section.chat-box.chat-box--ticker .chat-box__pin-line:focus-visible {
+  outline: 2px solid var(--tk-input-focus);
+  outline-offset: -2px;
+}
+
 /* ── The lines ─────────────────────────────────────────────────────── */
 
 /* The box has a set height everywhere it opens, so the lines start from
@@ -943,6 +987,20 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
   text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
 }
 
+/* The pinned message: the lines' own tin plate, thinner, with an amber edge inside it. */
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__pin {
+  border: 5px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-plate) var(--kit-plate-slice) / 10px stretch;
+  background: linear-gradient(#2b2d2e, #222526) padding-box;
+  box-shadow: inset 3px 0 0 var(--colour-warning-bright);
+}
+
+:root[data-skin] section.chat-box.chat-box--ticker .chat-box__pin .chat-box__unpin {
+  font-family: var(--font-display);
+  font-size: 12px;
+}
+
 /* A picked player's strip: the dark riveted tin plate. */
 :root[data-skin] section.chat-box.chat-box--ticker .chat-box__player {
   border-color: transparent;
@@ -953,7 +1011,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
 
 /* The strip's plain buttons (Mute, Visit, Add friend): the kit's bolt-on
    silver plate, as in the Hatchery. Report and Ban keep their paint. */
-:root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger) {
+:root[data-skin] section.chat-box.chat-box--ticker :is(.chat-box__player, .chat-box__pin) .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger) {
   border-style: solid;
   border-color: transparent;
   border-width: 0;
@@ -967,7 +1025,7 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
   filter: none;
 }
 
-:root[data-skin] section.chat-box.chat-box--ticker .chat-box__player .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger):hover:not(:disabled) {
+:root[data-skin] section.chat-box.chat-box--ticker :is(.chat-box__player, .chat-box__pin) .btn:not(.btn--primary, .btn--outline, .btn--ghost, .btn--danger):hover:not(:disabled) {
   background: none;
   filter: brightness(1.08);
 }
@@ -1307,8 +1365,8 @@ html[data-hud="new"][data-skin]:not(#_) section.chat-box.chat-box--ticker.chat-b
     font-size: 12px;
   }
 
-  /* Typing (the keyboard up): Global's line steps aside for the lines. */
-  :root section.chat-box.chat-box--ticker.chat-box--typing > .chat-box__rule {
+  /* Typing (the keyboard up): Global's line and the pin step aside for the lines. */
+  :root section.chat-box.chat-box--ticker.chat-box--typing > :is(.chat-box__rule, .chat-box__pin) {
     display: none;
   }
 

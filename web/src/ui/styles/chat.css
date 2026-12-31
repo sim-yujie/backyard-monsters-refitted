@@ -188,6 +188,152 @@
   display: none;
 }
 
+/* ── The Alliance room's pinned message (beta 14) ──────────────────── */
+
+/* One line over the room: the pin, who said it, their words cut to fit. Tapped,
+   it shows the whole message, which scrolls inside itself when it is long. */
+.chat-box__pin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-md);
+  background: var(--colour-shade);
+  color: var(--colour-text);
+  font-size: var(--text-xs);
+}
+
+.chat-box__pin[hidden] {
+  display: none;
+}
+
+.chat-box__pin-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  margin: 0;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-box__pin-line > * {
+  flex: none;
+}
+
+.chat-box__pin-name {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.chat-box__pin:not(.chat-box__pin--open) .chat-box__pin-name::after {
+  content: ":";
+}
+
+.chat-box__pin--open .chat-box__pin-name {
+  flex: 0 1 auto;
+  max-width: none;
+}
+
+.chat-box__pin-line > .chat-box__pin-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-box__pin-arrow {
+  width: 7px;
+  height: 7px;
+  margin: -3px 3px 0 auto;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  opacity: 0.75;
+  transform: rotate(45deg);
+}
+
+.chat-box__pin--open .chat-box__pin-arrow {
+  margin-top: 3px;
+  transform: rotate(225deg);
+}
+
+.chat-box__pin-whole {
+  max-height: min(160px, 22vh);
+  max-height: min(160px, 22dvh);
+  padding: 0 10px 4px 30px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+/* Open and still short of room, the message scrolls before the chat's last line goes. */
+.chat-box--open > .chat-box__pin.chat-box__pin--open {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.chat-box--open:has(> .chat-box__pin--open) > .chat-box__lines {
+  flex-shrink: 9999;
+  min-height: 48px;
+}
+
+.chat-box__pin--open > :is(.chat-box__pin-line, .chat-box__pin-foot) {
+  flex: none;
+}
+
+.chat-box__pin-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 6px 30px;
+  color: var(--colour-text-muted);
+}
+
+.chat-box__pin-said {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-box__unpin {
+  position: relative;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 14px;
+}
+
+/* A finger: the line is as tall as it needs; Unpin keeps a small plate and takes taps around it. */
+@media (pointer: coarse) {
+  .chat-box__pin-line {
+    min-height: 44px;
+  }
+
+  .chat-box__pin--open > .chat-box__pin-whole {
+    margin-top: -6px;
+  }
+
+  .chat-box__unpin {
+    min-height: 34px;
+  }
+
+  .chat-box__unpin::after {
+    content: "";
+    position: absolute;
+    inset: -6px -8px;
+  }
+}
+
 /* ── The lines ─────────────────────────────────────────────────────── */
 
 .chat-box__lines {
@@ -440,7 +586,7 @@ button.chat-line__name {
 
 /* Only the room gives way: the tab (its × is the way back to a stepped-aside
    corner), the notice, the input and a player's strip keep their height. */
-.chat-box--open > :is(.chat-box__tab, .chat-box__rule, .chat-box__status, .chat-box__form, .chat-box__player) {
+.chat-box--open > :is(.chat-box__tab, .chat-box__rule, .chat-box__pin, .chat-box__status, .chat-box__form, .chat-box__player) {
   flex: none;
 }
 
@@ -555,7 +701,7 @@ button.chat-line__name {
    only the pictures in one row, and the room tabs and Global's notice step
    aside while it is up (changing room closes the strip anyway). */
 @media (min-width: 621px) and (max-height: 720px) {
-  .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) > :is(.chat-box__rooms, .chat-box__rule) {
+  .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) > :is(.chat-box__rooms, .chat-box__rule, .chat-box__pin) {
     display: none;
   }
 
@@ -938,7 +1084,7 @@ button.chat-line__name {
     max-height: none;
   }
 
-  .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) > :is(.chat-box__rooms, .chat-box__rule) {
+  .chat-box.chat-box--open:has(> .chat-box__player:not([hidden])) > :is(.chat-box__rooms, .chat-box__rule, .chat-box__pin) {
     display: none;
   }
 

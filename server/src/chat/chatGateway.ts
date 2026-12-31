@@ -19,6 +19,7 @@ import {
   leaveChannel,
   postMessage,
 } from "./chatRooms.js";
+import { changePin, pinOnJoin, tellPinRights } from "./chatPins.js";
 import { applyModeration } from "./chatModeration.js";
 import { initMaintenanceWatch } from "./chatMaintenance.js";
 import { applyMailNudge } from "./chatMail.js";
@@ -115,6 +116,11 @@ const handleControlMessage = (payload: string) => {
     return;
   }
 
+  if (message.type === ChatControlType.AllianceRank) {
+    tellPinRights(message.userId).catch((err) => logger.error(`Chat: pin rights of user ${message.userId} not told: ${err}`));
+    return;
+  }
+
   if (message.type !== ChatControlType.AllianceEvict && message.type !== ChatControlType.CountryEvict) return;
 
   const client = clients.get(message.userId);
@@ -185,7 +191,9 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
       const history = await getChannelHistory(resolved.key, resolved.info, client.userId);
 
-      send(ws, { type: ServerMessageType.Joined, channel: resolved.key, history });
+      const pin = await pinOnJoin(resolved.info, client.userId);
+
+      send(ws, { type: ServerMessageType.Joined, channel: resolved.key, history, ...pin });
       return;
     }
 
@@ -195,6 +203,11 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
 
     case ClientMessageType.Say:
       await postMessage(client, message.channel, message.message);
+      return;
+
+    case ClientMessageType.Pin:
+    case ClientMessageType.Unpin:
+      await changePin(client, message);
       return;
 
     case ClientMessageType.GetIgnore:

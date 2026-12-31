@@ -30,7 +30,9 @@ export type ChatClientMessage =
   | { type: "getignore" }
   | { type: "ignore"; targetId: string }
   | { type: "unignore"; targetId: string }
-  | { type: "ping" };
+  | { type: "ping" }
+  /** The Alliance room only: a member's line by its id, put at the top or taken off (beta 14). */
+  | { type: "pin" | "unpin"; channel: string; id: string };
 
 /** One line as the server sends it, live or in a room's history. */
 export interface ChatLineWire {
@@ -62,6 +64,24 @@ export interface ChatLineWire {
   tradeRequest?: number;
 }
 
+/** The Alliance room's pinned message (beta 14, `server/src/chat/chatPins.ts`). */
+export interface ChatPinWire {
+  /** The pinned line's id. */
+  id: string;
+  userId: number;
+  displayName: string;
+  body: string;
+  ts: number;
+  /** Who pinned it; null once their account is gone. */
+  by: string | null;
+}
+
+/** What is pinned; of two, the higher `rev` is the newer. */
+export interface ChatPinState {
+  rev: number;
+  pin: ChatPinWire | null;
+}
+
 /** The error codes the chat server answers with. */
 export type ChatErrorCode =
   | "invalid_json"
@@ -72,14 +92,20 @@ export type ChatErrorCode =
   | "not_in_channel"
   | "server_error"
   /** The game team paused this player's chat; the message carries `until`. */
-  | "muted";
+  | "muted"
+  /** A pin or unpin was turned down; the message carries `reason`. */
+  | "pin_refused";
 
 /** What the server sends on the socket; anything else is ignored. */
 export type ChatServerMessage =
   /** `presence`: the server answers presence pings on this socket (beta 9); absent on an older one. */
   | { type: "auth_ok"; userId: number; displayName: string; presence?: boolean }
   | { type: "auth_fail"; reason: "invalid_token" | "user_not_found" }
-  | { type: "joined"; channel: string; history: ChatLineWire[] }
+  /** The Alliance room also brings its pin and whether this player may pin (beta 14); absent on an older server. */
+  | { type: "joined"; channel: string; history: ChatLineWire[]; pinned?: ChatPinState; mayPin?: boolean }
+  | ({ type: "pinned"; channel: string } & ChatPinState)
+  /** This player's alliance rank changed: whether they may pin now. */
+  | { type: "pin_rights"; channel: string; may: boolean }
   | ({ type: "message"; channel: string } & ChatLineWire)
   | { type: "user_enter"; channel: string; userId: number; displayName: string }
   | { type: "user_exit"; channel: string; userId: number }
@@ -87,7 +113,7 @@ export type ChatServerMessage =
   | { type: "name_update"; channel: string; userId: number; displayName: string }
   | { type: "ignore_list"; list: { target: string; displayname: string }[] }
   /** `channel`: on a refused join, the room asked for. */
-  | { type: "error"; code: ChatErrorCode; until?: number; channel?: string }
+  | { type: "error"; code: ChatErrorCode; until?: number; channel?: string; reason?: string }
   /** Banned by the game team: the server closes the socket after it. */
   | { type: "kicked"; reason: "banned"; until: number | null; text: string; banReason?: string }
   /** The game team left a warning or mute to show (`api/moderation.ts`). */

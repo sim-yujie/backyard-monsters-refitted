@@ -5,6 +5,7 @@ import { BaseType } from "../../enums/Base.js";
 import { EnumYardType } from "../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { AllianceRole } from "../../enums/Alliance.js";
+import { EMPTY_PIN_SET } from "../alliance/emptyPin.js";
 import { Save } from "../../database/models/save.model.js";
 import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { markCellRows, type CellRowLike } from "../maproom/live/liveMarks.js";
@@ -251,6 +252,22 @@ const deleteSteps = (u: number): DeleteStep[] => [
  * their friends' `friendcount` drops by them (it always equals the real count).
  */
 const beforeDeleteSteps = (u: number): UpdateStep[] => [
+  {
+    label: "alliance chat pins of their words (taken off)",
+    table: "alliance_pin",
+    set: EMPTY_PIN_SET,
+    setParams: [],
+    where: `author_id = ?`,
+    params: [u],
+  },
+  {
+    label: "alliance chat pins they put up (kept, their name removed)",
+    table: "alliance_pin",
+    set: `pinned_by = NULL`,
+    setParams: [],
+    where: `pinned_by = ?`,
+    params: [u],
+  },
   {
     label: "other players' notices of fame they gave (name replaced)",
     table: "notification",
