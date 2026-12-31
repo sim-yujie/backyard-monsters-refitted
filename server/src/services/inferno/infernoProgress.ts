@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/core";
 
+import { PIT_FLOORS_MAX } from "../../config/PitConfig.js";
 import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
 import { RESOURCE_KEYS } from "../../game-rules/combat/index.js";
 import type { DescentYardState } from "./descent.js";
@@ -83,9 +84,6 @@ export const NO_INFERNO_PROGRESS: InfernoProgressRecord = {
   pitRewards: {},
 };
 
-/** The most pit floors a stored array is read for (`PitConfig.ts` `PIT_FLOORS_MAX`). */
-const PIT_FLOORS_READ = 60;
-
 /** The Descent's yards (`maproom_inferno/DescentLayer.as:299-311`, ids 201-213). */
 export const DESCENT_YARDS = 13;
 
@@ -165,8 +163,8 @@ export const progressRecordOf = (row: InfernoProgress | null | undefined): Infer
         popupsSeen: popups(row.popups_seen),
         pitOpenedAt: seconds(row.pit_opened_at),
         pitRaid: pitRaidOf(row.pit_raid),
-        pitDestroyed: numbers(row.pit_destroyed, PIT_FLOORS_READ),
-        pitBest: numbers(row.pit_best, PIT_FLOORS_READ),
+        pitDestroyed: numbers(row.pit_destroyed, PIT_FLOORS_MAX),
+        pitBest: numbers(row.pit_best, PIT_FLOORS_MAX),
         pitYards: descentYards(row.pit_yards),
         pitRewards: popups(row.pit_rewards),
       }

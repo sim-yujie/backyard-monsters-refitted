@@ -333,6 +333,17 @@ export const packingMultiplier = (storedata: JsonObject | null | undefined): num
 };
 
 /**
+ * The Inferno yard's `storedata` entry for storage won in Moloch's Pit, `{ q }`
+ * in whole percent (owner, 31 Dec 2026). It has no end, so it never expires,
+ * and no shop sells it. The page reads it by the same name (`recycle.ts`).
+ */
+export const PIT_STORAGE_KEY = "PITS";
+
+/** `capacity` with the storage won in the pit on top. */
+const withPitPercent = (capacity: number, storedata: JsonObject | null | undefined): number =>
+  Math.floor((capacity * (100 + Math.max(0, numberOf(storedata?.[PIT_STORAGE_KEY]?.q)))) / 100);
+
+/**
  * The derived cap for every resource
  * (`client/scripts/BASE.as:4705-4828`; spec `docs/specs/base-building.md:655-679`).
  *
@@ -358,7 +369,7 @@ export const storageCap = (save: StorageCapSave): number => {
   }
 
   const packed = Math.floor(capacity * packingMultiplier(save.storedata));
-  if (kind === "inferno") return packed;
+  if (kind === "inferno") return withPitPercent(packed, save.storedata);
   const outposts = Array.isArray(save.outposts) ? save.outposts.length : 0;
 
   return packed + outposts * OUTPOST_STORAGE;

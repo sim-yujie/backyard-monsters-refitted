@@ -73,14 +73,14 @@ export const PIT_RAID_LEAVE_SECONDS = 180;
 export const PIT_FIRST_BASEID = 401;
 
 /**
- * How many floors are open (owner 12 Dec: floors 1-10 at launch; later
- * patches add 10 at a time). A floor is also closed while its yard file
- * (`game-data/tribes/inferno/gauntlet/yard-NN.ts`) is missing.
+ * How many floors are open (owner, 31 Dec 2026: the first 40, all for Under
+ * Hall 4; later ones come in batches). A floor is also closed while its yard
+ * file (`game-data/tribes/inferno/gauntlet/yard-NN.ts`) is missing.
  */
-export const PIT_FLOORS_OPEN = 10;
+export const PIT_FLOORS_OPEN = 40;
 
-/** The most floors the pit will ever have (`DESIGNED_SLOT_MAX.gauntlet` is 60). */
-export const PIT_FLOORS_MAX = 50;
+/** The most floors the pit will have (owner, 31 Dec 2026: a few hundred; `DESIGNED_SLOT_MAX.gauntlet` is the same). */
+export const PIT_FLOORS_MAX = 300;
 
 /** A floor is cleared at this damage or more, as a Descent yard (`DESCENT_WIN_DAMAGE`). */
 export const PIT_WIN_DAMAGE = 90;
@@ -92,17 +92,16 @@ export const PIT_WIN_DAMAGE = 90;
  *
  * Floors 11 to 20 pay 1.5M to 2.5M (owner, 31 Dec 2026, desk pitfloors2: "as
  * before"), more than the usual Under Hall 4 yard can store (1.57M of each), so
- * part of it is lost for most players. Floors 21 and up are still PROPOSED:
- * never less than the floor before, and nobody has an Under Hall 7 yet, so 61
- * and up are guesses.
+ * part of it is lost for most players. Floors 21 to 40 pay 2.5M to 3M (owner,
+ * 31 Dec 2026). Floors 41 and up are still guesses: never less than the floor before.
  */
 export const PIT_FLOOR_LOOT_BANDS: readonly { readonly upTo: number; readonly first: number; readonly last: number }[] = [
   { upTo: 5, first: 100_000, last: 200_000 },
   { upTo: 10, first: 240_000, last: 360_000 },
   { upTo: 15, first: 1_500_000, last: 1_900_000 },
   { upTo: 20, first: 2_000_000, last: 2_500_000 },
-  { upTo: 40, first: 2_550_000, last: 2_950_000 },
-  { upTo: 60, first: 3_000_000, last: 6_900_000 },
+  { upTo: 40, first: 2_525_000, last: 3_000_000 },
+  { upTo: 60, first: 3_025_000, last: 6_900_000 },
   { upTo: 80, first: 7_000_000, last: 9_000_000 },
   { upTo: 100, first: 9_200_000, last: 12_000_000 },
 ];
@@ -121,29 +120,34 @@ export const pitFloorLoot = (floor: number): ResourceAmounts => {
  * New Inferno monster 1: GOBBARD (owner's pick, 12 Dec 2026), a siege
  * mortar that lobs magma at any building from range 240, 80 space. Wired in
  * on 13 Dec 2026 (level 1 only): stats in `game-data/stats/monsterStats.ts`,
- * the catalogue row (`pitFloor: 10`) in `web/tools/gen-monster-catalogue.mjs`,
+ * the catalogue row (`pitFloor: 20`) in `web/tools/gen-monster-catalogue.mjs`,
  * the mortar in the combat rules (`GOBBARD_ID`). The unlock hook is
- * `pitMonsterUnlocks` (`services/inferno/pit.ts`): the floor 10 landing
+ * `pitMonsterUnlocks` (`services/inferno/pit.ts`): the floor 20 landing
  * (`pitLanding.ts`) unlocks IC9 in the Inferno yard's Strongbox at once.
  */
 export const PIT_MONSTER_1 = { id: "IC9", name: "Gobbard" } as const;
 
-/** One milestone: what clearing a floor pays once, besides its loot (draft §8). */
+/** What each storage milestone adds to everything the Inferno yard can store, whole percent, for good. */
+export const PIT_STORAGE_PERCENT = 10;
+
+/** One milestone: what clearing a floor pays once, besides its loot. */
 export interface PitMilestone {
   readonly floor: number;
   readonly shiny: number;
   /** A new Inferno monster unlocked (its id). */
   readonly monster?: string;
-  /**
-   * A decoration's key, PLACEHOLDER: the Pit Lantern has no art yet, so it
-   * is only recorded as earned (`pit_rewards`) and can be handed out once it
-   * exists.
-   */
-  readonly decoration?: string;
+  /** Inferno storage raised for good, whole percent ({@link PIT_STORAGE_PERCENT}). */
+  readonly storage?: number;
 }
 
-/** The milestones of the floors open at launch (draft §8; later floors' come with them). */
+/**
+ * The milestones of the open floors (owner, 31 Dec 2026): a big reward and 100
+ * Shiny every 20 floors, 50 Shiny halfway. The later ones are planned (a tower
+ * at 60, a monster at 80, a Champion Gem at 100, …) and come with their floors.
+ */
 export const PIT_MILESTONES: readonly PitMilestone[] = [
-  { floor: 5, shiny: 25, decoration: "pitLantern" },
-  { floor: 10, shiny: 50, monster: PIT_MONSTER_1.id },
+  { floor: 10, shiny: 50 },
+  { floor: 20, shiny: 100, monster: PIT_MONSTER_1.id },
+  { floor: 30, shiny: 50 },
+  { floor: 40, shiny: 100, storage: PIT_STORAGE_PERCENT },
 ];
