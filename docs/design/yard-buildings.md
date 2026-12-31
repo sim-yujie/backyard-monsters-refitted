@@ -1284,10 +1284,12 @@ the lead, and the plot question by the owner (option A):
 5. **Main yard only**; `decor/place` is `notInOutpost` in an outpost.
 6. **The Decorations tab** lists the stored types with their counts and a Place button; empty, it
    says how to fill it.
-7. **Decorations are held to the plot** in the planner and on Apply and slot save, like every
-   building, instead of Flash's 3240 x 2600 decoration area. One already outside the plot (a Flash
-   save, an earlier Apply) may stay exactly at its saved spot; any move or new placement must land
-   inside, and nothing is moved on its own.
+7. **Decorations may stand outside the plot** (owner, 31 Dec 2026; until then they were held to
+   it), on the main yard only: anywhere in Flash's 3240 x 2600 decoration area, from the Decorations
+   tab, the planner, Apply and slot save alike (`services/yardplanner/decorationArea.ts`). Not on
+   the ground kept free for Moloch's cave, the Frozen Rift and the Trojan Horse (`keptFree`), nor on
+   each other. One already somewhere else may stay exactly at its saved spot. Battles do not see
+   them but for the small walking cost Flash gives every decoration.
 8. **Bought with Shiny (owner 2026-11-04, beta 6: "the decos from flash client", bought using
    Shiny).** The decorations Flash sold are sold again, as Flash sold them: the Decorations tab
    shows the stored ones first (count, free Place), then the ones for sale, each with its Shiny

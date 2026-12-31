@@ -77,7 +77,7 @@ import { onPlannerYard } from "./plannerYard.js";
  * `com/monsters/baseplanner/BasePlanner.as:113-122`): every decoration the
  * layout leaves unplaced goes into storage, as a recycle would put it; and the
  * layout's `fromStorage` entries come out of storage as new, finished
- * decorations, inside the plot. The storing happens first, so one Apply can
+ * decorations, where one may stand (`decorationArea.ts`). The storing happens first, so one Apply can
  * lift a flag into the drawer and put a stored flag down elsewhere.
  *
  * Used traps (Beta 13, `services/yardplanner/firedTraps.ts`) move as buildings

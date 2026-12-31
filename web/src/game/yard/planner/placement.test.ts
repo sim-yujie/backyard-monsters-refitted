@@ -6,7 +6,9 @@ import {
   dragToYard,
   inBounds,
   isDecoration,
+  boundsIssue,
   plotBounds,
+  plotBoundsOf,
   snap,
   validateOffset,
   validatePlan,
@@ -94,7 +96,19 @@ describe("inBounds", () => {
     expect(inBounds(node({ id: 1 }), -500, 0, plot)).toBe(true);
   });
 
-  it("holds a decoration to the plot like any building (#128)", () => {
+  it("lets a main yard's decoration past the plot, in its larger area and off kept ground (31 Dec 2026)", () => {
+    const main = plotBoundsOf({ expansionLevel: 0, kind: "main" });
+    const flag = node({ id: 2, type: 30, width: 40, height: 40, decoration: true });
+    expect(inBounds(flag, 900, 600, main)).toBe(true);
+    expect(inBounds(flag, 1580, 1260, main)).toBe(true);
+    expect(boundsIssue(flag, 1585, 0, main)).toBe(InvalidReason.BOUNDS);
+    expect(boundsIssue(flag, 0, -750, main)).toBe(InvalidReason.KEPT);
+    expect(inBounds(node({ id: 1 }), 900, 600, main)).toBe(false);
+    expect(plotBoundsOf({ expansionLevel: 0, kind: "outpost" }).decorationsPast).toBeUndefined();
+    expect(plotBoundsOf({ expansionLevel: 0, kind: "main", wild: true }).decorationsPast).toBeUndefined();
+  });
+
+  it("holds a decoration on any other yard to the plot like any building", () => {
     const flag = node({ id: 2, type: 30, width: 40, height: 40, decoration: true });
     expect(inBounds(flag, 460, 0, plot)).toBe(true);
     expect(inBounds(flag, 465, 0, plot)).toBe(false);

@@ -1,3 +1,4 @@
+import { cameraReach } from "@/game/yard/cameraReach";
 import { devFrostOf, devSkins } from "@/game/attack/monsterSkins";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
@@ -759,7 +760,7 @@ export class AttackScene implements Scene {
 
   private startCamera(yard: Yard, context: SceneContext): void {
     const camera = new Camera({
-      bounds: { width: yard.bounds.width, height: yard.bounds.height },
+      bounds: cameraReach(yard),
       maxZoom: MAX_ZOOM,
       minZoom: 0.05,
       zoom: OPENING_ZOOM,

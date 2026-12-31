@@ -12,7 +12,9 @@ import {
   NEARBY_STROKE,
 } from "./nearbyFootprints";
 import {
-  inBounds,
+  boundsIssue,
+  InvalidReason,
+  isDecoration,
   Occupancy,
   plotBounds,
   plotBoundsOf,
@@ -63,7 +65,7 @@ const DRAG_SLOP = 6;
 const PENDING_ID_BASE = 1_500_000_000;
 
 /** Why a spot is refused. */
-export type SpotProblem = "outOfBounds" | "overlap";
+export type SpotProblem = "outOfBounds" | "keptFree" | "overlap";
 
 /** A spot, and whether the building can go there. */
 export interface SpotCheck {
@@ -93,7 +95,7 @@ const nodeOf = (id: number, type: number, x: number, y: number, kind: YardKind =
     height,
     level: 1,
     fort: 0,
-    decoration: false,
+    decoration: isDecoration(type),
     fixed: false,
     stored: false,
     busy: false,
@@ -156,8 +158,9 @@ export class PlacementGrid {
   /** Whether a building of `type` fits with its footprint's origin at `(x, y)`. */
   check(type: number, x: number, y: number): SpotCheck {
     const node = nodeOf(0, type, x, y, this.kind);
-    if (!inBounds(node, x, y, this.plot)) {
-      return { x, y, problem: "outOfBounds", blockedBy: null };
+    const outside = boundsIssue(node, x, y, this.plot);
+    if (outside) {
+      return { x, y, problem: outside === InvalidReason.KEPT ? "keptFree" : "outOfBounds", blockedBy: null };
     }
     const other = this.occupancy.blockedBy(node, x, y);
     if (other === null) return { x, y, problem: null, blockedBy: null };

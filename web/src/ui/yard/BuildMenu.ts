@@ -773,9 +773,9 @@ export class BuildMenu {
     blurb.textContent =
       (kind === "inferno" ? infernoBuildBlurbs() : BUILD_BLURBS)[offer.type] ??
       (offer.price !== undefined
-        ? "A decoration. It goes anywhere inside your yard."
+        ? "A decoration. It can go inside your yard or on the ground around it."
         : offer.stored !== null
-          ? "A decoration from your storage. It goes anywhere inside your yard."
+          ? "A decoration from your storage. It can go inside your yard or on the ground around it."
           : "");
     if (offer.price !== undefined) {
       count.replaceChildren(coinAmount(offer.price));
@@ -1114,6 +1114,8 @@ export const spotSentence = (check: SpotCheck, nameOf: (id: number) => string | 
   switch (check.problem) {
     case "outOfBounds":
       return "Outside your yard.";
+    case "keptFree":
+      return "This spot has to stay free.";
     case "overlap": {
       const other = check.blockedBy === null ? null : nameOf(check.blockedBy);
       return other ? `On top of your ${other}.` : "Something is already there.";
