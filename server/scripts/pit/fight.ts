@@ -72,7 +72,11 @@ export const attack = (yard: PitYard, attacker: Attacker, army: Shares, side: nu
     while (far > 0 && !overlappingBuildings({ x: way.x * (far - 20), y: way.y * (far - 20) }, size, obstacles).length) far -= 20;
     battle.apply({ kind: "fling", t, x: Math.round(way.x * far), y: Math.round(way.y * far), r: size / 2, monsters });
   });
-  while (!battle.over() && battle.tick < MOST_TICKS) battle.step();
+  // The engine waits for the clock once every attacker is dead; nothing changes after that, so look every second.
+  while (!battle.over() && battle.tick < MOST_TICKS) {
+    battle.step();
+    if (battle.tick % ticks(1) === 0 && !battle.state().creepsAlive) break;
+  }
   const state = battle.state();
   const damage = damagePercent(toCombatYard({ kind: "inferno", buildingdata, buildinghealthdata: null }), state.health, new Set(state.firedTraps));
   const monsters: Record<string, number> = {};

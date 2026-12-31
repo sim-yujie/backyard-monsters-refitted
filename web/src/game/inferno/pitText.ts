@@ -85,32 +85,28 @@ export const shortAmount = (value: number): string => {
 
 /**
  * What a milestone gives, by the id the server sends: Gobbard (IC9, the
- * owner's pick for new Inferno monster 1, 12 Dec 2026) and the Pit Lantern
- * (no art yet).
+ * owner's pick for new Inferno monster 1, 12 Dec 2026).
  */
 const MILESTONE_NAMES: Readonly<Record<string, string>> = {
   IC9: "Gobbard, a new Inferno monster",
-  pitLantern: "the Pit Lantern decoration",
 };
 
 /** Short names for the pit map's cards and Gobbard's cage. */
 const MILESTONE_SHORT: Readonly<Record<string, string>> = {
   IC9: "Gobbard",
-  pitLantern: "Pit Lantern",
 };
 
-/** What a milestone pays besides Shiny, short ("Gobbard", "Pit Lantern"), or null. */
+/** What a milestone pays besides Shiny, short ("Gobbard", "10% more storage"), or null. */
 export const milestoneName = (milestone: NonNullable<PitFloorView["milestone"]>): string | null => {
-  const id = milestone.monster ?? milestone.decoration;
-  if (!id) return null;
-  return MILESTONE_SHORT[id] ?? (milestone.monster ? "New monster" : "Decoration");
+  if (milestone.monster) return MILESTONE_SHORT[milestone.monster] ?? "New monster";
+  return milestone.storage ? `${milestone.storage}% more storage` : null;
 };
 
-/** A milestone's words: "25 Shiny + the Pit Lantern". */
+/** A milestone's words: "100 Shiny + 10% more Inferno storage for good". */
 export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>): string => {
   const parts = [`${milestone.shiny} Shiny`];
   if (milestone.monster) parts.push(MILESTONE_NAMES[milestone.monster] ?? "a new Inferno monster");
-  if (milestone.decoration) parts.push(MILESTONE_NAMES[milestone.decoration] ?? "a decoration");
+  if (milestone.storage) parts.push(`${milestone.storage}% more Inferno storage for good`);
   return parts.join(" + ");
 };
 

@@ -474,7 +474,7 @@ export interface PitFloorView {
   /** Its loot, each resource. */
   readonly loot: number;
   /** What clearing it pays once besides. */
-  readonly milestone?: { readonly shiny: number; readonly monster?: string; readonly decoration?: string };
+  readonly milestone?: { readonly shiny: number; readonly monster?: string; readonly storage?: number };
 }
 
 /** `GET /bm/inferno/pit`'s `pit`, and the Inferno load's: sealed or open, and its floors. */
@@ -539,7 +539,7 @@ export interface PitLanding {
   readonly floor: number;
   readonly cleared: boolean;
   readonly clearloot: InfernoAmounts;
-  readonly milestone: { readonly shiny: number; readonly monster?: string; readonly decoration?: string } | null;
+  readonly milestone: { readonly shiny: number; readonly monster?: string; readonly storage?: number } | null;
   readonly next: number | null;
 }
 

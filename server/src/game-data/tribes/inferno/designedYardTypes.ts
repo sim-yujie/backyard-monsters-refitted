@@ -18,7 +18,7 @@ export const DESIGNED_SLOTS: readonly DesignedSlot[] = ["gauntlet", "molochTier"
 
 /** The highest yard number each kind takes. */
 export const DESIGNED_SLOT_MAX: Readonly<Record<DesignedSlot, number>> = {
-  gauntlet: 60,
+  gauntlet: 300,
   molochTier: 99,
 };
 

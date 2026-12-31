@@ -1,4 +1,4 @@
-import { B, M, Q, S, mirrorX, swap, type Idea, type Point } from "../board.js";
+import { B, M, Q, S, mirrorX, mirrorY, swap, type Idea, type Point } from "../board.js";
 
 export const shield: Idea = {
   name: "shield",
@@ -14,8 +14,13 @@ export const shield: Idea = {
         const thick = t >= 2 ? 3 : 2;
         const teeth = p.pick(true, false);
         const back = t >= 2 ? -10 : -5;
-        p.hall = [-4.75, -13.5];
-        p.compound([4.75, -13.5]);
+        // Two Compounds: one on each side of the Under Hall.
+        const two = p.guards > 1 && t >= 3;
+        const x = two ? 15 : 11;
+        const next = two ? 3.5 : 4.25;
+        p.hall = two ? [0, -13.5] : [-4.75, -13.5];
+        p.compound([two ? 9.25 : 4.75, -13.5]);
+        if (two) p.compound([-9.25, -13.5]);
         for (let k = 0; k < thick; k++) p.wall([-w, k], [w, k]);
         p.repeat(mirrorX, 2, () => {
           p.wall([w, 0], [w, back]);
@@ -25,9 +30,9 @@ export const shield: Idea = {
             p.post(k % 2, k % 2 ? Q : B, [x, -2.75]);
             if (t || k < 2) p.post(3 + (k % 2), k % 2 ? M : S, [x, -7]);
           }
-          p.post(2, S, [11, -11.5]);
-          p.post(5, M, [11, -15.75]);
-          if (t >= 2) p.post(6, B, [15.25, -11.5], [15.25, -15.75]);
+          p.post(2, S, [x, -11.5]);
+          p.post(5, M, [x, -15.75]);
+          if (t >= 2) p.post(6, B, [x + next, -11.5], [x + next, -15.75]);
           p.trap([w + 2, 2], [w + 2, -1], [w + 3, -4], [w + 4, 0], [w + 2, -7], [w + 4, -8]);
           p.trap([2, thick + 1], [w - 1, thick + 4], [12, thick + 4], [8, thick + 4]);
         });
@@ -60,6 +65,34 @@ export const shield: Idea = {
           p.trap([7, 17], [9, 16], [13, 13], [1, 20], [-3, 20], [12, 15]);
           if (t >= 2) p.trap([5, 20], [-7, 20], [-11, 20], [7, 19]);
           p.town(0, [-13.5, -13], [-13.5, 5], [-1, 0]);
+        });
+      },
+    },
+    {
+      name: "two-faces",
+      idea: "A thick wall in front, another behind, and nothing on the sides.",
+      answer: "Front and back are the same: thick wall, close guns. Come in from one of the open sides, through the town.",
+      from: 16,
+      draw: (p) => {
+        const hook = p.pick(6, 8);
+        p.compound([-9.25, 0]);
+        p.compound([9.25, 0]);
+        p.repeat(mirrorY, 2, (k) => {
+          p.wall([-22, 14], [22, 14]);
+          p.wall([-22, 15], [22, 15]);
+          p.repeat(mirrorX, 2, () => {
+            p.wall([22, 14], [22, hook]);
+            [2.25, 6.5, 10.75, 15, 19.25].forEach((x, i) => {
+              p.post(i % 3, [S, B, M, Q, S][(i + k) % 5]!, [x, 11.25]);
+              if (i < 3) p.post(3 + i, [M, S, B][(i + k) % 3]!, [x, 7]);
+            });
+            p.trap([2, 17], [6, 18], [10, 17], [14, 18], [18, 17], [22, 18], [24, 12]);
+          });
+        });
+        p.repeat(mirrorX, 2, () => {
+          p.prize([16, -2.25], [16, 2.25]);
+          p.store([20, -2.25], [20, 2.25]);
+          p.town(0, [23.5, -13], [23.5, 13], [1, 0]);
         });
       },
     },

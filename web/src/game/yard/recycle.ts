@@ -114,7 +114,10 @@ const capWithout = (
   }
   const bought = Math.max(0, Number(save.storedata?.["BIP"]?.q) || 0);
   const packing = Math.trunc((1 + 0.1 * bought) * 100) / 100;
-  return cap - (Math.floor(pool * packing) - Math.floor((pool - siloAt(building)) * packing));
+  // Storage won in Moloch's Pit (`PITS`, whole percent; only an Inferno yard has it).
+  const pit = 100 + Math.max(0, Number(save.storedata?.["PITS"]?.q) || 0);
+  const held = (room: number): number => Math.floor((Math.floor(room * packing) * pit) / 100);
+  return cap - (held(pool) - held(pool - siloAt(building)));
 };
 
 /** The champion roster as an array, whatever shape the save holds. */

@@ -43,5 +43,34 @@ export const fork: Idea = {
         p.town(1, [-15, -20.5], [15, -20.5], [0, -1]);
       },
     },
+    {
+      name: "comb",
+      idea: "Five slots full of guns between the teeth of a great comb.",
+      answer: "The slots are open in front and closed behind, so guns cannot help each other sideways. Clear one slot, or go round to the back.",
+      from: 16,
+      draw: (p) => {
+        const crown = p.pick(3, 0);
+        p.ring(-20, -12, 20, 0);
+        p.hall = [0, -6];
+        for (const [i, y] of [2.5, 6.25, 10].entries()) p.post(i * 2, i % 2 ? B : S, [-1.75, y], [1.75, y]);
+        p.repeat(mirrorX, 2, () => {
+          p.compound([9.25, -6]);
+          p.wall([4, 0], [4, 13 + crown]);
+          p.wall([12, 0], [12, 13]);
+          p.wall([20, 0], [20, 13 - crown]);
+          for (const [i, y] of [2.5, 6.25, 10].entries()) {
+            p.post(i, i % 2 ? M : B, [6.25, y]);
+            p.post(1 + i, i % 2 ? S : Q, [9.75, y]);
+            p.post(2 + i, i % 2 ? Q : S, [14.25, y]);
+            p.post(3 + i, i % 2 ? B : M, [17.75, y]);
+          }
+          p.post(2, S, [16.25, -8.25]);
+          p.post(4, M, [16.25, -3.75]);
+          p.trap([2, 14], [6, 14], [10, 15], [14, 15], [18, 14], [1, 17], [8, 17], [16, 17], [22, 10], [22, 5], [22, 0]);
+          p.town(1, [21.5, -12], [21.5, 0], [1, 0]);
+        });
+        p.town(0, [-20, -13.5], [20, -13.5], [0, -1]);
+      },
+    },
   ],
 };

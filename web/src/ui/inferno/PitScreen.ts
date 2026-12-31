@@ -166,11 +166,13 @@ export class PitScreen {
     return this.playtest ? "next" : pitFloorState(floor, this.next);
   }
 
-  /** Ten pips beside the count: one lit per cleared floor. */
+  /** Ten pips beside the count, for the painting the player is on: one lit per cleared floor. */
   private pips(): HTMLElement {
     const row = element("span", "pit-window__pips");
     row.setAttribute("aria-hidden", "true");
-    for (const floor of this.floors) {
+    const at = this.next === null ? this.floors.length - 1 : this.floors.findIndex((floor) => floor.floor === this.next);
+    const first = Math.floor(Math.max(0, at) / FLOORS_A_MAP) * FLOORS_A_MAP;
+    for (const floor of this.floors.slice(first, first + FLOORS_A_MAP)) {
       row.append(element("span", `pit-window__pip pit-window__pip--${this.stateOf(floor)}`));
     }
     return row;

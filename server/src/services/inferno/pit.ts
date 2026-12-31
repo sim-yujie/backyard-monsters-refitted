@@ -15,6 +15,7 @@ import { RESOURCE_KEYS, type ResourceAmounts } from "../../game-rules/combat/ind
 import type { SaveData } from "../../types/EntityData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
+import { PIT_STORAGE_KEY } from "../base/economy/resourceBudget.js";
 import type { DescentYardState } from "./descent.js";
 import type { InfernoProgressRecord } from "./infernoProgress.js";
 
@@ -125,7 +126,7 @@ export const pitMilestoneOf = (floor: number): PitMilestone | undefined =>
 
 /**
  * THE MONSTER UNLOCK HOOK: the new Inferno monsters the pit has unlocked
- * for this player, by id (`PIT_MONSTER_1`, Gobbard, at floor 10). A monster
+ * for this player, by id (`PIT_MONSTER_1`, Gobbard, at floor 20). A monster
  * is unlocked once its milestone is paid (`pit_rewards`); the landing that
  * pays it writes the unlock into the Inferno yard's `lockerdata`
  * (`pitLanding.ts`), and the Strongbox never sells it (`locker.ts`).
@@ -134,6 +135,15 @@ export const pitMonsterUnlocks = (progress: InfernoProgressRecord): string[] =>
   PIT_MILESTONES.filter((one) => one.monster && progress.pitRewards[String(one.floor)] !== undefined).map(
     (one) => one.monster!
   );
+
+/** The Inferno yard's `storedata` with the storage its paid milestones (`pit_rewards`) give, in whole percent together. */
+export const withPitStorage = (
+  storedata: JsonObject | null | undefined,
+  rewards: Readonly<Record<string, number>>
+): JsonObject => {
+  const q = PIT_MILESTONES.reduce((sum, one) => sum + (rewards[String(one.floor)] !== undefined ? (one.storage ?? 0) : 0), 0);
+  return { ...storedata, [PIT_STORAGE_KEY]: { q } };
+};
 
 /** What floor `floor` still has to give: its loot less what the attacks on it took. */
 export const pitLootLeft = (floor: number, looted: Partial<ResourceAmounts> | undefined): ResourceAmounts => {
@@ -218,7 +228,7 @@ export interface PitFloorView {
   /** Its loot, each resource. */
   readonly loot: number;
   /** What it pays once besides, if anything. */
-  readonly milestone?: { readonly shiny: number; readonly monster?: string; readonly decoration?: string };
+  readonly milestone?: { readonly shiny: number; readonly monster?: string; readonly storage?: number };
 }
 
 /** What the client is told about the pit (`GET /bm/inferno/pit`, and the Inferno load's `pit`). */
@@ -265,7 +275,7 @@ export const pitViewOf = (progress: InfernoProgressRecord, underHall: number): P
           milestone: {
             shiny: milestone.shiny,
             ...(milestone.monster && { monster: milestone.monster }),
-            ...(milestone.decoration && { decoration: milestone.decoration }),
+            ...(milestone.storage && { storage: milestone.storage }),
           },
         }),
       };
