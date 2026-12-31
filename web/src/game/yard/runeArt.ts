@@ -20,6 +20,10 @@ import type { YardKind } from "./buildingCosts";
  * ground would. Two sizes of each: `l` for the Under Hall's 160 footprint,
  * `s` for the 70 and 80 ones, so neither is shrunk far below its pixels.
  *
+ * No letters, ever (owner, 31 Dec 2026): the painted marks looked like Norse
+ * runes, several of which hate groups use, so the rings now carry flame drops,
+ * dots and small circles (`safe_marks.py`, the `.v2` pictures).
+ *
  * Every picture is twice as wide as it is tall (the footprint diamond's
  * ellipse) with the ring's outer edge at {@link RUNE_FILL} of its width, so a
  * ring's on-screen size is the footprint's width times {@link RUNE_REACH}.
@@ -81,7 +85,7 @@ export const runeArtFor = (
   const look = classicLook() ? "classic" : "modern";
   const width = (boxWidth * (RUNE_REACH[level - 1] ?? 1)) / RUNE_FILL;
   return {
-    url: `${ASSET_ROOT}sigil${level}-${size}.${look}@2x.webp`,
+    url: `${ASSET_ROOT}sigil${level}-${size}.${look}.v2@2x.webp`,
     width,
     height: width / 2,
   };
