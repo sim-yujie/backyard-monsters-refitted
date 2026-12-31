@@ -170,7 +170,7 @@ describe("LockerTab: Stats | Story in the Strongbox", () => {
     expectShut(tab, "IC8", "King Wormzer");
   });
 
-  it("Gobbard: shut until Moloch's Pit gives him, not there at all while INFERNO_NEXT is off", () => {
+  it("Gobbard: shut until the Cinder Pit gives him, not there at all while INFERNO_NEXT is off", () => {
     const tab = setup({ IC1: { t: 2 } }, "inferno");
     tab.pick("IC9");
     tab.view("story");

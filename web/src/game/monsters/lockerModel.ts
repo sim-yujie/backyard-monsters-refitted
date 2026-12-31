@@ -55,7 +55,7 @@ export type LockerRowState =
   | { readonly kind: "unlocking"; readonly endsAt: number }
   | { readonly kind: "available" }
   | { readonly kind: "locked"; readonly need: number }
-  /** Only Moloch's Pit unlocks it, by clearing `floor` (beta 12: Gobbard at 10). */
+  /** Only the Cinder Pit unlocks it, by clearing `floor` (beta 12: Gobbard at 10). */
   | { readonly kind: "pit"; readonly floor: number };
 
 export interface LockerRow {
@@ -66,7 +66,7 @@ export interface LockerRow {
 /** Why Start or Instant cannot be pressed, under the server's refusal keys. */
 export type UnlockGate =
   | { readonly reason: "alreadyUnlocked" }
-  /** Moloch's Pit unlocks it, never the Strongbox (the server's `pitMonster`). */
+  /** The Cinder Pit unlocks it, never the Strongbox (the server's `pitMonster`). */
   | { readonly reason: "pitMonster"; readonly floor: number }
   | { readonly reason: "unlockRunning"; readonly monster: string }
   | { readonly reason: "noLocker" }
@@ -281,7 +281,7 @@ export const gateText = (gate: UnlockGate, realm: MonsterRealm = "surface"): str
     case "alreadyUnlocked":
       return "Already unlocked";
     case "pitMonster":
-      return `Clear Moloch's Pit floor ${gate.floor} to unlock`;
+      return `Clear Cinder Pit floor ${gate.floor} to unlock`;
     case "unlockRunning":
       return "Another unlock is running";
     case "noLocker":

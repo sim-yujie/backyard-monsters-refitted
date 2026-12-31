@@ -16,7 +16,7 @@ import { pitFloorName, pitRefusal } from "./pitText";
 import { housesMonsters, tribeRoster } from "./tribeEntry";
 
 /**
- * Moloch's Pit's window and its Attack (beta 12): the floors from
+ * The Cinder Pit's window and its Attack (beta 12): the floors from
  * `GET /bm/inferno/pit`, and Attack on the next one starting the server's
  * floor attack (`POST /bm/inferno/attack/start` kind `pit`) and the attack
  * scene on it, fought as a Moloch tribe is (`tribeEntry.ts`).
@@ -34,7 +34,7 @@ export interface PitEntryDeps {
   };
 }
 
-export const PIT_LOAD_FAILED = "Moloch's Pit could not be loaded. Try again in a moment.";
+export const PIT_LOAD_FAILED = "The Cinder Pit could not be loaded. Try again in a moment.";
 export const PIT_OFFLINE = "Could not reach the server. Check your connection.";
 
 /** The attack scene's target for a started floor attack. */

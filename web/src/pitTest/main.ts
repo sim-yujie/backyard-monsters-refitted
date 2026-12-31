@@ -18,7 +18,7 @@ import { installGameUiSounds } from "@/game/sound/sound";
 import { startPitTest } from "./PitTestApp";
 
 /**
- * The Pit test page (owner, 30 Dec 2026): fight any floor of Moloch's Pit with
+ * The Pit test page (owner, 30 Dec 2026): fight any floor of the Cinder Pit with
  * a made-up player and army, on the local test game only, at `/pit-test`.
  *
  * A page of its own beside the game (`web/pit-test.html`), not a screen in it:

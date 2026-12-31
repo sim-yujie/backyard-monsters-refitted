@@ -118,7 +118,7 @@ export interface BattleAttacker extends LootAttacker {
  * and beta 12's Brimstone runes went in. So do patch 11.4 as it went live,
  * `e44cabcd987c9e9c` (Fomor's "Aerial Defense first"), beta 12's before
  * main's 11.4 was merged back, `3337ce6a175ddb8c` (the bigger Inferno yard
- * and the Brimstone runes), Gobbard's (IC9, beta 12's Moloch's Pit monster,
+ * and the Brimstone runes), Gobbard's (IC9, beta 12's Cinder Pit monster,
  * 13 Dec 2026), `e402ea236443c957`, Gobbard's with his range cut to 240
  * (owner, 13 Dec 2026), `860507092423084b`, and beta 12's after main's 11.4
  * was merged back, `70195a43d1495a5f`: an attack started on any of them and
@@ -318,7 +318,7 @@ const FOOTPRINT_CELLS_RULES: readonly string[] = [
  * `BattleOptions.fomorAerialFirst`): patch 11.4's as it went live,
  * `e44cabcd987c9e9c`, which beta 12's Brimstone runes (merged with 11.4)
  * replaced, and beta 12's after main's 11.4 was merged back,
- * `70195a43d1495a5f`, which Moloch's Pit and Gobbard (IC9) merged with it
+ * `70195a43d1495a5f`, which the Cinder Pit and Gobbard (IC9) merged with it
  * replaced, and beta 12's with the two together, `0f5a118e38298d87`, which the
  * owner's version raise for Inferno monsters at their Inferno Academy level
  * (14 Dec 2026) replaced. An attack started under any older rules, patch 11.3's

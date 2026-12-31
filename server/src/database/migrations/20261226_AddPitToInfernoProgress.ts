@@ -1,7 +1,7 @@
 import { Migration } from "@mikro-orm/migrations";
 
 /**
- * Moloch's Pit (beta 12, `config/PitConfig.ts`, `services/inferno/pit.ts`):
+ * The Cinder Pit (beta 12, `config/PitConfig.ts`, `services/inferno/pit.ts`):
  * the player's pit, on their `bym.inferno_progress` row.
  *
  * - `pit_opened_at`: when the pit raid was won and the pit opened; null until then.

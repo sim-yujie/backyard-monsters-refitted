@@ -13,7 +13,7 @@ import floor from "./fixtures/floor-20.json";
 const targetOf = (pitTest: boolean): AttackTarget => ({
   baseid: floor.base.baseid,
   kind: "wild",
-  name: "Moloch's Pit, floor 20",
+  name: "The Cinder Pit, floor 20",
   roster: {
     monsters: floor.army,
     levels: floor.attackeracademy,

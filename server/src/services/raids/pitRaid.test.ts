@@ -8,7 +8,7 @@ import { INFERNO_RAID_TRIBE } from "./infernoRaid.js";
 import { dropTicks } from "./raidDrops.js";
 import { isPitRaidPlan, pitRaidArmy, pitRaidEvents, pitRaidWon, planPitRaid } from "./pitRaid.js";
 
-/** Moloch's pit raid's plan (beta 12, `pitRaid.ts`). */
+/** The Cinder Pit raid's plan (beta 12, `pitRaid.ts`). */
 
 describe("the pit raid's army", () => {
   test("is the same for every yard and seed: three waves, 520 space at level 2", () => {

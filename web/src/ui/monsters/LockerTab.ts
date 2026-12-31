@@ -403,7 +403,7 @@ export class LockerTab implements MonstersTab {
         }
         case "pit":
           state.textContent = `Pit ${row.state.floor}`;
-          title = `${row.monster.name}: Moloch's Pit floor ${row.state.floor} reward`;
+          title = `${row.monster.name}: Cinder Pit floor ${row.state.floor} reward`;
           marks.push(lockArt(26, "hatch-monster__lock"));
           break;
       }
@@ -477,8 +477,8 @@ export class LockerTab implements MonstersTab {
     } else if (state.kind === "pit") {
       const note = document.createElement("p");
       note.className = "monsters-gate";
-      note.textContent = `Moloch's Pit floor ${state.floor} reward`;
-      note.title = `Clear floor ${state.floor} of Moloch's Pit to unlock ${monster.name}. It is not sold in the ${this.words.locker}.`;
+      note.textContent = `Cinder Pit floor ${state.floor} reward`;
+      note.title = `Clear floor ${state.floor} of the Cinder Pit to unlock ${monster.name}. It is not sold in the ${this.words.locker}.`;
       action.append(note);
     } else {
       const gate = startGate(monster, store);

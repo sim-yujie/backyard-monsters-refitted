@@ -29,7 +29,7 @@
     "siege.ts": "37711bb07325f33bf0c0007205931668fdc5c9bad6d162ed0f7acff958c0521d",
     "specialMoves.ts": "feae0fe43e4544c5126856e6e8086473d8129eef85f4a8b70b68010ac28135c3",
     "stance.ts": "dfd5d648a7936cb63e767845359f1c592ce36bdb88b9e85d7e974f31a804facd",
-    "stats.ts": "14d628738c322ac4250d86f4aaac7c18a8f5199df7d3631bab8dd456029b78a9",
+    "stats.ts": "33954f9a6cc84e71e894e648c1f420cf2b8e6f27d40fc444796b1dff9037b6d8",
     "targeting.ts": "958db00651c30d2867c63b33a48a72e26adda02e18f6256efc9b1555761f8b77",
     "types.ts": "81989de0225090eccc97ec5a8a32c59cd69f9ddaed5b10ef70946446f6b8bf2c",
     "vacuum.ts": "4009567f942acbfbb4ed22f9934e3c2b38dc69a9fa2a9cfcb8145d43193be999",
@@ -37,5 +37,5 @@
     "yard.ts": "55b1a4045a7f78eb787c06f909c03fb63a40e24cfdd327b8b2214de7ae4110bc"
   },
   "count": 35,
-  "version": "a5622ac22594adc8"
+  "version": "abbf7858d7bfb736"
 }

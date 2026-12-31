@@ -161,7 +161,7 @@ describe("IC8 King Wormzer's splash (`KingWormzer.as:13-27`, Infernal Lab since 
 });
 
 
-describe("IC9 Gobbard's magma mortar (beta 12, Moloch's Pit floor 10)", () => {
+describe("IC9 Gobbard's magma mortar (beta 12, Cinder Pit floor 10)", () => {
   const damage = monsterStat("IC9", "damage", 1);
 
   it("is level 1 only: range 240, any building, a slow 90-tick lob", () => {

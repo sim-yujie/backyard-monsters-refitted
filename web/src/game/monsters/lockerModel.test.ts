@@ -108,14 +108,14 @@ describe("lockerRows", () => {
   });
 });
 
-describe("Gobbard (IC9), Moloch's Pit's floor 20 reward (beta 12)", () => {
+describe("Gobbard (IC9), the Cinder Pit's floor 20 reward (beta 12)", () => {
   it("is listed in the Strongbox, never for sale: its row says the pit floor until the pit unlocks him", () => {
     const gobbard = entry("IC9");
     expect(gobbard.pitFloor).toBe(20);
     expect(rowState(gobbard, contextOf())).toEqual({ kind: "pit", floor: 20 });
     expect(startGate(gobbard, contextOf())).toEqual({ reason: "pitMonster", floor: 20 });
     expect(instantGate(gobbard, contextOf())).toEqual({ reason: "pitMonster", floor: 20 });
-    expect(gateText({ reason: "pitMonster", floor: 20 }, "inferno")).toBe("Clear Moloch's Pit floor 20 to unlock");
+    expect(gateText({ reason: "pitMonster", floor: 20 }, "inferno")).toBe("Clear Cinder Pit floor 20 to unlock");
     expect(rowState(gobbard, contextOf({ lockerdata: { IC9: { t: 2 } } }))).toEqual({ kind: "unlocked" });
   });
 });

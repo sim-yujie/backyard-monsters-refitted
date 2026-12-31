@@ -203,7 +203,7 @@ describe("loading the Inferno yard", () => {
       `findOne {"basesaveid":${MAIN_BASESAVEID}} locked`,
       `findOne {"baseid":"${YARD_BASEID}"} locked`,
       "flush",
-      // Moloch's Pit (beta 12): the progress row, read after the yard is written.
+      // The Cinder Pit (beta 12): the progress row, read after the yard is written.
       `findOne {"userid":7}`,
     ]);
     expect(yardRow!.savetime).toBe(NOW);

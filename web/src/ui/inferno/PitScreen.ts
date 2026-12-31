@@ -27,7 +27,7 @@ import { RESOURCE_KEYS, resourceIcon } from "@/ui/resourceIcon";
 import "@/ui/styles/inferno.css";
 
 /**
- * Moloch's Pit's window (beta 12, round 2): a painted map you travel down,
+ * The Cinder Pit's window (beta 12, round 2): a painted map you travel down,
  * as Moloch's Descent's (owner, desk pit-pick, 13 Dec 2026: "Its meant to be
  * a game"). Each floor is a badge on its landing: lit for the next floor,
  * ticked once cleared, chained while locked; Gobbard's shape waits in the
@@ -92,7 +92,7 @@ export class PitScreen {
     this.map.addEventListener("click", (event) => {
       if (event.target === this.map || event.target instanceof HTMLImageElement) this.closeCard();
     });
-    this.status = element("p", "pit-window__status", "Loading Moloch's Pit…");
+    this.status = element("p", "pit-window__status", "Loading the Cinder Pit…");
     this.popup.setContent(this.status, this.map);
     this.popup.mount(host);
   }

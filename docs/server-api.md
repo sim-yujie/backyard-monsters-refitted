@@ -866,7 +866,7 @@ as beta 12 ships): the Inferno table stops at Under Hall 6 and Block 3 (`propsFo
 `INFERNO_COSTS_BEFORE_NEXT`, so every upgrade, Shiny, wall, planner and catch-up path refuses Under
 Hall 7 and Block 4), the Inferno has no fortify ladder (no Brimstone runes), a level 6 Compound
 holds 1,820 (`housingBunkerCapacity()`) and the one-time CPD6 Housing Expansion is not granted,
-the Inferno load sends no `pit`, Moloch's pit raid is never offered (his Inferno raids come at
+the Inferno load sends no `pit`, the Cinder Pit raid is never offered (his Inferno raids come at
 Under Hall 3+ as before), and `GET /bm/inferno/pit` and a `kind: "pit"` attack start answer `403`
 `reason: "infernoNextOff"` (`requireInfernoNext`). On: all of beta 12's Inferno.
 

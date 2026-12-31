@@ -1,7 +1,7 @@
 import type { Player } from "./player.js";
 
 /**
- * Moloch's Pit's difficulty plan (owner, 31 Dec 2026): forty floors for each
+ * The Cinder Pit's difficulty plan (owner, 31 Dec 2026): forty floors for each
  * Under Hall from 4 to 10. The hall is a guide, never a lock. A floor need not
  * fall in one attack, and it only gets harder inside its forty. What a floor is
  * built with is in `table.ts`; this says how hard it should be.

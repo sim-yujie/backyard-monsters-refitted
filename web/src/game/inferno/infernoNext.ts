@@ -1,7 +1,7 @@
 /**
  * The Inferno's next part (beta 12): the bigger yard (Under Hall 7-10, more
  * Compounds, Resource Pods and Blocks, Block levels 4 and 5), Brimstone runes,
- * Moloch's Pit and Gobbard.
+ * The Cinder Pit and Gobbard.
  *
  * Beta 12 ships it hidden behind the server's `INFERNO_NEXT` switch, off by
  * default, so it can be opened later without a new release (owner, 18 Dec

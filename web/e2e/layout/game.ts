@@ -1318,7 +1318,7 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic", 
 };
 
 /**
- * Moloch's pit raid alert (beta 12), from the build's preview
+ * The Cinder Pit raid alert (beta 12), from the build's preview
  * (`__raidAlert(0, 0, "pit")`): his title and the 90% rule line.
  */
 export const openPitAlert = async (page: Page): Promise<boolean> => {
@@ -1335,7 +1335,7 @@ export const openPitAlert = async (page: Page): Promise<boolean> => {
 };
 
 /**
- * Moloch's Pit's floor window (beta 12) at its busiest, from the build's
+ * The Cinder Pit's floor window (beta 12) at its busiest, from the build's
  * preview (`__pitWindow(4)`): four floors cleared, floor 5 next with its
  * reward, five locked. Closed by `closeAll` the way it opened.
  */

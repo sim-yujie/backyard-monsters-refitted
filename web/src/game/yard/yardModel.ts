@@ -434,7 +434,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
     // The Christmas present stands east of the plot (beta 13, `game/gift/christmasGift.ts`).
     kind === "main" && holdsChristmasGift(response.buildingdata) ? giftYardMargin(expansionLevel) : 0,
-    // Moloch's Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
+    // The Cinder Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
     // Only when the load carries the pit: the Inferno load leaves it out while the server's `INFERNO_NEXT` is off.
     inferno && !foreign && (response as { pit?: unknown }).pit != null ? pitYardMargin(expansionLevel) : 0,
   );

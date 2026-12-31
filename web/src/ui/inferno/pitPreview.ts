@@ -2,7 +2,7 @@ import type { PitView } from "@/api/inferno";
 import { PitScreen } from "./PitScreen";
 
 /**
- * Moloch's Pit's window with fixed floors, no server (beta 12): for the
+ * The Cinder Pit's window with fixed floors, no server (beta 12): for the
  * layout check (`web/e2e/layout`) and the pictures. Installed as
  * `window.__pitWindow(cleared)` in a dev build or one built with
  * VITE_LAYOUT_CHECK=1, never in a release build. Returns its close.

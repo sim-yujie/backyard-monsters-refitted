@@ -1,7 +1,7 @@
 import { footprintOf } from "../../game-data/buildingFootprints.js";
 
 /**
- * Closing the wall gaps of a live Inferno yard, for Moloch's Pit floors made
+ * Closing the wall gaps of a live Inferno yard, for Cinder Pit floors made
  * from real player yards (`scripts/importPitFloors.ts`, owner 13 Dec 2026:
  * "close wall gaps").
  */

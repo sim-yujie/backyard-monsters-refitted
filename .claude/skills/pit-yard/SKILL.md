@@ -1,9 +1,9 @@
 ---
 name: pit-yard
-description: Use when the owner asks for a yard for Moloch's Pit (the Inferno gauntlet) in chat, for example "make floor 23, a maze, a bit harder" or "redo floor 8". Makes versions with the yard maker, checks them with test battles, takes real in-game pictures for the Review Desk and puts the chosen one in the game files.
+description: Use when the owner asks for a yard for the Cinder Pit (the Inferno gauntlet) in chat, for example "make floor 23, a maze, a bit harder" or "redo floor 8". Makes versions with the yard maker, checks them with test battles, takes real in-game pictures for the Review Desk and puts the chosen one in the game files.
 ---
 
-# A yard for Moloch's Pit
+# A yard for the Cinder Pit
 
 The maker is `server/scripts/pit/maker/` (its README explains it). Work in a worktree, from `server/`. One floor takes 10 seconds to half an hour (later floors are slower); run it in the background, at most eight at once.
 

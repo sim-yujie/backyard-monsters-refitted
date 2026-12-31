@@ -228,7 +228,7 @@ export const obtainableOrThrow = (monster: string, realm: MonsterRealm = "surfac
  * (`CREATURELOCKER.as:967-981`), plus the locker itself: `400 badRequest` not
  * obtainable; `409 alreadyUnlocked` already in `lockerdata`;
  * `409 unlockRunning {monster}` another unlock (or this one) is running;
- * `409 pitMonster {floor}` a monster only Moloch's Pit unlocks (beta 12:
+ * `409 pitMonster {floor}` a monster only the Cinder Pit unlocks (beta 12:
  * Gobbard, IC9, at floor 20; `pitFloor` in the catalogue, paid by the pit's
  * landing, `pitLanding.ts`);
  * `409 noLocker` no finished Monster Locker; `409 lockerBusy {id}` the Locker
@@ -248,7 +248,7 @@ export const unlockGate = (save: LockerSave, monster: string): MonsterEntry => {
   if (entry.pitFloor !== undefined) {
     throw yardRefusedErr(
       "pitMonster",
-      `Clear Moloch's Pit floor ${entry.pitFloor} to unlock ${entry.name}.`,
+      `Clear Cinder Pit floor ${entry.pitFloor} to unlock ${entry.name}.`,
       { floor: entry.pitFloor }
     );
   }

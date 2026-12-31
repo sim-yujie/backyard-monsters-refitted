@@ -30,7 +30,7 @@ describe("titles", () => {
   test("with INFERNO_NEXT off, the Pit's titles are out of play; on, every title is in", () => {
     const off = titlesInPlay(false).map((title) => title.id);
     expect(off).not.toContain("pit-boss");
-    // Every title proved by Moloch's Pit is tied to the switch, and only those.
+    // Every title proved by the Cinder Pit is tied to the switch, and only those.
     for (const title of TITLES) expect(off.includes(title.id)).toBe(title.rule.kind !== "pitFloor");
     expect(TITLES.filter((title) => title.infernoNext).map((title) => title.id)).toEqual(["pit-boss"]);
     expect(off).toHaveLength(TITLES.length - 1);

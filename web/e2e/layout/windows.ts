@@ -685,9 +685,9 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openInfernoAlert,
   },
   {
-    // Moloch's pit raid (beta 12): the Inferno alert with his title and the 90% rule.
+    // The Cinder Pit raid (beta 12): the Inferno alert with his title and the 90% rule.
     id: "raid-alert-pit",
-    label: "Moloch's pit raid alert",
+    label: "The Cinder Pit raid alert",
     panel: ".raid-alert--inferno",
     items: ".raid-alert__monster",
     tabs: false,
@@ -696,10 +696,10 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openPitAlert,
   },
   {
-    // Moloch's Pit's floors (beta 12): the title and the next
+    // The Cinder Pit's floors (beta 12): the title and the next
     // floor's Attack in sight; only the floors scroll.
     id: "pit-window",
-    label: "Moloch's Pit",
+    label: "Cinder Pit",
     panel: ".pit-window",
     items: ".pit-floor",
     tabs: false,

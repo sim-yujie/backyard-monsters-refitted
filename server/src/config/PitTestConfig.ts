@@ -4,7 +4,7 @@ import { isSwitchOn } from "./envValues.js";
 /**
  * The Pit test page's switch (local servers only, owner 30 Dec 2026).
  *
- * The page (`web/pit-test.html`) fights any floor of Moloch's Pit with a
+ * The page (`web/pit-test.html`) fights any floor of the Cinder Pit with a
  * made-up player and army. It is on only when ALL of these hold, as the tribe
  * yard editor's switch is (`TribeEditorConfig.ts`):
  *

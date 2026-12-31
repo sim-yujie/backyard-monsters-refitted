@@ -462,7 +462,7 @@ export const playerLandingOf = (response: unknown): PlayerLanding | null => {
     : null;
 };
 
-/* ── Moloch's Pit (beta 12, `services/inferno/pit.ts`) ── */
+/* ── The Cinder Pit (beta 12, `services/inferno/pit.ts`) ── */
 
 /** One floor as the pit's view lists it. */
 export interface PitFloorView {

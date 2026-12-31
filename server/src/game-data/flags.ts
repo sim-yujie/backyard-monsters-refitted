@@ -20,7 +20,7 @@ export const getFlags = () => ({
   inferno: devConfig.inferno ? 1 : 0,
   /**
    * The Inferno's next part (`INFERNO_NEXT`, `infernoConfig.next`; beta 12's
-   * bigger yard, Brimstone runes, Moloch's Pit and Gobbard): 1 on, 0 off. The
+   * bigger yard, Brimstone runes, the Cinder Pit and Gobbard): 1 on, 0 off. The
    * page hides them while it is 0 (`web/src/game/inferno/infernoNext.ts`).
    */
   infernoNext: infernoConfig.next ? 1 : 0,
