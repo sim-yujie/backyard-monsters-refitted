@@ -6,15 +6,16 @@ export const bait: Idea = {
   designs: [
     {
       name: "fangs",
-      idea: "Two fangs guard a tempting Resource Pod.",
+      idea: "Two closed gun rooms, the fangs, guard a tempting Resource Pod.",
       answer: "Start behind a fang and knock out its towers before going for the Pod.",
       draw: (p) => {
         const t = p.size;
         const tip = 12 + 4 * Math.min(t, 3);
-        const hook = p.pick(0, 1);
+        const near = p.pick(0, 1);
         p.compound([-10, -10]);
         p.repeat(swap, 2, () => {
-          p.wall([-5, 2], [-5, 5], [5, 5], [5, tip], [hook ? -2 : 0, tip], [hook ? -2 : 0, tip - (hook && t ? 3 : 1)]);
+          // Closed rooms: open walls with bent ends, crossing at the corner, drew a hooked cross.
+          p.ring(-5, 5, 5, tip);
           p.post(0, S, [2, 8]);
           p.post(1, B, [-2.25, 8]);
           p.post(2, M, [-8, 2]);
@@ -23,17 +24,16 @@ export const bait: Idea = {
           for (let i = 0; i < Math.min(t, 3); i++) {
             const y = 12.25 + 4.25 * i;
             p.post(3 + i * 2, i % 2 ? S : Q, [2.25, y]);
-            if (i || !hook) p.post(6 + i * 2, B, [-6.75, y - 0.25]);
+            if (i || !near) p.post(6 + i * 2, B, [-7.25, y - 0.25]);
             p.trap([6, y + 0.75], [8, y + 1.75]);
           }
           if (t) p.wall([-5, 2], [-5, -5]);
           if (t >= 2) {
-            p.wall([-10, 5], [-10, tip - 1], [-7, tip - 1]);
             p.post(4, M, [-13, 3], [-13, 7.25]);
             p.post(7, S, [-13, 11.5]);
           }
           if (t >= 3) p.post(9, Q, [-13, 15.75]);
-          if (!t || (t === 1 && hook)) p.store([-4.75, 12.5]);
+          if (!t || (t === 1 && near)) p.store(near ? [-8.5, 7.5] : [-8.5, 9.5]);
           p.town(0, [t >= 2 ? -16 : -15, -14], [t >= 2 ? -16 : -15, t ? 10 : 2], [-1, 0]);
         });
         p.prize([10.5, 10.5]);

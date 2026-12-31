@@ -12,11 +12,10 @@ import { CannotMake, makeFloor, type Request } from "./tune.js";
  *   bun scripts/pit/maker/make.ts --ideas
  *   bun scripts/pit/maker/make.ts --floor 23 [--idea maze] [--harder 1] [--seed 2] --out <file.json>
  *   … --nearest         takes the nearest yard when the table's row cannot be as hard as the floor should be
- *   … --magma           Magma Towers for Sharpshooters from the start, easier on a player without flyers
  *   … --save            puts it in the game's files too (`gauntlet/yard-NN.ts`)
  *   bun scripts/pit/maker/make.ts --ladder 1-5 --out <folder> [--save]     the saved floors again
  */
-const USAGE = "use --ideas, or --floor <n> [--idea <name>] [--harder <-2..2>] [--seed <n>] --out <file.json> [--nearest] [--magma] [--save], or --ladder <from-to> --out <folder> [--save]";
+const USAGE = "use --ideas, or --floor <n> [--idea <name>] [--harder <-2..2>] [--seed <n>] --out <file.json> [--nearest] [--save], or --ladder <from-to> --out <folder> [--save]";
 
 const whole = (name: string, value: string): number => {
   if (!/^-?\d+$/.test(value)) throw new CannotMake(`${name} must be a whole number, not "${value}"`);
@@ -47,7 +46,7 @@ const main = (args: string[]): void => {
   const flags = new Set<string>();
   for (let i = 0; i < args.length; i++) {
     const name = args[i]!;
-    if (["--ideas", "--save", "--nearest", "--magma"].includes(name)) flags.add(name);
+    if (["--ideas", "--save", "--nearest"].includes(name)) flags.add(name);
     else if (["--floor", "--idea", "--harder", "--seed", "--out", "--ladder"].includes(name)) {
       const value = args[++i];
       if (value === undefined || value.startsWith("--")) throw new CannotMake(`${name} needs a value; ${USAGE}`);
@@ -79,7 +78,7 @@ const main = (args: string[]): void => {
   const usual = usualFor(whole("--floor", given.get("--floor")!));
   const idea = given.get("--idea");
   const number = (name: string) => (given.has(name) ? whole(name, given.get(name)!) : undefined);
-  makeOne({ floor: usual.floor, idea: idea ?? usual.idea, harder: number("--harder") ?? (idea ? 0 : usual.harder), seed: number("--seed") ?? (idea ? 1 : usual.seed), ...((flags.has("--nearest") || (!idea && usual.nearest)) && { nearest: true as const }), ...((flags.has("--magma") || (!idea && usual.magma)) && { magma: true as const }) }, out, flags.has("--save"));
+  makeOne({ floor: usual.floor, idea: idea ?? usual.idea, harder: number("--harder") ?? (idea ? 0 : usual.harder), seed: number("--seed") ?? (idea ? 1 : usual.seed), ...((flags.has("--nearest") || (!idea && usual.nearest)) && { nearest: true as const }) }, out, flags.has("--save"));
 };
 
 try {

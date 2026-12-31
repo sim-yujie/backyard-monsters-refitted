@@ -2,8 +2,8 @@ import { footprintOf } from "../../../src/game-data/buildingFootprints.js";
 import { housingSpace } from "../../../src/game-data/monsterCatalogue.js";
 import { mulberry32, seedFrom } from "../../../src/game-rules/combat/rng.js";
 import { yardSize } from "../../../src/services/yardplanner/layoutGeometry.js";
-import { hallFor, LAST_FLOOR, roomOf, rowFor } from "../table.js";
-import { COMPOUND, HALL, MOST, PLOT_STEPS, TOWERS, TRAP, WALL, countAt, levelCap, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
+import { hallFor, LAST_FLOOR, roomOf, rowFor, shareOf } from "../table.js";
+import { COMPOUND, HALL, HARVESTERS, MOST, PLOT_STEPS, TOWERS, TRAP, WALL, countAt, levelCap, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
 import { B, Board, M, Q, S, type Point, type Quarter } from "./board.js";
 import type { Named } from "./ideas/index.js";
 
@@ -16,27 +16,22 @@ import type { Named } from "./ideas/index.js";
 export interface Knobs {
   /** 0 to 1: the number of guns and traps, and how full the Compounds are. */
   readonly power: number;
-  /**
-   * 0 to 1: the share of the drawing's Quake and Blast Towers that stay. Those
-   * two cannot shoot up: many of them side by side stop everyone who walks and
-   * nobody who flies.
-   */
-  readonly ground?: number;
-  /** Magma Towers in the Sharpshooters' places, on the floors that have both: the strongest against flyers. */
-  readonly magma?: boolean;
+  /** As many towers that hit flyers as the shares allow, and fewer Quake and Blast Towers, which only hit those who walk. */
+  readonly antiAir?: boolean;
   /** The walls' level, by default the highest the Under Hall allows. Only those who walk notice it. */
   readonly walls?: number;
+  /** To try levels out only: a yard with another level than its row's breaks the rules. */
+  readonly towerLevel?: number;
+  readonly monsterLevel?: number;
 }
 
-
 const POD = 6, STRONGBOX = 8, JUICER = 9, PLANNER = 10, STORE = 12, INCUBATOR = 13, CONTROL = 16, ACADEMY = 26, LAB = 116;
-const HARVESTERS = [1, 2, 3, 4] as const;
 
 const share = (low: number, high: number, at: number): number => low + (high - low) * Math.max(0, Math.min(1, at));
 const between = (low: number, high: number, at: number): number => Math.round(share(low, high, at));
 const sizeOf = (type: number): number => footprintOf(type, "inferno").w;
 /** Floors by size of drawing, 0 to 4. */
-export const sizeFor = (floor: number): number => (floor <= 2 ? 0 : floor <= 6 ? 1 : floor <= 11 ? 2 : floor <= 17 ? 3 : 4);
+export const sizeFor = (floor: number): number => (floor <= 2 ? 0 : floor <= 6 ? 1 : floor <= 10 ? 2 : floor <= 17 ? 3 : 4);
 
 /** Moloch's own mix, as shares of the Compounds' room: Balthazars against flyers from Under Hall 3. */
 const GARRISON: Readonly<Record<number, Readonly<Record<string, number>>>> = {
@@ -79,9 +74,10 @@ export interface Drawn {
   readonly faults: readonly string[];
 }
 
-export const build = ({ design, idea }: Named, floor: number, seed: number, { power, ground = 1, magma = false, walls = Infinity }: Knobs): Drawn => {
+export const build = ({ design, idea }: Named, floor: number, seed: number, { power, antiAir = false, walls = Infinity, ...tryOut }: Knobs): Drawn => {
   const rng = mulberry32((seedFrom(`${idea.name}/${design.name}`) ^ Math.imul(seed + 1, 0x9e3779b1) ^ Math.imul(floor, 0x85ebca6b)) >>> 0);
-  const row = rowFor(floor);
+  const row = { ...rowFor(floor), ...tryOut };
+  const { mix } = row;
   const hall = hallFor(floor);
   const climb = (floor - 1) / 19;
   const inBand = inBandOf(floor);
@@ -127,40 +123,36 @@ export const build = ({ design, idea }: Named, floor: number, seed: number, { po
 
   // Guns: rank by rank, a whole ring of posts at a time, so an armed yard stays symmetric.
   const groups = new Map<string, { rank: number; order: number; posts: typeof p.posts }>();
-  // The drawing's harvester places are the last posts: a gun inside the walls beats one in town.
-  const last = p.stores.map((at) => ({ at, rank: 99, type: [S, M, Q, B][ring(at) % 4]! }));
-  for (const post of [...p.posts, ...last]) {
+  for (const post of p.posts) {
     const key = `${post.rank}:${ring(post.at)}`;
     const held = groups.get(key);
     if (held) held.posts.push(post);
     else groups.set(key, { rank: post.rank, order: rng.float(), posts: [post] });
   }
-  const guns = Math.round(share(4, MOST.towers, power));
+  const guns = Math.min(2 * Math.round((mix.towers * share(0.5, 1, power)) / 2), p.posts.length);
   let armed = 0;
-  const spare: Point[] = [];
-  const manned: { readonly at: Point; type: number }[][] = [];
-  let walkerRings = 0;
-  const as = (type: number) => (magma && type === S && row.towers.includes(M) ? M : type);
-  for (const { posts } of [...groups.values()].sort((a, b) => a.rank - b.rank || a.order - b.order)) {
-    // Never fewer guns than the row has types.
-    if (armed >= guns || (armed >= row.towers.length && armed + posts.length / 2 > guns) || armed + posts.length > MOST.towers) {
-      spare.push(...posts.map(({ at }) => at));
-      continue;
+  // Where a resource building stands instead: the drawing's own places first, then every post without a gun.
+  const spare: Point[] = [...p.stores];
+  const shares = sharesOf(row.towers, guns, antiAir);
+  const plenty = () => [...shares].sort((a, b) => b[1] - a[1])[0]![0];
+  for (const { posts } of [...groups.values()].sort((a, b) => a.rank - b.rank || a.order - b.order))
+    // Two by two so both sides match, in the row's shares; the drawing's own type where there are any left.
+    for (const pair of pairsOf(posts)) {
+      if (armed + pair.length > guns) {
+        spare.push(...pair.map(({ at }) => at));
+        continue;
+      }
+      armed += pair.length;
+      const drawn = allowed(pair[0]!.type, row.towers);
+      const same = shares.get(drawn)! >= pair.length ? drawn : plenty();
+      // The last two of a floor may be the odd ones of two types.
+      const match = shares.get(same)! >= pair.length;
+      for (const { at } of pair) {
+        const type = match ? same : plenty();
+        shares.set(type, shares.get(type)! - 1);
+        need(type, row.towerLevel, at, "a tower");
+      }
     }
-    armed += posts.length;
-    // Quake and Blast Towers cannot shoot up. Of the rings that have them, only the share `ground` keeps them.
-    let swap = false;
-    if (posts.some(({ type }) => type === Q || type === B)) {
-      swap = Math.floor((walkerRings + 1) * (1 - ground) + 0.5) > Math.floor(walkerRings * (1 - ground) + 0.5);
-      walkerRings++;
-    }
-    manned.push(posts.map(({ at, type }) => ({ at, type: allowed(as(swap ? (type === Q ? M : type === B ? S : type) : type), row.towers) })));
-  }
-  everyType(manned, row.towers);
-  for (const { at, type } of manned.flat()) need(type, row.towerLevel, at, "a tower");
-  // More guns than the drawing has posts: the rest stand among the houses, in the same mix.
-  const mixed = row.towers.filter((type) => ground > 0 || (type !== Q && type !== B));
-  const extra = Array.from({ length: spare.length ? 0 : Math.max(0, guns - armed) }, (_, i) => mixed[i % mixed.length]!);
 
   // The town. Its singles stand on the big places first, then along the quarters' lines.
   const town = townFor(hall, floor);
@@ -169,41 +161,58 @@ export const build = ({ design, idea }: Named, floor: number, seed: number, { po
     need(type, levelOf(type, hall, inBand), at, "a town building");
   }
   for (const at of p.prizes) need(POD, levelOf(POD, hall, inBand), at, "a Pod");
-  const crops = new Map<number, number>();
   const kinds = new Set<number>();
-  const harvest = (at: Point) => {
-    const key = ring(at);
-    if (!crops.has(key)) crops.set(key, HARVESTERS[(crops.size + crop) % 4]!);
-    const type = crops.get(key)!;
-    kinds.add(type);
-    need(type, levelOf(type, hall, inBand), at, "a harvester");
-  };
+  // The types take turns, two by two, so there are as many of each.
+  const planted = new Map<number, number>(HARVESTERS.map((_, i) => [HARVESTERS[(i + crop) % 4]!, 0]));
+  const rarest = (): number => [...planted].sort((a, b) => a[1] - b[1])[0]![0];
   let grown = 0;
-  for (const at of spare) {
-    harvest(at);
-    grown++;
+  for (let i = 0; i < spare.length && grown < mix.resources; i += 2) {
+    const two = rarest();
+    const same = planted.get(two)! + 2 <= mix.resources / 4;
+    for (const at of spare.slice(i, i + 2)) {
+      if (grown >= mix.resources) break;
+      const type = same ? two : rarest();
+      need(type, levelOf(type, hall, inBand), at, "a harvester");
+      planted.set(type, planted.get(type)! + 1);
+      kinds.add(type);
+      grown++;
+    }
   }
   const pods = Math.max(p.prizes.length ? 0 : 1, between(2, 5, climb) - p.prizes.length);
   town.push(...Array<number>(Math.max(0, pods)).fill(POD));
-  const fields = HARVESTERS.map((_, i) => HARVESTERS[(i + crop) % 4]!);
-  town.push(...fields.filter((type) => !kinds.has(type)));
-  const wanted = between(5, 14, climb);
-  for (let i = 0; grown + i < wanted; i++) town.push(fields[i % 4]!);
+  for (; grown < mix.resources; grown++) {
+    const type = rarest();
+    planted.set(type, planted.get(type)! + 1);
+    town.push(type);
+  }
   // A Compound the drawing has no place for stands in town.
   const late = row.compounds.slice(p.compounds.length);
   town.push(...late.map(() => COMPOUND));
-  town.push(...extra);
-  // Biggest first; of the small ones the first of each kind, then the guns, then more harvesters.
+  // Biggest first; of the small ones the first of each kind, then more harvesters.
   const seen = new Set<number>();
   const queue = town.map((type) => {
     const again = seen.has(type);
     seen.add(type);
-    return { type, after: TOWERS.includes(type) ? 1 : again || kinds.has(type) ? 2 : 0 };
+    return { type, after: again || kinds.has(type) ? 1 : 0 };
   });
   queue.sort((a, b) => sizeOf(b.type) - sizeOf(a.type) || a.after - b.after);
-  const left = settle(p.quarters, queue.map(({ type }) => type), fields, fits, (type, at) => put(type, type === COMPOUND ? late.shift()! : TOWERS.includes(type) ? row.towerLevel : levelOf(type, hall, inBand), at), (type) => type <= 4 && buildings.some(([t]) => t === type));
-  // One more harvester, Pod or Incubator is welcome, not needed; the first of a kind is.
-  const missing = left.filter((type) => type === COMPOUND || (!TOWERS.includes(type) && !buildings.some(([t]) => t === type)));
+  const left = settle(p.quarters, queue.map(({ type }) => type), fits, (type, at) => put(type, type === COMPOUND ? late.shift()! : levelOf(type, hall, inBand), at));
+  // What found no line to stand on, and what stands alone where the drawing has a gun, goes to the edge of the town.
+  const near = (a: readonly number[], b: readonly number[]) => Math.max(a[0]! - b[2]!, b[0]! - a[2]!, a[1]! - b[3]!, b[1]! - a[3]!);
+  for (let i = buildings.length - 1; i >= 0; i--) {
+    const type = buildings[i]![0];
+    if (!HARVESTERS.includes(type) || boxes.some((box, k) => k !== i && near(boxes[i]!, box) <= 60)) continue;
+    buildings.splice(i, 1);
+    boxes.splice(i, 1);
+    left.push(type);
+  }
+  for (let i = left.length - 1; i >= 0; i--) {
+    if (!HARVESTERS.includes(left[i]!)) continue;
+    const at = besideTown(buildings, boxes, sizeOf(left[i]!), (spot) => fits(left[i]!, spot));
+    if (at && put(left[i]!, levelOf(left[i]!, hall, inBand), at)) left.splice(i, 1);
+  }
+  // One more Pod or Incubator is welcome, not needed; the first of a kind is, and so is every harvester.
+  const missing = left.filter((type) => type === COMPOUND || HARVESTERS.includes(type) || !buildings.some(([t]) => t === type));
   if (missing.length) faults.push(`no room in town for buildings ${missing.join(", ")}`);
 
   // Mines last, wherever the drawing asks for them and nothing stands.
@@ -223,31 +232,63 @@ export const build = ({ design, idea }: Named, floor: number, seed: number, { po
   return { yard: { floor, hall, idea: design.idea, answer: design.answer, seed, monsters, academy, buildings: turned(buildings, facing) }, faults };
 };
 
+/** How many of each type a floor's towers are: about a player's mix, or with `antiAir` as many against flyers as the shares allow. */
+const sharesOf = (types: readonly number[], guns: number, antiAir: boolean): Map<number, number> => {
+  const parts: Readonly<Record<number, number>> = antiAir ? { [S]: 0.38, [M]: 0.25, [B]: 0.2, [Q]: 0.17 } : { [S]: 0.32, [B]: 0.3, [M]: 0.2, [Q]: 0.18 };
+  const out = new Map(types.map((type) => [type, 0]));
+  const most = (type: number) => guns * shareOf(type, types);
+  // Two at a time, to the type furthest behind its share; one at a time when there are only two types to share them.
+  const step = types.length > 2 ? 2 : 1;
+  for (let left = guns; left > 0; left -= step) {
+    const two = Math.min(step, left);
+    const open = types.filter((type) => out.get(type)! + two <= most(type) + 1e-9);
+    const next = [...(open.length ? open : types)].sort((a, b) => out.get(a)! / parts[a]! - out.get(b)! / parts[b]!)[0]!;
+    out.set(next, out.get(next)! + two);
+  }
+  return out;
+};
+
+/** The free spot nearest the middle right beside a house of the town: never beside a wall or a gun, so no lane or gate is blocked. */
+const besideTown = (buildings: readonly PitBuilding[], boxes: readonly (readonly [number, number, number, number])[], size: number, fits: (at: Point) => boolean): Point | null => {
+  const apart = size / 2 + 10;
+  const spots: Point[] = [];
+  buildings.forEach(([type], i) => {
+    if ([HALL, COMPOUND, WALL, TRAP, ...TOWERS].includes(type)) return;
+    const [x0, y0, x1, y1] = boxes[i]!;
+    const low = size / 2;
+    for (const y of [y0 + low, y1 - low]) spots.push([x0 - apart, y], [x1 + apart, y]);
+    for (const x of [x0 + low, x1 - low]) spots.push([x, y0 - apart], [x, y1 + apart]);
+  });
+  const clear = ([x, y]: Point) =>
+    buildings.every(([type], i) => {
+      const [x0, y0, x1, y1] = boxes[i]!;
+      const gap = Math.max(x - size / 2 - x1, x0 - x - size / 2, y - size / 2 - y1, y0 - y - size / 2);
+      return gap >= (type === WALL ? 20 : 10);
+    });
+  const round = (v: number) => Math.round((v - size / 2) / 5) * 5 + size / 2;
+  return spots
+    .map(([x, y]): Point => [round(x), round(y)])
+    .filter((at) => clear(at) && fits([at[0] / 20, at[1] / 20]))
+    .sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2 || a[0] - b[0] || a[1] - b[1])
+    .map(([x, y]): Point => [x / 20, y / 20])[0] ?? null;
+};
+
+/** A ring of posts in pairs that face each other through the middle or across the axis. */
+const pairsOf = <T>(posts: readonly T[]): T[][] => {
+  const [a, b, c, d, ...rest] = posts;
+  if (d === undefined) return [posts.slice(0, 2), posts.slice(2)].filter((pair) => pair.length);
+  return [[a!, d], [b!, c!], ...(rest.length ? pairsOf(rest) : [])];
+};
+
 /** A type the floor does not have yet stands as the nearest one it has: a Quake Tower as a Blast Tower, a Magma Tower as a Sharpshooter. */
 const allowed = (type: number, types: readonly number[]): number => (types.includes(type) ? type : type === Q ? B : S);
 
-/** Gives every type of the table a place: the smallest ring of the type there is most of changes, the outermost of them. */
-const everyType = (rings: { readonly at: Point; type: number }[][], types: readonly number[]): void => {
-  const count = (type: number) => rings.flat().filter((one) => one.type === type).length;
-  for (const type of types) {
-    if (count(type)) continue;
-    const most = [...types].sort((a, b) => count(b) - count(a))[0]!;
-    const posts = rings.map((ring) => ring.filter((one) => one.type === most)).filter((ring) => ring.length && ring.length < count(most));
-    const least = posts.findLast((ring) => ring.length === Math.min(...posts.map((one) => one.length)));
-    // One ring of everything: one post of it.
-    for (const post of least ?? rings.flat().filter((one) => one.type === most).slice(0, 1)) post.type = type;
-  }
-};
-
 /** Rows of houses along the quarters' lines, quarters of one rank side by side so they match. Returns what found no room. */
-const settle = (quarters: readonly Quarter[], town: readonly number[], fields: readonly number[], fits: (type: number, at: Point) => boolean, put: (type: number, at: Point) => boolean, spare: (type: number) => boolean): number[] => {
+const settle = (quarters: readonly Quarter[], town: readonly number[], fits: (type: number, at: Point) => boolean, put: (type: number, at: Point) => boolean): number[] => {
   const left = [...town];
-  let extra = 0;
   for (const rank of [...new Set(quarters.map((one) => one.rank))].sort((a, b) => a - b)) {
     let open = quarters.filter((one) => one.rank === rank).map((one) => ({ ...one, depth: 0 }));
     while (left.length && open.length) {
-      // A last harvester or two would stand alone at the end of an empty line: leave them out.
-      if (left.length < 2 * open.length && left.every(spare)) return [];
       // Deal one house at a time to each quarter until its row is full.
       const rows = open.map(() => [] as number[]);
       const long = (row: readonly number[]) => row.reduce((sum, type) => sum + sizeOf(type) + 10, -10);
@@ -259,9 +300,6 @@ const settle = (quarters: readonly Quarter[], town: readonly number[], fields: r
           if (long([...rows[i]!, left[0]!]) > roomIn(i)) full[i] = true;
           else rows[i]!.push(left.shift()!);
         }
-      // The last row of matching quarters matches too, with a harvester or two more.
-      const even = Math.max(...rows.map((row) => row.length));
-      if (!left.length) for (const [i, row] of rows.entries()) while (row.length < even && extra < 4 && long([...row, 1]) <= roomIn(i)) row.push(fields[extra++ % 4]!);
       open = open.filter((one, i) => {
         const row = rows[i]!;
         if (!row.length) return false;

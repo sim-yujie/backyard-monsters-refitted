@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gauntletYards } from "../../../src/game-data/tribes/inferno/gauntlet/index.js";
 import { bandFor, BANDS, NEWCOMER, wantedFor } from "../plan.js";
 import { clearFloor, effortOf } from "../player.js";
-import { COMPOUND, fourArmsOneWay, HALL, levelCap, mapOf, problemsOf, TOWERS, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
+import { COMPOUND, fourArmsOneWay, HALL, HARVESTERS, levelCap, mapOf, problemsOf, TOWERS, TRAP, WALL, wallHoles, type PitBuilding, type PitYard } from "../yard.js";
 import { COMPOUND_ROOM, hallFor, LAST_FLOOR, roomOf, rowFor, TABLE } from "../table.js";
 import { build } from "./build.js";
 import { fileSource, gameYard, indexSource, pitYardOf, savedIdea } from "./gameFile.js";
@@ -34,6 +34,19 @@ describe("the floors in the game", () => {
 
   test.each(saved.map((one) => [one.floor, one] as const))("floor %i keeps the rules", (_, yard) => {
     expect(problemsOf(yard)).toEqual([]);
+  });
+
+  test.each(saved.map((one) => [one.floor, one] as const))("floor %i has a healthy mix: fewer towers than resource buildings, and no type over its share", (floor, yard) => {
+    const count = (type: number) => yard.buildings.filter(([t]) => t === type).length;
+    const [towers, resources] = [TOWERS, HARVESTERS].map((types) => types.reduce((sum, type) => sum + count(type), 0)) as [number, number];
+    const { mix, towers: types } = rowFor(floor);
+    expect(towers).toBeLessThan(resources);
+    expect(towers).toBeLessThanOrEqual(mix.towers);
+    expect(resources).toBe(mix.resources);
+    expect(Math.max(...HARVESTERS.map(count)) - Math.min(...HARVESTERS.map(count))).toBeLessThanOrEqual(1);
+    // Two types can only share evenly.
+    if (types.length > 2) for (const type of TOWERS) expect([type, count(type) <= Math.ceil(towers * 0.4)]).toEqual([type, true]);
+    expect(count(132)).toBeLessThanOrEqual(Math.ceil(towers * 0.25));
   });
 
   test("neighbours never share an idea", () => {
@@ -73,15 +86,15 @@ describe("the maker", () => {
     for (const floor of [1, 2, 3, 6, 7, 11, 12, 17, 18, 20, 30, LAST_FLOOR])
       if (floor >= (named.design.from ?? 1))
         for (const seed of [1, 2, 3])
-          for (const [power, ground] of [[0, 1], [0.6, 1], [1, 1], [0.8, 0.5], [1, 0]] as const) {
-            const { yard, faults } = build(named, floor, seed, { power, ground, magma: ground < 1 });
-            expect({ floor, seed, power, ground, wrong: [...faults, ...problemsOf(yard)] }).toEqual({ floor, seed, power, ground, wrong: [] });
+          for (const [power, antiAir] of [[0, false], [0.6, false], [0.8, true], [1, false], [1, true]] as const) {
+            const { yard, faults } = build(named, floor, seed, { power, antiAir });
+            expect({ floor, seed, power, antiAir, wrong: [...faults, ...problemsOf(yard)] }).toEqual({ floor, seed, power, antiAir, wrong: [] });
           }
   });
 
   test("the same request makes the same yard, the one in the game; another seed another one", () => {
     // Floor 1 with the knobs the tuning found; finding them again takes a minute of battles.
-    const FIRST_KNOBS = { ground: 1, power: 10 / 32, walls: 3 };
+    const FIRST_KNOBS = { power: 2 / 32, walls: 3 };
     const { yard } = build(DESIGNS.get("bait/fangs")!, 1, 1, FIRST_KNOBS);
     expect(yard.buildings).toEqual(saved[0]!.buildings);
     expect(yard.monsters).toEqual(saved[0]!.monsters);
@@ -110,6 +123,7 @@ describe("the maker", () => {
 describe("the table", () => {
   test("has one row for every floor, and no column ever goes down", () => {
     expect(TABLE[0]!.from).toBe(1);
+    expect(TABLE.at(-1)!.to).toBe(LAST_FLOOR);
     for (const [i, now] of TABLE.entries()) {
       expect(now.to).toBeGreaterThanOrEqual(now.from);
       const before = TABLE[i - 1];
@@ -120,14 +134,16 @@ describe("the table", () => {
       expect(now.compounds.length).toBeGreaterThanOrEqual(before.compounds.length);
       expect(roomOf(now.compounds)).toBeGreaterThanOrEqual(roomOf(before.compounds));
       expect(hallFor(now.from)).toBeGreaterThanOrEqual(hallFor(before.to));
+      expect([now.mix.towers >= before.mix.towers, now.mix.resources >= before.mix.resources, now.mix.towers < now.mix.resources]).toEqual([true, true, true]);
     }
   });
 
   test("is the one the owner agreed to on 31 Dec 2026", () => {
     expect(COMPOUND_ROOM).toEqual([200, 300, 520, 640, 900, 1200]);
-    expect(TABLE.map((row) => [row.from, row.to, row.towerLevel, row.towers.length, row.compounds.length, roomOf(row.compounds), row.monsterLevel, row.lab, row.rune])).toEqual([
-      [1, 5, 1, 2, 1, 300, 1, 0, 0], [6, 10, 2, 3, 1, 520, 1, 0, 0], [11, 15, 2, 4, 1, 640, 1, 0, 0], [16, 20, 3, 4, 2, 1040, 1, 0, 0],
-      [21, 25, 3, 4, 2, 1040, 2, 0, 0], [26, 30, 4, 4, 2, 1040, 2, 0, 0], [31, 35, 4, 4, 2, 1160, 2, 0, 0], [36, 40, 4, 4, 2, 1280, 2, 0, 0],
+    expect(TABLE.map((row) => [row.from, row.to, row.towerLevel, row.towers.length, row.compounds.join("+"), row.monsterLevel, row.lab, row.rune, row.mix.towers, row.mix.resources])).toEqual([
+      [1, 2, 2, 2, "2", 1, 0, 0, 10, 16], [3, 5, 2, 2, "3", 1, 0, 0, 10, 16], [6, 10, 2, 3, "3", 1, 0, 0, 12, 18],
+      [11, 15, 3, 4, "4", 1, 0, 0, 14, 20], [16, 20, 4, 4, "3+3", 1, 0, 0, 18, 24], [21, 25, 4, 4, "3+3", 2, 0, 0, 18, 24],
+      [26, 30, 4, 4, "3+3", 2, 0, 0, 20, 24], [31, 35, 5, 4, "4+3", 2, 0, 0, 20, 26], [36, 40, 5, 4, "4+4", 2, 0, 0, 22, 28],
     ]);
   });
 
@@ -154,19 +170,6 @@ describe("the plan", () => {
     const yard = saved[4]!;
     expect(effortOf(yard, BANDS[0]!.player, 1.1, 1)).toBeLessThan(effortOf(yard, NEWCOMER, 1.1, 1));
   }, 60_000);
-
-  test("fewer guns against walkers only: Magma Towers and Sharpshooters stand in their place, but no type goes missing", () => {
-    const named = DESIGNS.get("keep/moat")!;
-    const kinds = (ground: number) => {
-      const { yard } = build(named, 20, 1, { power: 0.8, ground });
-      const n = (...types: number[]) => yard.buildings.filter(([t]) => types.includes(t)).length;
-      return { walkers: n(129, 130), all: n(21, 129, 130, 132), walls: n(WALL) };
-    };
-    const [drawn, none] = [kinds(1), kinds(0)];
-    expect(drawn.walkers).toBeGreaterThan(8);
-    expect(none.walkers).toBeLessThan(drawn.walkers / 2);
-    expect(none).toEqual({ ...drawn, walkers: none.walkers });
-  });
 });
 
 describe("the checker", () => {
@@ -176,7 +179,7 @@ describe("the checker", () => {
 
   test("asks for a Compound with defenders and a full town, and no Map Room", () => {
     expect(problemsOf(good)).toEqual([]);
-    expect(wrong({ buildings: without(COMPOUND) })).toContain("Compounds of level none, the table says 2");
+    expect(wrong({ buildings: without(COMPOUND) })).toContain("Compounds of level none, the table says 3");
     expect(wrong({ monsters: {}, academy: {} })).toContain("a quarter full");
     expect(wrong({ buildings: without(12) })).toContain("no General Store");
     expect(wrong({ buildings: [...good.buildings, [11, 1, 600, 500]] })).toContain("not used in the pit");
@@ -184,10 +187,21 @@ describe("the checker", () => {
 
   test("names every way a yard is not its row of the table", () => {
     const level = (type: number, to: number) => good.buildings.map((one): PitBuilding => (one[0] === type ? [type, to, one[2], one[3]] : one));
-    expect(wrong({ buildings: level(21, 2) })).toContain("towers of level 2, the table says 1");
-    expect(wrong({ buildings: level(COMPOUND, 3) })).toContain("Compounds of level 3, the table says 2");
+    expect(wrong({ buildings: level(21, 3) })).toContain("towers of level 3, the table says 2");
+    expect(wrong({ buildings: level(COMPOUND, 4) })).toContain("Compounds of level 4, the table says 3");
     expect(wrong({ buildings: without(130) })).toContain("no Blast Tower, the table says at least one");
-    expect(wrong({ buildings: good.buildings.map((one): PitBuilding => (one[0] === 130 ? [132, 1, one[2], one[3]] : one)) })).toContain("a Magma Tower, the table says none");
+    expect(wrong({ buildings: good.buildings.map((one): PitBuilding => (one[0] === 130 ? [132, 2, one[2], one[3]] : one)) })).toContain("a Magma Tower, the table says none");
+  });
+
+  test("refuses too many towers, too few resource buildings and too many of one tower", () => {
+    const mixed = build(DESIGNS.get("palace/throne")!, 20, 3, { power: 1 }).yard;
+    const change = (from: number, to: number, n: number) => mixed.buildings.map((one): PitBuilding => (one[0] === from && n-- > 0 ? [to, one[1], one[2], one[3]] : one));
+    expect(problemsOf(mixed)).toEqual([]);
+    expect(problemsOf({ ...mixed, buildings: change(130, 132, 4) }).join("\n")).toContain("towers are Magma Towers, at most 25%");
+    expect(problemsOf({ ...mixed, buildings: change(2, 1, 3) }).join("\n")).toContain("spread them evenly");
+    const bare = problemsOf({ ...mixed, buildings: mixed.buildings.filter(([t]) => t !== 1 && t !== 2) }).join("\n");
+    expect(bare).toContain("there must be fewer towers");
+    expect(bare).toContain("12 resource buildings, the table says 24");
   });
 
   test("knows what an Under Hall does not allow yet", () => {

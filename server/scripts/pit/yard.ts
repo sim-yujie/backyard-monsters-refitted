@@ -3,7 +3,7 @@ import { INFERNO_COSTS } from "../../src/game-data/buildingCosts.js";
 import { housingSpace } from "../../src/game-data/monsterCatalogue.js";
 import { closeWallGaps } from "../../src/services/inferno/wallGaps.js";
 import { yardSize } from "../../src/services/yardplanner/layoutGeometry.js";
-import { hallFor, LAST_FLOOR, roomOf, rowFor } from "./table.js";
+import { hallFor, LAST_FLOOR, roomOf, rowFor, shareOf, type Mix } from "./table.js";
 
 /**
  * A pit floor (Moloch's Pit, the Inferno gauntlet) as the yard makers write
@@ -33,6 +33,8 @@ export const HALL = 14;
 export const WALL = 17;
 export const TRAP = 24;
 export const COMPOUND = 128;
+/** The four resource buildings. */
+export const HARVESTERS: readonly number[] = [1, 2, 3, 4];
 /** Sharpshooter, Quake, Blast and Magma Tower. */
 export const TOWERS: readonly number[] = [21, 129, 130, 132];
 export const NAMES: Readonly<Record<number, string>> = {
@@ -69,6 +71,21 @@ export const countAt = (type: number, hall: number): number => (levelCap(type, h
 /** What every yard has at least one of, once its Under Hall allows it (owner, 29 Dec 2026: "a full town"). Never a Map Room. */
 export const TOWN: readonly number[] = [1, 2, 3, 4, 6, 8, 9, 10, 12, 13, 16, 26, 116];
 
+/** Where a floor's towers and resource buildings are not the healthy mix its row asks for. */
+const unhealthy = (yard: PitYard, types: readonly number[], mix: Mix): string[] => {
+  const out: string[] = [];
+  const count = (type: number) => yard.buildings.filter(([t]) => t === type).length;
+  const towers = TOWERS.reduce((sum, type) => sum + count(type), 0);
+  const fields = HARVESTERS.map(count);
+  const resources = fields.reduce((sum, n) => sum + n, 0);
+  if (towers > mix.towers) out.push(`${towers} towers, the table says at most ${mix.towers}`);
+  if (towers >= resources) out.push(`${towers} towers and ${resources} resource buildings: there must be fewer towers`);
+  if (resources !== mix.resources) out.push(`${resources} resource buildings, the table says ${mix.resources}`);
+  if (Math.max(...fields) - Math.min(...fields) > 1) out.push(`${fields.join(", ")} resource buildings of the four types: spread them evenly`);
+  for (const type of TOWERS) if (count(type) > Math.ceil(towers * shareOf(type, types))) out.push(`${count(type)} of ${towers} towers are ${NAMES[type]}s, at most ${Math.round(shareOf(type, types) * 100)}%`);
+  return out;
+};
+
 /** Where a floor is not what its row in the table says, in plain words. */
 export const offTheTable = (yard: PitYard): string[] => {
   const row = rowFor(yard.floor);
@@ -87,6 +104,7 @@ export const offTheTable = (yard: PitYard): string[] => {
   }
   const compounds = levels((t) => t === COMPOUND);
   if (list(compounds) !== list(row.compounds)) out.push(`Compounds of level ${list(compounds)}, the table says ${list(row.compounds)}`);
+  out.push(...unhealthy(yard, row.towers, row.mix));
   return out;
 };
 
