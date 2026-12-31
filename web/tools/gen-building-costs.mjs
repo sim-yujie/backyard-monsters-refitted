@@ -410,6 +410,14 @@ if (!radio) throw new Error(`YARD_PROPS.as: no Radio Tower (${RADIO_TOWER}) entr
 radio.steps = [{ ...radio.steps[0], re: re14(2) }];
 radio.quantity = radio.quantity.map((allowed, hall) => (hall < 2 ? 0 : allowed));
 
+/** A fourth Laser Tower and a fourth Tesla Tower at Town Hall 10 (owner, 31 Dec 2026); Flash stops at three. */
+const TOP_HALL = 10;
+for (const type of [23, 25]) {
+  const tower = entries.find((one) => one.id === type);
+  if (tower?.quantity[TOP_HALL] !== 3) throw new Error(`YARD_PROPS.as: tower ${type} does not stop at three`);
+  tower.quantity[TOP_HALL] = 4;
+}
+
 /* ── This project's own decorations ───────────────────────────────────────────
  *
  * Decorations Flash never had (owner, 10 Nov 2026: the six autumn ones, "merge
@@ -1115,9 +1123,10 @@ const header = `/**
  * each entry in \`_yardProps\` (declared at :9), with the Map Room 2 price
  * changes from \`GLOBAL.changeNotMaproom3SpecificBuildings()\`
  * (\`client/scripts/GLOBAL.as:615-714\`) applied on top, because this project
- * runs Map Room 2 as the default overworld. Two rows are this project's own
- * decisions: the Map Room (11) stops at level 2, and the Radio Tower (113)
- * needs Town Hall 2 (\`docs/design/yard-buildings.md\` §5.7). Types 201 and up are this
+ * runs Map Room 2 as the default overworld. Four rows are this project's own
+ * decisions: the Map Room (11) stops at level 2, the Radio Tower (113)
+ * needs Town Hall 2 (\`docs/design/yard-buildings.md\` §5.7), and Town Hall 10
+ * allows a fourth Laser Tower (23) and Tesla Tower (25). Types 201 and up are this
  * project's own decorations, which Flash never had. Regenerate with
  * \`node tools/gen-building-costs.mjs\` from \`web/\`.
  *

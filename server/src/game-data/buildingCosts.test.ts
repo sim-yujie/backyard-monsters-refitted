@@ -5,6 +5,7 @@ import {
   COSTS,
   costOf,
   maxLevel,
+  OUTPOST_COSTS,
   productionOf,
   siloCapacity,
   STORAGE_SILO_TYPE,
@@ -74,6 +75,12 @@ describe("buildingCosts", () => {
     const types = BUILDING_COST_ROWS.map(([type]) => type);
     expect(types).toEqual([...types].sort((a, b) => a - b));
     expect(new Set(types).size).toBe(types.length);
+  });
+
+  test("Town Hall 10 allows a fourth Laser Tower and Tesla Tower, below it three", () => {
+    for (const type of [23, 25]) expect(COSTS[type]?.quantity).toEqual([0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 4]);
+    // An outpost keeps its own two.
+    for (const type of [23, 25]) expect(OUTPOST_COSTS[type]?.quantity[1]).toBe(2);
   });
 
   test("every amount, time and quantity entry is a non-negative integer", () => {
