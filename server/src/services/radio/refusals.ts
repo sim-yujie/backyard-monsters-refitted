@@ -2,7 +2,7 @@
 export const RADIO_REFUSALS = {
   off: "The Radio Tower is switched off right now. Try again later.",
   noTower: "Build a Radio Tower first.",
-  notConnected: "Connect Discord first.",
+  notConnected: "Tap Get Discord Alerts first.",
   tooOften: "Too many tries. Wait a few minutes.",
 } as const;
 export type RadioRefusal = keyof typeof RADIO_REFUSALS;

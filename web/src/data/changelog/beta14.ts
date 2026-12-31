@@ -18,13 +18,13 @@ export const BETA_14: ChangelogRelease = {
   cards: [
     {
       image: artUrl("/whats-new/beta14-discord.webp"),
-      title: "Connect Discord",
-      text: "Tap your picture, then Connect Discord, to link your account and join our server. The goal Fan-Tastic then pays 100 Shiny, once.",
+      title: "Join Our Discord",
+      text: "Tap your picture, then Join Our Discord. This also connects your Discord account to the game. The goal Fan-Tastic then pays 100 Shiny, once.",
     },
     {
       image: artUrl("/whats-new/beta14-radio.webp"),
       title: "Radio Tower",
-      text: "Build it from Town Hall 2 and connect Discord. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day.",
+      text: "Build it from Town Hall 2, then tap Get Discord Alerts. While you are away, it sends you direct messages about attacks and other news. You choose which news, and how many messages a day.",
     },
     {
       image: artUrl("/whats-new/beta14-pit.webp"),
@@ -47,14 +47,9 @@ export const BETA_14: ChangelogRelease = {
       text: "Build it at Under Hall 4. Compounds of levels 4 to 6 now hold less. If you already have one, it keeps its old room until all your Compounds together hold more.",
     },
     {
-      image: artUrl("/whats-new/beta14-raids.webp"),
-      title: "Moloch's raids",
-      text: "Their size now depends on what stands in your Inferno yard. Their Threat starts at 0: it goes up when you keep 90% of the yard, and down when you don't.",
-    },
-    {
       image: artUrl("/whats-new/beta14-towers.webp"),
       title: "Also new",
-      text: "A fourth Laser and Tesla Tower at Town Hall 10. Claim All on the Notice Board. Free gifts to friends. And if you quit an attack, the battle ends there. See Full details for the rest.",
+      text: "A fourth Laser and Tesla Tower at Town Hall 10. Claim All on the Notice Board. Free gifts to friends. Moloch's raids now match your Inferno yard. And if you quit an attack, the battle ends there. See Full details for the rest.",
     },
   ],
 };
