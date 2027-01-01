@@ -30,7 +30,7 @@ import { artUrl } from "@/artUrl";
  *   away without opening a window (built; {@link CHECKLIST_PLACEMENT});
  * - `events`: a card under the Rookie Pass on the Events page.
  *
- * "Join the Discord": with "Connect Discord" on, its button opens that window
+ * "Join Our Discord": with "Connect Discord" on, its button opens that window
  * and the step ticks once connected. While that is off the game cannot see
  * who joined: the button opens the invite in a new tab and ticks the step.
  */
@@ -56,7 +56,7 @@ export const CHECKLIST_WORDS: Readonly<Record<ChecklistStepId, string>> = {
   townHall: "Town Hall level 2",
   hatchery: "Build a Hatchery",
   tribe: "Flatten a tribe",
-  discord: "Join the Discord",
+  discord: "Join Our Discord",
 };
 
 const TOWN_HALL = 14;
@@ -117,7 +117,7 @@ export interface ChecklistOptions {
   /** The yard card is folded to its one line. */
   readonly folded?: boolean;
   readonly onFold?: (folded: boolean) => void;
-  /** "Join the Discord" tapped (the link itself opens the invite). */
+  /** "Join Our Discord" tapped (the link itself opens the invite). */
   readonly onDiscord: () => void;
   /** With "Connect Discord" on: opens its window in place of the invite. */
   readonly onConnectDiscord?: () => void;
@@ -146,7 +146,7 @@ export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], opt
     if (step.id === "discord" && !step.done && onConnect) {
       const connect = el("button", "btn btn--primary checklist__join", "Join");
       connect.type = "button";
-      connect.setAttribute("aria-label", "Join the Discord");
+      connect.setAttribute("aria-label", "Join Our Discord");
       connect.addEventListener("click", () => onConnect());
       item.append(connect);
     } else if (step.id === "discord" && !step.done) {
@@ -154,7 +154,7 @@ export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], opt
       join.href = DISCORD_URL;
       join.target = "_blank";
       join.rel = "noopener noreferrer";
-      join.setAttribute("aria-label", "Join the Discord (opens in a new tab)");
+      join.setAttribute("aria-label", "Join Our Discord (opens in a new tab)");
       join.addEventListener("click", () => options.onDiscord());
       item.append(join);
     }

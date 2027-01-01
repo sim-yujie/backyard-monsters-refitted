@@ -1,7 +1,7 @@
 /** Why a Discord account was not connected, and the words the player reads. Short and factual. */
 export const LINK_REFUSALS = {
   off: "Connecting Discord is switched off right now.",
-  tutorial: "Finish the tutorial first, then connect Discord.",
+  tutorial: "Finish the tutorial first, then join our Discord.",
   expired: "That took too long. Try again.",
   wrongAccount: "You started this with another game account. Sign in to that one, or start again here.",
   tooNew: "This Discord account is less than 7 days old. Try again when it is older.",

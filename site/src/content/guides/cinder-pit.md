@@ -44,10 +44,10 @@ Four floors pay something extra, once:
 | Floor | Extra reward |
 | --- | --- |
 | 10 | 50 Shiny and the title **Pit Boss** |
-| 20 | 100 Shiny and **Gobbard** |
+| 20 | 100 Shiny and a new Inferno monster |
 | 30 | 50 Shiny |
 | 40 | 100 Shiny and 10% more Inferno storage, permanently |
 
-**Gobbard** is a new Inferno monster. It throws magma at buildings from far away, over walls. You cannot unlock it in the Strongbox, only here.
+You cannot unlock this monster in the Strongbox, only here.
 
 [Moloch's raids on your Inferno yard](/guides/moloch-raids/)

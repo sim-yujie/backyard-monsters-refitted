@@ -986,8 +986,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","A bigger Inferno yard","Block level 4 at Under Hall 8 and level 5 at Under Hall 10."],
   ["14","A bigger Inferno yard","Brimstone runes for the Under Hall, Resource Pods, Sharpshooters, Blast Towers, Quake Towers and Magma Towers."],
   ["14","A bigger Inferno yard","A rune gives the building 25%, 50%, 75% or 100% more health."],
-  ["14","A bigger Inferno yard","A tower does not fire while its rune is being carved."],
-  ["14","A bigger Inferno yard","Housing Expansion in the Inferno also raises what you can fling, by 25%."],
+  ["14","A bigger Inferno yard","A defensive tower does not fire while its rune is being carved."],
   ["14","Compounds","You can build a second Compound at Under Hall 4."],
   ["14","Compounds","Compounds of levels 4 to 6 now hold less: 640, 900 and 1,200 (it was 780, 1,140 and 1,820)."],
   ["14","Compounds","If you already have one of level 4 or higher, it keeps its old room until all your Compounds together hold more than that."],
@@ -1015,9 +1014,9 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","Hatching queue","Press and hold a stack to cancel monsters. Keep holding, and the next stack is cancelled too."],
   ["14","Style","Your Style, Modern or Classic, is now saved on your account and comes back when you sign in."],
   ["14","Style","If the game put you back on Modern, pick Classic once more: Settings, Look and sound, Style."],
-  ["14","Connect Discord","Tap your picture, then Connect Discord, to link your Discord account and join our server."],
-  ["14","Connect Discord","The goal Fan-Tastic then pays 100 Shiny, once."],
-  ["14","Connect Discord","Your Discord account must be at least 7 days old."],
+  ["14","Join Our Discord","Tap your picture, then Join Our Discord. This also connects your Discord account to the game."],
+  ["14","Join Our Discord","The goal Fan-Tastic then pays 100 Shiny, once."],
+  ["14","Join Our Discord","Your Discord account must be at least 7 days old."],
   ["14","Radio Tower","The Radio Tower is back. In the Flash game it sent emails."],
   ["14","Radio Tower","Build one in your main yard from Town Hall 2."],
   ["14","Radio Tower","It works only when Discord is connected. You can connect it in the tower's window."],
@@ -1030,8 +1029,6 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","Also","Brukkarg War: his yards 1 to 4 now have a few traps too."],
   ["14","Also","Yard Planner: while you place walls, you can now switch between Row and Single."],
   ["14","Also","You cannot apply a layout in the Yard Planner while your main yard is attacked or raided."],
-  ["14","Also","Clearer pictures: Brukkarg's Twin Teslas and Burning Lasers are now green instead of carrying a flag."],
-  ["14","Also","Frostmaw's towers have plain plates and crystals at their highest level."],
 ];
 
 /** What each release put right, for the dashboard's cases (services/cases). */
@@ -1262,5 +1259,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.10","2026-12-28T14:43:51Z"],
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
-  ["14","2026-12-31T15:22:07Z"],
+  ["14","2026-12-31T23:25:23Z"],
 ];

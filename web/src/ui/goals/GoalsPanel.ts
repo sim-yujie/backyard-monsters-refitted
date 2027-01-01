@@ -336,7 +336,7 @@ export class GoalsPanel {
     }
     foot.append(rewardRow(goal));
     if (goal.connect) {
-      const connect = el("button", "btn btn--primary goals-row__connect", "Connect Discord");
+      const connect = el("button", "btn btn--primary goals-row__connect", "Join Our Discord");
       connect.type = "button";
       connect.addEventListener("click", () => void openDiscordLinkHere());
       foot.append(connect);
