@@ -196,22 +196,6 @@ export const fitSideWindow = (
   return { inset, bottom: Math.ceil(layer.height - bottomEdge(layer, left, left + width, row, limits).edge) };
 };
 
-/**
- * The side for a window `width` px wide about something on the yard from
- * `about.left` to `about.right`: the right, unless it would cover that there
- * and covers less of it on the left.
- */
-export const pickSide = (
-  layerWidth: number,
-  width: number,
-  insets: { readonly left: number; readonly right: number },
-  about: { readonly left: number; readonly right: number },
-): WindowSide => {
-  const covered = (from: number): number =>
-    Math.max(0, Math.min(about.right, from + width) - Math.max(about.left, from));
-  return covered(insets.left) < covered(layerWidth - insets.right - width) ? "left" : "right";
-};
-
 /** The dock's buttons by where they stand: the row at the foot, and how far each side's column reaches in. */
 const sortButtons = (
   layer: { readonly width: number; readonly height: number },
@@ -432,25 +416,55 @@ const layoutSideWindow = (element: HTMLElement, layer: HTMLElement, origin: DOMR
   layer.style.removeProperty("--centre-notice-top");
 };
 
+/** Yard kept between a building and the card about it, and the screen's other edge: its art stands wider than its footprint. */
+const SIGHT_GAP = 28;
+
 /**
- * Stands `element` (on the page, at its own width) at the side that keeps in
- * sight what it is about, `about` in px from the page's left edge; the right with nothing to go by, or while the open World chat has the
- * left. Call before `opened()`; {@link clearSide} puts it back in the middle.
+ * Stands `element` at the right (owner, 31 Dec 2026: always there, the yard
+ * slides over instead). Call before `opened()`; {@link clearSide} puts it
+ * back in the middle.
  */
-export const standAtSide = (element: HTMLElement, about: { readonly left: number; readonly right: number } | null): void => {
+export const standAtSide = (element: HTMLElement): void => element.setAttribute(SIDE_ATTRIBUTE, "right");
+
+/** What the yard has to give a card at the right: how far the building goes left, and how much of the screen the card takes, px. */
+export interface SideRoom {
+  readonly shift: number;
+  readonly taken: number;
+}
+
+/**
+ * How far something on the yard from `about.left` to `about.right` must go
+ * left to be clear of a card `width` px wide at the right; never past `free`,
+ * the left end of the yard in sight. 0 where it is clear already.
+ */
+export const shiftClear = (
+  layerWidth: number,
+  width: number,
+  insetRight: number,
+  free: number,
+  about: { readonly left: number; readonly right: number },
+): number => {
+  const over = about.right + SIGHT_GAP - (layerWidth - insetRight - width);
+  return Math.max(0, Math.min(over, about.left - free - SIGHT_GAP));
+};
+
+/**
+ * {@link shiftClear} for `element` as it stands on the page, `about` in px
+ * from the page's left edge; null on a phone, where the card is a sheet.
+ */
+export const sideRoom = (element: HTMLElement, about: { readonly left: number; readonly right: number }): SideRoom | null => {
   const layer = element.parentElement;
-  let side: WindowSide = "right";
-  if (about && layer && centredLayout() && layer.querySelector(":scope > .chat-box--open") === null) {
-    const origin = layer.getBoundingClientRect();
-    const { leftColumn, rightColumn } = sortButtons(origin, dockBoxes(layer, origin, true));
-    side = pickSide(
-      origin.width,
-      element.offsetWidth,
-      { left: sideInset(leftColumn), right: sideInset(rightColumn) },
-      { left: about.left - origin.left, right: about.right - origin.left },
-    );
-  }
-  element.setAttribute(SIDE_ATTRIBUTE, side);
+  if (!layer || !centredLayout()) return null;
+  const origin = layer.getBoundingClientRect();
+  const { leftColumn, rightColumn } = sortButtons(origin, dockBoxes(layer, origin, true));
+  const inset = sideInset(rightColumn);
+  const chat = layer.querySelector(":scope > .chat-box--open");
+  const free = Math.max(leftColumn, chat ? (visibleBox(chat)?.right ?? origin.left) - origin.left : 0);
+  const width = element.offsetWidth;
+  return {
+    shift: shiftClear(origin.width, width, inset, free, { left: about.left - origin.left, right: about.right - origin.left }),
+    taken: inset + width + SIGHT_GAP,
+  };
 };
 
 export const clearSide = (element: HTMLElement): void => element.removeAttribute(SIDE_ATTRIBUTE);

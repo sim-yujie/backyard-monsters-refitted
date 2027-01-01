@@ -203,6 +203,7 @@ export class GoalsPanel {
   private readonly options: GoalsPanelOptions;
   private readonly words: GoalsPanelWords;
   private claimedOpen = false;
+  private first: string | null = null;
 
   /** Its place in the middle of the screen, one window at a time (`ui/centreWindow.ts`). */
   private readonly centre: CentreWindow;
@@ -241,6 +242,11 @@ export class GoalsPanel {
     this.panel.close();
   }
 
+  /** Keeps goal `id` on top of those ready: the one the player was sent here for. */
+  putFirst(id: string): void {
+    this.first = id;
+  }
+
   render(view: GoalsPanelView): void {
     if (view.kind === "loading") {
       this.panel.setContent(el("p", "goals-status", this.words.loading));
@@ -257,7 +263,10 @@ export class GoalsPanel {
     }
 
     const { rows } = this.words;
-    const ready = view.goals.filter((goal) => goal.status === "ready").slice(0, rows);
+    const ready = view.goals
+      .filter((goal) => goal.status === "ready")
+      .sort((a, b) => Number(b.id === this.first) - Number(a.id === this.first))
+      .slice(0, rows);
     const nextCount = rows === undefined ? NEXT_COUNT : rows - ready.length;
     const open = view.goals.filter((goal) => goal.status === "open");
     // A goal done with a button here (Fan-Tastic) is always in sight, after the others: in order it would wait for 60 goals.

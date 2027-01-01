@@ -1,10 +1,11 @@
 import { presence } from "@/game/presence/presencePing";
-import { raidRefusal } from "@/api/raid";
+import { raidRefusal, type RaidView } from "@/api/raid";
 import { isNewVersionRefusal } from "@/api/rulesStamp";
 import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { rememberWaveArmy } from "@/game/waves/waveText";
 import { raidWatch } from "@/game/raid/raidWatch";
+import { raidOnYard } from "@/game/raid/raidYardFlow";
 import { onWaveStatus, requestWaveCard, setWaveFeed } from "@/game/waves/waveFeed";
 import { brukkargIntroPopup } from "@/ui/eventYards/BrukkargIntro";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
@@ -80,6 +81,14 @@ export const startWave = async (
   }
 };
 
+/**
+ * Whether the open raid keeps a wave from starting. Moloch's raid that only
+ * waits on the Inferno yard does not: the server puts it aside for the wave,
+ * and it opens again on the next visit there (live reports, 1 Jan 2027).
+ */
+export const holdsWave = (raid: RaidView | null): boolean =>
+  raid !== null && (raidOnYard(raid, "main") || raid.phase === "fighting");
+
 export const wavesYardPlugin: YardPlugin = (mounts) => {
   const { store, overlay } = mounts;
   if (store.kind !== "main") return;
@@ -108,7 +117,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     });
   };
   // The Events card and button read this (no bar on the yard, owner 27 Nov 2026).
-  const publish = (): void => setWaveFeed(status, busy, raidWatch.current !== null);
+  const publish = (): void => setWaveFeed(status, busy, holdsWave(raidWatch.current));
   setWaveFeed(null);
   caller = go;
 
@@ -140,7 +149,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   const showIntro = (): void => {
     clearTimeout(introTimer);
     if (gone || document.hidden || intro || !status || status.beaten !== 0 || status.lost !== 0) return;
-    if (raidWatch.current || !introDue(status.run)) return;
+    if (holdsWave(raidWatch.current) || !introDue(status.run)) return;
     // The Notice Board's Events tab has the intro as a NEW poster (beta 12).
     if (boardTakesOver("waveIntro")) return;
     if (screenBusy(mounts)) {

@@ -31,6 +31,24 @@ export const onDiscordGoal = (listener: () => void): (() => void) => {
   return () => void goalListeners.delete(listener);
 };
 
+/** The goal's id in the book (`server/src/game-data/goals.ts`). */
+export const DISCORD_GOAL = "FAN";
+
+/** The Shiny of "Fan-Tastic" still to be collected in Goals, as the yard's Goals last read it; 0 for none. */
+let waiting: { readonly userid: number | null; readonly shiny: number } = { userid: null, shiny: 0 };
+export const discordShinyWaiting = (): number => (waiting.userid === me() ? waiting.shiny : 0);
+export const setDiscordShinyWaiting = (shiny: number): void => void (waiting = { userid: me(), shiny });
+
+/** The yard's Goals, opened with "Fan-Tastic" on top; null where there are none (an outpost, a visit). */
+let goalsDoor: (() => void) | null = null;
+export const setDiscordGoalDoor = (show: () => void): (() => void) => {
+  goalsDoor = show;
+  return () => {
+    if (goalsDoor === show) goalsDoor = null;
+  };
+};
+export const discordGoalDoor = (): (() => void) | null => goalsDoor;
+
 export const discordGoalDone = (): void => {
   for (const listener of goalListeners) listener();
 };
