@@ -120,6 +120,8 @@ export type ChatServerMessage =
   | { type: "notice" }
   /** New mail for this player: the game asks `/player/mailstatus` what came (owner, beta 7). */
   | { type: "mail" }
+  /** Their Discord account was connected with a code. */
+  | { type: "discord_linked" }
   /** The maintenance switch: on with the time left, or off (`app/maintenanceWatch.ts`). */
   | ({ type: "maintenance" } & MaintenanceNotice)
   /** Taken out of a room: left or was kicked from the alliance (beta 7). */

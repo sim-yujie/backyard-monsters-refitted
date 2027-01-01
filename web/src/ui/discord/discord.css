@@ -69,4 +69,111 @@
   .discord-link__buttons .btn {
     flex: 1;
   }
+
+  .discord-link__buttons--three {
+    flex-wrap: wrap;
+  }
+
+  .discord-link__buttons .discord-link__text {
+    flex: 1 0 100%;
+  }
+}
+
+/* A third choice: words to tap, as tall as a button. */
+.discord-link__text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--colour-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Connecting with a code (`codeWay.ts`), also in the Radio Tower's window ── */
+
+.code-way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin: auto;
+  text-align: center;
+}
+
+.code-way [hidden] {
+  display: none;
+}
+
+.code-way p {
+  margin: 0;
+}
+
+.code-way__plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: min(100%, 340px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 10px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.code-way__code {
+  flex: 1;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: #ffffff;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.code-way--ended .code-way__code {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.code-way__copy {
+  flex: none;
+  min-width: 92px;
+  min-height: 48px;
+}
+
+.code-way__steps {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.5em;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--colour-text-strong);
+}
+
+.code-way__status {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: #ffd75e;
+}
+
+.code-way__status:empty {
+  display: none;
+}
+
+.code-way__join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-2);
 }

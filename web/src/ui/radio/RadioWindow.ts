@@ -1,12 +1,13 @@
-import { discordLinkApi, type DiscordLinkApi } from "@/api/discordLink";
-import { getEvents } from "@/api/events";
+import { discordLinkApi, type DiscordCode, type DiscordLinkApi } from "@/api/discordLink";
 import { radioApi, RADIO_KIND_IDS, type RadioApi, type RadioChange, type RadioKind, type RadioView } from "@/api/radio";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordGoalDone, setDiscordLink } from "@/game/discord/discordLink";
+import { discordGoalDone, discordLink, readDiscordLinked, setDiscordLink } from "@/game/discord/discordLink";
 import { keepRadioConnect, RADIO_TOWER_TYPE } from "@/game/radio/radioTower";
+import { isTouchDevice } from "@/game/touchDevice";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import { DISCORD_TEXT } from "@/ui/discord/DiscordLinkDialog";
+import { CODE_TEXT, openCodeWay, type CodeWay } from "@/ui/discord/codeWay";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -76,6 +77,8 @@ export interface RadioWindowOptions {
   readonly back?: DiscordReturn;
   /** Shown as it is, without asking the server (the layout check's previews). */
   readonly view?: RadioView;
+  /** With `view`: the code way of connecting, offered (true) or with its code shown. */
+  readonly code?: true | DiscordCode;
   readonly api?: RadioApi;
   readonly link?: DiscordLinkApi;
   readonly go?: (url: string) => void;
@@ -135,6 +138,9 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
   /** The test message asked for in this window has arrived. */
   let arrived = false;
   let away = false;
+  /** Came back from Discord's page without being connected. */
+  let notYet = false;
+  let codeWay: CodeWay | null = null;
   let closed = false;
   let asking: ReturnType<typeof setTimeout> | null = null;
   /** Saves go one after another, so the last answer is the last choice. */
@@ -146,6 +152,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     className: "radio-window kit win-settings",
     onClose: () => {
       closed = true;
+      codeWay?.stop();
       stopFade();
       if (asking) clearTimeout(asking);
       window.removeEventListener("pageshow", returned);
@@ -244,12 +251,58 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     }
   };
 
+  /** Connected: they came for alerts, so these go on, with their test message. */
+  const alertsOn = async (): Promise<void> => take(await api.change({ on: true, tz }));
+
+  const showCode = (first: DiscordCode): void => {
+    codeWay = openCodeWay({
+      api: link,
+      first,
+      linked: () => void doneByCode(),
+      failed: (error) => {
+        codeWay = null;
+        failure = { words: words(error, DISCORD_TEXT.failed), again: () => void load() };
+        draw();
+      },
+      still: options.view !== undefined,
+    });
+  };
+  const getCode = async (): Promise<void> => {
+    if (busy) return;
+    busy = CODE_TEXT.making;
+    draw();
+    try {
+      const code = await link.code();
+      if (closed) return;
+      showCode(code);
+    } catch (error) {
+      failure = { words: words(error, DISCORD_TEXT.failed), again: () => void load() };
+    }
+    busy = null;
+    draw();
+  };
+  const doneByCode = async (): Promise<void> => {
+    codeWay = null;
+    busy = RADIO_TEXT.connecting;
+    draw();
+    try {
+      await alertsOn();
+    } catch (error) {
+      failure = { words: words(error, RADIO_TEXT.failed), again: () => void load() };
+    }
+    busy = null;
+    draw();
+  };
+
   /** Back without the answer: Back was pressed, or the Discord app finished it in another window. */
   const returned = (): void => {
     if (!away || document.visibilityState !== "visible") return;
     away = false;
-    void getEvents()
-      .then((body) => setDiscordLink(body.discordLink ?? null))
+    void readDiscordLinked()
+      .then((now) => {
+        notYet = now === null;
+        draw();
+      })
       .catch(() => undefined);
     void load();
   };
@@ -269,8 +322,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
       const { waiting: shiny, discordLink } = await link.finish({ code: back.code, state: back.state });
       setDiscordLink(discordLink);
       if (shiny > 0) discordGoalDone();
-      // They set out from the tower to get alerts: on, with its test message.
-      take(await api.change({ on: true, tz }));
+      await alertsOn();
     } catch (error) {
       failure = { words: words(error, DISCORD_TEXT.failed), again: () => void load() };
     }
@@ -287,8 +339,15 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     picture.alt = "";
     picture.src = resolveArt(RADIO_TOWER_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
     const text = el("div", "radio-offer__words");
+    if (notYet) text.append(say("code-way__status", CODE_TEXT.notYet));
     text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__what", RADIO_TEXT.offerWhat), say("radio-small", RADIO_TEXT.offerHow));
-    box.append(picture, text, button(RADIO_TEXT.connect, "btn--primary radio-offer__connect", () => void connect()));
+    const withCode = Boolean(options.view ? options.code : discordLink()?.code);
+    const first = withCode && isTouchDevice();
+    const buttons = [button(RADIO_TEXT.connect, `${first ? "btn--ghost" : "btn--primary"} radio-offer__connect`, () => void connect())];
+    if (withCode) buttons.push(button(CODE_TEXT.button, `${first ? "btn--primary" : "btn--ghost"} radio-offer__code`, () => void getCode()));
+    const row = el("div", "radio-offer__buttons");
+    row.append(...(first ? buttons.reverse() : buttons));
+    box.append(picture, text, row);
     return box;
   };
 
@@ -459,7 +518,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
           : !view.available
             ? plain(RADIO_TEXT.switchedOff)
             : view.discord === null
-              ? offer()
+              ? (codeWay?.element ?? offer())
               : settings(view);
     popup.element.classList.toggle("radio-window--wide", body.classList.contains("radio-set"));
     popup.setContent(body);
@@ -471,6 +530,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
     else popup.focusFirst();
   };
 
+  if (typeof options.code === "object") showCode(options.code);
   draw();
   popup.mount(options.container);
   if (options.back) void finish(options.back);

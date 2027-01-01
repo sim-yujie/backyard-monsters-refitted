@@ -266,11 +266,15 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __goalsDiscord: (modal) => previews.previewGoalsDiscord(modal),
       __discordLink: (modal) => previews.previewDiscordLink(modal),
       __discordMenu: () => previews.previewDiscordMenu(),
-      __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
+      __discordRefused: (modal) => previews.previewDiscordLink(modal, "refused"),
+      __discordCodeOffer: (modal) => previews.previewDiscordLink(modal, "codeOffer"),
+      __discordCode: (modal) => previews.previewDiscordLink(modal, "code"),
       __radioTower: (modal) => previews.previewRadioTower(modal),
       __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
       __radioOff: (modal) => previews.previewRadioTower(modal, "off"),
       __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
+      __radioCodeOffer: (modal) => previews.previewRadioTower(modal, "codeOffer"),
+      __radioCode: (modal) => previews.previewRadioTower(modal, "code"),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {

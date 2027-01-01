@@ -1,7 +1,7 @@
 import { adminGet, adminPost, type Envelope } from "../../admin/api";
 import { changeBotCheckSwitches, fetchBotCheckSwitches, type BotCheckSwitchPanel, type BotCheckSwitches } from "../../admin/botCheckApi";
 import { botWords, type DiscordBotPanel } from "../../admin/discordBot";
-import { linkCalls, type DiscordLinkPanel } from "../../admin/discordLink";
+import { linkCalls, putUpPost, type DiscordLinkPanel } from "../../admin/discordLink";
 import { h, type Child } from "../../admin/dom";
 import { count, plural } from "../../admin/format";
 import { pausedWords, troubles, type ServiceMode, type ServicePage } from "../../admin/serviceAccount";
@@ -9,10 +9,10 @@ import { errorWords } from "../../admin/shiny";
 import { bridgeState, changeTelegramBridge, fetchTelegramBridge, type TelegramBridgePanel } from "../../admin/telegramBridge";
 import { fetchWatches, setMouseCheck, type MouseCheckState } from "../../admin/watch";
 import { fetchBot, type HelperKey } from "../calls";
-import type { Desk } from "../frame";
+import { draftField, type Desk } from "../frame";
 import { ic, link, quiet, Region, when } from "../parts";
 import { moreHash } from "../route";
-import { Asks, goToSetting, Page, pairs, type Question } from "./page";
+import { Asks, field, goToSetting, Page, pairs, type Question } from "./page";
 import { HELPER_NAMES } from "./pages";
 
 /** Everything that runs by itself, in one list: whether it is on, how it does, and its switch. */
@@ -74,6 +74,8 @@ interface Helper {
 export class HelpersPage extends Page<Reading> {
   private readonly list = new Region(h("div", {}));
   private readonly asks = new Asks();
+  /** The Discord channel for the bot's post: what the owner pastes stays while the page is drawn again. */
+  private readonly channel: HTMLInputElement;
   /** What runs comes first, as it was on opening: a card does not jump away when its switch is pressed. */
   private order: readonly HelperKey[] | null = null;
 
@@ -82,6 +84,7 @@ export class HelpersPage extends Page<Reading> {
     private at: string | null,
   ) {
     super(desk, { id: "helpers", topics: ["settings", "service", "tickets"], onReturn: true, lede: "Each of these runs by itself. A switch counts at once, on every server." });
+    this.channel = draftField(desk, "discord-code-channel", h("input", { attrs: { type: "text", inputmode: "numeric", autocomplete: "off", "data-key": "code-channel", placeholder: "For example: 1290000000000000000" } }));
   }
 
   protected async fetch(): Promise<Reading> {
@@ -178,7 +181,10 @@ export class HelpersPage extends Page<Reading> {
           ["Shiny given", panel.paid ? `${count(panel.shiny)}, to ${plural(panel.paid, "player")}` : "None yet"],
           panel.redirectUrl ? ["Return address for Discord", h("code", { class: "address" }, panel.redirectUrl)] : null,
           panel.updatedAt ? ["Last changed", when(panel.updatedAt)] : null,
+          ["Connect with a code", panel.code.link ? h("a", { class: "link", attrs: { href: panel.code.link, target: "_blank", rel: "noopener noreferrer" } }, "The post is up. Open its channel") : "Not set up, so players see no code"],
         ),
+        quiet("For players whose phone does not come back from Discord: the game shows a code, and they enter it at our bot's post in your Discord server. Make a channel for the post first. The steps are in docs/discord-link-setup.md."),
+        field("Channel ID for the post", this.channel, panel.code.channel ? `Now in ${panel.code.channel}. Leave this empty to update the post there.` : "In Discord, right-click the channel and press Copy Channel ID."),
       ],
       questions: [
         this.flip(
@@ -190,6 +196,24 @@ export class HelpersPage extends Page<Reading> {
           },
           linkCalls.change,
         ),
+        [
+          "discordLink-post",
+          {
+            label: panel.code.channel ? "Update the post" : "Put up the post",
+            question: panel.code.channel ? "Update the post for codes?" : "Put up the post for codes?",
+            lines: ["Our bot writes one post with the button “Connect my game” in that channel. In another channel than before, the old post is removed.", "Discord is told the address of the game server for these codes.", on ? "Players then see “Connect with a code” in the game at once." : "Players see “Connect with a code” once Connect Discord is on."],
+            yes: panel.code.channel ? "Yes, update it" : "Yes, put it up",
+            look: "",
+            check: () => (this.channel.value.trim() || panel.code.channel ? null : "Paste the channel ID first."),
+            run: async () => {
+              await putUpPost(this.channel.value.trim() || (panel.code.channel ?? ""));
+              this.channel.value = "";
+              this.channel.dispatchEvent(new Event("input"));
+              this.desk.say("The post for codes is up.");
+              await this.again();
+            },
+          },
+        ],
       ],
     };
   }
