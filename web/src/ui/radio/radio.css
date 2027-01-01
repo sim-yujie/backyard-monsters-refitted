@@ -417,8 +417,8 @@
 }
 
 /* A phone on its side: the picture beside the words, Connect in sight. */
-/* A phone upright with the browser's bars: two buttons in sight without a scroll. */
-@media (max-height: 700px) and (max-width: 620px) {
+/* A phone upright with the browser's bars, a short tablet: two buttons in sight without a scroll. */
+@media (max-height: 700px) {
   .radio-offer--two {
     gap: var(--space-2);
     padding: 0;
@@ -448,11 +448,17 @@
   .radio-offer__buttons {
     grid-column: 1 / -1;
   }
+}
 
+/* With the code way, also on a short tablet: the words on the left, both buttons on the right. */
+@media (max-height: 600px) and (min-width: 621px) {
   .radio-offer--two {
+    display: grid;
+    align-items: center;
+    text-align: left;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: var(--space-5);
-    padding: 0 var(--space-5);
+    gap: var(--space-4);
+    padding: 0 var(--space-5) 0 var(--space-6);
   }
 
   /* Two buttons: the room goes to the words. */
