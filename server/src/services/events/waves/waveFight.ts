@@ -38,7 +38,7 @@ import {
 import { raidOnInferno } from "../../raids/infernoRaid.js";
 import { raidFighting } from "../../raids/raidLock.js";
 import { readSchedule, scheduleColumn, withFightLock } from "../../raids/raidSchedule.js";
-import { newRaidId, openFightingRaid, readOpenRaid, updateOpenRaid, type OpenRaid } from "../../raids/raidStore.js";
+import { dropOpenRaid, newRaidId, openFightingRaid, readOpenRaid, updateOpenRaid, type OpenRaid } from "../../raids/raidStore.js";
 import type { RaidResult } from "../../raids/raidLanding.js";
 import { eventPlayerOf } from "../eventPlayer.js";
 import type { WavePlanRecord } from "./waveLanding.js";
@@ -249,7 +249,8 @@ const freezeWave = async (
 /**
  * "Next wave": the next wave of the event on now, fought and opened. Refused
  * with no event on (`noEvent`), the guided start not done (`notReady`), every
- * wave beaten (`allBeaten`), a raid already open or fighting (`raidOpen`), a
+ * wave beaten (`allBeaten`), a raid already open or fighting (`raidOpen`; not
+ * one that only waits on the Inferno yard), a
  * player attacking the yard (`underAttack`), the game not open on the yard
  * (`offline`), or no fight slot free (`503 busy`). `stamp` is the page's battle
  * rules: Brukkarg War refuses one that does not know his catapult (`newVersion`).
@@ -267,7 +268,9 @@ export const startNextWave = async (
   const status = waveStatusOf(live.event, live.run, progress.beaten, progress.lost);
   if (status.next === null) throw waveRefusedErr("allBeaten");
   const open = await readOpenRaid(user.userid);
-  if (open) throw raidRefusedErr(raidOnInferno(open) ? "raidOpenInferno" : "raidOpen");
+  // Moloch's raid only waiting on the Inferno yard steps aside: it opens afresh on the next visit there.
+  const waiting = open !== null && raidOnInferno(open) && open.phase === "warning";
+  if (open && !waiting) throw raidRefusedErr(raidOnInferno(open) ? "raidOpenInferno" : "raidOpen");
   const marks = await readPresenceMarks(user.userid, now);
   if (!isPresent(marks, now, ATTACK_ONLINE_SECONDS)) throw raidRefusedErr("offline");
 
@@ -276,6 +279,7 @@ export const startNextWave = async (
   let start: RaidStart;
   let harder = false;
   try {
+    if (waiting) await dropOpenRaid(user.userid, open.id);
     const frozen = await freezeWave(em, user, live, status.next, now);
     harder = frozen.record.harder === true;
     let outcome: RaidFightOutcome;

@@ -39,7 +39,7 @@ mock.module("../../base/combat/replayRunner.js", () => ({
 
 const { finishRaid } = await import("../../raids/raidFlow.js");
 const { readSchedule } = await import("../../raids/raidSchedule.js");
-const { openRaid, readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
+const { dropOpenRaid, openFightingRaid, openRaid, readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
 const { INFERNO_RAID_TRIBE } = await import("../../raids/infernoRaid.js");
 const { lastActionKey, lastSeenKey } = await import("../../user/online.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
@@ -256,10 +256,22 @@ describe("a wave through the raid machinery", () => {
     await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpen" } });
   }, FIGHT_TIMEOUT_MS);
 
-  test("a raid open on the Inferno yard is named, so the player knows where to look", async () => {
+  const moloch = { id: "r_pit", phase: "warning", tribe: INFERNO_RAID_TRIBE, plan: {}, seed: 1, attackAt: NOW + 300, warned: 0 } as const;
+
+  test("Moloch's raid only waiting on the Inferno yard steps aside for a wave", async () => {
     setWaveRuns([RUN]);
-    await openRaid(USER, { id: "r_pit", phase: "warning", tribe: INFERNO_RAID_TRIBE, plan: {}, seed: 1, attackAt: NOW + 300, warned: 0 }, NOW);
+    await openRaid(USER, moloch, NOW);
+    const start = await startNextWave(em, user, NOW);
+    expect((await readOpenRaid(USER))?.id).toBe(start.raid.id);
+  }, FIGHT_TIMEOUT_MS);
+
+  test("a raid being fought on the Inferno yard is named, and a raid waiting on the main yard still holds the wave", async () => {
+    setWaveRuns([RUN]);
+    await openFightingRaid(USER, { ...moloch, phase: "fighting", startedAt: NOW, fightSeconds: 60 }, NOW);
     await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpenInferno" } });
+    await dropOpenRaid(USER, moloch.id);
+    await openRaid(USER, { ...moloch, tribe: "Kozu" }, NOW);
+    await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpen" } });
   });
 
   test("Brukkarg War's next wave is refused to a page that does not know his catapult, and nothing is used up", async () => {

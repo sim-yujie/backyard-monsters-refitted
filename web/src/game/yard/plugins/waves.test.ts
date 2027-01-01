@@ -18,7 +18,8 @@ vi.mock("@/game/presence/presencePing", () => ({ presence: { onAnswer: (fn: (ans
 vi.mock("@/game/waves/waveFeed", () => ({ setWaveFeed: mocks.feed, onWaveStatus: () => () => {} }));
 vi.mock("@/ui/waves/WaveScreens", () => ({ waveIntroPopup: () => ({ mount: () => { mocks.intro(); return { close() {} }; } }) }));
 vi.mock("./announcements", () => ({ screenBusy: mocks.busy }));
-const { wavesYardPlugin } = await import("./waves");
+const { holdsWave, wavesYardPlugin } = await import("./waves");
+const { raidWatch } = await import("@/game/raid/raidWatch");
 let hidden = false;
 let stop: ReturnType<typeof wavesYardPlugin>;
 const wave = { run: "wmi1-1", endsAt: 200, beaten: 1, lost: 0 } as WaveStatus;
@@ -45,6 +46,19 @@ beforeEach(() => {
   });
 });
 afterEach(() => { if (typeof stop === "function") stop(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const raid = { id: "r_1", phase: "warning", tribe: "Inferno", attackAt: 400, warned: 0 } as unknown as NonNullable<Parameters<typeof holdsWave>[0]>;
+it("Moloch's raid waiting on the Inferno yard leaves Start free; a raid on this yard, or a fight, holds it", () => {
+  expect(holdsWave(null)).toBe(false);
+  expect(holdsWave({ ...raid, inferno: true })).toBe(false);
+  expect(holdsWave({ ...raid, inferno: true, phase: "fighting" })).toBe(true);
+  expect(holdsWave({ ...raid, tribe: "Kozu" })).toBe(true);
+  mount({ wave });
+  raidWatch.set({ ...raid, inferno: true });
+  expect(mocks.feed).toHaveBeenLastCalledWith(wave, false, false);
+  raidWatch.set({ ...raid, id: "r_2", tribe: "Kozu" });
+  expect(mocks.feed).toHaveBeenLastCalledWith(wave, false, true);
+  raidWatch.set(null);
+});
 it("uses the yard load and never polls an idle event", async () => {
   mount({ wave: null });
   await vi.advanceTimersByTimeAsync(600_000);
