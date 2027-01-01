@@ -1,6 +1,7 @@
 import { setText } from "@/ui/setText";
 import { goalsActions, type GoalsActions, type GoalView } from "@/api/goals";
 import { prefersReducedMotion } from "@/game/attack/AttackBattleLayer";
+import { DISCORD_GOAL, setDiscordGoalDoor, setDiscordShinyWaiting } from "@/game/discord/discordLink";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { walkIntoHousing, type MonsterWalkIn } from "@/game/guide/MonsterWalkIn";
 import { housedCount } from "@/game/monsters/housing";
@@ -161,10 +162,20 @@ export class GoalsDoor {
     if (this.destroyed) return;
     if (result.ok) {
       this.goals = result.report.goals;
+      if (this.mounts.store.kind === "main") {
+        setDiscordShinyWaiting(this.goals.find((goal) => goal.id === DISCORD_GOAL && goal.status === "ready")?.shiny ?? 0);
+      }
       this.loadFailed = null;
     } else {
       this.loadFailed = result.refusal.message;
     }
+    this.render();
+  }
+
+  /** Opens the panel with goal `id` on top. */
+  show(id: string): void {
+    if (!this.panel) this.toggle();
+    this.panel?.putFirst(id);
     this.render();
   }
 
@@ -308,7 +319,11 @@ export const goalsPlugin: YardPlugin = (mounts) => {
   if (mounts.store.kind !== "main" && mounts.store.kind !== "inferno") return;
   const door = new GoalsDoor(mounts);
   void door.load();
-  return () => door.destroy();
+  const shut = mounts.store.kind === "main" ? setDiscordGoalDoor(() => door.show(DISCORD_GOAL)) : null;
+  return () => {
+    shut?.();
+    door.destroy();
+  };
 };
 
 YARD_PLUGINS.push(goalsPlugin);

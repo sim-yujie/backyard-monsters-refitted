@@ -1341,6 +1341,7 @@ export type RaidRefusal =
   | "cancelled"
   | "underAttack"
   | "raidOpen"
+  | "raidOpenInferno"
   | "noHorse"
   | "noGift"
   | "offline"
@@ -1357,6 +1358,7 @@ const RAID_REFUSAL_MESSAGES: Record<RaidRefusal, string> = {
   cancelled: "The raid was called off because the game was closed during it.",
   underAttack: "Your yard is under attack right now. The wild monsters will wait.",
   raidOpen: "A raid is already happening on your yard.",
+  raidOpenInferno: "Moloch is raiding your Inferno yard. Finish that raid first.",
   noHorse: "There is no Trojan Horse waiting to be sprung.",
   noGift: "The Christmas present is gone.",
   offline: "You need to be at your yard for this.",

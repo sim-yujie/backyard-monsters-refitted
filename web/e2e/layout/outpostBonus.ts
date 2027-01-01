@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeAll, tapYardMiddle } from "./game";
+import { closeAll, openBuildingWindow } from "./game";
 import type { Profile } from "./profiles";
 
 /**
@@ -308,9 +308,12 @@ const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly
   return problems;
 };
 
+/** A building with a card alone, no job window. */
+const TOWN_HALL = 14;
+
 /**
- * The busiest bonus with its rows open, then a building's window opened by a
- * blind tap on the yard's middle: the rows shut, the button stays clear of
+ * The busiest bonus with its rows open, then the Town Hall's card opened in
+ * the middle of the screen: the rows shut, the button stays clear of
  * the window, and a tap on the button opens the rows again, the window's name
  * and close still clear (bug #99). On a phone, upright or on its side, the
  * button steps away while the sheet is open. The reason when it cannot run,
@@ -323,8 +326,9 @@ export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile)
     await page.waitForTimeout(300);
     await tapOrClick(page, profile, ".outpost-bonus__button");
     await page.waitForTimeout(200);
-    if (!(await tapYardMiddle(page, profile)))
-      return "no building under the middle of the screen (the yard is a canvas; the tap is blind)";
+    // By its type, not by a blind tap: a card slides the yard (beta 14.1), so a tap may meet a building
+    // with a job, whose wide window in the middle stands over the button and always has.
+    if (!(await openBuildingWindow(page, TOWN_HALL))) return "no Town Hall on the yard, or no __yardSelect hook";
     await page.waitForTimeout(400);
     const problems = await page.evaluate(besidePanel, { tolerance: TOLERANCE, rows: false });
     const shut = await page.evaluate(() => document.querySelector<HTMLElement>(".outpost-bonus__panel")?.hidden === true);

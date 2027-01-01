@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
 import type { DiscordLinkApi, DiscordLinkView } from "@/api/discordLink";
-import { discordLink, onDiscordGoal, setDiscordLink } from "@/game/discord/discordLink";
+import { discordLink, onDiscordGoal, setDiscordGoalDoor, setDiscordLink, setDiscordShinyWaiting } from "@/game/discord/discordLink";
 import { DISCORD_TEXT, openDiscordLink } from "./DiscordLinkDialog";
 
 const getEvents = vi.hoisted(() => vi.fn());
@@ -28,6 +28,7 @@ describe("Connect Discord", () => {
   beforeEach(() => {
     document.body.textContent = "";
     setDiscordLink(view());
+    setDiscordShinyWaiting(0);
     getEvents.mockReset();
   });
 
@@ -64,6 +65,28 @@ describe("Connect Discord", () => {
     expect(paid).toHaveBeenCalledOnce();
     expect(discordLink()).toEqual(linked);
     stop();
+  });
+
+  it("sends the player to Goals for the Shiny, also later while it still waits", async () => {
+    const door = vi.fn();
+    const shut = setDiscordGoalDoor(door);
+    openDiscordLink({ container: document.body, api: fakeApi(), back });
+    await settle();
+    expect(document.querySelector(".discord-link__ok")).toBeNull();
+    press("goals");
+    expect(door).toHaveBeenCalledOnce();
+    expect(document.querySelector(".discord-popup")).toBeNull();
+
+    setDiscordShinyWaiting(100);
+    openDiscordLink({ container: document.body, api: fakeApi() });
+    expect(words()).toBe("Connected as swamp_testerCollect your 100 Shiny in Goals.");
+    press("goals");
+    expect(door).toHaveBeenCalledTimes(2);
+
+    setDiscordShinyWaiting(0);
+    openDiscordLink({ container: document.body, api: fakeApi() });
+    expect(document.querySelector(".discord-link__goals")).toBeNull();
+    shut();
   });
 
   it("back with nothing paid says why", async () => {
@@ -115,6 +138,6 @@ describe("Connect Discord", () => {
     getEvents.mockResolvedValue({ discordLink: linked });
     document.dispatchEvent(new Event("visibilitychange"));
     await settle();
-    expect(words()).toBe("Connected as swamp_tester");
+    expect([step(), words()]).toEqual(["done", "Discord connectedCollect your 100 Shiny in Goals."]);
   });
 });
