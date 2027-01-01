@@ -2,7 +2,7 @@ import { discordLinkApi, linkRefusal, type DiscordLinkApi, type DiscordLinkView 
 import { getEvents } from "@/api/events";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordLink, discordGoalDone, setDiscordLink } from "@/game/discord/discordLink";
+import { discordGoalDone, discordGoalDoor, discordLink, discordShinyWaiting, setDiscordLink } from "@/game/discord/discordLink";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -32,6 +32,7 @@ export const DISCORD_TEXT = {
   opening: "Opening Discord…",
   connecting: "Connecting…",
   waiting: (shiny: number): string => `Collect your ${shiny} Shiny in Goals.`,
+  goals: "Go to Goals",
   connected: "Discord connected",
   notPaid: "No Shiny this time. This Discord account or your game account already got it.",
   as: (name: string): string => `Connected as ${name}`,
@@ -142,13 +143,16 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
   const returned = (): void => {
     if (!away || document.visibilityState !== "visible") return;
     away = false;
+    const promised = view().shiny;
     void getEvents()
       .then((body) => {
         setDiscordLink(body.discordLink ?? null);
-        if (discordLink()?.linked) discordGoalDone();
+        if (!discordLink()?.linked) return start();
+        discordGoalDone();
+        return promised > 0 ? ({ kind: "done", waiting: promised } as const) : start();
       })
-      .catch(() => undefined)
-      .then(() => show(start()));
+      .catch(() => start())
+      .then(show);
   };
   window.addEventListener("pageshow", returned);
   document.addEventListener("visibilitychange", returned);
@@ -182,6 +186,16 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     }
   };
 
+  /** Straight to the Shiny: Goals, "Fan-Tastic" on top (owner, 1 Jan 2027: players did not notice it there). Null where the yard has no Goals. */
+  const toGoals = (): HTMLButtonElement | null => {
+    const door = discordGoalDoor();
+    if (!door) return null;
+    return button(DISCORD_TEXT.goals, "btn--primary discord-link__goals", () => {
+      popup.close();
+      door();
+    });
+  };
+
   const say = (className: string, words: string): HTMLElement => el("p", className, words);
 
   const draw = (): void => {
@@ -191,7 +205,8 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     const words = el("div", "discord-link__words");
     words.setAttribute("role", "status");
     const buttons = el("div", "discord-link__buttons");
-    const shiny = (step.kind === "offer" && now.shiny > 0) || (step.kind === "done" && step.waiting > 0);
+    const collect = step.kind === "linked" && discordShinyWaiting() > 0 ? toGoals() : null;
+    const shiny = collect !== null || (step.kind === "offer" && now.shiny > 0) || (step.kind === "done" && step.waiting > 0);
     const picture = shiny ? resourceIcon("shiny", { decorative: true }) : gameIcon("friends", { size: 32, decorative: true });
     picture.classList.add("discord-link__picture");
 
@@ -208,7 +223,10 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
           say("support__why", DISCORD_TEXT.connected),
           step.waiting > 0 ? say("discord-link__paid", DISCORD_TEXT.waiting(step.waiting)) : say("discord-link__small", DISCORD_TEXT.notPaid),
         );
-        buttons.append(button(DISCORD_TEXT.ok, "btn--primary discord-link__ok", () => popup.close()), invite(DISCORD_TEXT.open, "btn--ghost discord-link__invite"));
+        buttons.append(
+          (step.waiting > 0 ? toGoals() : null) ?? button(DISCORD_TEXT.ok, "btn--primary discord-link__ok", () => popup.close()),
+          invite(DISCORD_TEXT.open, "btn--ghost discord-link__invite"),
+        );
         break;
       case "refused":
         words.append(say("support__why", step.words));
@@ -217,7 +235,11 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
         break;
       case "linked":
         words.append(say("support__why", now.name ? DISCORD_TEXT.as(now.name) : DISCORD_TEXT.connected));
-        buttons.append(invite(DISCORD_TEXT.open, "btn--primary discord-link__invite"), button(DISCORD_TEXT.disconnect, "btn--ghost discord-link__disconnect", () => show({ kind: "sure" })));
+        if (collect) {
+          words.append(say("discord-link__paid", DISCORD_TEXT.waiting(discordShinyWaiting())));
+          buttons.append(collect);
+        } else buttons.append(invite(DISCORD_TEXT.open, "btn--primary discord-link__invite"));
+        buttons.append( button(DISCORD_TEXT.disconnect, "btn--ghost discord-link__disconnect", () => show({ kind: "sure" })));
         break;
       case "sure":
         words.append(say("support__why", DISCORD_TEXT.sure), say("discord-link__small", DISCORD_TEXT.sureWhy));

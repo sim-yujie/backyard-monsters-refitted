@@ -1030,6 +1030,7 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14","Also","Yard Planner: while you place walls, you can now switch between Row and Single."],
   ["14","Also","You cannot apply a layout in the Yard Planner while your main yard is attacked or raided."],
   ["14.1","Your yard","On PC and tablet, a building's window always opens at the right."],
+  ["14.1","Discord","After you connect Discord, a button takes you straight to Goals to collect your 100 Shiny."],
   ["14.1","Inferno","The Cinder Pit has its own painting for every ten floors."],
   ["14.1","Inferno","The Cavern's two buttons, to transfer monsters and to enter, stand side by side."],
   ["14.1","Events","Moloch's raid waiting in your Inferno yard no longer stops you from starting an event wave."],
@@ -1264,5 +1265,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.11","2026-12-29T00:29:13Z"],
   ["13.12","2026-12-29T11:52:37Z"],
   ["14","2026-12-31T23:44:50Z"],
-  ["14.1","2027-01-01T01:48:43Z"],
+  ["14.1","2027-01-01T01:53:21Z"],
 ];
