@@ -32,7 +32,7 @@ export const DISCORD_TEXT = {
   once: "Once per player. Your Discord account must be at least 7 days old.",
   paidBefore: "You already got the Shiny for this.",
   sees: "Discord will ask you to approve this. The game sees your Discord name, never your email or messages.",
-  seesCode: "The game sees your Discord name, never your email or messages.",
+  seesCode: "You get a code to enter in our Discord server. The game sees your Discord name, never your email or messages.",
   connect: "Join Our Discord",
   justOpen: "Just open our Discord",
   opening: "Opening Discord…",
@@ -239,12 +239,16 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
           say("discord-link__small", withCode() && isTouchDevice() ? DISCORD_TEXT.seesCode : DISCORD_TEXT.sees),
         );
         if (withCode()) {
-          const first = isTouchDevice();
-          const page = button(DISCORD_TEXT.connect, `${first ? "btn--ghost" : "btn--primary"} discord-link__connect`, () => void connect());
-          const open = invite(DISCORD_TEXT.justOpen, "discord-link__invite");
-          buttons.classList.add("discord-link__buttons--three");
-          open.className = "discord-link__text discord-link__invite";
-          buttons.append(...(first ? [byCode("btn--primary"), page] : [page, byCode("btn--ghost")]), open);
+          // The third choice is only words to press: the plain invite on a phone, the code on a computer.
+          const [page, code, open] = [button(DISCORD_TEXT.connect, "discord-link__connect", () => void connect()), byCode(""), invite(DISCORD_TEXT.justOpen, "discord-link__invite")];
+          const order = isTouchDevice() ? [code, page, open] : [page, open, code];
+          order.forEach((one, at) => {
+            one.classList.toggle("btn", at < 2);
+            if (at < 2) one.classList.add(at === 0 ? "btn--primary" : "btn--ghost");
+            else one.classList.add("discord-link__text");
+          });
+          buttons.append(...order);
+          if (order[0] === code) page.before(say("discord-link__or", CODE_TEXT.or));
         } else buttons.append(button(DISCORD_TEXT.connect, "btn--primary discord-link__connect", () => void connect()), invite(DISCORD_TEXT.justOpen, "btn--ghost discord-link__invite"));
         break;
       case "code":

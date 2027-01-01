@@ -100,6 +100,7 @@ describe.skipIf(!dbName)("Connecting Discord with a code, end to end", () => {
   const clean = async () => {
     await sql(`DELETE FROM bym.discord_link_reward`);
     await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (?, ?)`, [A, B]);
+    await sql(`DELETE FROM bym.event_progress WHERE userid IN (?, ?)`, [A, B]);
     await sql(`DELETE FROM bym.save WHERE userid IN (?, ?)`, [A, B]);
     await sql(`DELETE FROM bym."user" WHERE userid IN (?, ?)`, [A, B]);
     await sql(`DELETE FROM bym.game_setting WHERE key IN ('discord_link', ?)`, [POST_KEY]);
@@ -200,6 +201,12 @@ describe.skipIf(!dbName)("Connecting Discord with a code, end to end", () => {
 
   test("a code connects the Discord account that entered it, once, and leaves 100 Shiny in Goals", async () => {
     await putUp();
+    // A player who still has the starter checklist.
+    await sql(
+      `INSERT INTO bym.event_progress (userid, event_id, data) VALUES (?, 'starter-checklist', '{"endedAt":1,"tribes":0}')
+       ON CONFLICT (userid, event_id) DO UPDATE SET data = EXCLUDED.data`,
+      [A]
+    );
     const account = discordAccount();
     expect((await discord.deliver(discord.interaction(account))).body).toMatchObject({ type: 9, data: { custom_id: "connect-my-game-code" } });
     const shown = await code(A);
@@ -209,8 +216,8 @@ describe.skipIf(!dbName)("Connecting Discord with a code, end to end", () => {
     expect(await enter(account, ` ${shown.toLowerCase().replace("-", " – ")} `)).toBe(`${connected(A)} Go back to the game and collect your 100 Shiny in Goals.`);
     expect([await linkedTo(A), await waiting(A)]).toEqual([account.id, 100]);
     expect(told).toEqual([A]);
-    const [ticked] = await sql(`SELECT * FROM bym.starter_checklist WHERE userid = ?`, [A]).catch(() => [undefined]);
-    if (ticked) expect(Object.values(ticked).some((value) => Number(value) > 1_700_000_000)).toBe(true);
+    const [list] = await sql(`SELECT (data->>'discordAt')::bigint AS at FROM bym.event_progress WHERE userid = ? AND event_id = 'starter-checklist'`, [A]);
+    expect(Number(list?.at)).toBeGreaterThan(1_700_000_000);
     // Nobody can enter it again.
     expect(await enter(discordAccount(), shown)).toBe(LINK_REFUSALS.wrongCode);
     expect(await linkedTo(A)).toBe(account.id);

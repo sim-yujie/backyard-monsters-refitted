@@ -28,6 +28,7 @@ export const RADIO_TEXT = {
   offer: "Get alerts on Discord while you are away from the game.",
   offerWhat: "Attacks, new messages, finished buildings and more. You choose.",
   offerHow: "You join our Discord server and get a test message. The game sees your Discord name, never your email or messages.",
+  offerCode: "You get a code to enter in our Discord server, then a test message. The game sees your Discord name, never your email or messages.",
   connect: "Get Discord Alerts",
   opening: "Opening Discord…",
   connecting: "Connecting…",
@@ -333,20 +334,25 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
   const say = (className: string, text: string): HTMLElement => el("p", className, text);
 
   const offer = (): HTMLElement => {
-    const box = el("div", "radio-offer");
+    const withCode = Boolean(options.view ? options.code : discordLink()?.code);
+    const first = withCode && isTouchDevice();
+    const box = el("div", `radio-offer${withCode ? " radio-offer--two" : ""}`);
     // The tower as the yard draws it in the player's look.
     const picture = el("img", "radio-offer__picture");
     picture.alt = "";
     picture.src = resolveArt(RADIO_TOWER_TYPE, 1, ArtState.DEFAULT)?.top.url ?? "";
     const text = el("div", "radio-offer__words");
     if (notYet) text.append(say("code-way__status", CODE_TEXT.notYet));
-    text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__what", RADIO_TEXT.offerWhat), say("radio-small", RADIO_TEXT.offerHow));
-    const withCode = Boolean(options.view ? options.code : discordLink()?.code);
-    const first = withCode && isTouchDevice();
+    text.append(say("radio-offer__why", RADIO_TEXT.offer), say("radio-offer__what", RADIO_TEXT.offerWhat), say("radio-small", first ? RADIO_TEXT.offerCode : RADIO_TEXT.offerHow));
     const buttons = [button(RADIO_TEXT.connect, `${first ? "btn--ghost" : "btn--primary"} radio-offer__connect`, () => void connect())];
-    if (withCode) buttons.push(button(CODE_TEXT.button, `${first ? "btn--primary" : "btn--ghost"} radio-offer__code`, () => void getCode()));
+    if (withCode) {
+      const code = button(CODE_TEXT.button, "btn--primary radio-offer__code", () => void getCode());
+      if (!first) code.className = "discord-link__text radio-offer__code";
+      buttons.push(code);
+    }
     const row = el("div", "radio-offer__buttons");
     row.append(...(first ? buttons.reverse() : buttons));
+    if (first) buttons[1]?.before(say("discord-link__or", CODE_TEXT.or));
     box.append(picture, text, row);
     return box;
   };
@@ -520,7 +526,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
             : view.discord === null
               ? (codeWay?.element ?? offer())
               : settings(view);
-    popup.element.classList.toggle("radio-window--code", body.classList.contains("code-way"));
+    popup.element.classList.toggle("radio-window--code", body.matches(".code-way, .radio-offer--two"));
     popup.element.classList.toggle("radio-window--wide", body.classList.contains("radio-set"));
     popup.setContent(body);
     const scroller = popup.element.querySelector(".panel__body");

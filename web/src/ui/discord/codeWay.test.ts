@@ -72,9 +72,9 @@ describe("connecting with a code", () => {
       popup = openDiscordLink({ container: document.body, api: api() });
       return choices();
     };
-    expect(offered()).toEqual([CODE_TEXT.button, DISCORD_TEXT.connect, DISCORD_TEXT.justOpen]);
+    expect(offered()).toEqual([CODE_TEXT.button, CODE_TEXT.or, DISCORD_TEXT.connect, DISCORD_TEXT.justOpen]);
     setTouchDevice(false);
-    expect(offered()).toEqual([DISCORD_TEXT.connect, CODE_TEXT.button, DISCORD_TEXT.justOpen]);
+    expect(offered()).toEqual([DISCORD_TEXT.connect, DISCORD_TEXT.justOpen, CODE_TEXT.button]);
     for (const code of [null, undefined]) {
       setDiscordLink({ ...view(), code } as DiscordLinkView);
       for (const touch of [true, false]) {
@@ -169,7 +169,7 @@ describe("the same in the Radio Tower's window", () => {
     const radio = { read: async () => tower, change, test: vi.fn() } as unknown as RadioApi;
     popup = openRadioWindow({ container: document.body, api: radio, link: api(), timeZone: "Asia/Singapore" });
     await settle();
-    expect(choices()).toEqual([CODE_TEXT.button, "Get Discord Alerts"]);
+    expect(choices()).toEqual([CODE_TEXT.button, CODE_TEXT.or, "Get Discord Alerts"]);
     find(".radio-offer__code").click();
     await settle();
     expect(find(".code-way__code").textContent).toBe("K7PM-3XQD");
