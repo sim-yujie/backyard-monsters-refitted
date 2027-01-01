@@ -111,11 +111,12 @@ type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 const STRONGHOLD_FIELDS = ["level", "cell.x", "cell.y"] as const;
 
 /** The own main yard's Krampus fields (patch 11.10, `services/wasteland/krampusNotice.ts`); none when nothing is open. */
-const krampusLoadFields = async (userid: number): Promise<{ krampusclaim?: true; krampusnotice?: true }> => {
+const krampusLoadFields = async (userid: number): Promise<{ krampusclaim?: true; krampusnotice?: true; krampusunlocked?: true }> => {
   const state = await krampusClaimState(postgres.em, userid);
   return {
     ...(state.claim && { krampusclaim: true as const }),
     ...(state.notice && { krampusnotice: true as const }),
+    ...(state.unlocked && { krampusunlocked: true as const }),
   };
 };
 

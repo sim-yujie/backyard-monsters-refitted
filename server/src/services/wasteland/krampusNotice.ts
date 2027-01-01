@@ -11,7 +11,10 @@ import { everydayOn } from "./everyday/everydaySwitch.js";
  * (`krampusclaim`), and asks for the one-time pop-up (`krampusnotice`) until
  * the player has been shown it. The game claims him by itself
  * (`wasteland/krampus/claim`): when the pop-up shows, and again on a later
- * load while the claim stays open (no room yet, or the call failed). Kept
+ * load while the claim stays open (the call failed). Since patch 14.2
+ * (owner, 1 Jan 2027: "identical behavior" to Korath) the claim only settles
+ * the Throne: he is unlocked (`krampusunlocked`) from the Throne's fall on,
+ * and the player raises him in the Champion Cage. Kept
  * apart from `wastelandStore.ts`: one indexed row read per own main yard
  * load, by primary key.
  */
@@ -24,9 +27,11 @@ export interface KrampusClaimState {
   readonly claim: boolean;
   /** ...and the player has not been shown "Krampus unlocked" yet. */
   readonly notice: boolean;
+  /** The cage raises him: a Throne fell, or he was claimed in any run. */
+  readonly unlocked: boolean;
 }
 
-const NONE: KrampusClaimState = { claim: false, notice: false };
+const NONE: KrampusClaimState = { claim: false, notice: false, unlocked: false };
 
 /**
  * Whether the claim is open, and whether the next load shows "Krampus
@@ -41,18 +46,25 @@ export const krampusClaimState = async (
   everyday?: boolean
 ): Promise<KrampusClaimState> => {
   if (!ready) return NONE;
-  const rows = await sql(em).execute<{ notice: boolean }[]>(
-    `SELECT (COALESCE(w.krampus_notice_at, e.krampus_notice_at) IS NULL) AS notice
+  const rows = await sql(em).execute<{ claim: boolean; notice: boolean }[]>(
+    `SELECT (COALESCE(w.krampus_claimed_at, e.krampus_claimed_at) IS NULL) AS claim,
+            (COALESCE(w.krampus_notice_at, e.krampus_notice_at) IS NULL) AS notice
        FROM (SELECT ?::int AS userid) p
        LEFT JOIN bym.frostmaw_wasteland w ON w.userid = p.userid
        LEFT JOIN bym.everyday_wasteland e ON e.userid = p.userid
-      WHERE COALESCE(w.krampus_claimed_at, e.krampus_claimed_at) IS NULL
-        AND (w.throne_cleared_at IS NOT NULL OR (? AND e.throne_cleared_at IS NOT NULL))`,
+      WHERE COALESCE(w.krampus_claimed_at, e.krampus_claimed_at) IS NOT NULL
+         OR (w.throne_cleared_at IS NOT NULL OR (? AND e.throne_cleared_at IS NOT NULL))`,
     [userid, everyday ?? (await everydayOn(em))]
   );
   const row = rows[0];
-  return row ? { claim: true, notice: row.notice === true } : NONE;
+  if (!row) return NONE;
+  const claim = row.claim === true;
+  return { claim, notice: claim && row.notice === true, unlocked: true };
 };
+
+/** Whether the cage may raise Krampus for this player now. */
+export const krampusRaisable = async (em: EntityManager, userid: number): Promise<boolean> =>
+  (await krampusClaimState(em, userid)).unlocked;
 
 /**
  * Notes that the player was shown "Krampus unlocked", so it does not come

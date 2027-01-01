@@ -1,12 +1,5 @@
-import {
-  KRAMPUS_CLAIMING_LINE,
-  KRAMPUS_NICE,
-  KRAMPUS_UNLOCKED_LINE,
-  KRAMPUS_UNLOCKED_TITLE,
-  krampusStepLine,
-  krampusStepWaits,
-  type KrampusStep,
-} from "@/game/wasteland/krampusNotice";
+import { korathStepLine, type KorathStep } from "@/game/inferno/korathNotice";
+import { KRAMPUS_NICE, KRAMPUS_UNLOCKED_LINE, KRAMPUS_UNLOCKED_TITLE } from "@/game/wasteland/krampusNotice";
 import { championPortrait, showPortrait } from "@/game/portraits";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/krampus-unlocked.css";
@@ -18,12 +11,12 @@ const KRAMPUS_TOP_LEVEL = 6;
 /**
  * "Krampus unlocked" (patch 11.10, `game/wasteland/krampusNotice.ts`): the
  * owned Krampus's painting, the line, and one button, "Nice!", that only
- * closes it (owner, 17 Dec 2026: no claim button). The game claims him as
- * it opens (`claim`); the short line under the title then says where he went.
+ * closes it (owner, 17 Dec 2026: no claim button). The short line says how to
+ * raise him, as Korath's does.
  */
 export const krampusUnlocked = (
   host: HTMLElement,
-  claim: Promise<KrampusStep>,
+  step: KorathStep,
   onClose: () => void = () => {},
 ): Popup => {
   const popup = new Popup({ title: KRAMPUS_UNLOCKED_TITLE, className: "krampus-popup kit win-wasteland", onClose });
@@ -38,11 +31,7 @@ export const krampusUnlocked = (
   lead.textContent = KRAMPUS_UNLOCKED_LINE;
   const line = document.createElement("p");
   line.className = "krampus-popup__line";
-  line.textContent = KRAMPUS_CLAIMING_LINE;
-  void claim.then((step) => {
-    line.textContent = krampusStepLine(step);
-    line.classList.toggle("krampus-popup__line--refused", krampusStepWaits(step));
-  });
+  line.textContent = korathStepLine(step);
 
   const actions = document.createElement("div");
   actions.className = "krampus-popup__actions kit-foot";

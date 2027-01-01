@@ -4,7 +4,6 @@ import { ApiError } from "@/api/http";
 import type { BaseLoadResponse } from "@/api/types";
 import {
   callForHelp,
-  claimKrampus,
   markHelpedSeen,
   markThanksSeen,
   wastelandState,
@@ -186,22 +185,6 @@ export class WastelandScene implements Scene {
           return this.load();
         },
         openFriend: (call) => this.friendCall(call.userid),
-        claimKrampus: async () => {
-          try {
-            const response = await claimKrampus();
-            // The claim's Krampus in the cage (or the Chamber) for an attack from the room, as the yard
-            // shows him once it reloads (owned Krampus, #653).
-            if (this.save) this.save = { ...this.save, champion: response.champion, buildingdata: response.buildingdata } as BaseLoadResponse;
-            this.hud?.notice(
-              response.report.into === "chamber"
-                ? "Krampus joins your yard! He waits frozen in your Champion Chamber."
-                : "Krampus joins your yard! He is in your Champion Cage.",
-            );
-            await this.refresh();
-          } catch (error) {
-            this.hud?.notice(reason(error));
-          }
-        },
         select: (baseid) => this.pick(baseid),
         zoom: (factor) => camera.zoomBy(factor, { x: context.width / 2, y: context.height / 2 }),
       },

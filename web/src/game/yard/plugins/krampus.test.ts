@@ -1,27 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, ChampionSaveEntry } from "@/api/types";
-import {
-  KRAMPUS_CLAIMING_LINE,
-  KRAMPUS_NICE,
-  KRAMPUS_UNLOCKED_LINE,
-  KRAMPUS_UNLOCKED_TITLE,
-  krampusClaimedStep,
-  krampusHasRoom,
-  krampusNoRoomStep,
-  krampusStepLine,
-  type KrampusStep,
-} from "@/game/wasteland/krampusNotice";
+import { KRAMPUS_NICE, KRAMPUS_UNLOCKED_LINE, KRAMPUS_UNLOCKED_TITLE } from "@/game/wasteland/krampusNotice";
 import type { YardMounts } from "@/game/yard/yardPlugins";
 import { setQuietLogin } from "@/game/quietLogin";
 import { krampusPlugin, resetKrampusPlugin } from "./krampus";
 
 /**
- * Krampus (patch 11.10, owner 17 Dec 2026: no claim button): where the claim
- * put him and what the pop-up says, and the plugin that shows "Krampus
- * unlocked" once on the main yard, claims him by itself as it shows (only
- * "Nice!", which closes it), and claims him again quietly on a later load,
- * or as soon as the yard gains room, when there was none.
+ * Krampus (patch 11.10; raised in the cage like Korath since 14.2): the plugin
+ * that shows "Krampus unlocked" once on the main yard with the next step,
+ * settles the claim as it shows, and again on a later load when that failed.
  */
 
 const NOW = 1_800_000_000;
@@ -53,75 +41,19 @@ const saveOf = (
     krampusclaim,
   }) as unknown as BaseLoadResponse;
 
-describe("where the claim put Krampus, and what the pop-up says", () => {
-  it("in the cage; no cage yet: build one; one going up: wait", () => {
-    expect(krampusClaimedStep(saveOf([CAGE]), "cage")).toEqual({ kind: "inCage" });
-    expect(krampusClaimedStep(saveOf([]), "cage")).toEqual({ kind: "buildCage" });
-    expect(krampusClaimedStep(saveOf([{ ...CAGE, cB: 500 }]), "cage")).toEqual({ kind: "cageBuilding" });
-    expect(krampusStepLine({ kind: "inCage" })).toBe("He is in your Champion Cage.");
-  });
-
-  it("frozen in the Chamber", () => {
-    expect(krampusClaimedStep(saveOf([CAGE, CHAMBER], [fomor()]), "chamber")).toEqual({ kind: "inChamber" });
-    expect(krampusStepLine({ kind: "inChamber" })).toBe("He waits frozen in your Champion Chamber.");
-  });
-
-  it("no room: build a Chamber, or wait for the one going up", () => {
-    expect(krampusNoRoomStep(saveOf([CAGE], [fomor()]))).toEqual({ kind: "noRoomBuild" });
-    expect(krampusNoRoomStep(saveOf([CAGE, { ...CHAMBER, cB: 900 }], [fomor()]))).toEqual({ kind: "noRoomWait" });
-    expect(krampusStepLine({ kind: "noRoomBuild" })).toBe("Build a Champion Chamber to make room for him. He joins by himself.");
-  });
-
-  it("room, by the server's rule: a free cage, or a finished Chamber", () => {
-    expect(krampusHasRoom(saveOf([CAGE]))).toBe(true);
-    expect(krampusHasRoom(saveOf([]))).toBe(true);
-    expect(krampusHasRoom(saveOf([CAGE], [fomor({ status: 1 })]))).toBe(true);
-    expect(krampusHasRoom(saveOf([CAGE], [fomor()]))).toBe(false);
-    expect(krampusHasRoom(saveOf([CAGE], [fomor({ status: 3 })]))).toBe(false);
-    expect(krampusHasRoom(saveOf([CAGE, { ...CHAMBER, cB: 900 }], [fomor()]))).toBe(false);
-    expect(krampusHasRoom(saveOf([CAGE, CHAMBER], [fomor()]))).toBe(true);
-  });
-
-  it("keeps the text short (the owner wants little text)", () => {
-    const steps: KrampusStep[] = [
-      { kind: "inCage" },
-      { kind: "buildCage" },
-      { kind: "cageBuilding" },
-      { kind: "inChamber" },
-      { kind: "claimed" },
-      { kind: "noRoomBuild" },
-      { kind: "noRoomWait" },
-      { kind: "failed" },
-    ];
-    for (const step of steps) expect(krampusStepLine(step).split(" ").length).toBeLessThanOrEqual(13);
-    expect(KRAMPUS_UNLOCKED_LINE.split(" ").length).toBeLessThanOrEqual(8);
-  });
-});
-
 describe("the Krampus plugin", () => {
   let modal: HTMLDivElement;
   const seen = vi.fn(async () => ({ error: 0 }));
 
   type Run = (save: BaseLoadResponse) => unknown;
-  const intoCage: Run = () => ({ ok: true, report: { added: true, into: "cage" }, completed: [] });
-  const noRoom: Run = () => ({ ok: false, refusal: { reason: "krampusNoRoom", message: "server words", detail: {} } });
+  const settled: Run = () => ({ ok: true, report: {}, completed: [] });
 
-  const mount = (save: BaseLoadResponse, run: Run = intoCage, kind = "main") => {
+  const mount = (save: BaseLoadResponse, run: Run = settled, kind = "main") => {
     const scene = { plannerOpen: () => false, carrying: () => false };
-    const listeners = new Set<() => void>();
     const store = {
       kind,
       save,
       run: vi.fn(async () => run(save)),
-      subscribe: (listener: () => void) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-      /** The yard changed (as the store announces after every answer). */
-      change(next: Partial<BaseLoadResponse>) {
-        Object.assign(save, next);
-        for (const listener of listeners) listener();
-      },
     };
     const mounts = { store, overlay: { modal }, scene } as unknown as YardMounts;
     const teardown = krampusPlugin(mounts, seen);
@@ -153,13 +85,12 @@ describe("the Krampus plugin", () => {
     vi.advanceTimersByTime(1_500);
     expect(title()).toContain(KRAMPUS_UNLOCKED_TITLE);
     expect(modal.textContent).toContain(KRAMPUS_UNLOCKED_LINE);
-    expect(line()).toBe(KRAMPUS_CLAIMING_LINE);
+    expect(line()).toBe("Open your Champion Cage to raise him.");
     expect(seen).toHaveBeenCalledTimes(1);
     expect(store.run).toHaveBeenCalledTimes(1);
     expect(buttons()).toEqual([KRAMPUS_NICE]);
 
     await settle();
-    expect(line()).toBe("He is in your Champion Cage.");
     expect(buttons()).toEqual([KRAMPUS_NICE]);
     (modal.querySelector(".krampus-popup__actions button") as HTMLButtonElement).click();
     expect(modal.querySelector(".popup-backdrop")).toBeNull();
@@ -173,37 +104,11 @@ describe("the Krampus plugin", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 
-  it("frozen in the Chamber: says so", async () => {
-    mount(saveOf([CAGE, CHAMBER], [fomor()]), () => ({ ok: true, report: { added: true, into: "chamber" }, completed: [] }));
+  it("a full cage: the line says how to make room, and the claim still goes through", () => {
+    const { store } = mount(saveOf([CAGE], [fomor()]));
     vi.advanceTimersByTime(1_500);
-    await settle();
-    expect(line()).toBe("He waits frozen in your Champion Chamber.");
-  });
-
-  it("no room: says to build a Chamber, then claims him once one is finished", async () => {
-    const save = saveOf([CAGE], [fomor()]);
-    let room = false;
-    const { store } = mount(save, () =>
-      room ? { ok: true, report: { added: true, into: "chamber" }, completed: [] } : noRoom(save),
-    );
-    vi.advanceTimersByTime(1_500);
-    await settle();
-    expect(line()).toBe("Build a Champion Chamber to make room for him. He joins by himself.");
-    expect(modal.querySelector(".krampus-popup__line--refused")).not.toBeNull();
-    expect(buttons()).toEqual([KRAMPUS_NICE]);
-
-    // A Chamber going up is no room yet; finished, he joins by himself.
-    store.change({ buildingdata: { ...save.buildingdata, 9: { ...CHAMBER, cB: 900 } } } as Partial<BaseLoadResponse>);
-    await settle();
+    expect(line()).toBe("Fomor is in your cage. Build a Champion Chamber to freeze it first.");
     expect(store.run).toHaveBeenCalledTimes(1);
-    room = true;
-    store.change({ buildingdata: { ...save.buildingdata, 9: { ...CHAMBER } } } as Partial<BaseLoadResponse>);
-    await settle();
-    expect(store.run).toHaveBeenCalledTimes(2);
-    // Claimed: later changes ask nothing more.
-    store.change({ buildingdata: { ...save.buildingdata } } as Partial<BaseLoadResponse>);
-    await settle();
-    expect(store.run).toHaveBeenCalledTimes(2);
   });
 
   it("shown already and still unclaimed: claims him quietly on the next load, no pop-up", async () => {
@@ -215,22 +120,20 @@ describe("the Krampus plugin", () => {
     expect(seen).not.toHaveBeenCalled();
   });
 
-  it("a failed call (the network): a quiet line, and the next load tries again", async () => {
+  it("a failed call (the network): the next load tries again", async () => {
     mount(saveOf([CAGE]), () => ({ ok: false, refusal: { reason: "error", message: "Network down", detail: {} } }));
     vi.advanceTimersByTime(1_500);
     await settle();
-    expect(line()).toBe("He joins your champions on your next visit.");
 
     // The next load: shown already, the claim still open.
     const next = mount(saveOf([CAGE], [], false, true));
     expect(next.store.run).toHaveBeenCalledTimes(1);
   });
 
-  it("claimed already elsewhere: says so and stops", async () => {
+  it("claimed already elsewhere: stops", async () => {
     mount(saveOf([CAGE]), () => ({ ok: false, refusal: { reason: "krampusClaimed", message: "You have claimed Krampus already.", detail: {} } }));
     vi.advanceTimersByTime(1_500);
     await settle();
-    expect(line()).toBe("He is already one of your champions.");
     const next = mount(saveOf([CAGE], [], false, true));
     expect(next.store.run).not.toHaveBeenCalled();
   });

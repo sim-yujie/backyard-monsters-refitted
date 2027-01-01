@@ -17,7 +17,7 @@ mock.module("../../server.js", () => ({ postgres: {}, redis: {} }));
 
 const { Migration20270103_AddKrampusNotice } = await import("../../database/migrations/20270103_AddKrampusNotice.js");
 const { default: ormConfig } = await import("../../mikro-orm.config.js");
-const { krampusClaimState, markKrampusNoticeSeen } = await import("./krampusNotice.js");
+const { krampusClaimState, krampusRaisable, markKrampusNoticeSeen } = await import("./krampusNotice.js");
 const { lockWasteland, markKrampusClaimed, writeWasteland } = await import("./wastelandStore.js");
 
 const PLAYER = 996_211;
@@ -52,20 +52,29 @@ describe.skipIf(!dbName)("\"Krampus unlocked\" on a real database", () => {
   });
 
   test("open once the Throne falls, shown once, never with the switch off", async () => {
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false, unlocked: false });
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW)).toBe(false);
     await clearThrone();
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: true });
-    expect(await krampusClaimState(em(), PLAYER, false)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: true, unlocked: true });
+    expect(await krampusClaimState(em(), PLAYER, false)).toEqual({ claim: false, notice: false, unlocked: false });
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW + 1)).toBe(true);
     expect(await markKrampusNoticeSeen(em(), PLAYER, NOW + 2)).toBe(false);
-    // Shown, not claimed yet (no room): the claim stays open for the next load.
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: false });
+    // Shown, not claimed yet (the call failed): the claim stays open for the next load.
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: false, unlocked: true });
   });
 
   test("not due once Krampus is claimed (on the Throne card first)", async () => {
     await clearThrone();
     expect(await markKrampusClaimed(em(), PLAYER, RUN, NOW + 1)).toBe(true);
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false, unlocked: true });
+  });
+
+  test("the cage raises him from the Throne's fall on, claimed or not, and in later runs too", async () => {
+    expect(await krampusRaisable(em(), PLAYER)).toBe(false);
+    await clearThrone();
+    expect(await krampusRaisable(em(), PLAYER)).toBe(true);
+    await markKrampusClaimed(em(), PLAYER, RUN, NOW + 1);
+    await em().transactional((tx) => lockWasteland(tx, PLAYER, RUN + 365 * 86_400));
+    expect(await krampusRaisable(em(), PLAYER)).toBe(true);
   });
 });

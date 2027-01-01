@@ -37,7 +37,7 @@ const matches = (row: Row, where: Row): boolean =>
 const notice = { id: 71, action: "warn", reason: "A notice", until: null, created_at: "2026-11-29T00:00:00Z" };
 let noticeReads = 0;
 /** The stand-in Wasteland row (patch 11.10): none, the claim open, or the claim open and "Krampus unlocked" due. */
-let krampusRow: null | { notice: boolean } = null;
+let krampusRow: null | { claim: boolean; notice: boolean } = null;
 const em = {
   execute: async (sql: string) => {
     if (sql.includes("FROM bym.moderation_action")) { noticeReads++; return [notice]; }
@@ -438,14 +438,15 @@ test("the own main yard says Krampus's claim is open and asks for \"Krampus unlo
   const main = await load(MAIN_BASEID);
   expect(main).not.toHaveProperty("krampusnotice");
   expect(main).not.toHaveProperty("krampusclaim");
-  krampusRow = { notice: true };
+  expect(main).not.toHaveProperty("krampusunlocked");
+  krampusRow = { claim: true, notice: true };
   try {
-    expect(await load(MAIN_BASEID)).toMatchObject({ krampusnotice: true, krampusclaim: true });
+    expect(await load(MAIN_BASEID)).toMatchObject({ krampusnotice: true, krampusclaim: true, krampusunlocked: true });
     const outpost = await load(OUTPOST_BASEID);
     expect(outpost).not.toHaveProperty("krampusnotice");
     expect(outpost).not.toHaveProperty("krampusclaim");
     // Shown already, still unclaimed (no room yet): the game claims him again on this load.
-    krampusRow = { notice: false };
+    krampusRow = { claim: true, notice: false };
     const later = await load(MAIN_BASEID);
     expect(later).toHaveProperty("krampusclaim", true);
     expect(later).not.toHaveProperty("krampusnotice");

@@ -1034,6 +1034,8 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14.1","Inferno","The Cinder Pit has its own painting for every ten floors."],
   ["14.1","Inferno","The Cavern's two buttons, to transfer monsters and to enter, stand side by side."],
   ["14.1","Events","Moloch's raid waiting in your Inferno yard no longer stops you from starting an event wave."],
+  ["14.2","Champions","Krampus now works like Korath. Once your Ice Throne falls he is unlocked, and you raise him in your Champion Cage."],
+  ["14.2","Champions","If you have unlocked Korath or Krampus but not raised him yet, your Champion Cage now says so, with what to do next."],
 ];
 
 /** What each release put right, for the dashboard's cases (services/cases). */
@@ -1266,4 +1268,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.12","2026-12-29T11:52:37Z"],
   ["14","2026-12-31T23:44:50Z"],
   ["14.1","2027-01-01T02:06:25Z"],
+  ["14.2","2027-01-01T03:24:16Z"],
 ];

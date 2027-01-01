@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { Reward } from "../../enums/Rewards.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
-import { grantOwnedKrampus } from "../wasteland/ownedKrampus.js";
+import { planChampionRaise } from "../yard/champion.js";
 import {
   CRYSTAL_CHAMPION_TYPES,
   MAX_CRYSTALS,
@@ -193,9 +193,9 @@ describe("Krampus's crystals", () => {
   test("hatches and is granted with his count: 0 with none, as every live Krampus holds", () => {
     expect(powerLevelFor(rewards(0), 7, 0)).toBe(0);
     expect(powerLevelFor(counts(0, 2), 7, 0)).toBe(2);
-    expect(grantOwnedKrampus({ champion: [], buildingdata: yard.buildingdata }, 1_000).champions[0]?.pl).toBe(0);
-    expect(
-      grantOwnedKrampus({ champion: [], buildingdata: yard.buildingdata, rewards: counts(0, 1) }, 1_000).champions[0]?.pl,
-    ).toBe(1);
+    const raised = (rewards?: unknown) =>
+      planChampionRaise({ champion: [], buildingdata: yard.buildingdata, rewards } as never, 7, 1_000, { krampus: true }).report.champion.pl;
+    expect(raised()).toBe(0);
+    expect(raised(counts(0, 1))).toBe(1);
   });
 });

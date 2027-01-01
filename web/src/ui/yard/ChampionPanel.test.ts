@@ -718,3 +718,40 @@ describe("ChampionPanel: Stats | Story (owner, 13 Dec 2026, beta 12)", () => {
     expect(tab(element, "stats").getAttribute("aria-selected")).toBe("true");
   });
 });
+
+describe("ChampionPanel: unlocked champions not raised yet (owner, 1 Jan 2027, patch 14.2)", () => {
+  const CHAMBER: BuildingData = { id: 7, t: 119, l: 1, X: 100, Y: 0 };
+  const unlock = (champion: ChampionSaveEntry[], buildings: BuildingData[], korath = true, krampus = true) => {
+    const made = setup(champion, buildings);
+    Object.assign(made.store.save, { infernostate: { korathUnlocked: korath }, krampusunlocked: krampus });
+    made.panel.show();
+    return made;
+  };
+  const words = (element: HTMLElement) => element.querySelector(".champion__unlocked")?.textContent ?? null;
+
+  it("an empty cage offers both to raise, once unlocked", () => {
+    const names = (element: HTMLElement) => [...element.querySelectorAll(".champion-card__name")].map((one) => one.textContent);
+    expect(names(setup([]).element)).toEqual(["Gorgo", "Drull", "Fomor"]);
+    const { element, spies } = unlock([], [CAGE]);
+    expect(names(element)).toEqual(["Gorgo", "Drull", "Fomor", "Korath", "Krampus"]);
+    (element.querySelector('[data-champion="G7"] button') as HTMLButtonElement).click();
+    expect(spies.raise).toHaveBeenCalledWith(7);
+  });
+
+  it("beside a champion in the cage: who waits, and the next step", () => {
+    const fed = gorgo({ nm: "Jeff" });
+    expect(words(unlock([fed], [CAGE, CHAMBER], true, false).element)).toBe("Korath is unlocked. Freeze Jeff first.");
+    expect(words(unlock([fed], [CAGE, CHAMBER]).element)).toBe("Korath and Krampus are unlocked. Freeze Jeff first.");
+    expect(words(unlock([fed], [CAGE]).element)).toContain("Build a Champion Chamber, then freeze Jeff.");
+    expect(words(unlock([fed], [CAGE, { ...CHAMBER, cB: 500 }]).element)).toContain("Freeze Jeff once your Champion Chamber is built.");
+    expect(words(unlock([{ ...fed, ft: T0 - 1 }], [CAGE, CHAMBER]).element)).toContain("Feed Jeff, then freeze it.");
+    expect(words(unlock([{ ...fed, hp: 1 }], [CAGE, CHAMBER]).element)).toContain("Heal Jeff, then freeze it.");
+  });
+
+  it("nothing once raised (in the cage or frozen), or with nothing unlocked", () => {
+    const korath = gorgo({ t: 4, status: 1 });
+    expect(words(unlock([gorgo(), korath], [CAGE, CHAMBER], true, false).element)).toBeNull();
+    expect(words(unlock([gorgo({ t: 7 })], [CAGE, CHAMBER], false, true).element)).toBeNull();
+    expect(words(unlock([gorgo()], [CAGE, CHAMBER], false, false).element)).toBeNull();
+  });
+});
