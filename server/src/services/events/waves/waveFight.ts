@@ -35,6 +35,7 @@ import {
   unlockYard,
   type RaidStart,
 } from "../../raids/raidFlow.js";
+import { raidOnInferno } from "../../raids/infernoRaid.js";
 import { raidFighting } from "../../raids/raidLock.js";
 import { readSchedule, scheduleColumn, withFightLock } from "../../raids/raidSchedule.js";
 import { newRaidId, openFightingRaid, readOpenRaid, updateOpenRaid, type OpenRaid } from "../../raids/raidStore.js";
@@ -265,7 +266,8 @@ export const startNextWave = async (
   const progress = await waveProgressStore().read(em, user.userid, runId(live.run));
   const status = waveStatusOf(live.event, live.run, progress.beaten, progress.lost);
   if (status.next === null) throw waveRefusedErr("allBeaten");
-  if (await readOpenRaid(user.userid)) throw raidRefusedErr("raidOpen");
+  const open = await readOpenRaid(user.userid);
+  if (open) throw raidRefusedErr(raidOnInferno(open) ? "raidOpenInferno" : "raidOpen");
   const marks = await readPresenceMarks(user.userid, now);
   if (!isPresent(marks, now, ATTACK_ONLINE_SECONDS)) throw raidRefusedErr("offline");
 

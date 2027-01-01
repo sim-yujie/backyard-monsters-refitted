@@ -39,7 +39,8 @@ mock.module("../../base/combat/replayRunner.js", () => ({
 
 const { finishRaid } = await import("../../raids/raidFlow.js");
 const { readSchedule } = await import("../../raids/raidSchedule.js");
-const { readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
+const { openRaid, readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
+const { INFERNO_RAID_TRIBE } = await import("../../raids/infernoRaid.js");
 const { lastActionKey, lastSeenKey } = await import("../../user/online.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
 const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
@@ -254,6 +255,12 @@ describe("a wave through the raid machinery", () => {
     await startNextWave(em, user, NOW);
     await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpen" } });
   }, FIGHT_TIMEOUT_MS);
+
+  test("a raid open on the Inferno yard is named, so the player knows where to look", async () => {
+    setWaveRuns([RUN]);
+    await openRaid(USER, { id: "r_pit", phase: "warning", tribe: INFERNO_RAID_TRIBE, plan: {}, seed: 1, attackAt: NOW + 300, warned: 0 }, NOW);
+    await expect(startNextWave(em, user, NOW)).rejects.toMatchObject({ data: { reason: "raidOpenInferno" } });
+  });
 
   test("Brukkarg War's next wave is refused to a page that does not know his catapult, and nothing is used up", async () => {
     setWaveRuns([{ ...RUN, event: "brukwar" }]);
