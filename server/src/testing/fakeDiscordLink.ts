@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 
 /**
  * A pretend Discord for "Connect Discord" (`services/discordLink/`), over real
@@ -11,6 +11,11 @@ import { createHash } from "node:crypto";
  *
  * then set DISCORD_LINK_API_URL=http://localhost:3390/api/v10 and the keys
  * in {@link FAKE_KEYS}. Its page lets you pick who approves and what goes wrong.
+ *
+ * For connecting with a code it has the channel {@link CODE_CHANNEL}, the
+ * application with its public key (a key pair made up on each start), and it
+ * tries an interactions address with a right and a wrong signature before
+ * saving it. `/enter?id=...&code=...` is somebody entering a code at the post.
  */
 
 export const FAKE_KEYS = {
@@ -20,6 +25,16 @@ export const FAKE_KEYS = {
   DISCORD_LINK_GUILD_ID: "900000000000000001",
   DISCORD_LINK_HASH_KEY: "a-pretend-key-of-more-than-32-characters",
 } as const;
+
+/** A text channel of the server where the bot may write. */
+export const CODE_CHANNEL = "900000000000000777";
+
+interface FakeChannel {
+  readonly guild_id: string;
+  readonly type: number;
+  /** What the bot may do there; null: it cannot even see it. */
+  permissions: bigint | null;
+}
 
 /** What can go wrong: Discord's status and error number for adding a member. */
 export const JOIN_TROUBLE = {
@@ -57,6 +72,13 @@ export class FakeDiscordLink {
   private readonly nonces = new Set<string>();
   private readonly codes = new Map<string, { account: FakeAccount; challenge: string; redirect: string; scope: string }>();
   private counter = 0;
+  readonly channels = new Map<string, FakeChannel>([[CODE_CHANNEL, { guild_id: FAKE_KEYS.DISCORD_LINK_GUILD_ID, type: 0, permissions: (1n << 10n) | (1n << 11n) }]]);
+  /** The bot's posts in channels: message to its channel and body. */
+  readonly posts = new Map<string, { channel: string; body: Record<string, any> }>();
+  interactionsUrl: string | null = null;
+  private readonly pair = generateKeyPairSync("ed25519");
+  /** Hex, as `verify_key` gives it. */
+  readonly publicKey = Buffer.from(this.pair.publicKey.export({ format: "jwk" }).x!, "base64url").toString("hex");
   private readonly server: ReturnType<typeof Bun.serve>;
 
   constructor(port = 0) {
@@ -92,6 +114,68 @@ export class FakeDiscordLink {
     return back;
   }
 
+  /** The headers Discord sends with `body`. */
+  signed(body: string, at = Math.floor(Date.now() / 1000)): Record<string, string> {
+    const timestamp = String(at);
+    return { "Content-Type": "application/json", "X-Signature-Timestamp": timestamp, "X-Signature-Ed25519": sign(null, Buffer.from(timestamp + body), this.pair.privateKey).toString("hex") };
+  }
+
+  /** What Discord sends when `account` presses the post's button, or with `code` sends the box. */
+  interaction(account: FakeAccount, code?: string): Record<string, any> {
+    return {
+      id: String(++this.counter),
+      application_id: FAKE_KEYS.DISCORD_LINK_CLIENT_ID,
+      guild_id: FAKE_KEYS.DISCORD_LINK_GUILD_ID,
+      member: { user: { id: account.id, username: account.username }, roles: [] },
+      token: "interaction-token",
+      version: 1,
+      ...(code === undefined
+        ? { type: 3, data: { component_type: 2, custom_id: "connect-my-game" } }
+        : { type: 5, data: { custom_id: "connect-my-game-code", components: [{ type: 18, id: 1, component: { type: 4, id: 2, custom_id: "code", value: code } }] } }),
+    };
+  }
+
+  /** Sends it to the saved address and gives the answer. */
+  async deliver(payload: object, url = this.interactionsUrl): Promise<{ status: number; body: any }> {
+    const body = JSON.stringify(payload);
+    const response = await fetch(url!, { method: "POST", headers: this.signed(body), body });
+    return { status: response.status, body: await response.json().catch(() => null) };
+  }
+
+  /** The application, its channels and the bot's posts. */
+  private async setUp(request: Request, path: string): Promise<Response | null> {
+    const refuse = (status: number, code: number): Response => Response.json({ message: "no", code }, { status });
+    if (path === "/applications/@me") {
+      if (request.method === "PATCH") {
+        const { interactions_endpoint_url: url } = (await request.json()) as { interactions_endpoint_url: string };
+        const ping = JSON.stringify({ type: 1, application_id: FAKE_KEYS.DISCORD_LINK_CLIENT_ID });
+        const wrong = { ...this.signed(ping), "X-Signature-Ed25519": "ab".repeat(64) };
+        const [right, forged] = await Promise.all([this.deliver(JSON.parse(ping), url), fetch(url, { method: "POST", headers: wrong, body: ping })]).catch(() => [null, null] as const);
+        if (right?.status !== 200 || right.body?.type !== 1 || forged?.status !== 401) return refuse(400, 50035);
+        this.interactionsUrl = url;
+      }
+      return Response.json({ id: FAKE_KEYS.DISCORD_LINK_CLIENT_ID, verify_key: this.publicKey, interactions_endpoint_url: this.interactionsUrl, bot: { id: FAKE_KEYS.DISCORD_LINK_CLIENT_ID } });
+    }
+    const [, id, rest = ""] = /^\/channels\/(\d+)(\/.*)?$/.exec(path) ?? [];
+    if (id === undefined || this.chats.has(id)) return null;
+    const channel = this.channels.get(id);
+    if (!channel) return refuse(404, 10003);
+    const { permissions } = channel;
+    if (permissions === null) return refuse(403, 50001);
+    if (rest === "") return Response.json({ id, type: channel.type, guild_id: channel.guild_id });
+    if (rest.startsWith("/permissions/member/")) return Response.json({ permissions: String(permissions) });
+    if (!(permissions & (1n << 11n))) return refuse(403, 50013);
+    const message = /^\/messages\/(\d+)$/.exec(rest)?.[1];
+    if (message && this.posts.get(message)?.channel !== id) return refuse(404, 10008);
+    if (message && request.method === "DELETE") {
+      this.posts.delete(message);
+      return new Response(null, { status: 204 });
+    }
+    const made = message ?? String(900_000_000_000_001_000n + BigInt(++this.counter));
+    this.posts.set(made, { channel: id, body: (await request.json()) as Record<string, any> });
+    return Response.json({ id: made, channel_id: id });
+  }
+
   private async answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/oauth2/authorize") return this.page(url);
@@ -100,6 +184,7 @@ export class FakeDiscordLink {
     if (url.pathname === "/inbox") return Response.json(this.inbox.map(({ to, content }) => ({ to, content })));
     if (url.pathname === "/block") return Response.json({ blocked: Boolean(this.blocked.add(url.searchParams.get("id") ?? "")) });
     if (url.pathname === "/unblock") return Response.json({ unblocked: this.blocked.delete(url.searchParams.get("id") ?? "") });
+    if (url.pathname === "/enter") return Response.json(await this.deliver(this.interaction({ id: url.searchParams.get("id") ?? "", username: url.searchParams.get("name") ?? "swamp_tester" }, url.searchParams.get("code") ?? "")));
     const path = url.pathname.replace("/api/v10", "");
     this.calls.push(`${request.method} ${path}`);
     if (this.down !== null) return new Response("trouble", { status: this.down });
@@ -128,6 +213,11 @@ export class FakeDiscordLink {
     if (path === "/users/@me") {
       const account = this.tokens.get(auth.replace("Bearer ", ""));
       return account ? Response.json({ id: account.id, username: account.username, global_name: null }) : Response.json({ message: "401: Unauthorized", code: 0 }, { status: 401 });
+    }
+
+    if (auth === `Bot ${FAKE_KEYS.DISCORD_LINK_BOT_TOKEN}`) {
+      const answered = await this.setUp(request, path);
+      if (answered) return answered;
     }
 
     const chat = /^\/channels\/(\d+)\/messages$/.exec(path)?.[1];

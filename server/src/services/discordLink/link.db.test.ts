@@ -121,8 +121,8 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
 
   test("connects, joins the server and leaves 100 Shiny to collect in Goals; Discord's token is given back", async () => {
     const account = discordAccount();
-    expect(await linkView(em(), await player(A), setup())).toEqual({ available: true, linked: false, name: null, shiny: 100 });
-    expect(await connect(A, account)).toEqual({ ok: true, waiting: 100, view: { available: true, linked: true, name: account.username, shiny: 0 } });
+    expect(await linkView(em(), await player(A), setup())).toEqual({ available: true, linked: false, name: null, shiny: 100, code: null });
+    expect(await connect(A, account)).toEqual({ ok: true, waiting: 100, view: { available: true, linked: true, name: account.username, shiny: 0, code: null } });
     expect(discord.members.has(account.id)).toBe(true);
     expect([await shiny(A), await waiting(A)]).toEqual([1000, 100]);
     expect(await row(A)).toEqual({ discord_id: account.id, discord_tag: account.username, discord_verified: true });
@@ -176,7 +176,7 @@ describe.skipIf(!dbName)("Connect Discord, end to end", () => {
   test("disconnecting forgets the Discord account, and no way back earns it again; the first stays to collect", async () => {
     const [first, second] = [discordAccount(), discordAccount()];
     await connect(A, first);
-    expect(await disconnectLink(deps, await player(A))).toEqual({ available: true, linked: false, name: null, shiny: 0 });
+    expect(await disconnectLink(deps, await player(A))).toEqual({ available: true, linked: false, name: null, shiny: 0, code: null });
     expect(await row(A)).toEqual({ discord_id: null, discord_tag: null, discord_verified: false });
     expect(await connect(A, first)).toMatchObject({ ok: true, waiting: 0 });
     await disconnectLink(deps, await player(A));

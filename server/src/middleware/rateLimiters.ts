@@ -562,6 +562,7 @@ const discordLinkRefusal = (ctx: Context) => {
 /** "Connect Discord": tries started, and returns from Discord handed in (each a few calls to Discord). */
 export const discordLinkStartLimiter = spamLimiter("discord-link-start", SPAM_LIMITS.discordLink, discordLinkRefusal);
 export const discordLinkFinishLimiter = spamLimiter("discord-link-finish", SPAM_LIMITS.discordLink, discordLinkRefusal);
+export const discordLinkCodeLimiter = spamLimiter("discord-link-code", SPAM_LIMITS.discordLinkCode, discordLinkRefusal);
 
 /**
  * Rate limit for the Events page's reads and the "What's new" record

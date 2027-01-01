@@ -17,3 +17,11 @@ export const applyMailNudge = (message: ChatControlMessage): boolean => {
   if (client) send(client.ws, { type: ServerMessageType.Mail });
   return true;
 };
+
+/** The same for a Discord account connected with a code: the game asks for its "Connect Discord" again. */
+export const applyDiscordLinked = (message: ChatControlMessage): boolean => {
+  if (message.type !== ChatControlType.DiscordLinked) return false;
+  const client = clients.get(message.userId);
+  if (client) send(client.ws, { type: ServerMessageType.DiscordLinked });
+  return true;
+};

@@ -35,6 +35,8 @@ export enum ChatControlType {
   Moderators = "moderators",
   /** New mail for the player (`services/mail/mailNudge.ts`): tell their game to look. */
   Mail = "mail",
+  /** The player's Discord account was connected from Discord's side (`services/discordLink/code.ts`): tell their game to look. */
+  DiscordLinked = "discord_linked",
   /** The owner changed the chat filter's watched words (`services/chat/watchWords.ts`): read them again. */
   WatchWords = "watch_words",
   /** The owner switched the Telegram chat bridge on or off (`services/telegramBridge/bridgeSwitch.ts`): read it again. */
