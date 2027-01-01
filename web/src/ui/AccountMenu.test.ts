@@ -528,14 +528,14 @@ describe("AccountMenu", () => {
       document.querySelector(".support-popup")?.closest(".popup-backdrop")?.remove();
     });
   });
-  describe("the Join the Discord item", () => {
+  describe("the Join Our Discord item", () => {
     it("is always there, after Support the game, and opens the invite in a new tab", () => {
       menu = new AccountMenu({ name: "Agent Tester", onSignOut: vi.fn(), onReportBug: vi.fn() });
       document.body.append(menu.element);
       menu.element.querySelector<HTMLButtonElement>(".account-menu__button")!.click();
       const item = menu.element.querySelector<HTMLAnchorElement>(".account-menu__discord")!;
       expect(item.getAttribute("role")).toBe("menuitem");
-      expect(item.textContent).toBe("Join the Discord");
+      expect(item.textContent).toBe("Join Our Discord");
       expect(item.getAttribute("href")).toBe("https://discord.gg/wthryBRZHz");
       expect(item.target).toBe("_blank");
       expect(item.rel).toBe("noopener noreferrer");
@@ -545,12 +545,12 @@ describe("AccountMenu", () => {
       expect(menu.open).toBe(false);
     });
 
-    it("with Connect Discord on, names it and opens the window, not the invite", () => {
+    it("with Connect Discord on, keeps its name and opens the window, not the invite", () => {
       menu = new AccountMenu({ name: "Agent Tester", onSignOut: vi.fn() });
       document.body.append(menu.element);
       const item = menu.element.querySelector<HTMLAnchorElement>(".account-menu__discord")!;
       setDiscordLink({ available: true, linked: false, name: null, shiny: 100 });
-      expect(item.textContent).toBe("Connect Discord");
+      expect(item.textContent).toBe("Join Our Discord");
       const click = new MouseEvent("click", { bubbles: true, cancelable: true });
       item.dispatchEvent(click);
       expect(click.defaultPrevented).toBe(true);
@@ -559,7 +559,7 @@ describe("AccountMenu", () => {
       setDiscordLink({ available: true, linked: true, name: "swamp_tester", shiny: 0 });
       expect(item.textContent).toBe("Your Discord");
       setDiscordLink(null);
-      expect(item.textContent).toBe("Join the Discord");
+      expect(item.textContent).toBe("Join Our Discord");
     });
   });
 });

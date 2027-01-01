@@ -40,7 +40,7 @@
  * With `onReportBug` it has a "Report a bug" item, which opens the bug report
  * form (`ui/bugReport/BugReportDialog.ts`). After it, always, "Support the
  * game" (the painted heart) opens the small Patreon / Ko-fi panel
- * (`ui/support/SupportPanel.ts`), and "Join the Discord" opens the community
+ * (`ui/support/SupportPanel.ts`), and "Join Our Discord" opens the community
  * invite in a new tab, or, with "Connect Discord" switched on, that window
  * (`ui/discord/DiscordLinkDialog.ts`).
  *
@@ -484,7 +484,7 @@ export class AccountMenu {
     const drawDiscord = (): void => {
       // Its Shiny is told in the window, not here (owner, 28 Dec 2026).
       const link = discordLink();
-      discordWords.textContent = link === null ? "Join the Discord" : link.linked ? "Your Discord" : "Connect Discord";
+      discordWords.textContent = link?.linked ? "Your Discord" : "Join Our Discord";
     };
     drawDiscord();
     this.stopSound.push(onDiscordLink(drawDiscord));

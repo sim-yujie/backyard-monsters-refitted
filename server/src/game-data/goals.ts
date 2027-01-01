@@ -722,7 +722,7 @@ const LIST: readonly GoalDef[] = [
     id: DISCORD_GOAL,
     order: 70,
     name: "Fan-Tastic",
-    description: "Connect your Discord.",
+    description: "Join our Discord.",
     reward: { r1: 0, r2: 0, r3: 0, r4: 0 },
     shiny: DISCORD_LINK_SHINY,
     condition: { kind: "discord" },
