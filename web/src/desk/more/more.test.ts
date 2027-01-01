@@ -212,6 +212,10 @@ describe("switches of their own", () => {
     ask();
     await settle();
     expect(helper("discordLink").textContent).toContain("Paste the channel ID first.");
+    // The page reads again when the owner comes back from Discord with the ID.
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    await settle();
     const field = helper("discordLink").querySelector<HTMLInputElement>("input")!;
     field.value = " 900000000000000777 ";
     field.dispatchEvent(new Event("input"));

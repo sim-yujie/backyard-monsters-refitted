@@ -294,6 +294,8 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     else body.append(picture, words, buttons);
     const title = popup.backdrop.querySelector(".panel__title");
     if (title) title.textContent = step.kind === "linked" || step.kind === "sure" ? DISCORD_TEXT.yours : DISCORD_TEXT.title;
+    // Room for two columns on a phone on its side (discord.css).
+    popup.element.classList.toggle("discord-popup--wide", step.kind === "code" || (step.kind === "offer" && withCode()));
     popup.setContent(body);
     // The pressed button is gone: keep the keyboard inside the window.
     if (popup.backdrop.isConnected) popup.focusFirst();

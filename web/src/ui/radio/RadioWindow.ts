@@ -520,6 +520,7 @@ export const openRadioWindow = (options: RadioWindowOptions): Popup => {
             : view.discord === null
               ? (codeWay?.element ?? offer())
               : settings(view);
+    popup.element.classList.toggle("radio-window--code", body.classList.contains("code-way"));
     popup.element.classList.toggle("radio-window--wide", body.classList.contains("radio-set"));
     popup.setContent(body);
     const scroller = popup.element.querySelector(".panel__body");

@@ -74,8 +74,10 @@ interface Helper {
 export class HelpersPage extends Page<Reading> {
   private readonly list = new Region(h("div", {}));
   private readonly asks = new Asks();
-  /** The Discord channel for the bot's post: what the owner pastes stays while the page is drawn again. */
+  /** The Discord channel for the bot's post. Made once: the list is not drawn again while nothing changed, and would lose a field made anew. */
   private readonly channel: HTMLInputElement;
+  private readonly channelHint = h("span", {});
+  private readonly channelField: HTMLElement;
   /** What runs comes first, as it was on opening: a card does not jump away when its switch is pressed. */
   private order: readonly HelperKey[] | null = null;
 
@@ -85,6 +87,7 @@ export class HelpersPage extends Page<Reading> {
   ) {
     super(desk, { id: "helpers", topics: ["settings", "service", "tickets"], onReturn: true, lede: "Each of these runs by itself. A switch counts at once, on every server." });
     this.channel = draftField(desk, "discord-code-channel", h("input", { attrs: { type: "text", inputmode: "numeric", autocomplete: "off", "data-key": "code-channel", placeholder: "For example: 1290000000000000000" } }));
+    this.channelField = field("Channel ID for the post", this.channel, this.channelHint);
   }
 
   protected async fetch(): Promise<Reading> {
@@ -168,6 +171,7 @@ export class HelpersPage extends Page<Reading> {
   private connect(panel: Reading["link"], unknown: (key: HelperKey, why: string) => Helper): Helper {
     if (typeof panel === "string") return unknown("discordLink", panel);
     const { on, notSetUp, problem } = panel;
+    this.channelHint.textContent = panel.code.channel ? `Now in ${panel.code.channel}. Leave this empty to update the post there.` : "In Discord, right-click the channel and press Copy Channel ID.";
     return {
       key: "discordLink",
       state: notSetUp !== null ? "care" : !on ? "off" : problem ? "care" : "on",
@@ -184,7 +188,7 @@ export class HelpersPage extends Page<Reading> {
           ["Connect with a code", panel.code.link ? h("a", { class: "link", attrs: { href: panel.code.link, target: "_blank", rel: "noopener noreferrer" } }, "The post is up. Open its channel") : "Not set up, so players see no code"],
         ),
         quiet("For players whose phone does not come back from Discord: the game shows a code, and they enter it at our bot's post in your Discord server. Make a channel for the post first. The steps are in docs/discord-link-setup.md."),
-        field("Channel ID for the post", this.channel, panel.code.channel ? `Now in ${panel.code.channel}. Leave this empty to update the post there.` : "In Discord, right-click the channel and press Copy Channel ID."),
+        this.channelField,
       ],
       questions: [
         this.flip(
@@ -201,7 +205,7 @@ export class HelpersPage extends Page<Reading> {
           {
             label: panel.code.channel ? "Update the post" : "Put up the post",
             question: panel.code.channel ? "Update the post for codes?" : "Put up the post for codes?",
-            lines: ["Our bot writes one post with the button “Connect my game” in that channel. In another channel than before, the old post is removed.", "Discord is told the address of the game server for these codes.", on ? "Players then see “Connect with a code” in the game at once." : "Players see “Connect with a code” once Connect Discord is on."],
+            lines: ["Our bot writes one post with the button “Connect my game” in that channel. In another channel than before, the old post is removed.", "Discord is told the address of the game server for these codes.", on ? "Players then see “Connect with a code” the next time their yard opens." : "Players see “Connect with a code” once Connect Discord is on."],
             yes: panel.code.channel ? "Yes, update it" : "Yes, put it up",
             look: "",
             check: () => (this.channel.value.trim() || panel.code.channel ? null : "Paste the channel ID first."),

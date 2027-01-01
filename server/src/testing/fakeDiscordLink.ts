@@ -184,6 +184,8 @@ export class FakeDiscordLink {
     if (url.pathname === "/inbox") return Response.json(this.inbox.map(({ to, content }) => ({ to, content })));
     if (url.pathname === "/block") return Response.json({ blocked: Boolean(this.blocked.add(url.searchParams.get("id") ?? "")) });
     if (url.pathname === "/unblock") return Response.json({ unblocked: this.blocked.delete(url.searchParams.get("id") ?? "") });
+    // Who presses the post's button is in the server.
+    if (url.pathname === "/enter") this.members.add(url.searchParams.get("id") ?? "");
     if (url.pathname === "/enter") return Response.json(await this.deliver(this.interaction({ id: url.searchParams.get("id") ?? "", username: url.searchParams.get("name") ?? "swamp_tester" }, url.searchParams.get("code") ?? "")));
     const path = url.pathname.replace("/api/v10", "");
     this.calls.push(`${request.method} ${path}`);

@@ -428,8 +428,17 @@
   }
 
   .radio-offer__picture {
-    grid-row: span 2;
     width: 84px;
     height: 100px;
+  }
+
+  .radio-offer__buttons {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+  }
+
+  .radio-offer__buttons .btn {
+    flex: 0 1 260px;
+    min-width: 0;
   }
 }

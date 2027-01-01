@@ -21,7 +21,7 @@ export const CODE_TEXT = {
   label: "Your code",
   copy: "Copy",
   copied: "Copied",
-  steps: ["Open our Discord channel.", "Press “Connect my game” there.", "Enter the code."],
+  steps: ["Copy the code.", "Open our Discord channel and press “Connect my game”.", "Enter the code."],
   once: "Works once, for 10 minutes. Never share this code.",
   channel: "Open the channel",
   entered: "I entered the code",
@@ -97,7 +97,11 @@ export const openCodeWay = ({ api, first, linked, failed, still = false, notYet 
   invite.target = "_blank";
   invite.rel = "noopener noreferrer";
   join.append(invite);
-  element.append(plate, steps, once, status, buttons, join);
+  const about = el("div", "code-way__about");
+  about.append(plate, steps, once);
+  const act = el("div", "code-way__act");
+  act.append(status, buttons, join);
+  element.append(about, act);
 
   const alive = (live: boolean): void => {
     element.classList.toggle("code-way--ended", !live);

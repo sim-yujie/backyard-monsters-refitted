@@ -69,14 +69,6 @@
   .discord-link__buttons .btn {
     flex: 1;
   }
-
-  .discord-link__buttons--three {
-    flex-wrap: wrap;
-  }
-
-  .discord-link__buttons .discord-link__text {
-    flex: 1 0 100%;
-  }
 }
 
 /* A third choice: words to tap, as tall as a button. */
@@ -102,6 +94,15 @@
   width: 100%;
   margin: auto;
   text-align: center;
+}
+
+.code-way__about,
+.code-way__act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
 }
 
 .code-way [hidden] {
@@ -176,4 +177,40 @@
   align-items: center;
   justify-content: center;
   gap: 0 var(--space-2);
+}
+
+/* A phone on its side: what to read on the left, what to press on the right. */
+@media (max-height: 500px) and (min-width: 621px) {
+  .discord-popup--wide {
+    width: min(680px, calc(100vw - 2 * var(--space-4)));
+  }
+
+  .discord-popup--wide .discord-link[data-step="offer"],
+  .code-way {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .discord-popup--wide .discord-link__buttons,
+  .code-way .discord-link__buttons {
+    flex-direction: column;
+    justify-self: center;
+    width: 100%;
+  }
+
+  .discord-popup--wide .discord-link__buttons .btn,
+  .code-way .discord-link__buttons .btn {
+    flex: none;
+  }
+
+  .code-way__about,
+  .code-way__act {
+    gap: var(--space-2);
+  }
+
+  .radio-window--code {
+    width: min(680px, calc(100vw - 2 * var(--space-4)));
+  }
 }
