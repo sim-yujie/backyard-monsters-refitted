@@ -1445,6 +1445,21 @@
   background: color-mix(in srgb, var(--colour-info) 10%, var(--colour-surface-base));
 }
 
+.champion__unlocked {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.champion__chamber-strip.champion__unlocked .champion__chamber-faces {
+  flex: none;
+}
+
+.champion__unlocked-words {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
 .champion__chamber-words {
   display: flex;
   align-items: center;

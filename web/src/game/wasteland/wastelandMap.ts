@@ -166,13 +166,10 @@ export const clearedCount = (state: Pick<WastelandState, "yards">): number =>
 /**
  * The map header's goal after "n/43 cleared" (patch 11.10, owner 16 Dec 2026):
  * "Clear inward to the Ice Throne" until it falls (it used to stay at 43/43),
- * then the unclaimed Krampus on the player's own map, then that it fell.
+ * then that it fell. Krampus needs no claim here (patch 14.2).
  */
-export const goalWords = (state: Pick<WastelandState, "throne" | "owner">): string => {
-  if (!state.throne.cleared) return "Clear inward to the Ice Throne";
-  if (!state.owner && !state.throne.claimed) return "Claim Krampus at the Ice Throne";
-  return "The Ice Throne has fallen";
-};
+export const goalWords = (state: Pick<WastelandState, "throne">): string =>
+  state.throne.cleared ? "The Ice Throne has fallen" : "Clear inward to the Ice Throne";
 
 /** The line under a yard on its card: why it cannot be attacked yet, or how damaged it is. */
 export const yardLine = (state: Pick<WastelandState, "rings" | "now" | "yards">, yard: WastelandYard): string => {

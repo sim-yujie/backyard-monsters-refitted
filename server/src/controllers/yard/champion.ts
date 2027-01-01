@@ -1,3 +1,5 @@
+import { OWNED_KRAMPUS_TYPE } from "../../game-data/events/wastelandNumbers.js";
+import { krampusRaisable } from "../../services/wasteland/krampusNotice.js";
 import {
   YardChampionCrystalSchema,
   YardChampionFeedSchema,
@@ -34,13 +36,15 @@ import { defineYardAction } from "./yardAction.js";
 /**
  * `POST /bm/yard/champion/raise` — put Gorgo, Drull or Fomor in the cage at
  * level 1, free, straight away. Korath too once the player owns an Inferno
- * yard and the new Inferno is on (owner I10, `services/inferno/korath.ts`).
+ * yard and the new Inferno is on (owner I10, `services/inferno/korath.ts`), and
+ * Krampus once their Ice Throne fell (`services/wasteland/krampusNotice.ts`).
  */
 export const yardChampionRaiseAction = defineYardAction({
   schema: YardChampionRaiseSchema,
   run: async ({ save, body, now, em, user }) =>
     planChampionRaise(save, body.type, now, {
       korath: body.type === KORATH_TYPE && (await korathRaisable(em, user.userid)),
+      krampus: body.type === OWNED_KRAMPUS_TYPE && (await krampusRaisable(em, user.userid)),
     }),
 });
 

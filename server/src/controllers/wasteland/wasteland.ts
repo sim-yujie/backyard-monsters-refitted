@@ -9,7 +9,6 @@ import { mayVisit } from "../../services/friends/friendFlags.js";
 import { readFrostChain } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
 import { callRefusal, wastelandInRun } from "../../services/wasteland/wasteland.js";
-import { grantOwnedKrampus, type KrampusGrant } from "../../services/wasteland/ownedKrampus.js";
 import {
   landWastelandYard,
   wastelandAttackGate,
@@ -48,8 +47,8 @@ import { everydayState } from "./everydayWasteland.js";
  *   the player's own map (replaces an earlier call); `{ baseid: null }` ends it.
  * - `POST /bm/wasteland/helped/seen { upTo }`: the "who helped" note shown.
  * - `POST /bm/wasteland/thanks/seen { upTo }`: the helper's thank-you note shown.
- * - `wasteland/krampus/claim` (a yard action, `/bm/yard/`): the Ice Throne's
- *   owned Krampus.
+ * - `wasteland/krampus/claim` (a yard action, `/bm/yard/`): settles the Ice
+ *   Throne's Krampus, whom the player raises in the cage.
  * - DEV only: `POST /bm/wasteland/dev/attack { baseid, damage, owner? }`,
  *   a stand-in for the fight until wasteland-fights' start and landing exist.
  *
@@ -169,40 +168,36 @@ export const wastelandHelp: KoaController = async (ctx) => {
   ctx.body = { error: 0, call };
 };
 
-const krampusClaimAnswer = (granted: KrampusGrant) => ({
-  report: { added: granted.added, into: granted.into },
-  slices: {
-    champion: granted.champions,
-    ...(granted.buildingdata ? { buildingdata: granted.buildingdata } : {}),
-  },
-});
+/** Nothing joins the yard by itself any more (patch 14.2); a tab still on an older version reads these two. */
+const KRAMPUS_CLAIMED = { report: { added: false, into: null } };
 
-/** `wasteland/krampus/claim`: the throne's Krampus into the champion list, once ever. */
+/**
+ * `wasteland/krampus/claim`: the Throne's Krampus is settled, once ever. He
+ * is raised in the Champion Cage like Korath (patch 14.2, owner 1 Jan 2027),
+ * so this needs no room and leaves the champions as they are.
+ */
 export const krampusClaimAction = defineYardAction({
   schema: z.object({}).passthrough(),
-  run: async ({ save, user, now, em }) => {
+  run: async ({ user, now, em }) => {
     if (!OWNED_KRAMPUS_READY) throw yardRefusedErr("krampusSoon", "Krampus is not ready to join yards yet. Your claim is kept.");
     // The claim is kept after the run ends: the stored map's run, whatever runs now.
     const stored = await readWasteland(em, user.userid);
     // The everyday map's Throne, when the event's has no claim open.
     const eventOpen = stored.throneClearedAt !== null && stored.krampusClaimedAt === null;
     if (!eventOpen && (await everydayOn(em)) && (await readEveryday(em, user.userid)).record.throneClearedAt !== null) {
-      const granted = grantOwnedKrampus(save, now);
       if (!(await markEverydayKrampusClaimed(em, user.userid, now))) {
         throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
       }
-      return krampusClaimAnswer(granted);
+      return KRAMPUS_CLAIMED;
     }
     if (stored.runStart === null || stored.throneClearedAt === null) throw yardRefusedErr("throneNotCleared", "Clear the Ice Throne first.");
     if (stored.krampusClaimedAt !== null) throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
-    // Into the cage, else the Chamber; `409 krampusNoRoom` (claim kept) when neither has room.
-    const granted = grantOwnedKrampus(save, now);
     if (!(await markKrampusClaimed(em, user.userid, stored.runStart, now))) {
       throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
     }
     // One Krampus ever: a Throne fallen on the everyday map too is settled with him, so its portal can go.
     await markEverydayKrampusClaimed(em, user.userid, now);
-    return krampusClaimAnswer(granted);
+    return KRAMPUS_CLAIMED;
   },
 });
 

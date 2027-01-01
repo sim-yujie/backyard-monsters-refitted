@@ -49,7 +49,6 @@ export interface RoomHudActions {
    * shown as that one yard's card over the own map ({@link WastelandRoomHud.showFriendCall}).
    */
   readonly openFriend: (call: WastelandFriendCall) => Promise<WastelandState | null>;
-  readonly claimKrampus: () => Promise<void> | void;
   readonly select: (baseid: string | null) => void;
   readonly zoom: (factor: number) => void;
 }
@@ -593,14 +592,9 @@ export class WastelandRoomHud {
         actions.append(help);
       }
     }
-    // Claimed: where to find him (the claim puts him in the cage, or frozen in the Chamber; owned Krampus, #653).
-    if (own && yard.kind === "throne" && state.throne.claimed) {
-      body.append(el("p", "wl-card__line", "Krampus is yours: find him in your Champion Cage or Chamber."));
-    }
-    if (own && yard.kind === "throne" && state.throne.cleared && !state.throne.claimed) {
-      const claim = button("Claim Krampus", "btn btn--primary wl-card__claim", () => void this.actions.claimKrampus());
-      claim.disabled = !state.throne.claimable;
-      actions.append(claim);
+    // Raised in the cage like Korath (patch 14.2); the yard settles the claim by itself.
+    if (own && yard.kind === "throne" && state.throne.cleared) {
+      body.append(el("p", "wl-card__line", "Krampus is unlocked: find him at your Champion Cage."));
     }
     if (actions.childElementCount > 0) body.append(actions);
     // Who helped (patch 11.9, owner 16 Dec 2026): the friends paid for helping on this yard, own map only.

@@ -28,6 +28,8 @@ import {
   championPicture,
   freezeGate,
   freezeProblem,
+  makeRoomLine,
+  unraisedChampions,
   specialChampion,
   ChampionStatus,
   championView,
@@ -55,7 +57,7 @@ import { refusalText } from "@/ui/dom";
  * §7.2, decisions D11 and D17; issue #124).
  *
  * Opened by the cage's **Open Champion Cage**. With no champion in the cage: one card
- * each for Gorgo, Drull and Fomor (Korath and Krallen are not offered), each
+ * each for Gorgo, Drull and Fomor (Korath and Krampus too once unlocked; Krallen is not offered), each
  * with **Raise** (free), or a note when that one is frozen in the Chamber.
  * Raising puts the champion in the cage straight away, as in the original
  * (owner 2026-10-28: no eggs, no juicing).
@@ -182,7 +184,7 @@ export class ChampionPanel {
   show(): void {
     const now = this.store.now();
     this.view = cageView(this.store.save, now);
-    this.shape = shapeOf(this.view) + specialShapeOf(this.store.save, now);
+    this.shape = this.shapeNow(this.view, now);
     this.live = null;
     this.feedButton = null;
     this.freezeButton = null;
@@ -211,11 +213,19 @@ export class ChampionPanel {
     this.syncPending();
   }
 
+  /** What the body would draw now, as a key. */
+  private shapeNow(view: CageView, now: number): string {
+    const save = this.store.save;
+    const waiting =
+      view.kind === "active" && unraisedChampions(save).length > 0 ? `|${makeRoomLine(save, view.view)}` : "";
+    return shapeOf(view) + specialShapeOf(save, now) + waiting;
+  }
+
   /** Once a second: the clocks, the healing bar and the Heal price, in place. */
   tick(): void {
     const now = this.store.now();
     const view = cageView(this.store.save, now);
-    if (shapeOf(view) + specialShapeOf(this.store.save, now) !== this.shape) {
+    if (this.shapeNow(view, now) !== this.shape) {
       this.show();
       return;
     }
@@ -419,7 +429,8 @@ export class ChampionPanel {
     this.drawHealth(view, now);
     this.drawHunger(view, now);
     const fights = this.fightsBlock(view);
-    return [this.header(view), this.growthBlock(view), this.feedBlock(view), ...(fights ? [fights] : [])];
+    const unlocked = this.unlockedStrip(view);
+    return [this.header(view), ...(unlocked ? [unlocked] : []), this.growthBlock(view), this.feedBlock(view), ...(fights ? [fights] : [])];
   }
 
   /**
@@ -448,6 +459,30 @@ export class ChampionPanel {
       });
     let block = draw();
     return block;
+  }
+
+  /** "Korath is unlocked. Freeze Jeff first.": unlocked champions not raised yet, and how to make room. */
+  private unlockedStrip(view: ChampionView): HTMLElement | null {
+    const entries = unraisedChampions(this.store.save);
+    if (entries.length === 0) return null;
+    const strip = document.createElement("div");
+    strip.className = "champion__chamber-strip champion__unlocked";
+    const faces = document.createElement("span");
+    faces.className = "champion__chamber-faces";
+    for (const entry of entries) {
+      const face = portrait(championPortrait(entry.id, 1, "icon"), "champion__chamber-face");
+      face.alt = "";
+      faces.append(face);
+    }
+    const words = document.createElement("p");
+    words.className = "champion__unlocked-words";
+    const names = entries.map((entry) => entry.name).join(" and ");
+    words.append(
+      strong(`${names} ${entries.length === 1 ? "is" : "are"} unlocked.`),
+      ` ${makeRoomLine(this.store.save, view)}`,
+    );
+    strip.append(faces, words);
+    return strip;
   }
 
   private header(view: ChampionView): HTMLElement {

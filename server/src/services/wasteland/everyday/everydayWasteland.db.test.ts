@@ -188,7 +188,7 @@ describe.skipIf(!dbName)("the everyday Frozen Wasteland on a real database", () 
     setEverydaySwitchForTest(false);
     expect(await load()).toBeUndefined();
     expect(await everydayHoldsRaids(em(), PLAYER, yard(), NOW)).toBe(false);
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false, unlocked: false });
     expect(await reasonOf(claim())).toBe("throneNotCleared");
     expect(await reasonOf(attack("301", 95))).toBe("off");
     expect(await reasonOf(wastelandViewGate(em(), { viewerId: PLAYER, ownerId: PLAYER, baseid: "301", now: NOW }))).toBe("off");
@@ -307,21 +307,19 @@ describe.skipIf(!dbName)("the everyday Frozen Wasteland on a real database", () 
     expect((await readFrostChain(em(), PLAYER)).prizeAt).toBeNull();
   });
 
-  test("the portal cannot go before Krampus is claimed: no room, a closed tab, a second device", async () => {
+  test("the portal cannot go before Krampus is claimed: a closed tab, a second device", async () => {
     await throneDown();
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: true });
-    // No room: another champion in the cage and no Chamber. The claim and the portal stay, load after load.
-    const full = { champion: [{ t: 1, l: 1, hp: 1, status: 0 }], buildingdata: {} };
-    expect(await reasonOf(claim(full))).toBe("krampusNoRoom");
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: true, unlocked: true });
+    // A failed call: the claim and the portal stay, load after load.
     await markKrampusNoticeSeen(em(), PLAYER, NOW);
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: true, notice: false, unlocked: true });
     expect(everydayLoadState((await load(NOW + 40 * DAY))!)).toMatchObject({ rift: true });
     expect((await load())!.leaving).toBe(false);
     expect(await reasonOf(call(everydayWastelandGone, ctxOf()))).toBe("notYet");
-    // Room: claimed once, on whichever device is first.
+    // Claimed once (whatever the cage holds), on whichever device is first.
     const both = await Promise.all([reasonOf(claim()), reasonOf(claim())]);
     expect(both.sort()).toEqual(["krampusClaimed", "ok"]);
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false, unlocked: true });
     // The storm: again on every load until it has covered the portal, then never again.
     expect(everydayLoadState((await load())!)).toMatchObject({ rift: true, leaving: true });
     expect(everydayLoadState((await load())!)).toMatchObject({ rift: true, leaving: true });
@@ -363,7 +361,7 @@ describe.skipIf(!dbName)("the everyday Frozen Wasteland on a real database", () 
       await writeWasteland(tx, PLAYER, { ...map, throneClearedAt: NOW });
     });
     expect((await readWasteland(em(), PLAYER)).krampusClaimedAt).toBe(NOW);
-    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false });
+    expect(await krampusClaimState(em(), PLAYER)).toEqual({ claim: false, notice: false, unlocked: true });
     // And the portal here still leaves.
     expect((await load())!.leaving).toBe(true);
   });

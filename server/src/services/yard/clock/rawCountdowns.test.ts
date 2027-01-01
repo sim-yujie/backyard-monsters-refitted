@@ -49,7 +49,6 @@ const TODAY = new Set<string>([
   "services/raids/infernoRaidLanding.ts",
   "services/raids/raidLanding.ts",
   "services/raids/raidSchedule.ts",
-  "services/wasteland/ownedKrampus.ts",
   "services/yard/academy.ts",
   "services/yard/armies.ts",
   "services/yard/build.ts",

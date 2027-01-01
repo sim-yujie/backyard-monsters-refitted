@@ -108,7 +108,6 @@ const actions = (): RoomHudActions & {
   attack: vi.fn(),
   callForHelp: vi.fn(async () => null),
   openFriend: vi.fn(async () => null),
-  claimKrampus: vi.fn(),
   view: vi.fn(),
   viewCall: vi.fn(),
 });
@@ -489,13 +488,10 @@ describe("the snowflake's spread (owner, 9 Dec 2026: \"too clumped\")", () => {
 describe("the map header's goal once the Ice Throne falls (patch 11.10, owner 16 Dec 2026)", () => {
   const allCleared = (list: WastelandYard[]): WastelandYard[] => list.map((yard) => ({ ...yard, status: "cleared" as const }));
 
-  it("says to clear inward until the Throne falls, then to claim Krampus, then that it is done", () => {
+  it("says to clear inward until the Throne falls, then that it has fallen, with nothing to claim", () => {
     expect(goalWords(busy())).toBe("Clear inward to the Ice Throne");
     const throne = { cleared: true, claimed: false, claimable: true };
-    expect(goalWords(state(allCleared, { throne }))).toBe("Claim Krampus at the Ice Throne");
-    expect(goalWords(state(allCleared, { throne: { ...throne, claimed: true, claimable: false } }))).toBe("The Ice Throne has fallen");
-    // A friend's map never asks the visitor to claim the owner's Krampus.
-    expect(goalWords(state(allCleared, { throne, owner: { userid: 9, username: "Shiro" } }))).toBe("The Ice Throne has fallen");
+    expect(goalWords(state(allCleared, { throne }))).toBe("The Ice Throne has fallen");
   });
 
   it("no longer reads \"Clear inward to the Ice Throne\" at 43/43", () => {
