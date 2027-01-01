@@ -430,7 +430,7 @@ export class ChampionPanel {
     this.drawHunger(view, now);
     const fights = this.fightsBlock(view);
     const unlocked = this.unlockedStrip(view);
-    return [this.header(view), ...(unlocked ? [unlocked] : []), this.growthBlock(view), this.feedBlock(view), ...(fights ? [fights] : [])];
+    return [...(unlocked ? [unlocked] : []), this.header(view), this.growthBlock(view), this.feedBlock(view), ...(fights ? [fights] : [])];
   }
 
   /**

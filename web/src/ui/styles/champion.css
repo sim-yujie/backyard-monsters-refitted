@@ -1803,6 +1803,11 @@
     padding-block: 2px;
   }
 
+  /* Who is unlocked stays on top. */
+  .champion__unlocked {
+    order: 0;
+  }
+
   .champion__chamber-face {
     width: 32px;
     height: 32px;
