@@ -145,6 +145,17 @@ html[data-hud="new"]:not(#_) .hud-new__row > .outpost-bonus {
   height: var(--reset-help-size);
 }
 
+/* A panel's own "?" sends the row's "?" and the hourglass away (tips.css, reset-clock.css). In the
+   top-left box they keep their places, unseen: gone, they took 84 px off the row, and the chip
+   stretched to it and the top bar beside it shrank and slid with every window (owner, 2 Jan 2027).
+   An upright phone has no box: there they go, as before. */
+@media (min-width: 621px) {
+  .overlay:has(.panel__titlebar > .guide-help:not([hidden]):not([hidden] *)) .hud-new__row > :is(.guide-help--float, .reset-clock):not([hidden]) {
+    display: block;
+    visibility: hidden;
+  }
+}
+
 /* Its list hangs under the row (World chat off: no My yards tab to open in). */
 html[data-hud="new"]:not(#_) .hud-new__row .yard-switcher__list {
   top: calc(100% + var(--space-2));
