@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 
 import { logger } from "../../utils/logger.js";
 import { TRIBE_NAMES } from "../base/autoAttack/attackPlan.js";
-import { recordMonsterUsage, type UsageAttack } from "../stats/monsterUsage.js";
+import type { UsageAttack } from "../stats/monsterUsage.js";
 import type { DominionBattleResult } from "./battle.js";
 import { campKeyAt } from "./repeatPlans.js";
 import { isHuman, type Site, type World } from "./world.js";
@@ -61,6 +61,8 @@ export const recordArmyCounts = async (
     return [];
   });
   const users = new Map(rows.map(({ alias, userid }) => [alias, Number(userid)]));
+  // Brings the whole server with it, which a world played in a script loads without.
+  const { recordMonsterUsage } = await import("../stats/monsterUsage.js");
   const userOf = (slot: number | null) => (slot === null ? undefined : users.get(aliases[slot] ?? ""));
   for (const { slot, target, ...attack } of list) {
     const attackerid = userOf(slot);

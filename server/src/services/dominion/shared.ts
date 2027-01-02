@@ -9,6 +9,8 @@ import { alertPlayer, isHuman, newWorld, PracticeRefusal, takeAlerts, yardUnderA
 import { deliverAlerts } from "./alerts.js";
 import { recordArmyCounts, takeArmyCounts } from "./armyCounts.js";
 import { rankDominionFinale } from "./scoring.js";
+import { ensureBotBook } from "./botBookStore.js";
+import { packWorld, unpackWorld } from "./worldSave.js";
 
 interface Membership {
   world: number | null;
@@ -29,6 +31,10 @@ interface StoredWorld {
   /** Latest event that materially changed each target. */
   targets: Record<number, number>;
 }
+
+const toRow = (state: StoredWorld): string => JSON.stringify({ ...state, world: packWorld(state.world) });
+const fromRow = <State extends StoredWorld | null>(state: State): State =>
+  state && { ...state, world: unpackWorld(state.world) };
 
 export class SharedStale extends PracticeRefusal {
   constructor() {
@@ -117,6 +123,7 @@ export const playShared = async (
     await dominionView(em, userid, startsAt, now);
   }
 
+  await ensureBotBook(em);
   let played: { world: World; number: number } | undefined;
   const result = await em.transactional(async (tx) => {
     const member = await membership(tx, startsAt, userid);
@@ -142,7 +149,7 @@ export const playShared = async (
     if (!row) throw new PracticeRefusal("This world has no published results.");
     if (!row.state && mutation) throw new PracticeRefusal("Open your Monster Dominion world first.");
 
-    let state = row.state;
+    let state = fromRow(row.state);
     if (!state) {
       const members = await tx.execute<Member[]>(`
         SELECT alias, userid IS NULL AS bot, preparation FROM bym.dominion_entry
@@ -162,7 +169,7 @@ export const playShared = async (
     const save = async () => {
       await tx.execute(`
         UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?
-      `, [JSON.stringify(state), ...key]);
+      `, [toRow(state), ...key]);
     };
     const changed = await advanceStored(tx, member.world, state, now);
     if (mutation && !progress && isStale(state, revision, slot, target)) {
@@ -245,16 +252,19 @@ export async function tickWorlds(
 }
 
 async function tickWorld(em: EntityManager, startsAt: number, world: number, now: number) {
+  await ensureBotBook(em);
   let ticked: World | undefined;
   await em.transactional(async tx => {
     const [row] = await tx.execute<{ state: StoredWorld }[]>(`
       SELECT state FROM bym.dominion_world WHERE starts_at = ? AND world = ? FOR UPDATE SKIP LOCKED
     `, [startsAt, world]);
-    if (!row || !(await advanceStored(tx, world, row.state, now))) return;
+    if (!row) return;
+    const state = fromRow(row.state);
+    if (!(await advanceStored(tx, world, state, now))) return;
     await tx.execute(`
       UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?
-    `, [JSON.stringify(row.state), startsAt, world]);
-    ticked = row.state.world;
+    `, [toRow(state), startsAt, world]);
+    ticked = state.world;
   });
   if (ticked) await afterSave(em, startsAt, world, ticked);
 }
@@ -262,16 +272,18 @@ async function tickWorld(em: EntityManager, startsAt: number, world: number, now
 /** Serialize the results with the last command. False when the world never ran. */
 export async function finalizeWorld(em: EntityManager, startsAt: number, number: number, now: number) {
   if (now < dominionEndsAt(startsAt)) return false;
+  await ensureBotBook(em);
   let settled: World | undefined;
   const ran = await em.transactional(async tx => {
     const [row] = await tx.execute<{ state: StoredWorld | null }[]>(`
       SELECT state FROM bym.dominion_world WHERE starts_at = ? AND world = ? FOR UPDATE
     `, [startsAt, number]);
     if (!row?.state) return false;
-    settled = row.state.world;
-    if (await advanceStored(tx, number, row.state, now)) {
+    const state = fromRow(row.state);
+    settled = state.world;
+    if (await advanceStored(tx, number, state, now)) {
       await tx.execute("UPDATE bym.dominion_world SET state = ?::jsonb WHERE starts_at = ? AND world = ?",
-        [JSON.stringify(row.state), startsAt, number]);
+        [toRow(state), startsAt, number]);
     }
     return true;
   });

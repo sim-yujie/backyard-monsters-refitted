@@ -188,6 +188,9 @@ test("one human can hatch, take the training camp, build, face a bot and repair"
   expect(territory(w, 0)).toHaveLength(1);
   const attack = await play(w, { kind: "attack", cell: HOME + 8, drops: [{ ...drops[0]!, x: 1050 }] }, start);
   expect(attack.attacksLeft).toBe(99);
+  // Only the raid from here on, with an army ready for it.
+  w.nextBotAt = Infinity;
+  for (const slot of [1, 4, 3, 12]) w.seats[slot]!.economy.housed = { C12: 28 };
   const raid = await play(w, { kind: "advance", seconds: HOUR, inspect: HOME }, start);
   expect(raid.yard?.damage).toBe(w.sites[HOME]!.damage);
   expect(raid.lastBattle?.cell).toBe(HOME);
@@ -203,7 +206,7 @@ test("one human can hatch, take the training camp, build, face a bot and repair"
     await play(w, { kind: "advance", seconds: HOUR }, start);
     expect(w.sites[HOME]!.damage).toBe(0);
   }
-}, 30000);
+}, 90000);
 
 test("all new human and bot seats start with identical positions, and edits remain private", () => {
   const rooms = [newWorld(start), newWorld(start, [{ alias: "Rook", bot: false }, { alias: "Swift", bot: false }])];

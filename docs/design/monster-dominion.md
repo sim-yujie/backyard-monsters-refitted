@@ -20,7 +20,7 @@ Every new player starts from the same maxed layout. **Layout** opens the native 
 
 ## Configuration
 
-Apply server migrations through `20270113_CreateDominionLog`. The season is run from the admin dashboard, **Events → Monster Dominion**, without a restart. It is off until an admin switches it on.
+Apply server migrations through `20270220_CreateDominionBotPlans`. The season is run from the admin dashboard, **Events → Monster Dominion**, without a restart. It is off until an admin switches it on.
 
 - **Event** On/Off. Off hides the event and stops its clock. Nothing is deleted, and players inside are sent back to their main yard.
 - **Start** in UTC. A new date before the start keeps every registration and yard plan. A season that has begun keeps its date. A finished season is replaced by saving the next date.
@@ -97,7 +97,29 @@ A hand attack on an undamaged camp saves one plan for that tribe and level (`ser
 - Players can attack tribes immediately. Attacks against other players open after 24 hours. Manual and repeat attacks share a 100-per-day limit. Unused actions expire. Monster deployments are spent. The native attack UI supports live deployments, recalls, resource-paid Catapult shots and Retreat. Entering a fight spends one attack. The defender stays free until a monster or champion lands. An attack with nothing on the ground closes after 30 seconds, and the attacker waits five minutes before trying the same player again (`EMPTY_ATTACK_SECONDS` and `EMPTY_ATTACK_WAIT_SECONDS` in `services/dominion/rules.ts`). The server checks append-only orders against the reserved yard and army. If the browser disconnects, committed orders settle on expiry. Successful actions can be replayed. The last attack on you can be watched from any of your yards.
 - An own yard shows its shield’s time left, and an outpost its land and height bonus, where the normal game does. Map bookmarks are kept in the browser per account and season. Outposts have no workers, so the map filter has no idle-worker choices. The General Store, Wild Monster Baiter, Siege Factory, Siege Lab and Observatory say they are not used in Dominion.
 - Every unclaimed land tile is a Wild Monster camp. Ordinary camps use the Map Room 2 coordinate rules and the original yard saved for that tribe and level. The training camp next to each spawn uses the level 25 Legionnaire layout. A camp holds the resources of its Map Room 2 save, from 5.1M of each (Legionnaire 25) to 19.9M (Abunakki 43), and its loot gets Map Room 2’s Goo and camp bonuses. Loot follows Map Room 2 (`services/dominion/landedLoot.ts`): what a battle takes from a camp’s producers leaves them until the camp regrows, and an attack on a player’s outpost is paid only what the owner’s stock holds, which is what the owner loses. A damaged camp keeps what it has left until it regrows. Damaged camps keep their saved yard until the 12-hour regrowth timer expires. Capturing territory adds 10M storage per resource. Regular, Mega and Ultra kits retain their levels and resource prices. Players can edit layouts, build, upgrade, fortify and load Monster Bunkers. Traps that fire can be rebuilt together, in their places, for their build price. The server sells outposts two Hatcheries, a Hatchery Control Center to level 2 and a Juicer, by Map Room 2's limits and needs. Defenders must start repairs: a damaged yard of your own opens the normal “Call the repairman!” window, whose one answer starts them. An empty outpost opens the Starter Kits window when you arrive after taking it over. Walls and traps stay in hand after placing, and walls can be drawn in a line, sent as one order (`walls`). Orders made faster than the server answers wait their turn. Outposts retain eight hours of damage protection and twelve hours after takeover.
-- Bots pay to hatch troops, build, raid and start repairs. Their four strategies vary army makeup, preferred targets and timing. Private practice schedules an extra raid attempt every twelve hours starting thirty minutes into Day 2. Shared opponents never receive special human targeting orders.
+- Bots pay to hatch troops, build, raid and start repairs. They play under the same limits and prices as players; see **Bots**. Private practice schedules an extra raid on the player's home every twelve hours starting thirty minutes into Day 2, by the first bot with an army ready.
+
+## Bots
+
+Bots use the day's attacks as players do. All of them pay for their armies, takeovers, buildings and repairs, and no rule looks at whether a yard belongs to a bot or a person.
+
+| Module in `services/dominion` | What it decides |
+| --- | --- |
+| `botHours.ts` | When a bot plays: a few uneven sessions in its own waking hours. Times follow from the world's secret, so a restart or a second server reaches the same visits. |
+| `botMind.ts` | Who it is: how good, how much land it wants, which attacks it knows. |
+| `botScout.ts` | What it sees of a rival's yard. Only the scouting view, so it can be wrong. |
+| `botChoice.ts` | Which yard is worth attacking, and with what. Loot, land and income less the army, shots, champion health and takeover price, all in points. Earning Goo is a preference, not a rule. |
+| `botArmy.ts` | Hatching for the next attacks, juicing leftovers and loading the home bunkers. |
+| `bots.ts` | One visit: repair, build, attack once, take over, hatch. |
+
+The attacks come from a book in `bym.dominion_bot_plan`. From the opening of registration, the event's clock copies a bounded sample of saved Repeat attacks (only the camp's tribe and level, and the attack; no account, name or date), tries a few a minute in the event's own battle on the battle workers, and stores each result. The job is resumable, copies one sample a season and stops when everything is tried. Raise `TRIAL_RULES` in `botBookStore.ts` after a change to the battle rules. Without a book the bots fall back to a few plain, expensive armies and attack much less.
+
+Saved attacks belong to players. Never commit them, log them or send them to a browser; tests use made-up ones (`testing/dominionPlans.ts`).
+
+- `bun src/scripts/dominion-bot-book.ts` builds the book by hand, from the database or from files.
+- `bun src/scripts/dominion-season-sim.ts --book <file> --seed a` plays a whole season in memory and reports attacks, outposts, points, takeovers and time per visit for each day. Run several seeds before changing how bots choose.
+
+Worlds are stored through `worldSave.ts`: a damaged camp is saved as its differences from the tribe's yard.
 
 ## Release scope
 

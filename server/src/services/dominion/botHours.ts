@@ -1,13 +1,13 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { dominionEndsAt, DAY, HOUR } from "./rules.js";
+import { DAILY_ATTACKS, DAY, dominionEndsAt, HOUR } from "./rules.js";
 import { isHuman, type World } from "./world.js";
 
 /**
  * When bots play. Each seat keeps the same waking hours all season, about 16
  * a day, and the seats are spread around the clock like players in different
- * time zones. Once a day, at an uneven moment while awake, a bot fights and
- * gives its orders. It looks in again later in the same visit to load the
- * monsters that have hatched.
+ * time zones. While awake it sits down for a few sessions a day, uneven in
+ * length and in the time between them, and uses the day's attacks in them one
+ * visit at a time.
  *
  * Every time follows from the world's secret, the seat and the visit's number.
  * Only the number of finished visits is stored, so a restart, a late tick or a
@@ -19,42 +19,108 @@ const MINUTE = 60;
 const OPENING_SECONDS = 10 * MINUTE;
 const SHORTEST_WAKING = 15 * HOUR;
 const LONGEST_WAKING = 17 * HOUR;
-const SHORTEST_BREAK = 25 * MINUTE;
-const LONGEST_BREAK = 65 * MINUTE;
+/** The day's attacks, and some more visits to make up for one that found nothing to attack. */
+export const DAILY_VISITS = DAILY_ATTACKS + 12;
+const FEWEST_SESSIONS = 4;
+const MOST_SESSIONS = 8;
+/** Time from one attack to the next within a session. */
+const SHORTEST_PAUSE = 45;
+const LONGEST_PAUSE = 240;
 
 export interface BotVisit {
   readonly slot: number;
   readonly at: number;
-  /** The day's battle and orders, or only a look in to load bunkers. */
-  readonly kind: "turn" | "load";
 }
 
 /** A fixed number in [0, 1) that cannot be worked out without the world's secret. */
-const chance = (secret: string, ...what: (string | number)[]): number =>
-  createHmac("sha256", secret).update(what.join(":")).digest().readUInt32BE(0) / 2 ** 32;
+export const chance = (w: Pick<World, "botSecret">, ...what: (string | number)[]): number =>
+  createHmac("sha256", w.botSecret!).update(what.join(":")).digest().readUInt32BE(0) / 2 ** 32;
 
-/** When this seat wakes, in seconds after the event day begins, and for how long. The same every day. */
-export const wakingHours = (w: World, slot: number): { from: number; length: number } => {
-  const secret = w.botSecret!;
-  const order = w.seats.map((_, seat) => seat)
-    .sort((a, b) => chance(secret, "zone", a) - chance(secret, "zone", b) || a - b);
-  const zone = (order.indexOf(slot) + chance(secret, "wake", slot)) / w.seats.length;
-  return {
-    from: Math.floor(zone * DAY),
-    length: Math.floor(SHORTEST_WAKING + chance(secret, "awake", slot) * (LONGEST_WAKING - SHORTEST_WAKING)),
-  };
+/** The seat's place among all seats, from 0 to just under 1, drawn by the secret. Evenly spread over the world. */
+export const spreadOf = (w: World, slot: number, what: string): number => {
+  const mine = chance(w, what, slot);
+  const before = w.seats.reduce((count, _, seat) => {
+    const other = chance(w, what, seat);
+    return count + Number(other < mine || (other === mine && seat < slot));
+  }, 0);
+  return before / w.seats.length;
 };
 
-/** Two visits a day. The first day is the one already under way when the season starts. */
-export const botVisit = (w: World, slot: number, visit: number): BotVisit => {
-  const secret = w.botSecret!;
-  const day = Math.floor(visit / 2);
+/** When this seat wakes, in seconds after the event day begins, and for how long. The same every day. */
+export const wakingHours = (w: World, slot: number): { from: number; length: number } => ({
+  from: Math.floor((spreadOf(w, slot, "zone") + chance(w, "wake", slot) / w.seats.length) * DAY),
+  length: Math.floor(SHORTEST_WAKING + chance(w, "awake", slot) * (LONGEST_WAKING - SHORTEST_WAKING)),
+});
+
+/** Uneven parts that add up to `total`. */
+const shares = (total: number, weights: readonly number[]): number[] => {
+  const all = weights.reduce((a, b) => a + b, 0);
+  let given = 0;
+  let sum = 0;
+  return weights.map((weight) => {
+    sum += weight;
+    const part = Math.round((sum / all) * total) - given;
+    given += part;
+    return part;
+  });
+};
+
+/** The seconds after the day begins at which a seat makes its visits. The day's attacks end with the event day, so a night in the middle splits it. */
+const planDay = (w: World, slot: number, day: number): number[] => {
   const { from, length } = wakingHours(w, slot);
-  const wakes = w.startsAt + (day - 1) * DAY + from;
-  const turn = wakes + Math.floor(chance(secret, "turn", slot, day) * (length - LONGEST_BREAK));
-  if (visit % 2 === 0) return { slot, at: turn, kind: "turn" };
-  const pause = SHORTEST_BREAK + chance(secret, "break", slot, day) * (LONGEST_BREAK - SHORTEST_BREAK);
-  return { slot, at: turn + Math.floor(pause), kind: "load" };
+  const open = day === 0 ? OPENING_SECONDS : 0;
+  // Awake from midnight if yesterday's waking hours run over, and again from this seat's morning.
+  const awake = ([[0, from + length - DAY], [from, Math.min(DAY, from + length)]] as const)
+    .map(([start, end]) => [Math.max(start, open), end] as const).filter(([start, end]) => end - start > 30 * MINUTE);
+  const total = awake.reduce((sum, [start, end]) => sum + end - start, 0);
+  const sessions = FEWEST_SESSIONS + Math.floor(chance(w, "sessions", slot, day) * (MOST_SESSIONS - FEWEST_SESSIONS + 1));
+  const sizes = shares(DAILY_VISITS, Array.from({ length: sessions }, (_, index) => 0.5 + chance(w, "size", slot, day, index)));
+  const times: number[] = [];
+  let visit = 0;
+  sizes.forEach((size, index) => {
+    const pauses = Array.from({ length: size }, () =>
+      SHORTEST_PAUSE + Math.floor(chance(w, "pause", slot, day, visit++) ** 2 * (LONGEST_PAUSE - SHORTEST_PAUSE)));
+    const lasts = pauses.reduce((a, b) => a + b, 0);
+    // Each session has its own part of the waking time, and begins anywhere it still fits.
+    const part = total / sessions;
+    let begin = (index + chance(w, "begin", slot, day, index) * Math.max(0, 1 - lasts / part)) * part;
+    let at = 0;
+    for (const [start, end] of awake) {
+      at = start + begin;
+      if (at < end) break;
+      begin -= end - start;
+    }
+    for (const pause of pauses) {
+      // A session that would run into the night goes on in the morning.
+      const over = awake.find(([start, end]) => at >= start && at < end);
+      if (!over) at = awake.find(([start]) => start > at)?.[0] ?? at;
+      times.push(Math.floor(at));
+      at += pause;
+    }
+  });
+  const last = awake.at(-1)![1];
+  return times.sort((a, b) => a - b).map((at) => Math.min(at, last - 1, DAY - 1));
+};
+
+/** Worked out once a day for each seat, not at every visit. */
+const days = new Map<string, readonly number[]>();
+const MOST_DAYS = 512;
+
+const dayOf = (w: World, slot: number, day: number): readonly number[] => {
+  const key = [w.botSecret, w.seats.length, slot, day].join(":");
+  let times = days.get(key);
+  if (!times) {
+    times = planDay(w, slot, day);
+    if (days.size >= MOST_DAYS) days.delete(days.keys().next().value!);
+    days.set(key, times);
+  }
+  return times;
+};
+
+/** Visits are numbered through the season, {@link DAILY_VISITS} to an event day. */
+export const botVisit = (w: World, slot: number, visit: number): BotVisit => {
+  const day = Math.floor(visit / DAILY_VISITS);
+  return { slot, at: w.startsAt + day * DAY + dayOf(w, slot, day)[visit % DAILY_VISITS]! };
 };
 
 const nextVisit = (w: World): BotVisit | undefined => w.seats
@@ -65,14 +131,19 @@ const plan = (w: World): void => {
   w.nextBotAt = nextVisit(w)?.at ?? dominionEndsAt(w.startsAt);
 };
 
-/** Give a new world, or one saved before bots kept hours, its secret and first visits. Nothing is made up for the past. */
+/** Which rules `Seat.visits` was counted under. */
+const HOURS_VERSION = 2;
+
+/** Give a new world, or one saved under earlier hours, its secret and first visits. Nothing is made up for the past. */
 export function startBotHours(w: World): void {
-  if (w.botSecret) return;
-  w.botSecret = randomBytes(16).toString("hex");
-  const after = Math.max(w.now + 1, w.startsAt + OPENING_SECONDS);
+  if (w.botHours === HOURS_VERSION) return;
+  w.botHours = HOURS_VERSION;
+  w.botSecret ??= randomBytes(16).toString("hex");
+  const after = w.now + 1;
+  const today = Math.max(0, Math.floor((w.now - w.startsAt) / DAY)) * DAILY_VISITS;
   w.seats.forEach((seat, slot) => {
     if (isHuman(w, slot)) return;
-    seat.visits = 0;
+    seat.visits = today;
     while (botVisit(w, slot, seat.visits).at < after) seat.visits++;
   });
   plan(w);
