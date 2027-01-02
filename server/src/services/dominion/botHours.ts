@@ -20,10 +20,10 @@ const OPENING_SECONDS = 10 * MINUTE;
 const SHORTEST_WAKING = 15 * HOUR;
 const LONGEST_WAKING = 17 * HOUR;
 /**
- * Twice the day's attacks. Many visits pass while a battle goes on, or find no
+ * Well over twice the day's attacks. Many visits pass while a battle goes on, or find no
  * army ready, and a player who comes back then still uses the whole day.
  */
-export const DAILY_VISITS = 2 * DAILY_ATTACKS;
+export const DAILY_VISITS = 2.4 * DAILY_ATTACKS;
 const FEWEST_SESSIONS = 6;
 const MOST_SESSIONS = 10;
 /** Time from one attack to the next within a session. */

@@ -106,11 +106,11 @@ Bots use the day's attacks as players do, on camps and outposts. They never atta
 
 An attack on a camp settles at once, as a player's Repeat attack does. An attack on an outpost is opened with its whole plan (`openWithPlan` in `liveAttack.ts`) and is then a stored battle like any other: the outpost shows as under attack and is locked, and `closeExpiredAttacks` settles it when the battle would have ended (`settlesAt`, which players are never sent; they see the same latest end as for a person's attack). A restart in between changes nothing. The bot orders nothing else until then, and comes back within a minute of the end to claim, build and hatch (`seat.errand`).
 
-Land is worth less to a bot with every outpost it already has to look after, sooner for a weaker bot and later in the season as armies and stores grow (`keeps` in `botChoice.ts`). There is no fixed limit: prices, attacks by others and that falling worth decide. Each bot saves towards the best rival outpost in reach that its stores could ever pay for, and meanwhile holds back part of its Goo from new armies.
+Land is worth less to a bot with every outpost it already has to look after, sooner for a weaker bot, and later as the season goes on and armies and stores grow (`keeps` in `botChoice.ts`). There is no fixed limit: prices, attacks by others and that falling worth decide. What a rival loses with an outpost counts as well, so rivals' land stays worth taking when one more camp is not. Each bot saves towards the best rival outpost in reach that its stores could ever pay for: upgrades never touch those savings, and new armies take only part of the Goo.
 
 | Module in `services/dominion` | What it decides |
 | --- | --- |
-| `botHours.ts` | When a bot plays: uneven sessions in its own waking hours, with about twice as many visits as attacks, since many pass during a battle or before an army has hatched. Times follow from the world's secret, so a restart or a second server reaches the same visits. |
+| `botHours.ts` | When a bot plays: uneven sessions in its own waking hours, with well over twice as many visits as attacks, since many pass during a battle or before an army has hatched. Times follow from the world's secret, so a restart or a second server reaches the same visits. |
 | `botMind.ts` | Who it is: how good, how much land it can look after, which attacks it knows. |
 | `botScout.ts` | What it sees of a rival's yard. Only the scouting view, so it can be wrong. |
 | `botChoice.ts` | Which yard is worth attacking, and with what. Loot, land and income less the army, shots, champion health and takeover price, all in points. Earning Goo is a preference, not a rule. |

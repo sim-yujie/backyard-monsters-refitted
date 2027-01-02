@@ -12,7 +12,7 @@ import { recruitArmy } from "./botArmy.js";
 import { armyView, settle } from "./economy.js";
 import { garrisonPlan } from "./layout.js";
 import { DAY, HOUR } from "./rules.js";
-import { buildings, newWorld, wild, type Site, type World } from "./world.js";
+import { buildings, newWorld, siteAt, wild, type Site, type World } from "./world.js";
 
 const START = 1_900_000_000;
 const SLOT = 1;
@@ -108,7 +108,9 @@ test("one more outpost is worth less with every one a bot holds, and sooner to a
   const worth = (held: number, land = 12) => landValue(world, { ...outlook, held, mind: { ...outlook.mind, land } }, post, 65_900_000);
   expect(worth(0)).toBeGreaterThan(worth(10));
   expect(worth(10)).toBeGreaterThan(worth(20));
-  expect(worth(60)).toBeLessThan(0);
+  expect(worth(20)).toBeGreaterThan(worth(60));
+  // What its owner loses counts at any size, so a rival's outpost stays worth taking. A camp does not.
+  expect(landValue(world, { ...outlook, held: 90 }, siteAt(world, world.seats[SLOT]!.home + 3)!, 0)).toBeLessThan(0);
   expect(worth(15, 8)).toBeLessThan(worth(15, 20));
 });
 

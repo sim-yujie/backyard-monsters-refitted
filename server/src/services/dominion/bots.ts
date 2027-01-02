@@ -27,12 +27,12 @@ const LESSON = 20 * HOUR;
 
 const random = (): number => randomInt(2 ** 32) / 2 ** 32;
 
-/** The best kit the seat can pay for, up to the best it cares for. Day 1's outposts stay small. */
-const affordableKit = (w: World, slot: number, above: number) => {
+/** The best kit the seat can pay for and have `keep` of each resource left, up to the best it cares for. Day 1's outposts stay small. */
+const affordableKit = (w: World, slot: number, above: number, keep = 0) => {
   const { resources } = w.seats[slot]!.economy;
   const most = w.now < w.startsAt + DAY ? 1 : mindOf(w, slot).kit;
   return STARTER_KITS.findLast(({ id, resources: cost }) =>
-    id <= most && id > above && resources.r1 >= cost.r1 && resources.r2 >= cost.r2 && resources.r3 >= cost.r3);
+    id <= most && id > above && resources.r1 >= cost.r1 + keep && resources.r2 >= cost.r2 + keep && resources.r3 >= cost.r3 + keep);
 };
 
 /** A garrison left in its bunkers stops the kit. The outpost then stays as it is. */
@@ -70,7 +70,8 @@ const improveLand = (w: World, slot: number): void => {
   else if (posts.length >= land || Math.min(...(["r1", "r2", "r3"] as const).map((key) => w.seats[slot]!.economy.resources[key])) > BRIMMING * capOf(w, slot)) {
     const plain = posts.sort((a, b) => a.kit - b.kit || a.id - b.id)[0];
     // Save up for the best kit the stores can hold rather than climb one kit at a time.
-    if (plain && affordableKit(w, slot, plain.kit)?.id === bestKitFor(kit, capOf(w, slot)).id) buildOn(w, slot, plain);
+    // And never with what it puts aside for its next conquest.
+    if (plain && affordableKit(w, slot, plain.kit, outlookOf(w, slot).prize)?.id === bestKitFor(kit, capOf(w, slot)).id) buildOn(w, slot, plain);
   }
 };
 

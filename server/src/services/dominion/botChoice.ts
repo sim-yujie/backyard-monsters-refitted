@@ -146,7 +146,7 @@ const KEEPS_FOR = 2 * DAY;
  */
 const keeps = (w: World, { land }: BotMind, held: number): number => {
   const gone = (w.now - w.startsAt) / (dominionEndsAt(w.startsAt) - w.startsAt);
-  return 1 / (1 + (held / (land * (1 + 2 * gone))) ** 2);
+  return 1 / (1 + (held / (land * (0.4 + 2.6 * gone))) ** 2);
 };
 
 /** What each tile of new ground in reach is worth, in points: more camps to attack. */
@@ -155,16 +155,20 @@ const MOST_GROUND = 8;
 const newGround = (w: World, slot: number, site: Site): number =>
   NEW_GROUND * Math.min(MOST_GROUND, ...[w.seats[slot]!.home, ...territory(w, slot).map(({ id }) => id)].map((id) => distance(id, site.id)));
 
+/** What a rival loses counts too, in a race for points: this share of it. */
+const RIVAL_LOSS = 0.5;
+
 /**
  * What holding the land is worth: the points of what stands on it, its income
- * while it lasts, and less the more outposts the seat already looks after. Below
- * zero if the takeover costs more.
+ * while it lasts, less the more outposts the seat already looks after, and what
+ * its owner loses. Below zero if the takeover costs more.
  */
 export const landValue = (w: World, { slot, mind, held, worth }: Outlook, site: Site, points: number): number => {
   const hours = Math.min(KEEPS_FOR, dominionEndsAt(w.startsAt) - w.now) / HOUR;
   const average = RESOURCE_KEYS.reduce((total, key) => total + worth[key], 0) / RESOURCE_KEYS.length;
   const income = OUTPOST_HOUR * hours * (INCOME_POINTS + average) * (1 + Math.max(0, groundAt(site.id, w).height - 100) / 200);
-  return (points + income + newGround(w, slot, site)) * keeps(w, mind, held) - spend(evenly(price(w, slot, site)), worth);
+  const loss = site.owner === null ? 0 : (points + income) * RIVAL_LOSS;
+  return (points + income + newGround(w, slot, site)) * keeps(w, mind, held) + loss - spend(evenly(price(w, slot, site)), worth);
 };
 
 /** Goo a takeover leaves for the next armies. */
