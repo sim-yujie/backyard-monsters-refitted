@@ -87,8 +87,8 @@ test("restarts and one long catch-up reach the same visits as a steady clock", a
   });
   expect(done(restarted)).toEqual(done(jump));
   const expected = season(steady).filter(({ at }) => at < until);
-  // Besides the day's visits, a bot comes back for the outcome of each attack on an outpost.
-  expect(jump.turn).toBeGreaterThanOrEqual(expected.length);
+  expect(jump.turn).toBe(expected.length);
+  expect(restarted.turn).toBe(expected.length);
   expect(jump.nextBotAt).toBeGreaterThan(until);
 }, 60_000);
 

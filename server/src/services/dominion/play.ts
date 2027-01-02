@@ -102,7 +102,8 @@ async function advance(w: World, until: number) {
     if (next === w.nextBotAt) {
       // One visit at a time, so time jumps never launch simultaneous attacks.
       const visit = takeBotVisit(w);
-      w.turn++;
+      // Coming back for an attack's outcome is not one of the day's visits.
+      if (!visit?.errand) w.turn++;
       if (!visit) continue;
       try {
         await botTurn(w, visit);

@@ -11,6 +11,9 @@ const DOMINION_PRACTICE_LOCK = 0x444f4d50;
 
 const reads = new Set<PracticeAction["kind"]>(["open", "setup", "refresh", "scout", "repeat-plan", "smart-move"]);
 
+/** When opponents come back for the outcome of an attack. Changes as soon as one has. */
+const returnsOf = (w: World): string => w.seats.map(({ errand }) => errand?.at ?? "").join();
+
 /**
  * Load and advance only this account's local practice world. The lock covers
  * the first open, when there is no row yet to lock, and every later action so
@@ -38,10 +41,11 @@ export const playPractice = async (
   const world = !stored || action.kind === "reset" ? newWorld(now) : unpackWorld(stored.world);
   if ((!stored && action.kind === "setup") || (action.kind === "reset" && action.prepare)) world.preparing = true;
   const { turn, log: [latest] } = world;
+  const returns = returnsOf(world);
   const view = await play(world, action, now);
   // Production and recovery naturally advance on reads. A simulated opponent
   // taking a turn also changes the state a player may be about to act on.
-  const opponentActed = turn !== world.turn || latest !== world.log[0];
+  const opponentActed = turn !== world.turn || latest !== world.log[0] || returns !== returnsOf(world);
   world.revision = previousRevision + Number(mutation || opponentActed);
 
   const state = JSON.stringify(packWorld(world));
