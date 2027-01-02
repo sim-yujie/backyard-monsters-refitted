@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { ALL_CAMPS, madeUpPlan, studied } from "../../testing/dominionPlans.js";
 import { setBotBook } from "./botBook.js";
-import { outlookOf, planAttacks } from "./botChoice.js";
+import { landValue, outlookOf, planAttacks } from "./botChoice.js";
 import { botVisit } from "./botHours.js";
 import { mindOf } from "./botMind.js";
 import { scout } from "./botScout.js";
@@ -98,6 +98,15 @@ test("nothing is attacked that it has no army for, and it hatches the attack its
   const queued = (id: string) => armyView(economy).queue.filter((row) => row.id === id).reduce((sum, { count }) => sum + count, 0);
   expect(queued(has)).toBe(1);
   expect(queued(other)).toBe(0);
+});
+
+test("a bot with more land than it can look after takes no more, however rich it is", () => {
+  const world = makeWorld();
+  const post = rivalPost(world, 2);
+  Object.assign(world.seats[SLOT]!.economy.resources, { r1: 200_000_000, r2: 200_000_000, r3: 200_000_000, r4: 200_000_000 });
+  const outlook = outlookOf(world, SLOT);
+  expect(landValue(world, outlook, post, 65_900_000)).toBeGreaterThan(0);
+  expect(landValue(world, { ...outlook, held: outlook.mind.land * 2 }, post, 65_900_000)).toBe(0);
 });
 
 test("a yard it failed on is left alone for most of a day", async () => {

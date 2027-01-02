@@ -119,6 +119,8 @@ const lootValue = (loot: Readonly<Stock>, { room, worth }: Outlook): number =>
 /** What an outpost makes in an hour, all resources together, and the points that go with it. */
 const OUTPOST_HOUR = 600_000;
 const INCOME_POINTS = 3 / 8;
+/** Past this many times the land it wants, a bot takes no more: it could not look after it. */
+const MOST_LAND = 1.25;
 /** Nobody counts on keeping an outpost longer than this. */
 const KEEPS_FOR = 2 * DAY;
 
@@ -128,6 +130,7 @@ const KEEPS_FOR = 2 * DAY;
  * zero if the takeover costs more.
  */
 export const landValue = (w: World, { slot, mind, held, worth }: Outlook, site: Site, points: number): number => {
+  if (held >= mind.land * MOST_LAND) return 0;
   const hours = Math.min(KEEPS_FOR, dominionEndsAt(w.startsAt) - w.now) / HOUR;
   const average = RESOURCE_KEYS.reduce((total, key) => total + worth[key], 0) / RESOURCE_KEYS.length;
   const income = OUTPOST_HOUR * hours * (INCOME_POINTS + average) * (1 + Math.max(0, groundAt(site.id, w).height - 100) / 200);
