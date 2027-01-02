@@ -36,3 +36,16 @@ test("the same attack twice is never the same to the instant, and keeps its orde
   expect(one.events).not.toEqual(two.events);
   for (const { events } of [one, two]) expect(events[1]!.t).toBeGreaterThanOrEqual(events[0]!.t);
 });
+
+test("an attack played by hand and then aimed has every drop on open ground", () => {
+  const yard = kitYard(3);
+  const obstacles = dropObstaclesOf(yard, {}, [], "outpost");
+  for (let turn = 0; turn < 60; turn++) {
+    const at = { x: Math.round(300 * Math.cos(turn)), y: Math.round(300 * Math.sin(turn)) };
+    const { events } = aimPlan(byHand(madeUpPlan({ C1: 5 }, 1, at), Math.random), yard, {}, "outpost");
+    expect(events).toHaveLength(2);
+    for (const event of events) {
+      if (event.kind === "fling") expect(overlappingBuildings(event, flingZoneSize(event, LEVELS), obstacles)).toEqual([]);
+    }
+  }
+});

@@ -73,7 +73,8 @@ const improveLand = (w: World, slot: number): void => {
 const fightFor = async (w: World, slot: number, { site, entry, moves, shields, expected }: Choice): Promise<boolean> => {
   const camp = site.kind === "wild";
   const { yard } = camp ? { yard: undefined } : scout(w, slot, site);
-  const plan = yard ? byHand(aimPlan(entry.plan, yard.buildingdata, yard.buildinghealthdata, site.kind), random)
+  // Aimed last, so an unsteady hand never puts a drop back on a building.
+  const plan = yard ? aimPlan(byHand(entry.plan, random), yard.buildingdata, yard.buildinghealthdata, site.kind)
     : site.damage ? aimPlan(entry.plan, buildings(site), site.health, "wild") : entry.plan;
   const before = site.damage;
   try {
