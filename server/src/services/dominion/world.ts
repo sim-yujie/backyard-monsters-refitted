@@ -26,7 +26,7 @@ import { DOMINION_HOME_SEED, practiceCamp, practiceCampSave, practiceHome } from
 import type { ActivityEntry, LiveFlingEvent, PracticeCell, PracticeView, PracticeYard, Stock } from "./practiceTypes.js";
 import type { StoredDominionAttack } from "./liveAttack.js";
 import type { StoredRepeatPlan } from "./repeatPlans.js";
-import { DAY, dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
+import { dominionDailyBudget, dominionEndsAt, HOUR, type DominionDailyUsage } from "./rules.js";
 import { rankDominionFinale, type DominionScoreSample } from "./scoring.js";
 import { dominionStorageCap } from "./yard.js";
 
@@ -58,6 +58,8 @@ export interface Seat {
   bot?: boolean;
   /** Visits a bot has finished, see botHours.ts. */
   visits?: number;
+  /** When a bot comes back to see what its attack on an outpost did, and the damage it counted on. Server only. */
+  errand?: { at: number; cell: number; least: number };
   /** Yards a bot's attack failed on, and until when it leaves them alone. Server only. */
   beaten?: Record<number, number>;
   /** The attacks to repeat, by tribe and level ("11:30"). Private to the player. */
@@ -130,7 +132,6 @@ export interface World {
   botHours?: number;
   nextBotAt: number;
   turn: number;
-  raidAt: number;
   basePoints: number;
 }
 
@@ -145,8 +146,9 @@ const landed = (combat?: StoredDominionAttack) => !!combat && combat.view.landBy
 export const yardUnderAttack = (w: World, cell: number) =>
   w.seats.find(seat => landed(seat.combat) && seat.combat!.view.cell === cell)?.combat;
 
+/** A player in a battle of their own, or whose home is under attack. An attack on an outpost locks only that outpost. */
 export const combatantBusy = (w: World, slot: number) =>
-  landed(w.seats[slot]?.combat) || w.seats.some(seat => landed(seat.combat) && seat.combat!.targetOwner === slot);
+  landed(w.seats[slot]?.combat) || !!yardUnderAttack(w, w.seats[slot]?.home ?? -1);
 
 /** What a player should hear about outside the event. Delivered after the world is saved. */
 export type WorldAlert = { slot: number } & (
@@ -282,7 +284,7 @@ export function newWorld(now: number, members?: { alias: string; bot: boolean; p
   const end = dominionEndsAt(now);
   const world: World = {
     terrainVersion: 1, armyVersion: 1, revision: 0, shared: !!members, now, startsAt: now, elapsedAt: now, sites, seats, log: [],
-    nextBotAt: end, turn: 0, raidAt: members ? end : now + DAY + 1800,
+    nextBotAt: end, turn: 0,
     basePoints: baseValueOf(buildings(home)),
   };
   startBotHours(world);

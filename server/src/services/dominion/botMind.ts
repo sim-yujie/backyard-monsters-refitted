@@ -16,7 +16,7 @@ import type { World } from "./world.js";
 export interface BotMind {
   /** From 0 to 1. Decides which attacks it copied and how well it judges a yard. */
   readonly skill: number;
-  /** How many outposts it wants before it would rather build better ones. */
+  /** How many outposts it can look after well on day 1, and three times as many by the end. Past that it would rather build better ones. */
   readonly land: number;
   /** The best Starter Kit it saves up for. */
   readonly kit: number;

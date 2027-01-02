@@ -37,11 +37,11 @@ export const playPractice = async (
   const previousRevision = stored?.world.revision ?? 0;
   const world = !stored || action.kind === "reset" ? newWorld(now) : unpackWorld(stored.world);
   if ((!stored && action.kind === "setup") || (action.kind === "reset" && action.prepare)) world.preparing = true;
-  const { turn, raidAt, log: [latest] } = world;
+  const { turn, log: [latest] } = world;
   const view = await play(world, action, now);
   // Production and recovery naturally advance on reads. A simulated opponent
   // taking a turn also changes the state a player may be about to act on.
-  const opponentActed = turn !== world.turn || raidAt !== world.raidAt || latest !== world.log[0];
+  const opponentActed = turn !== world.turn || latest !== world.log[0];
   world.revision = previousRevision + Number(mutation || opponentActed);
 
   const state = JSON.stringify(packWorld(world));

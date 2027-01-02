@@ -12,7 +12,7 @@ import { advanceEconomy, buildings, HOME, newWorld, startRepairs, wild, type Wor
 const START = 1_900_000_000;
 
 /** No attack in mind: only the bunkers need monsters. */
-const NOTHING = { wishes: [], gooWorth: 0.6 };
+const NOTHING = { wishes: [], gooWorth: 0.6, saving: 0 };
 
 const homeOf = (world: World, slot: number) => world.sites[world.seats[slot]!.home]!;
 const bunkersOf = (world: World, slot: number) =>
@@ -107,7 +107,7 @@ test("a bot visit never touches a person's bunkers", async () => {
   const world = newWorld(START);
   world.seats[0]!.economy.housed = { C9: 22 };
   loadBunkers(world, 0);
-  await botTurn(world, 0, false);
+  await botTurn(world, { slot: 0, at: world.now });
   expect(bunkersOf(world, 0)).toEqual([{}, {}, {}, {}]);
   expect(world.seats[0]!.economy.housed).toEqual({ C9: 22 });
 });
@@ -130,7 +130,7 @@ test("without a book a bot still attacks, pays for its army and uses one attack 
   world.now = START + 10 * 60;
   const seat = world.seats[1]!;
   seat.economy.housed = { C12: 14 };
-  await botTurn(world, 1, false);
+  await botTurn(world, { slot: 1, at: world.now });
   expect(seat.usage).toMatchObject({ attacks: 1 });
   expect(seat.economy.housed.C12 ?? 0).toBeLessThan(14);
   const hit = Object.values(world.sites).filter(({ lastHit }) => lastHit === world.now);
@@ -143,7 +143,7 @@ test("a bot makes no more attacks than a player may", async () => {
   const seat = world.seats[1]!;
   seat.economy.housed = { C12: 14 };
   seat.usage = { day: 1, attacks: DAILY_ATTACKS, championSwitches: 0 };
-  await botTurn(world, 1, false);
+  await botTurn(world, { slot: 1, at: world.now });
   expect(seat.usage!.attacks).toBe(DAILY_ATTACKS);
   expect(seat.economy.housed.C12).toBe(14);
 });

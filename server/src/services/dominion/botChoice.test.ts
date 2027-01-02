@@ -12,7 +12,7 @@ import { recruitArmy } from "./botArmy.js";
 import { armyView, settle } from "./economy.js";
 import { garrisonPlan } from "./layout.js";
 import { DAY, HOUR } from "./rules.js";
-import { buildings, HOME, newWorld, wild, type Site, type World } from "./world.js";
+import { buildings, newWorld, wild, type Site, type World } from "./world.js";
 
 const START = 1_900_000_000;
 const SLOT = 1;
@@ -28,7 +28,7 @@ const makeWorld = (rivalIsBot = true): World => {
 };
 
 const rivalPost = (world: World, kit = 1, owner = 0): Site => {
-  const id = world.seats[SLOT]!.home + 1;
+  const id = world.seats[SLOT]!.home + 2;
   return world.sites[id] = { ...wild(id, 1), kind: "outpost", owner, kit, buildings: kitYard(kit) };
 };
 
@@ -51,7 +51,7 @@ test("a bot's yard and a person's yard are worth exactly the same to it", () => 
 
 test("a rival's outpost it can beat is worth more than a camp, and a protected one is left alone", () => {
   const world = makeWorld();
-  const post = rivalPost(world, 2);
+  const post = rivalPost(world, 3);
   Object.assign(world.seats[SLOT]!.economy.resources, { r1: 100_000_000, r2: 100_000_000, r3: 100_000_000, r4: 100_000_000 });
   expect(planAttacks(world, SLOT).now?.site.id).toBe(post.id);
   post.shield = world.now + HOUR;
@@ -100,13 +100,38 @@ test("nothing is attacked that it has no army for, and it hatches the attack its
   expect(queued(other)).toBe(0);
 });
 
-test("a bot with more land than it can look after takes no more, however rich it is", () => {
+test("one more outpost is worth less with every one a bot holds, and sooner to a weaker bot", () => {
   const world = makeWorld();
   const post = rivalPost(world, 2);
   Object.assign(world.seats[SLOT]!.economy.resources, { r1: 200_000_000, r2: 200_000_000, r3: 200_000_000, r4: 200_000_000 });
   const outlook = outlookOf(world, SLOT);
-  expect(landValue(world, outlook, post, 65_900_000)).toBeGreaterThan(0);
-  expect(landValue(world, { ...outlook, held: outlook.mind.land * 2 }, post, 65_900_000)).toBe(0);
+  const worth = (held: number, land = 12) => landValue(world, { ...outlook, held, mind: { ...outlook.mind, land } }, post, 65_900_000);
+  expect(worth(0)).toBeGreaterThan(worth(10));
+  expect(worth(10)).toBeGreaterThan(worth(20));
+  expect(worth(60)).toBeLessThan(0);
+  expect(worth(15, 8)).toBeLessThan(worth(15, 20));
+});
+
+test("main yards are never chosen", () => {
+  const world = makeWorld();
+  // Every home but its own stands next to an outpost of this seat's, in reach.
+  for (const slot of [0, 2, 3]) {
+    const id = world.seats[slot]!.home + 1;
+    world.sites[id] = { ...wild(id, 1), kind: "outpost", owner: SLOT, kit: 1, buildings: kitYard(1) };
+  }
+  setBotBook(KIT_TARGETS.map((target) => studied(target, EASY)));
+  const plans = planAttacks(world, SLOT);
+  expect(plans.now?.site.kind ?? "wild").not.toBe("main");
+  expect(plans.now?.site.kind).not.toBe("main");
+});
+
+test("it saves for the best outpost its stores could ever pay for", () => {
+  const world = makeWorld();
+  const before = outlookOf(world, SLOT).prize;
+  const post = rivalPost(world, 1);
+  post.shield = world.now + HOUR;
+  expect(outlookOf(world, SLOT).prize).toBeGreaterThan(before);
+  expect(planAttacks(world, SLOT).saving).toBe(outlookOf(world, SLOT).prize);
 });
 
 test("a yard it failed on is left alone for most of a day", async () => {
@@ -132,15 +157,4 @@ test("a world has a few strong bots, a few weak ones and mostly average ones, th
   later.now += 9 * DAY;
   expect(later.seats.map((_, slot) => mindOf(later, slot).skill)).toEqual(skills);
   expect(botVisit(later, 1, 0)).toEqual(botVisit(world, 1, 0));
-});
-
-test("the practice raid goes for the player's own home", () => {
-  const world = newWorld(START);
-  world.now = world.elapsedAt = START + DAY + 1_800;
-  setBotBook([]);
-  for (const slot of [1, 2, 3, 4]) {
-    world.seats[slot]!.economy.housed = { C12: 14 };
-    const { now } = planAttacks(world, slot, true);
-    if (now) expect(now.site.owner).toBe(world.sites[HOME]!.owner);
-  }
 });

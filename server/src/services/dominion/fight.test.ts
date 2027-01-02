@@ -46,7 +46,7 @@ function makeWorld(): { w: World; camp: Site; rival: Site; post: Site } {
   });
   return {
     w: {
-      startsAt: START, now, elapsedAt: now, revision: 0, turn: 0, raidAt: 0, nextBotAt: 0,
+      startsAt: START, now, elapsedAt: now, revision: 0, turn: 0, nextBotAt: 0,
       seats, log: [], basePoints: 0,
       sites: Object.fromEntries([home, camp, rival, post].map((s) => [s.id, s])),
     },

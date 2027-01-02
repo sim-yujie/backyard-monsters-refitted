@@ -46,7 +46,7 @@ export const tryAttack = async (target: BotTarget, plan: AttackPlan, seed: numbe
   if (!end) return null;
   const total = { damage: 0, wins: 0, loot: { r1: 0, r2: 0, r3: 0, r4: 0 }, champions: {} as Record<number, number> };
   for (const [index, height] of HEIGHTS.entries()) {
-    const defender = { ...yard, height, ...(yard.kind === "main" && { champion: dominionRoster(1, dominionEndsAt(0)).champion }) };
+    const defender = { ...yard, height };
     const catapult = { catapultLevel: CATAPULT_LEVEL, resources: PURSE };
     let outcome;
     try {

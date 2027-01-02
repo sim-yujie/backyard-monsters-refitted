@@ -182,7 +182,7 @@ describe.skipIf(!dbName)("Monster Dominion season controls on PostgreSQL", () =>
     const end = dominionEndsAt(START);
     const { world } = row.state;
     world.now = world.elapsedAt = end - 1;
-    world.nextBotAt = world.raidAt = end;
+    world.nextBotAt = end;
     for (const seat of world.seats) {
       seat.economy.lastAt = seat.economy.incomeAt = end - 1;
       seat.samples = Array.from({ length: 71 }, (_, i) => ({ at: end - (71 - i) * 3600, empirePoints: seat.bot ? 9e9 : 1 }));

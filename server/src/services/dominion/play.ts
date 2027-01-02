@@ -13,7 +13,7 @@ import { applyLayout } from "./blueprint.js";
 import { advanceLiveAttack, beginLiveAttack, beginWithMoves, closeExpiredAttacks, nextAttackExpiry, repeatAttack } from "./liveAttack.js";
 import type { PracticeAction, PracticeView } from "./practiceTypes.js";
 import { adoptPlans, planFor, smartMoveFor } from "./repeatPlans.js";
-import { DAY, dominionEndsAt, HOUR, spendDominionAction } from "./rules.js";
+import { dominionEndsAt, HOUR, spendDominionAction } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
 import {
   adoptTerrain, advanceEconomy, alertPlayer, coord, buildings, canClaim, combatantBusy, isHuman, price, PracticeRefusal,
@@ -23,7 +23,7 @@ import { planDominionStarterKit } from "./yard.js";
 import { ACADEMY } from "./yardArmy.js";
 
 export function capture(w: World, slot: number, site: Site) {
-  if (yardUnderAttack(w, site.id) || (site.owner !== null && combatantBusy(w, site.owner))) {
+  if (yardUnderAttack(w, site.id)) {
     refuse("This outpost is involved in a battle.");
   }
   if (!reachOf(w, slot)(site.id) || !canClaim(w, slot, site)) refuse("This yard can’t be captured now.");
@@ -81,9 +81,6 @@ export function buildKit(w: World, slot: number, site: Site, kit: number) {
 const overloaded = (err: unknown): boolean =>
   err instanceof PracticeRefusal || err instanceof ClientSafeError || err instanceof RangeError;
 
-/** The bots of the private practice that raid the player's home. */
-const RAIDERS = [1, 4, 3, 12, 2, 5, 6, 7, 8, 9, 10, 11];
-
 async function advance(w: World, until: number) {
   adoptTerrain(w);
   adoptArmies(w);
@@ -95,29 +92,20 @@ async function advance(w: World, until: number) {
   // Simulate at the time of each event, regardless of how often the browser refreshes.
   while (w.now < to) {
     const sample = samples[w.seats[0]!.samples.length] ?? Infinity;
-    const next = Math.min(w.nextBotAt, w.raidAt, sample, to, nextAttackExpiry(w));
+    const next = Math.min(w.nextBotAt, sample, to, nextAttackExpiry(w));
     advanceEconomy(w, next);
     await closeExpiredAttacks(w);
     if (next === sample) {
       scores(w).forEach((r, i) => w.seats[i]!.samples.push({ at: next, empirePoints: r.points }));
     }
     if (next === end) break;
-    const raid = next === w.raidAt;
-    if (raid || next === w.nextBotAt) {
+    if (next === w.nextBotAt) {
       // One visit at a time, so time jumps never launch simultaneous attacks.
-      const visit = raid ? undefined : takeBotVisit(w);
-      // Until one of them has an army, the raid is only put off.
-      if (raid) w.raidAt += HOUR / 6;
-      else w.turn++;
-      // The practice raid comes from the first of its bots that has an army ready.
-      const first = Math.floor((next - w.startsAt) / DAY);
-      const slots = raid ? RAIDERS.map((_, index) => RAIDERS[(first + index) % RAIDERS.length]!) : visit ? [visit.slot] : [];
+      const visit = takeBotVisit(w);
+      w.turn++;
+      if (!visit) continue;
       try {
-        for (const slot of slots) {
-          if (!await botTurn(w, slot, raid) || !raid) continue;
-          w.raidAt = next + 12 * HOUR;
-          break;
-        }
+        await botTurn(w, visit);
       } catch (err) {
         if (!overloaded(err)) throw err;
         // A position can become blocked or a rival can lose its army. No free troops or wins.
@@ -163,6 +151,9 @@ export async function play(w: World, action: PracticeAction, now: number, slot =
   const busy = player.combat || (action.kind !== "move-monsters" && combatantBusy(w, slot));
   if (busy && !["open", "setup", "refresh", "scout", "repeat-plan", "smart-move", "begin-attack", "attack-progress", "advance"].includes(action.kind)) {
     refuse("Finish the battle before issuing new yard orders.");
+  }
+  if (site?.owner === slot && yardUnderAttack(w, site.id) && !["open", "setup", "refresh", "scout", "advance"].includes(action.kind)) {
+    refuse("This yard is under attack. Wait for the battle there to end.");
   }
   // Preserve the attacker's exclusive claim even if the defender is online.
   if (site?.kind === "outpost" && site.owner === slot && site.grant !== undefined && w.now < site.lastHit + 600 &&

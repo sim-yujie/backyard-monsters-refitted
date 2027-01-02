@@ -21,7 +21,7 @@ const pooledWorld = (shared: boolean, kits: readonly number[], housed: Record<st
   const w = newWorld(START, shared ? ["Amber Lynx", "Bronze Newt"].map(alias => ({ alias, bot: false })) : undefined);
   w.now = w.elapsedAt = START + DAY;
   // Quiet rivals, so that only the test touches the army.
-  w.nextBotAt = w.raidAt = START + 100 * DAY;
+  w.nextBotAt = START + 100 * DAY;
   for (const seat of w.seats) {
     Object.assign(seat.economy, { lastAt: w.now, incomeAt: w.now, housed: {}, monsters: { housed: {}, h: Array(5).fill(["", 0, []]), hid: [1, 2, 3, 4, 5], hstage: Array(5).fill(0), hcc: [], hcount: 5 } });
   }

@@ -4,7 +4,7 @@ import { logger } from "../../utils/logger.js";
 import type { FlingEvent } from "../../game-rules/combat/index.js";
 import { parseStoredPlan, type AttackPlan } from "../base/autoAttack/attackPlan.js";
 import { setBotBook, type StudiedAttack } from "./botBook.js";
-import { PLAYER_TARGETS, type BotTarget } from "./botTargets.js";
+import { KIT_TARGETS, type BotTarget } from "./botTargets.js";
 import { DAY, REGISTRATION_DAYS } from "./rules.js";
 import { tryAttack, type TrialResult } from "./botTrials.js";
 
@@ -18,15 +18,15 @@ import { tryAttack, type TrialResult } from "./botTrials.js";
 
 /** Raise it when the event's battle rules change: every attack is tried again. */
 const TRIAL_RULES = 1;
-/** Attacks copied for each camp kind, and for each kind of player's yard. */
+/** Attacks copied for each camp kind, and for each kind of outpost. */
 const PER_CAMP = 250;
 const PER_PLAYER_YARD = 300;
 /** About this many saved attacks are read, however many players there are. */
 const MOST_READ = 30_000;
 /** An attack is forgotten after this long, so the book follows how people play now. */
 const KEPT_DAYS = 120;
-/** The stronger yards are tried with the armies people send to the stronger camps. */
-const HARD_YARDS: readonly BotTarget[] = ["kit:3", "main"];
+/** The strongest outposts are tried with the armies people send to the stronger camps. */
+const HARD_YARD: BotTarget = "kit:3";
 const HARD_CAMP_LEVEL = 35;
 
 /** Add attacks by hand, from a file of camps and plans. The key keeps one copy of each. */
@@ -56,9 +56,9 @@ export const collectAttacks = async (em: EntityManager): Promise<void> => {
   `, [PER_CAMP]);
 };
 
-/** Try camp attacks on outposts and main yards too, where nobody has a saved one. */
+/** Try camp attacks on outposts too, where nobody has a saved one. */
 export const spreadToPlayerYards = async (em: EntityManager): Promise<void> => {
-  for (const target of PLAYER_TARGETS) {
+  for (const target of KIT_TARGETS) {
     await em.execute(`
       INSERT INTO bym.dominion_bot_plan (target, key, plan)
       SELECT ?, key, plan FROM (
@@ -66,7 +66,7 @@ export const spreadToPlayerYards = async (em: EntityManager): Promise<void> => {
         WHERE target LIKE 'camp:%' AND split_part(target, ':', 3)::integer >= ? ORDER BY key LIMIT ?
       ) AS sample
       ON CONFLICT DO NOTHING
-    `, [target, HARD_YARDS.includes(target) ? HARD_CAMP_LEVEL : 0, PER_PLAYER_YARD]);
+    `, [target, target === HARD_YARD ? HARD_CAMP_LEVEL : 0, PER_PLAYER_YARD]);
   }
 };
 

@@ -16,7 +16,7 @@ import type { YardMove } from "../base/autoAttack/movePlan.js";
 import { afterMoves } from "./armyMoves.js";
 import { allowanceOf, requirePlan, requireSmartMoves, type ShownRepeat } from "./repeatPlans.js";
 import { attackSources, bestFlinger, rosterOf, sourcesHold, type AttackSource } from "./armies.js";
-import { assertAttackTarget, attackUsage, settleBattle, type PracticeFightResult } from "./fight.js";
+import { assertAttackTarget, attackUsage, ownerBusy, settleBattle, type PracticeFightResult } from "./fight.js";
 import type { LiveDominionAttack, LiveFlingEvent, PracticeAction, RepeatResult } from "./practiceTypes.js";
 import {
   dominionDailyBudget, dominionEndsAt, EMPTY_ATTACK_GRACE_SECONDS, EMPTY_ATTACK_SECONDS, EMPTY_ATTACK_WAIT_SECONDS,
@@ -37,6 +37,11 @@ export interface StoredDominionAttack {
   sources: AttackSource[];
   /** The defence this battle was opened on, compared again when the first monsters land. */
   defenceKey?: string;
+  /**
+   * When the battle ends, for an attack whose every drop was ordered at the
+   * start, as a bot's is. Players see only `view.endsAt`, as in any battle.
+   */
+  settlesAt?: number;
 }
 
 const defenderOf = (
@@ -136,7 +141,7 @@ function landingRefusal(w: World, slot: number, combat: StoredDominionAttack, si
   if (!site || !isCurrentSite(w, site) || site.owner !== combat.targetOwner || !reachOf(w, slot)(site.id)) {
     return "This yard is no longer available.";
   }
-  if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) || (site.owner !== null && combatantBusy(w, site.owner))) {
+  if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) || ownerBusy(w, site)) {
     return "Another battle started here first.";
   }
   if (!sourcesHold(w, slot, combat.sources, combat.view.housed)) return "Your army changed before your monsters landed.";
@@ -236,6 +241,7 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
   const attacker = w.seats[slot]!;
   const combat = attacker.combat!;
   const { view } = combat;
+  const planned = combat.settlesAt !== undefined;
   if (view.landBy !== undefined) return closeEmpty(w, slot, null);
   const site = w.sites[view.cell]!;
   let result: PracticeFightResult = { message: "Attack ended before any army or Catapult shot landed." };
@@ -246,22 +252,25 @@ async function finishLiveAttack(w: World, slot: number, abandoned: boolean): Pro
     if (outcome.replay.events.some(event => event.kind === "fling" || event.kind === "bomb")) {
       const opponentYard = site.owner === null ? undefined : view.yard;
       const { message, lastBattle } = settleBattle(w, slot, site, outcome, view.resources, combat.sources, view.yard,
-        opponentYard, view.events);
+        opponentYard, view.events, planned);
       result = { message, lastBattle };
     }
   }
   if (site.generated && !site.lastHit) delete w.sites[site.id];
   delete attacker.combat;
-  attacker.completedCombat = { id: view.id, cell: view.cell, result };
+  // Only a browser asks for the result again.
+  if (!planned) attacker.completedCombat = { id: view.id, cell: view.cell, result };
   return result;
 }
 
+const closesAt = ({ settlesAt, view }: StoredDominionAttack): number => settlesAt ?? view.endsAt;
+
 export const nextAttackExpiry = (w: World): number =>
-  Math.min(...w.seats.flatMap(seat => seat.combat ? [seat.combat.view.endsAt] : []));
+  Math.min(...w.seats.flatMap(seat => seat.combat ? [closesAt(seat.combat)] : []));
 
 export async function closeExpiredAttacks(w: World): Promise<void> {
   for (const [slot, seat] of w.seats.entries()) {
-    if (seat.combat && seat.combat.view.endsAt <= w.now) await finishLiveAttack(w, slot, true);
+    if (seat.combat && closesAt(seat.combat) <= w.now) await finishLiveAttack(w, slot, true);
   }
 }
 
@@ -272,26 +281,60 @@ async function fightPlan(w: World, slot: number, site: Site, plan: AttackPlan, s
   const log = checkpointLog(combat, plan.events as readonly LiveFlingEvent[], end?.kind === "retreat" ? end.t : DOMINION_BATTLE_TICK_LIMIT);
   const outcome = await replayDominionLive(defenderOf(combat.view, combat.defenderChampions), combat.attackerChampions,
     catapultOf(combat), log, DOMINION_BATTLE_TICK_LIMIT, true, combat.view.defence);
-  return { combat, outcome };
+  return { combat, outcome, log: { events: log.events as readonly LiveFlingEvent[], tick: end?.kind === "retreat" ? end.t : DOMINION_BATTLE_TICK_LIMIT } };
+}
+
+/** From the last monster's fall to the player closing the battle. */
+const CLOSING_SECONDS = 8;
+
+/**
+ * Open an attack on an outpost with a whole plan: the moves and the attack
+ * both happen, or neither does. It shows as under attack, holds the outpost
+ * and is settled by `closeExpiredAttacks`, as an attack played drop by drop
+ * is, when the battle would have ended.
+ */
+export async function openWithPlan(
+  w: World, slot: number, site: Site, plan: AttackPlan, moves: readonly YardMove[] = [], shields?: "keep",
+): Promise<{ settlesAt: number }> {
+  const attacker = assertAttackTarget(w, slot, site);
+  if (attacker.combat) refuse("Finish your current battle first.");
+  const usage = attackUsage(w, slot, site);
+  return afterMoves(w, slot, moves, async () => {
+    const { combat, outcome, log } = await fightPlan(w, slot, site, plan, shields);
+    const first = outcome.replay.events.find(isLanding) ?? refuse("No monsters landed.");
+    const { view } = combat;
+    view.events = log.events;
+    view.tick = log.tick;
+    // The outpost is held from the first landing, a moment after the attack was opened.
+    view.startedAt = w.now - Math.floor(first.t / ticks(1));
+    view.endsAt = Math.min(view.startedAt + RESERVATION_SECONDS, dominionEndsAt(w.startsAt));
+    const settlesAt = Math.min(view.endsAt,
+      Math.max(w.now + 1, view.startedAt + Math.ceil(outcome.tick / ticks(1)) + randomInt(2, CLOSING_SECONDS)));
+    combat.settlesAt = settlesAt;
+    attacker.combat = combat;
+    attacker.usage = usage;
+    saveBattleSite(w, site);
+    w.sites[attacker.home]!.shield = 0;
+    return { settlesAt };
+  });
 }
 
 /**
- * Attack any yard with a whole plan at once: the moves and the attack both
- * happen, or neither does. The defender gets the same replay, activity line
- * and bell as from an attack played drop by drop.
+ * Attack a camp with a whole plan at once, as a player's Repeat attack does:
+ * the moves and the attack both happen, or neither does.
  */
 export async function attackWithPlan(
   w: World, slot: number, site: Site, plan: AttackPlan, moves: readonly YardMove[] = [], shields?: "keep",
 ): Promise<PracticeFightResult> {
   const attacker = assertAttackTarget(w, slot, site);
   if (attacker.combat) refuse("Finish your current battle first.");
+  if (site.kind !== "wild") refuse("Only an attack on a camp ends at once.");
   const usage = attackUsage(w, slot, site);
   return afterMoves(w, slot, moves, async () => {
     const { combat: { view, sources }, outcome } = await fightPlan(w, slot, site, plan, shields);
     if (!outcome.replay.events.some(isLanding)) refuse("No monsters landed.");
     attacker.usage = usage;
-    return settleBattle(w, slot, site, outcome, view.resources, sources, view.yard,
-      site.owner === null ? undefined : view.yard, undefined, true);
+    return settleBattle(w, slot, site, outcome, view.resources, sources, view.yard, undefined, undefined, true);
   });
 }
 

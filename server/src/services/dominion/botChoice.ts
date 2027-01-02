@@ -17,7 +17,7 @@ import type { Stock } from "./practiceTypes.js";
 import { campKeyAt } from "./repeatPlans.js";
 import { DAY, dominionDailyBudget, dominionEndsAt, HOUR } from "./rules.js";
 import {
-  capOf, combatantBusy, groundAt, isHuman, price, reachOf, SIZE, siteAt, territory, waitFor, yardUnderAttack, type Site, type World,
+  capOf, distance, groundAt, price, reachOf, SIZE, siteAt, territory, waitFor, yardUnderAttack, type Site, type World,
 } from "./world.js";
 
 /**
@@ -49,12 +49,14 @@ export interface Outlook {
   /** Outposts it holds. */
   readonly held: number;
   readonly resources: Readonly<Stock>;
-  /** Every monster it houses, in whichever yard. */
+  /** Every monster it houses, in the yards that are not under attack. */
   readonly owned: Readonly<Counts>;
   /** Room left in its stores. */
   readonly room: Readonly<Stock>;
   readonly worth: Worth;
   readonly reach: (cell: number) => boolean;
+  /** What it puts aside of each resource for its next conquest. */
+  readonly prize: number;
   /** Today's luck in judging yards. */
   readonly luck: number;
 }
@@ -67,17 +69,30 @@ const ATTACKS_SAVED_FOR = 50;
 /** How much more Goo is worth to a seat that has none than to one with enough for its armies. */
 const GOO_SHORTAGE = 3;
 /** What taking a camp costs of each resource, about. */
-const TAKEOVER_SAVINGS = 8_000_000;
+const CAMP_PRICE = 6_000_000;
+
+/**
+ * The price of the best outpost a seat could ever pay for among the rivals in
+ * its reach, whether or not it is protected now: what it saves for. A camp's
+ * price if there is none.
+ */
+const prizeOf = (w: World, slot: number, reach: Outlook["reach"], cap: number): number => {
+  let prize = CAMP_PRICE;
+  for (const site of Object.values(w.sites)) {
+    if (site.kind !== "outpost" || site.owner === slot || !reach(site.id)) continue;
+    const cost = price(w, slot, site);
+    if (cost > prize && cost + GOO_LEFT <= cap * 0.8) prize = cost;
+  }
+  return prize;
+};
 
 /** The best kit up to this one that the stores can hold the price of. The Regular Kit always fits. */
 export const bestKitFor = (most: number, cap: number) =>
   STARTER_KITS.findLast(({ id, resources }) => id === 1 || (id <= most && Math.max(...Object.values(resources)) <= cap))!;
 
-/** What the seat is saving for: to take an outpost and build on it, or the best kit its storage can hold. */
-const savingsGoal = ({ land, kit }: BotMind, held: number, cap: number, armyGoo: number): Stock => {
-  const growing = held < land;
+/** What the seat is saving for: to conquer the outpost it has its eye on, and the best kit its storage can hold. */
+const savingsGoal = ({ kit }: BotMind, takeover: number, growing: boolean, cap: number, armyGoo: number): Stock => {
   const next = bestKitFor(growing ? 1 : kit, cap);
-  const takeover = growing ? TAKEOVER_SAVINGS : 0;
   const { r1, r2, r3 } = next.resources;
   const goal = { r1: r1 + takeover, r2: r2 + takeover, r3: r3 + takeover, r4: armyGoo + takeover };
   for (const key of RESOURCE_KEYS) goal[key] = Math.min(cap, goal[key]);
@@ -90,7 +105,9 @@ export const outlookOf = (w: World, slot: number): Outlook => {
   const cap = capOf(w, slot);
   const attacksLeft = dominionDailyBudget(w.startsAt, w.now, w.seats[slot]!.usage)?.attacksLeft ?? 0;
   const armyGoo = GOO_PER_ATTACK * Math.min(ATTACKS_SAVED_FOR, attacksLeft + 10);
-  const goal = savingsGoal(mind, held, cap, armyGoo);
+  const reach = reachOf(w, slot);
+  const prize = prizeOf(w, slot, reach, cap);
+  const goal = savingsGoal(mind, prize, held < mind.land, cap, armyGoo);
   const { resources } = w.seats[slot]!.economy;
   const worth = evenly(0);
   const room = evenly(0);
@@ -101,8 +118,8 @@ export const outlookOf = (w: World, slot: number): Outlook => {
   }
   worth.r4 *= 1 + GOO_SHORTAGE * Math.max(0, 1 - resources.r4 / armyGoo);
   const luck = Math.floor(chance(w, "eye", slot, Math.floor((w.now - w.startsAt) / DAY)) * 2 ** 32);
-  const owned = rosterOf(ownYards(w, slot).map((site) => ({ cell: site.id, housed: housedIn(w, site) })));
-  return { slot, mind, held, resources, owned, worth, room, reach: reachOf(w, slot), luck };
+  const owned = rosterOf(ownYards(w, slot).filter(({ id }) => !yardUnderAttack(w, id)).map((site) => ({ cell: site.id, housed: housedIn(w, site) })));
+  return { slot, mind, held, resources, owned, worth, room, reach, prize, luck };
 };
 
 const evenly = (amount: number): Stock => ({ r1: amount, r2: amount, r3: amount, r4: amount });
@@ -119,22 +136,35 @@ const lootValue = (loot: Readonly<Stock>, { room, worth }: Outlook): number =>
 /** What an outpost makes in an hour, all resources together, and the points that go with it. */
 const OUTPOST_HOUR = 600_000;
 const INCOME_POINTS = 3 / 8;
-/** Past this many times the land it wants, a bot takes no more: it could not look after it. */
-const MOST_LAND = 1.25;
 /** Nobody counts on keeping an outpost longer than this. */
 const KEEPS_FOR = 2 * DAY;
 
 /**
+ * The share of its outposts a seat counts on keeping. It falls with every one
+ * it has to look after, sooner for a weaker player, and later in the season as
+ * its armies and stores have grown.
+ */
+const keeps = (w: World, { land }: BotMind, held: number): number => {
+  const gone = (w.now - w.startsAt) / (dominionEndsAt(w.startsAt) - w.startsAt);
+  return 1 / (1 + (held / (land * (1 + 2 * gone))) ** 2);
+};
+
+/** What each tile of new ground in reach is worth, in points: more camps to attack. */
+const NEW_GROUND = 1_000_000;
+const MOST_GROUND = 8;
+const newGround = (w: World, slot: number, site: Site): number =>
+  NEW_GROUND * Math.min(MOST_GROUND, ...[w.seats[slot]!.home, ...territory(w, slot).map(({ id }) => id)].map((id) => distance(id, site.id)));
+
+/**
  * What holding the land is worth: the points of what stands on it, its income
- * while it lasts, and less once the seat has the outposts it wants. Below
+ * while it lasts, and less the more outposts the seat already looks after. Below
  * zero if the takeover costs more.
  */
 export const landValue = (w: World, { slot, mind, held, worth }: Outlook, site: Site, points: number): number => {
-  if (held >= mind.land * MOST_LAND) return 0;
   const hours = Math.min(KEEPS_FOR, dominionEndsAt(w.startsAt) - w.now) / HOUR;
   const average = RESOURCE_KEYS.reduce((total, key) => total + worth[key], 0) / RESOURCE_KEYS.length;
   const income = OUTPOST_HOUR * hours * (INCOME_POINTS + average) * (1 + Math.max(0, groundAt(site.id, w).height - 100) / 200);
-  return points + income * (held < mind.land ? 1 : 0.25) - spend(evenly(price(w, slot, site)), worth);
+  return (points + income + newGround(w, slot, site)) * keeps(w, mind, held) - spend(evenly(price(w, slot, site)), worth);
 };
 
 /** Goo a takeover leaves for the next armies. */
@@ -153,8 +183,8 @@ const openSites = (w: World, { slot, reach }: Outlook): Site[] => {
   for (let id = 0; id < SIZE * SIZE; id++) {
     if (!reach(id)) continue;
     const site = siteAt(w, id);
-    if (!site || site.owner === slot || site.damage >= TAKEOVER_DAMAGE || site.shield > w.now || (beaten[id] ?? 0) > w.now) continue;
-    if (site.owner !== null && (dayOne || waitFor(w, slot, site.owner) > w.now || combatantBusy(w, site.owner))) continue;
+    if (!site || site.kind === "main" || site.owner === slot || site.damage >= TAKEOVER_DAMAGE || site.shield > w.now || (beaten[id] ?? 0) > w.now) continue;
+    if (site.owner !== null && (dayOne || waitFor(w, slot, site.owner) > w.now)) continue;
     if (yardUnderAttack(w, id)) continue;
     sites.push(site);
   }
@@ -224,7 +254,7 @@ const prospectOf = (w: World, outlook: Outlook, known: Lookup, site: Site): Pros
   const sure = likeness + (1 - likeness) * (1 - outlook.mind.skill) * 0.6;
   return {
     site, entries: known(target), chance: sure ** 1.5, loot: STOCK_GUESS * left,
-    land: site.kind === "outpost" && payable ? landValue(w, outlook, site, points) : 0,
+    land: payable ? landValue(w, outlook, site, points) : 0,
   };
 };
 
@@ -247,18 +277,19 @@ export interface Plans {
   readonly wishes: readonly (readonly Wish[])[];
   /** What one Goo is worth to it, in points. */
   readonly gooWorth: number;
+  /** Goo it would rather keep for its next conquest. */
+  readonly saving: number;
 }
 
 /** Yards a bot hatches for at once: about a session's. */
 const YARDS_AHEAD = 20;
 /** Attacks it knows for a yard that it hatches from. */
-const HATCHES_FROM = 12;
+const HATCHES_FROM = 30;
 
 /** Yards a player looks at before settling for the best attack so far. */
 const LOOKS_AT = 12;
 
-/** `raid` is the private practice's own raid on the player's home. */
-export const planAttacks = (w: World, slot: number, raid = false): Plans => {
+export const planAttacks = (w: World, slot: number): Plans => {
   const outlook = outlookOf(w, slot);
   const lookups = new Map<BotTarget, readonly BookEntry[]>();
   const known: Lookup = (target) => {
@@ -267,7 +298,7 @@ export const planAttacks = (w: World, slot: number, raid = false): Plans => {
     return entries;
   };
   // First guess from the book alone, then look at the army for the most promising yards.
-  const ranked = openSites(w, outlook).filter(({ kind, owner }) => !raid || (kind === "main" && isHuman(w, owner!))).flatMap((site) => {
+  const ranked = openSites(w, outlook).flatMap((site) => {
     const prospect = prospectOf(w, outlook, known, site);
     const [first] = prospect.entries.slice(0, THINKS_OF).map((entry) => ({ entry, value: valueOf(outlook, prospect, entry) }))
       .sort((a, b) => b.value - a.value);
@@ -287,5 +318,5 @@ export const planAttacks = (w: World, slot: number, raid = false): Plans => {
   const wishes = ranked.filter(({ prospect }) => prospect.site.id !== best?.site.id).slice(0, YARDS_AHEAD)
     .map(({ prospect }) => prospect.entries.slice(0, HATCHES_FROM)
       .map((entry) => ({ entry, value: valueOf(outlook, prospect, entry) + entry.goo * outlook.worth.r4 })));
-  return { ...(best && { now: best }), wishes, gooWorth: outlook.worth.r4 };
+  return { ...(best && { now: best }), wishes, gooWorth: outlook.worth.r4, saving: outlook.prize };
 };

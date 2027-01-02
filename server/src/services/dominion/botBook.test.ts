@@ -29,8 +29,8 @@ test("attacks that fail are left out, and a long list is cut short but keeps eve
   expect(attacksFor(CAMP).some(({ needs }) => needs.champions.includes(3))).toBe(true);
 });
 
-test("without a book every yard still has a plain army to attack it with", () => {
-  for (const target of [CAMP, campTarget(31, 44), ...KIT_TARGETS, "main"] as const) {
+test("without a book every camp and outpost still has a plain army to attack it with", () => {
+  for (const target of [CAMP, campTarget(31, 44), ...KIT_TARGETS] as const) {
     const entries = attacksFor(target);
     expect(entries.length).toBeGreaterThan(0);
     expect(entries.some(({ needs }) => needs.champions.length === 0)).toBe(true);

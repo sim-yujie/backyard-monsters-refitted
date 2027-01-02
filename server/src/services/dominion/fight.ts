@@ -13,7 +13,7 @@ import { TAKEOVER_DAMAGE } from "../maproom/v2/takeoverRules.js";
 import { creditResources, type CreditResult } from "../yard/credit.js";
 import { flingRoomAt } from "../../game-rules/combat/index.js";
 import { simulateDominionBattleInWorker, type DominionBattleResult } from "./battle.js";
-import { attackSources, bestFlinger, loseHousing, rosterOf, spendArmy, type AttackSource } from "./armies.js";
+import { attackSources, bestFlinger, loseHousing, yardsReaching, rosterOf, spendArmy, type AttackSource } from "./armies.js";
 import { housingLossLine, lostCount } from "../base/combat/housingLoss.js";
 import { emptyProducers, landLoot } from "./landedLoot.js";
 import { recordPlan } from "./repeatPlans.js";
@@ -78,6 +78,10 @@ export interface PracticeFightResult {
   readonly lastBattle?: PracticeView["lastBattle"];
 }
 
+/** A main yard fights with its owner's champions, so it can't be attacked while they are in a battle. An outpost can. */
+export const ownerBusy = (w: World, site: Site): boolean =>
+  site.kind === "main" && site.owner !== null && combatantBusy(w, site.owner);
+
 export function assertAttackTarget(w: World, slot: number, site: Site): Seat {
   const attacker = w.seats[slot];
   if (!attacker || !isCurrentSite(w, site)) return refuse("This yard is no longer available.");
@@ -88,9 +92,11 @@ export function assertAttackTarget(w: World, slot: number, site: Site): Seat {
   if (wait > 0) {
     return refuse(`Your last attack on this player landed no monsters. Try again in ${Math.ceil(wait / 60)} min.`);
   }
-  if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) ||
-    (site.owner !== null && combatantBusy(w, site.owner))) {
+  if (yardUnderAttack(w, site.id) || combatantBusy(w, slot) || ownerBusy(w, site)) {
     return refuse("This yard or army is already in a battle.");
+  }
+  if (!yardsReaching(w, slot)(site.id).some(({ id }) => !yardUnderAttack(w, id))) {
+    return refuse("Your yard in reach is under attack. Wait for the battle there to end.");
   }
   if (attacker.combat && attacker.combat.view.cell !== site.id) return refuse("Finish your current battle first.");
   return attacker;

@@ -90,13 +90,11 @@ let book: ReadonlyMap<BotTarget, readonly BookEntry[]> = new Map();
 
 /** Attacks that do little are left out: nobody keeps a plan that fails. */
 const WORTH_KEEPING = 30;
-/** Nobody has a cheap army for a full main yard, so theirs are kept from less damage on. */
-const WORTH_KEEPING_MAIN = 10;
 
 export const setBotBook = (studied: readonly StudiedAttack[]): void => {
   const targets = new Map<BotTarget, BookEntry[]>();
   for (const attack of studied) {
-    if (attack.result.damage < (attack.target === "main" ? WORTH_KEEPING_MAIN : WORTH_KEEPING)) continue;
+    if (attack.result.damage < WORTH_KEEPING) continue;
     const entries = targets.get(attack.target);
     if (entries) entries.push(entryFor(attack));
     else targets.set(attack.target, [entryFor(attack)]);
@@ -148,12 +146,11 @@ const plainAttacks = (target: BotTarget): readonly BookEntry[] => {
         if (spot) events.push({ kind: "fling", t: 35 * SECOND, r: 0, monsters: {}, champion: { t: type, l: 1 }, ...spot });
       }
       const stock = yard.resources as Stock;
-      const damage = target === "main" ? 20 : 95;
-      const share = target === "main" ? 0.02 : yard.kind === "wild" ? 0.25 : 0.028;
+      const share = yard.kind === "wild" ? 0.25 : 0.028;
       const loot = Object.fromEntries(RESOURCE_KEYS.map((key) => [key, Math.round(stock[key] * share)])) as unknown as Stock;
       return [entryFor({
         target, plan: { v: 1, tick: 0, events: events.sort((a, b) => a.t - b.t) },
-        result: { damage, win: target === "main" ? 0 : 0.8, loot, champions: type ? { [type]: 0.3 } : {} },
+        result: { damage: 95, win: 0.8, loot, champions: type ? { [type]: 0.3 } : {} },
       })];
     })).sort((a, b) => b.score - a.score);
   plain.set(target, entries);

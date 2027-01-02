@@ -91,6 +91,8 @@ export interface AttackSource {
 /** The yards an attack on this cell flings from. `keep` leaves protected outposts, and their shields, alone. */
 export const attackSources = (w: World, slot: number, cell: number, shields?: "keep"): AttackSource[] =>
   yardsReaching(w, slot)(cell)
+    // A yard under attack sends nothing until its battle ends.
+    .filter((site) => !yardUnderAttack(w, site.id))
     .filter((site) => shields !== "keep" || site.kind === "main" || !isShieldUp(site.shield, w.now))
     .map((site) => ({ cell: site.id, housed: { ...housedIn(w, site) } }));
 
@@ -110,7 +112,7 @@ const ownSource = (w: World, slot: number, cell: number): Site | undefined => {
 export const sourcesHold = (w: World, slot: number, sources: readonly AttackSource[], roster: Readonly<Counts>): boolean => {
   const held = rosterOf(sources.flatMap(({ cell, housed }) => {
     const site = ownSource(w, slot, cell);
-    if (!site) return [];
+    if (!site || yardUnderAttack(w, cell)) return [];
     const now = housedIn(w, site);
     return [{ cell, housed: Object.fromEntries(Object.entries(housed).map(([id, count]) => [id, Math.min(count, now[id] ?? 0)])) }];
   }));

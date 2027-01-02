@@ -151,7 +151,7 @@ test("a generated camp can be captured or respawn while legacy damaged yards kee
     .toMatchObject({ name: "Kozu", level: calculateTribeLevel(3, 6, Tribe.KOZU), damage: 0 });
 });
 
-test("one human can hatch, take the training camp, build, face a bot and repair", async () => {
+test("one human can hatch, take the training camp, build and play on beside the bots", async () => {
   const w = newWorld(start);
   const opening = await play(w, { kind: "open" }, start);
   expect(opening.standings).toHaveLength(16);
@@ -188,24 +188,11 @@ test("one human can hatch, take the training camp, build, face a bot and repair"
   expect(territory(w, 0)).toHaveLength(1);
   const attack = await play(w, { kind: "attack", cell: HOME + 8, drops: [{ ...drops[0]!, x: 1050 }] }, start);
   expect(attack.attacksLeft).toBe(99);
-  // Only the raid from here on, with an army ready for it.
-  w.nextBotAt = Infinity;
-  for (const slot of [1, 4, 3, 12]) w.seats[slot]!.economy.housed = { C12: 28 };
-  const raid = await play(w, { kind: "advance", seconds: HOUR, inspect: HOME }, start);
-  expect(raid.yard?.damage).toBe(w.sites[HOME]!.damage);
-  expect(raid.lastBattle?.cell).toBe(HOME);
-  const hidden = Object.values(w.sites).find(s => !raid.cells.some(c => c.id === s.id))!;
+  // Bots leave main yards alone.
+  const later = await play(w, { kind: "advance", seconds: HOUR, inspect: HOME }, start);
+  expect(later.yard).toMatchObject({ id: HOME, damage: 0 });
+  const hidden = Object.values(w.sites).find(s => !later.cells.some(c => c.id === s.id))!;
   expect((await play(w, { kind: "refresh", inspect: hidden.id }, start)).yard).toBeNull();
-  expect(raid.log.some(event => event.message.includes("attacked your yard"))).toBe(true);
-  const home = await play(w, { kind: "scout", cell: HOME }, start);
-  expect(home.lastBattle?.cell).toBe(HOME);
-  const damage = w.sites[HOME]!.damage;
-  if (damage > 0) {
-    const fixing = await play(w, { kind: "repair", cell: HOME }, start);
-    expect(fixing.yard!.repairAt).toBeGreaterThan(w.now);
-    await play(w, { kind: "advance", seconds: HOUR }, start);
-    expect(w.sites[HOME]!.damage).toBe(0);
-  }
 }, 90000);
 
 test("all new human and bot seats start with identical positions, and edits remain private", () => {

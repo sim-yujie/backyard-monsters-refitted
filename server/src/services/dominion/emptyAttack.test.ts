@@ -94,7 +94,7 @@ describe("monsters or a champion landing", () => {
   for (const [name, event] of [
     ["one monster", fling()], ["a champion alone", fling({ monsters: {}, champion: { t: 1 } })],
   ] as const) {
-    test(`${name} locks the defender for the battle`, async () => {
+    test(`${name} locks the outpost for the battle`, async () => {
       const { w, post, attacker } = makeWorld();
       w.sites[attacker.home]!.shield = NOW + 500;
       beginLiveAttack(w, 0, post);
@@ -103,8 +103,11 @@ describe("monsters or a champion landing", () => {
       expect(attacker.combat!.view.landBy).toBeUndefined();
       expect(attacker.combat!.view.endsAt).toBeGreaterThan(NOW + CLOSES);
       expect(w.sites[attacker.home]!.shield).toBe(0);
-      expect(combatantBusy(w, 1)).toBe(true);
-      await expect(play(w, { kind: "move", cell: post.id, id: 2, x: 250, y: 0 }, NOW, 1)).rejects.toThrow("Finish the battle");
+      // Only the outpost: its owner may do anything elsewhere.
+      expect(yardUnderAttack(w, post.id)).toBeDefined();
+      expect(combatantBusy(w, 1)).toBe(false);
+      await play(w, { kind: "hatch", id: "C1", count: 1 }, NOW, 1);
+      await expect(play(w, { kind: "move", cell: post.id, id: 2, x: 250, y: 0 }, NOW, 1)).rejects.toThrow("under attack");
       w.now += CLOSES;
       await closeExpiredAttacks(w);
       expect(attacker.combat).toBeDefined();
@@ -123,7 +126,7 @@ describe("monsters or a champion landing", () => {
     expect(post.lastHit).toBe(0);
     beginLiveAttack(w, 0, post);
     await progress(w, [fling()]);
-    expect(combatantBusy(w, 1)).toBe(true);
+    expect(yardUnderAttack(w, post.id)).toBeDefined();
   });
 
   test("goes to whoever lands first", async () => {

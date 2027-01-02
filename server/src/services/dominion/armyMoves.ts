@@ -38,7 +38,7 @@ function labelsOf(w: World, move: MovePlan): Record<string, YardLabel> {
 
 /** Gather an army for an attack on a cell, from yards without protection first (`shieldAwarePlan` in Map Room 2). */
 export function gather(w: World, slot: number, cell: number, needs: Readonly<Counts>): Gathering {
-  const inReach = yardsReaching(w, slot)(cell);
+  const inReach = yardsReaching(w, slot)(cell).filter((site) => !yardUnderAttack(w, site.id));
   const plan = (from: readonly Site[]) => {
     const reaching = new Set(from.map(({ id }) => id));
     const move = planMoves(needs, ownYards(w, slot).map((site): PlanYard => ({

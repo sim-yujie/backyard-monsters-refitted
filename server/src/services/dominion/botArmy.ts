@@ -46,8 +46,8 @@ export const loadBunkers = (w: World, slot: number): void => {
   }
 };
 
-/** Share of the Goo it spends on them. The rest is for takeovers. */
-const ARMY_SHARE = 0.6;
+/** While it saves for a conquest, a bot spends this share of its Goo on armies. */
+const ARMY_SHARE = 0.4;
 
 /**
  * Hatch what the next attacks and the home bunkers still need, from the bot's
@@ -55,10 +55,10 @@ const ARMY_SHARE = 0.6;
  * the monsters still missing, so leftovers of earlier armies are used up. Bots hatch at home only, and move monsters to an outpost before an
  * attack from there.
  */
-export const recruitArmy = (w: World, slot: number, { wishes, gooWorth }: Pick<Plans, "wishes" | "gooWorth">): void => {
+export const recruitArmy = (w: World, slot: number, { wishes, gooWorth, saving }: Omit<Plans, "now">): void => {
   const e = w.seats[slot]!.economy;
   const army = armyView(e, economySources(w, slot));
-  let goo = e.resources.r4 * ARMY_SHARE;
+  let goo = Math.max(e.resources.r4 * ARMY_SHARE, e.resources.r4 - saving);
   const spare = rosterOf(ownYards(w, slot).map((site) => ({ cell: site.id, housed: { ...housedIn(w, site) } })));
   const hatching: Record<string, number> = {};
   for (const { id, count } of army.queue) hatching[id] = (hatching[id] ?? 0) + count;

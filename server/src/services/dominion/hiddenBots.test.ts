@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { alertJob } from "./alerts.js";
 import { garrisonPlan, practiceDropPoints } from "./layout.js";
-import { advanceLiveAttack, attackWithPlan, beginLiveAttack } from "./liveAttack.js";
+import { advanceLiveAttack, beginLiveAttack, closeExpiredAttacks, openWithPlan } from "./liveAttack.js";
 import { loadBunkers } from "./botArmy.js";
 import { claimAndBuild } from "./bots.js";
 import { play } from "./play.js";
@@ -56,20 +56,31 @@ const shape = (value: unknown): unknown => {
 
 const MARKER = /"[^"]*\b(?:is_?)?(?:bot|bots|human|npc|cpu)\b[^"]*"|"userid"|"username"/i;
 
-/** The rival attacks the viewer's yard: a person through the live battle, a bot through its turn. */
-const attackViewer = async (rivalIsBot: boolean, target: "main" | "outpost") => {
+/** The rival attacks the viewer's outpost: a person through the live battle, a bot with its whole plan. */
+const attackViewer = async (rivalIsBot: boolean) => {
   const w = makeWorld(rivalIsBot);
-  const site = target === "main" ? w.sites[w.seats[VIEWER]!.home]! : addPost(w, VIEWER);
+  const site = addPost(w, VIEWER);
+  /** What its owner and a bystander are sent: the map, the yard and the activity. */
+  const seen = () => sent([VIEWER, 2].map(slot => viewWorld(w, slot === VIEWER ? site : undefined, "", slot)));
   site.firedTraps = [{ id: 900, t: 24, x: 0, y: 0 }];
   const champion = w.seats[RIVAL]!.economy.champion.find(({ status }) => status === 0)!;
-  const drop = practiceDropPoints(buildings(site), { monsters: { C12: 5 } }, { C12: maxTrainingLevel("C12") }, site.health, target)[0]!;
-  if (rivalIsBot) await attackWithPlan(w, RIVAL, site, { v: 1, tick: 30, events: [
-    { kind: "fling", t: 0, r: 0, monsters: { C12: 5 }, ...drop },
-    { kind: "fling", t: 30, r: 0, monsters: {}, champion: { t: champion.t, l: 1 }, ...drop },
-  ] });
-  else {
+  const drop = practiceDropPoints(buildings(site), { monsters: { C12: 5 } }, { C12: maxTrainingLevel("C12") }, site.health, "outpost")[0]!;
+  let during: ReturnType<typeof seen>;
+  if (rivalIsBot) {
+    const { settlesAt } = await openWithPlan(w, RIVAL, site, { v: 1, tick: 30, events: [
+      { kind: "fling", t: 0, r: 0, monsters: { C12: 5 }, ...drop },
+      { kind: "fling", t: 30, r: 0, monsters: {}, champion: { t: champion.t, l: 1 }, ...drop },
+    ] });
+    during = seen();
+    w.now = w.elapsedAt = settlesAt;
+    await closeExpiredAttacks(w);
+  } else {
     beginLiveAttack(w, RIVAL, site);
     const { id, cell } = w.seats[RIVAL]!.combat!.view;
+    await advanceLiveAttack(w, RIVAL, {
+      kind: "attack-progress", attackId: id, cell, tick: 1, events: [{ kind: "fling", t: 0, r: 0, monsters: { C12: 5 }, ...drop }],
+    });
+    during = seen();
     w.now = w.elapsedAt = NOW + 299;
     await advanceLiveAttack(w, RIVAL, {
       kind: "attack-progress", attackId: id, cell, tick: 9_000, finish: true,
@@ -79,7 +90,7 @@ const attackViewer = async (rivalIsBot: boolean, target: "main" | "outpost") => 
       ],
     });
   }
-  return { w, view: sent(viewWorld(w, site, "", VIEWER)), alerts: takeAlerts(w) };
+  return { w, during, view: sent(viewWorld(w, site, "", VIEWER)), alerts: takeAlerts(w) };
 };
 
 describe("a bot's seat reads like any other player's", () => {
@@ -123,24 +134,36 @@ describe("a bot's seat reads like any other player's", () => {
   });
 
   test("a stored battle never says which yards the attacker sent from", async () => {
-    for (const bot of [false, true]) expect(JSON.stringify((await attackViewer(bot, "main")).view.lastBattle)).not.toContain("reachedBy");
+    for (const bot of [false, true]) expect(JSON.stringify((await attackViewer(bot)).view.lastBattle)).not.toContain("reachedBy");
   });
 
   test("no player is sent what decides when bots play", () => {
     const w = makeWorld(true);
     w.nextBotAt = 1_900_123_457;
     w.seats[RIVAL]!.beaten = { 77: 1_900_654_321 };
+    w.seats[RIVAL]!.errand = { at: 1_900_777_777, cell: 77, least: 40 };
     const all = JSON.stringify([viewWorld(w, w.sites[w.seats[RIVAL]!.home]!, "", VIEWER), viewWorld(w, undefined, "", 2), viewWorld(w, undefined, "", 3)]);
     expect(w.botSecret).toMatch(/^[0-9a-f]{32}$/);
     expect(all).not.toContain(w.botSecret!);
     expect(all).not.toContain("1900123457");
     expect(all).not.toContain("1900654321");
-    expect(all).not.toMatch(/botSecret|nextBotAt|botHours|"visits"|"beaten"/);
+    expect(all).not.toContain("1900777777");
+    expect(all).not.toMatch(/botSecret|nextBotAt|botHours|"visits"|"beaten"|"errand"|settlesAt/);
   });
 
-  test.each(["main", "outpost"] as const)("being attacked on a %s yard reads the same in the replay, activity and bell", async (target) => {
-    const person = await attackViewer(false, target);
-    const bot = await attackViewer(true, target);
+  test("an outpost under attack looks the same whoever attacks it", async () => {
+    const person = await attackViewer(false);
+    const bot = await attackViewer(true);
+    expect(bot.during[0]!.yard!.battleEndsAt).toBeGreaterThan(NOW);
+    // The same yard, map, standings and activity, and the same end of the battle on the clock.
+    expect(bot.during).toEqual(person.during);
+    expect(JSON.stringify(bot.during)).not.toMatch(MARKER);
+    expect(JSON.stringify(bot.during)).not.toMatch(/settlesAt|errand/);
+  });
+
+  test("being attacked on an outpost reads the same in the replay, activity and bell", async () => {
+    const person = await attackViewer(false);
+    const bot = await attackViewer(true);
     expect((bot.view.lastBattle!.replay as { events: unknown[] }).events).toHaveLength(2);
     expect(bot.view.lastBattle!.yard).toEqual(person.view.lastBattle!.yard);
     expect(shape(bot.view.lastBattle)).toEqual(shape(person.view.lastBattle));

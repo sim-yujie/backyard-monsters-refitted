@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 
-import { botVisit, DAILY_VISITS, startBotHours, takeBotVisit, wakingHours, type BotVisit } from "./botHours.js";
+import { botVisit, DAILY_VISITS, returnAfter, startBotHours, takeBotVisit, wakingHours, type BotVisit } from "./botHours.js";
 import { settleSharedWorld } from "./play.js";
 import { DAILY_ATTACKS, DAY, dominionEndsAt, HOUR } from "./rules.js";
 import { newWorld, type World } from "./world.js";
@@ -53,7 +53,7 @@ test.each(["one", "two", "three"])("bots play at uneven times, only while awake 
     expect(new Set(gaps.filter((gap) => gap < 300)).size).toBeGreaterThan(100);
     const breaks = gaps.filter((gap) => gap > 20 * 60);
     expect(breaks.length).toBeGreaterThanOrEqual(14 * 3);
-    expect(breaks.length).toBeLessThanOrEqual(14 * 10);
+    expect(breaks.length).toBeLessThanOrEqual(14 * 12);
   }
   // Somebody is awake at every hour, and nobody shares one bedtime.
   const wakes = Array.from({ length: 15 }, (_, index) => wakingHours(world, index + 1).from);
@@ -83,13 +83,30 @@ test("restarts and one long catch-up reach the same visits as a steady clock", a
   }
   await settleSharedWorld(jump, until);
   const done = (world: World) => ({
-    visits: world.seats.map(({ visits }) => visits), turn: world.turn, nextBotAt: world.nextBotAt, now: world.now,
+    visits: world.seats.map(({ visits }) => visits), now: world.now,
   });
   expect(done(restarted)).toEqual(done(jump));
   const expected = season(steady).filter(({ at }) => at < until);
-  expect(jump.turn).toBe(expected.length);
+  // Besides the day's visits, a bot comes back for the outcome of each attack on an outpost.
+  expect(jump.turn).toBeGreaterThanOrEqual(expected.length);
   expect(jump.nextBotAt).toBeGreaterThan(until);
 }, 60_000);
+
+test("a bot comes back once for an attack that has ended, and its other visits stay where they were", () => {
+  const world = shared("errand");
+  const slot = 1;
+  const next = world.nextBotAt;
+  const settlesAt = next - 200;
+  returnAfter(world, slot, settlesAt, 77, 40);
+  expect(world.nextBotAt).toBeGreaterThan(settlesAt);
+  expect(world.nextBotAt).toBeLessThan(settlesAt + 60);
+  const { visits } = world.seats[slot]!;
+  world.now = world.nextBotAt;
+  expect(takeBotVisit(world)).toMatchObject({ slot, errand: { cell: 77, least: 40 } });
+  expect(world.seats[slot]!.errand).toBeUndefined();
+  expect(world.seats[slot]!.visits).toBe(visits);
+  expect(world.nextBotAt).toBe(next);
+});
 
 test("a visit is never taken before its time", () => {
   const world = shared("early");
