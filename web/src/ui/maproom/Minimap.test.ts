@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { Minimap } from "./Minimap";
+import { cellNumber } from "@/game/maproom/rules/sightCells";
+import { Minimap, litShare } from "./Minimap";
 
 /**
  * The world map in Find works from the keyboard too (issue #153): focus puts
@@ -97,15 +98,24 @@ describe("sight, outposts and attackers (#331)", () => {
   it("draws the viewer's sight circles, outpost dots and attacker dots without throwing", () => {
     const { minimap } = make();
     expect(() => {
-      minimap.setSight([
-        { x: 240, y: 207, reach: 4, kind: "own" },
-        { x: 300, y: 300, reach: 3, kind: "ally" },
-      ]);
+      minimap.setSight([{ x: 240, y: 207, reach: 4, kind: "own" }], null);
       minimap.setOutposts([{ col: 260, row: 220 }]);
       minimap.setAttackers([{ col: 400, row: 400 }]);
       minimap.draw();
     }).not.toThrow();
     minimap.destroy();
+  });
+});
+
+describe("the alliance's ground on the minimap", () => {
+  it("is as solid in each pixel as the share of its cells that are lit", () => {
+    const cells = new Uint8Array(800 * 800);
+    for (let x = 400; x < 500; x++) for (let y = 0; y < 100; y++) cells[cellNumber(x, y)] = 1;
+    cells[cellNumber(0, 700)] = 1;
+    const share = litShare(cells, 8);
+    expect(share[4]).toBe(1); // column 4, row 0
+    expect(share[7 * 8]).toBeCloseTo(1 / 10_000); // column 0, row 7
+    expect(share.filter((one) => one > 0)).toHaveLength(2);
   });
 });
 

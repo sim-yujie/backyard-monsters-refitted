@@ -1,5 +1,6 @@
 import type { AutoAttackPlanResponse, RepeatAllowance } from "@/api/autoAttack";
 import { CellType, isFogCell, isWaterCell, type MapCell } from "@/api/types";
+import type { CampVerdict } from "@/game/autoAttack/campVerdict";
 import { repeatPlanMemory, type RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 import type { OffsetCell } from "@/game/HexGrid";
 import {
@@ -24,8 +25,13 @@ import "@/ui/styles/autoattack.css";
  * on a camp of the same tribe and level, and a line under its button saying
  * which attack it repeats, or why it cannot run and exactly what is missing.
  *
- * It asks the server (`POST /worldmapv2/autoattackplan`) whenever the cell or
- * its damage changes and shows only what the answer says. The button hands
+ * The map answers it itself (`campVerdict.ts`, by the server's own rule) from
+ * what it holds, as the window opens and whenever any of that changes
+ * ({@link AutoAttackControl.recheck}), and no request is sent. Only when the map
+ * cannot say (monsters would have to move in from other yards, or a yard of the
+ * player's is not loaded) does it ask the server (`POST
+ * /worldmapv2/autoattackplan`), once for each thing that could change the
+ * answer; the next paragraphs are about that. The button hands
  * the answer to the map ({@link AutoAttackControlOptions.onRepeat}), which
  * starts the attack at once (the base window shows the army) or opens the
  * sheet for "Move and attack"; nothing runs from the control itself. A camp the player has no plan for shows nothing but
@@ -70,6 +76,11 @@ export interface AutoAttackControlOptions {
     answer: AutoAttackPlanResponse | null,
     options?: { readonly confirm?: boolean },
   ) => void;
+  /**
+   * The map's own answer for a camp. Absent: the server is asked about every
+   * camp. The same object means nothing changed.
+   */
+  readonly local?: (cell: OffsetCell, payload: MapCell | undefined) => CampVerdict | null;
   /** Local unix seconds; `Date.now` by default. An event with a clock of its own passes that. */
   readonly now?: () => number;
   /** The session's memory of answers; the shared one by default. */
@@ -106,6 +117,9 @@ export const sameRunnablePlan = (shown: AutoAttackPlanResponse, fresh: AutoAttac
  */
 export const runsFromWindow = (answer: AutoAttackPlanResponse): boolean =>
   !!answer.plan && repeatRefusal(answer) === null && (answer.moves?.length ?? 0) === 0;
+
+const sameAnswer = (one: AutoAttackPlanResponse, other: AutoAttackPlanResponse): boolean =>
+  JSON.stringify(one) === JSON.stringify(other);
 
 /** The button's own words. */
 const REPEAT_WORDS = "Repeat attack";
@@ -158,6 +172,11 @@ export class AutoAttackControl implements CellPanelAction {
   private cell: OffsetCell | null = null;
   private camp: { baseid: string; tribe: string; level: number } | null = null;
   private key: string | null = null;
+  private payload: MapCell | undefined;
+  /** The map's last word on the shown camp. */
+  private verdict: CampVerdict | null = null;
+  /** What the server was last asked about ({@link CampVerdict} `key`). */
+  private askedKey: string | null = null;
   private state: AutoAttackPlanState = { status: "none" };
   /** Bumped per request, so a slow answer for an old cell is dropped. */
   private request = 0;
@@ -213,10 +232,16 @@ export class AutoAttackControl implements CellPanelAction {
         : null;
     const sameCell = this.cell?.col === cell.col && this.cell?.row === cell.row;
     this.cell = cell;
-    if (sameCell && key === this.key) return;
+    this.payload = payload;
+    if (sameCell && key === this.key) {
+      this.recheck();
+      return;
+    }
     const sameCamp = sameCell && !!camp && camp.baseid === this.camp?.baseid;
     this.key = key;
     this.camp = camp;
+    this.verdict = null;
+    this.askedKey = null;
     if (camp) {
       // The same camp, its damage changed: what is shown stays while the server is asked again.
       if (sameCamp && this.state.status === "answered") this.state = { ...this.state, settled: false };
@@ -225,7 +250,8 @@ export class AutoAttackControl implements CellPanelAction {
         const recalled = this.memory.recall(camp, damage);
         this.state = recalled ? { status: "answered", answer: recalled.answer, settled: false } : { status: "loading" };
       }
-      void this.fetch();
+      if (this.options.local) this.recheck();
+      else void this.fetch();
     } else {
       this.request += 1;
       this.pending = null;
@@ -234,21 +260,51 @@ export class AutoAttackControl implements CellPanelAction {
     this.render();
   }
 
-  /** Asks the server again for the shown camp: after an auto-attack, say. */
+  /** The shown camp's answer may have moved: after an auto-attack, say. */
   refresh(): void {
-    if (this.camp) void this.fetch();
+    if (!this.camp) return;
+    if (this.options.local) this.recheck();
+    else void this.fetch();
+  }
+
+  /**
+   * Takes the map's own answer for the shown camp, if it has another one now.
+   * Called once a second and when something it is worked out from changes;
+   * asks the server only where the map cannot say, and only once for the same
+   * facts.
+   */
+  recheck(): void {
+    const { cell, camp } = this;
+    const verdict = (cell && camp && this.options.local?.(cell, this.payload)) || null;
+    if (!verdict || verdict === this.verdict) return;
+    const before = this.verdict;
+    this.verdict = verdict;
+    if (verdict.kind === "answer") {
+      // An answer still on its way from the server is for facts that are gone.
+      this.request += 1;
+      this.pending = null;
+      this.askedKey = null;
+      this.state = { status: "answered", answer: verdict.answer, settled: verdict.settled };
+      if (before?.kind !== "answer" || !sameAnswer(before.answer, verdict.answer)) this.render();
+    } else if (verdict.kind === "ask" && verdict.key !== this.askedKey) {
+      this.askedKey = verdict.key;
+      if (this.state.status === "answered") this.state = { ...this.state, settled: false };
+      void this.fetch();
+    }
   }
 
   /** The countdown; once the next Repeat is due, the server is asked again (once). */
   tick(wallSeconds: number): void {
     const nowSeconds = this.options.now?.() ?? wallSeconds;
+    this.recheck();
     const repeats = this.repeats;
     if (!repeats || this.meter.hidden) return;
     this.showCountdown(repeats, nowSeconds);
     const due = repeats.nextBackAt;
     if (due !== null && nowSeconds >= due && this.askedForBack !== due) {
       this.askedForBack = due;
-      this.refresh();
+      // The map counts its own answers' Repeats down itself (`recheck`).
+      if (this.verdict?.kind !== "answer") void this.fetch();
     }
   }
 

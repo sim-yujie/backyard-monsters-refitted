@@ -97,14 +97,72 @@ The fog is enforced on the server. The client is never sent anything about a hid
    terrain height, no tribe, no owner). **[suggested]** A new `FogCell` joins `MapCell` in
    `web/src/api/types.ts`.
 6. `alliancedata` is built only from the owners of visible cells (plus P's own alliance).
-7. Every response carries `sv`, P's sight version (a short hash of the sight sources and revealed
-   cells), so the client can tell when its sight changed. **[suggested]**
+7. Every response carries `sv`, P's sight version (section 5.2), so the client can tell when its
+   sight changed. **[suggested]**
 
-### 5.2 New `POST /worldmapv2/sight` **[suggested]**
+### 5.2 `POST /worldmapv2/sight` and `live.sight` (rebuilt 2 Jan 2027)
 
-Returns `{ sv, sources: [{ x, y, reach, kind: "own" | "ally" }], revealed: [{ x, y, uid }] }` for P.
-Everything in it is already visible to P, so it leaks nothing. The client uses it to draw the fog
-edge and the minimap without waiting for zones, and to skip zones that are entirely fog.
+Until then every answer was the whole alliance's list of circles and cells, about 1 MB for the
+biggest alliance, and every change had every member with the map open ask for it again. Now a map is
+sent a compact sight once, and after that only what changed. **[owner]**: ground a mate gains or
+loses shows within 10 seconds, changes gathered; P's own shows at once.
+
+**What a sight is made of.** Three sets of numbers (`game-rules/maproom/sightCells.ts`, one file for
+both sides):
+
+| Set | Holds | Who lights the cells |
+|---|---|---|
+| `own` | P's bases, each a cell and its reach | the map (own circles, own tint on the minimap) |
+| `att` | the cells of everyone who ever attacked P | each lights itself (attacker dots) |
+| `ally` | every cell the alliance lights, circles worked out | the server, once for all members |
+
+A cell is lit when any of them lights it: exactly section 3's rule, tested cell by cell against it on
+random alliances for both hex shapes and across the world's edges
+(`allianceSight.equivalence.test.ts`, `Sight.test.ts`).
+
+**Versions.** `sv` is `<own>.<att>.<ally>`, each a 64-bit fingerprint of the set itself, so the same
+set has the same version on any server and after any restart. (The 32 bits of before were only ever a
+hint to fetch again. Now a map keeps old data on the strength of it.) The ally version is of the
+*cells*, so an outpost won inside ground the alliance already sees changes nothing and nobody is
+told. `-` stands for no alliance.
+
+**The answer.** The request names the sight held (`have`, "" for none). The answer has the new `sv`
+and, for each set that changed, the numbers to toggle since that version; `w: 1` when they start from
+nothing (the version is not known, or the whole is shorter). Numbers are written as runs (gap,
+length), 7 bits to a byte, base64. The map checks the result against the version in `sv`, and asks for
+the whole if it does not match. A request without `have` (a page opened before this) gets the old
+lists.
+
+**What the server remembers** (`sightHistory.ts`): per alliance, which cells each new version
+toggled, at most 128 KB each and 16 MB in all; per player, the `own` and `att` sets sent lately,
+16 MB in all. The longest quiet goes first. Losing it, or a restart, costs one whole answer, and not
+even that when the sight is still the same. The players' sets are kept per player: a shared memory
+would let a guessed version confirm where somebody's bases are.
+
+**Who tells the map**, all events:
+
+- The live link pushes `live.sight {from, sv, ...sets}`: the change itself, so no request follows.
+  After a sight mark the server reads the socket's sight at once (every push is cut to it), and tells
+  the map only if it differs from what it was last told. A change to `own` or `att`, or an alliance
+  joined or left, goes at once; one to `ally` alone is gathered for 7 s (`SIGHT_GATHER_MS`). Anything
+  too old to be remembered goes as the version alone, and the map asks.
+- A Flinger finishing by its clock is written nowhere: the sight says when that will be (`dueAt`) and
+  the socket reads it again at that second. This replaces the map's own question every 5 minutes.
+- `live.ok` and every watch's answer name `sv`, and so does every `getarea`. A map that holds another
+  asks: at once when its own part differs, else after 8 s (`GATHER_MS`), by when the push has come.
+- Opening the map, Refresh and a tab coming back ask at once; the usual answer is "nothing changed".
+
+Sizes, from `cd server && bun scripts/sightSizes.ts` (made-up alliances, flat-top; bytes, gzipped in
+brackets):
+
+| Bases | Before, every answer | Whole, once | Nothing changed | One outpost more | Ten more |
+|---|---|---|---|---|---|
+| 1,000 | 61,658 (7,841) | 2,248 (1,423) | 49 (69) | 106 (113) | 229 (198) |
+| 5,000 | 306,964 (35,678) | 4,697 (2,953) | 50 (70) | 81 (99) | 254 (206) |
+| 17,000 | 1,017,429 (117,320) | 12,256 (8,146) | 49 (69) | 73 (93) | 169 (171) |
+
+Nothing here is a guard. Everything sent is ground P sees, or saw until the change that takes it away;
+`getarea`, the live map and the view gate cut their answers to the sight on the server as before.
 
 ### 5.3 Other endpoints
 
@@ -125,9 +183,10 @@ map. **[suggested]** (fact)
 
 - Fog cells draw as dark clouds; the outer ring of the sight edge gets a soft feather so the edge
   does not look like a hard hex staircase. Drawing only. **[owner]** dark/clouds, **[suggested]** feather.
-- The client gets the sight from `/worldmapv2/sight` on entering the map, on Refresh, and whenever a
-  getarea `sv` differs from what it holds. A new `sv` drops the cached zones (`ZoneStore`) and
-  refetches the visible ones. **[suggested]**
+- The client (`Sight.ts`) keeps the sight up to date as section 5.2 says. A change drops the cached
+  zones holding a cell that lit or went dark, and those cut to a sight the map never held whose own
+  cells disagree with the new one; the rest stay. The object holds nothing of the scene but one
+  listener, so it can outlive a visit to the map (`setListener`).
 - Zones entirely outside the sight are drawn as fog with no request. This also cuts getarea traffic
   well below the 120 a minute limit. **[suggested]**
 - Zones inside the sight that have not loaded yet keep today's "not loaded yet" look, so fog never
@@ -152,7 +211,9 @@ map. **[suggested]** (fact)
 - Keep: minimap click-to-jump, bookmarks (a bookmark out of sight just shows fog), Home, one button
   per own outpost, Refresh. **[owner]**
 - Minimap: instead of "loaded zones", draw P's sight (own and alliance in two tints), dots for home,
-  own outposts and revealed attackers; the rest dark. **[suggested]**
+  own outposts and revealed attackers; the rest dark. **[suggested]** Since 2 Jan 2027 the alliance's
+  tint is painted from its lit cells, evenly, and mates' bases no longer get attackers' red dots
+  (the old lists did not tell the two apart).
 - Update the Find button's description (`FindControl.ts`), which still lists "a jump to coordinates"
   and "the world map". **[suggested]**
 
@@ -193,8 +254,8 @@ map. **[suggested]** (fact)
   takeover reads only the yard new to them). Visibility is a count grid (every circle +1 on the
   cells in its reach; visible above 0), so a member's `getarea` is one look-up per cell. Each
   Flinger's next clock change is known, so a look at or after it reads that yard again: exact to
-  the second, no expiry, no polling. `sv` for a member is the own half's fingerprint plus an
-  order-free hash of the union, so it moves exactly when the sight does, also across a restart.
+  the second, no expiry, no polling. `sv` moves exactly when the sight does, also across a restart
+  (section 5.2).
   An offline tool that changes a member's bases deletes `sight:ally:<id>:gen`; the next look
   reads the alliance whole. A member's own half read again (every 30 seconds while they look)
   is compared with what the union holds for them, and a difference has them read again.

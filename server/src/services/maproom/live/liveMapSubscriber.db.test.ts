@@ -45,6 +45,7 @@ describe.skipIf(!dbName)("live map marks wait for the commit (beta 9)", () => {
       sightAlliances: () => {},
       relations: () => {},
       revealsOf: () => {},
+      plans: () => undefined,
     });
   });
   beforeEach(() => {

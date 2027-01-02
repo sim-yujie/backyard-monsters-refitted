@@ -17,6 +17,7 @@ import { flingerLevelsNow } from "../../yard/flingerLevelsNow.js";
 import { loadArmyOwner, monstersForMapMany } from "../../yard/armies.js";
 import { mr2NeighbourBonusMode } from "../../../config/MapRoom2Config.js";
 import { loadAreaNeighbourCounts } from "./neighbourDefence.js";
+import { isWildMonsterExpired } from "../wildMonsterExpiry.js";
 import { createCellData, type MapCell } from "./createCellData.js";
 import { getTerrainHeight, type generateNoise } from "./generateMap.js";
 
@@ -107,6 +108,25 @@ export const cellContext = (viewer: User): CellContext => ({ authUser: viewer, s
 export const cellKey = (x: number, y: number): string => `${x},${y}`;
 
 /**
+ * The camps among `rows` damaged below 1%: their stored damage reads 0 with a
+ * building in the health map, so an attack on them would save no Repeat plan
+ * (`isUntouchedCamp`). Asked only of attacked camps that read 0 and have not
+ * grown back, which is rarely any: most such rows are hours past it.
+ */
+const campsScratched = async (rows: readonly MapCell[], now: number): Promise<ReadonlySet<number>> => {
+  const ids = rows.flatMap(({ base_type, save }) =>
+    base_type < 2 && save?.wmid && !save.damage && !isWildMonsterExpired(save, now) ? [save.basesaveid] : [],
+  );
+  if (ids.length === 0) return new Set();
+  const found = await postgres.em.execute<{ basesaveid: string | number }[]>(
+    `SELECT basesaveid FROM bym.save WHERE basesaveid IN (${ids.map(() => "?").join(", ")})
+      AND jsonb_typeof(buildinghealthdata::jsonb) = 'object' AND buildinghealthdata::jsonb <> '{}'::jsonb`,
+    ids,
+  );
+  return new Set(found.map((row) => Number(row.basesaveid)));
+};
+
+/**
  * Every row's payload as the context's viewer sees it, keyed `x,y` (a row
  * whose payload came out empty, its owner gone, is left out: the caller
  * draws generated ground there, as `getarea` always did). Loads, in one go
@@ -154,7 +174,7 @@ export const rowPayloads = async (
 
   const none = <T>(value: T): Promise<T> => Promise.resolve(value);
 
-  const [ownersList, online, truces, pendingInvites, outposts, attackers, friendMarks, attacked, photos, flingers, ownMonsters] =
+  const [ownersList, online, truces, pendingInvites, outposts, attackers, friendMarks, attacked, photos, flingers, ownMonsters, scratched] =
     await Promise.all([
       others && ownerIds.length
         ? postgres.em.find(User, { userid: { $in: ownerIds } }, { populate: ["save"], fields: CELL_OWNER_FIELDS })
@@ -181,6 +201,7 @@ export const rowPayloads = async (
       // so the map's range, its Attack button and the server agree.
       ownBaseids.length ? flingerLevelsNow(ownBaseids) : none(new Map()),
       ownSaveIds.length ? monstersForMapMany(ownSaveIds, viewerMain, now) : none(new Map()),
+      campsScratched(rows, now),
     ]);
 
   const cellOwners = new Map(ownersList.map((u) => [u.userid, u]));
@@ -198,6 +219,7 @@ export const rowPayloads = async (
   ctx.state.flingers = flingers;
   for (const [basesaveid, monsters] of outposts?.monsters ?? []) ownMonsters.set(basesaveid, monsters);
   ctx.state.ownMonsters = ownMonsters;
+  ctx.state.scratchedCamps = scratched;
 
   const alliances = new Set<number>();
   for (const owner of cellOwners.values()) if (owner.alliance_id) alliances.add(owner.alliance_id);

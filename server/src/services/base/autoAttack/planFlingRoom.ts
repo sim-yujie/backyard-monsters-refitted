@@ -1,9 +1,13 @@
 import type { Save } from "../../../database/models/save.model.js";
 import { autoAttackRefusedErr } from "../../../errors/errors.js";
+import { overRoomOf, type PlanOverRoom } from "../../../game-rules/autoAttack/verdict.js";
 import { surfaceArmyLevels } from "../../inferno/surfaceLevels.js";
 import { biggestFling } from "../combat/flingRoom.js";
 import { flingRoomAtStart } from "../combat/flingRoomAtStart.js";
-import { planLog, planNeeds, type AttackPlan, type OwnedChampion } from "./attackPlan.js";
+import { planFlings, planNeeds, type AttackPlan, type OwnedChampion } from "./attackPlan.js";
+import { PLAN_COMBAT } from "./planCombat.js";
+
+export type { PlanOverRoom };
 
 export { biggestFling };
 
@@ -20,14 +24,6 @@ export { biggestFling };
  * with the champion-first mark): its monsters at the levels they fight at,
  * plus the flung champion's own room at the level it has now (`planLog`).
  */
-
-/** The plan's biggest fling against the room the player has now. */
-export interface PlanOverRoom {
-  /** The biggest fling of the plan, in bucket units, champion included. */
-  readonly biggest: number;
-  /** What one fling may carry now. */
-  readonly room: number;
-}
 
 /**
  * Whether a plan's biggest fling is over the room the player has now: null
@@ -46,8 +42,7 @@ export const planOverRoom = async (
   const room = await flingRoomAtStart(attacker, reaching);
   if (room === undefined) return null;
   const levels = await surfaceArmyLevels(attacker, { plan: { ...planNeeds(plan).monsters } });
-  const biggest = biggestFling(planLog(plan, 0, attacker.champion as OwnedChampion[] | null), levels);
-  return biggest > room ? { biggest, room } : null;
+  return overRoomOf(planFlings(plan.events), room, levels, attacker.champion as OwnedChampion[] | null, PLAN_COMBAT);
 };
 
 /**

@@ -1,4 +1,5 @@
 import { forgetOwnShield } from "@/game/attack/ownShield";
+import type { SavedPlan } from "@/game/autoAttack/rules/verdict";
 import { get, post } from "./http";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
 import type { ApiEnvelope, BaseLoadResponse } from "./types";
@@ -175,6 +176,8 @@ export interface AutoAttackResponse extends ApiEnvelope {
   readonly fee?: number;
   /** The Repeat attacks left after this one (beta 12); absent from an older server. */
   readonly repeats?: RepeatAllowance;
+  /** When it started, unix seconds; absent from an older server. */
+  readonly startedAt?: number;
 }
 
 /** The last auto-attack's battle, for Watch. */
@@ -196,6 +199,17 @@ export interface AutoAttackReplay {
 export interface AutoAttackReplayResponse extends ApiEnvelope {
   readonly replay: AutoAttackReplay | null;
 }
+
+/** Every saved plan, as what it needs, and when the player's Repeat attacks started. */
+export interface RepeatPlansResponse extends ApiEnvelope {
+  readonly plans: readonly SavedPlan[];
+  readonly starts: readonly number[];
+  readonly stamp: readonly [recordedAt: number, startedAt: number];
+}
+
+/** `GET /worldmapv2/repeatplans`: asked once a session (`game/autoAttack/planBook.ts`). */
+export const getRepeatPlans = (): Promise<RepeatPlansResponse> =>
+  get<RepeatPlansResponse>("/worldmapv2/repeatplans");
 
 /** `POST /worldmapv2/autoattackplan`: what a camp's Repeat attack would do. */
 export const getAutoAttackPlan = (baseid: string): Promise<AutoAttackPlanResponse> =>

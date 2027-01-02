@@ -19,6 +19,7 @@ beforeEach(() => {
     sightAlliances: () => {},
     relations: () => {},
     revealsOf: () => {},
+    plans: () => undefined,
   });
 });
 afterEach(() => setLiveMarkSink(null));

@@ -15,7 +15,7 @@ export interface CellChange {
   kind: LiveChangeKind;
 }
 
-const UNDRAWN = new Set(["r", "m", "nh"]);
+const UNDRAWN = new Set(["r", "m", "nh", "sc", "ca"]);
 
 const drawnText = (cell: MapCell | undefined): string =>
   cell === undefined ? "" : JSON.stringify(cell, (key, value) => (UNDRAWN.has(key) ? undefined : value));

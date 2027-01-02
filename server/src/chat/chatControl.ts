@@ -34,7 +34,8 @@ export type ChatControlMessage =
   | { type: ChatControlType.Moderators }
   | { type: ChatControlType.WatchWords }
   | { type: ChatControlType.TelegramBridge }
-  | { type: ChatControlType.Mail; userId: number };
+  | { type: ChatControlType.Mail; userId: number }
+  | { type: ChatControlType.DiscordLinked; userId: number };
 
 /**
  * Forces a player out of their alliance chat channel.
@@ -129,6 +130,19 @@ export const publishMailNudge = async (userId: number) => {
   await redis
     .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))
     .catch((err) => logger.error(`Chat control publish failed for mail to user ${userId}: ${err}`));
+};
+
+/**
+ * Tells the chat gateway the player's Discord account was connected with a
+ * code (`services/discordLink/code.ts`), so the window open in their game
+ * shows it. It names neither the code nor the Discord account.
+ */
+export const publishDiscordLinked = async (userId: number) => {
+  const message: ChatControlMessage = { type: ChatControlType.DiscordLinked, userId };
+
+  await redis
+    .publish(CHAT_CONTROL_CHANNEL, JSON.stringify(message))
+    .catch((err) => logger.error(`Chat control publish failed for user ${userId}: ${err}`));
 };
 
 /**

@@ -10,12 +10,14 @@ vi.mock("@/api/events", () => ({ getEvents }));
 
 const view = (extra: Partial<DiscordLinkView> = {}): DiscordLinkView => ({ available: true, linked: false, name: null, shiny: 100, ...extra });
 const linked = view({ linked: true, name: "swamp_tester", shiny: 0 });
+const CHANNEL = "https://discord.com/channels/1/2";
 const back = { kind: "approved", code: "abc", state: "xyz" } as const;
 const refusal = (reason: string, words: string) => new ApiError(words, { status: 409, code: words, body: { error: words, reason } });
 
 const fakeApi = (extra: Partial<DiscordLinkApi> = {}): DiscordLinkApi => ({
   start: vi.fn(async () => "https://discord.example/approve"),
   finish: vi.fn(async () => ({ error: 0 as const, waiting: 100, discordLink: linked })),
+  code: vi.fn(async () => ({ code: "K7PM-3XQD", seconds: 600, channel: CHANNEL })),
   disconnect: vi.fn(async () => view({ shiny: 0 })),
   ...extra,
 });

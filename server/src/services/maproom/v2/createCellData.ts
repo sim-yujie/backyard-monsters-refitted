@@ -27,7 +27,7 @@ export const createCellData = async (
   if (cell.terrainHeight <= Terrain.WATER3) return { i: cell.terrainHeight };
 
   // If it's a homebase cell or outpost, otherwise a wild monster cell
-  const data = cell.base_type >= 2 ? await userCell(ctx, cell, cellOwners) : await wildMonsterCell(cell, worldid);
+  const data = cell.base_type >= 2 ? await userCell(ctx, cell, cellOwners) : await wildMonsterCell(cell, worldid, ctx.state.scratchedCamps);
   if (!data) return data;
 
   // The cell's land feature (`landFeature.ts`), with the switch on and not open

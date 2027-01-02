@@ -36,6 +36,8 @@ export enum ServerMessageType {
   Notice = "notice",
   /** New mail arrived for this player: the game fetches it (`/player/mailstatus`) to show. */
   Mail = "mail",
+  /** This player's Discord account was connected with a code: the game asks for it (`/bm/events`). */
+  DiscordLinked = "discord_linked",
   /**
    * The maintenance switch (`services/admin/maintenance.ts`): on with the time
    * left to the cut-off, or off. At the cut-off a non-owner gets it with no
@@ -144,6 +146,7 @@ export type ServerMessage =
   | { type: ServerMessageType.Kicked; reason: "banned"; until: number | null; text: string; banReason: string }
   | { type: ServerMessageType.Notice }
   | { type: ServerMessageType.Mail }
+  | { type: ServerMessageType.DiscordLinked }
   | ({ type: ServerMessageType.Maintenance } & MaintenanceNotice)
   | { type: ServerMessageType.Left; channel: string }
   /** No words: the line is named by `id`, or by speaker and stamp for a line stored before ids. */

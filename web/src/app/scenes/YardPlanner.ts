@@ -332,8 +332,12 @@ export class YardPlanner {
    */
   private coverage: Coverage | null = null;
   private coverageKey = "";
-  /** The player closed the coverage view; it stays shut until Dead zones is turned on again. */
-  private coverageClosed = false;
+  /**
+   * The coverage view opens only when Dead zones is turned on, and stays shut
+   * once closed. The switch is remembered across visits, the view is not: it
+   * covered half a phone every time Layout opened (report 145).
+   */
+  private coverageClosed = true;
   /** The crosshair and axes at yard (0, 0). */
   private readonly centreMark = new CentreMarker();
   /** Which of them are on, remembered across sessions. */

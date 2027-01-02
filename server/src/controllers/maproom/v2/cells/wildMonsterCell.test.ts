@@ -23,3 +23,22 @@ describe("wildMonsterCell regrowth", () => {
     expect(old).not.toHaveProperty("rg");
   });
 });
+
+describe("what a camp's Repeat attack turns on", () => {
+  const row = (save: Record<string, unknown>) => camp({ basesaveid: 5, wmid: 3, damage: 0, destroyed: 0, savetime: now() - 60, attackid: 0, attacks: [], ...save });
+
+  test("a camp damaged below 1% says so, and when it grows back", async () => {
+    const cell = await wildMonsterCell(row({}), "w", new Set([5]));
+    expect(cell).toMatchObject({ dm: 0, sc: 1 });
+    expect(cell.rg).toBeGreaterThan(now());
+    expect(await wildMonsterCell(row({}), "w", new Set())).not.toHaveProperty("sc");
+    expect(await wildMonsterCell(row({ savetime: now() - WILD_MONSTER_EXPIRATION - 5 }), "w", new Set([5]))).not.toHaveProperty("sc");
+  });
+
+  test("a camp under attack says until when", async () => {
+    const starttime = now() - 10;
+    const cell = await wildMonsterCell(row({ attackid: 9, attacks: [{ starttime }] }), "w");
+    expect(cell.ca).toBe(starttime + 480);
+    expect(await wildMonsterCell(row({ attackid: 9, attacks: [{ starttime: now() - 5_000 }] }), "w")).not.toHaveProperty("ca");
+  });
+});

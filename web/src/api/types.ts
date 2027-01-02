@@ -1,3 +1,4 @@
+import type { SavedPlan } from "@/game/autoAttack/rules/verdict";
 import type { TipKind } from "@/game/loginPrompt/loginTips";
 import type { ModerationNotice } from "./moderation";
 /**
@@ -8,6 +9,7 @@ import type { ModerationNotice } from "./moderation";
  * signature rather than pretending the list is complete.
  */
 
+import type { SightChanges } from "@/game/maproom/rules/sightCells";
 import type { InfernoLoadState } from "./inferno";
 import type { RaidResult } from "./raid";
 import type { WaveStatus } from "./waves";
@@ -532,6 +534,8 @@ export interface BaseSaveResponse extends ApiEnvelope {
    * attack plan because the camp was already damaged before it (patch 8.2).
    */
   repeatplan?: "camp-damaged";
+  /** The Repeat plan this attack saved, for the plan book (`game/autoAttack/planBook.ts`). */
+  repeatsaved?: SavedPlan;
 }
 
 /**
@@ -781,6 +785,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
   announcementMarker?: string;
   /** Oldest waiting team notice, or null; absent on an older server. */
   moderationNotice?: ModerationNotice | null;
+  /** Own main yard only: how new the player's saved Repeat plans are (`PlanBook.noteStamp`). */
+  repeatstamp?: readonly [recordedAt: number, startedAt: number];
   /**
    * The weekend event on now and the next one (`{ active, next }`,
    * `server/src/services/events/weekendSchedule.ts`), read by `game/weekend.ts`.
@@ -998,6 +1004,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * the player's Map Room) ride the owner's loads only.
    */
   chatservers?: string[];
+  /** The Map Room 2 world the yard is in, by id. */
+  worldid?: string | null;
   /** A visit's: where to hear the yard's changes while it is on screen, and the one-use ticket for it (`api/yardSocket.ts`). */
   yardlive?: YardLiveTicket;
   chattoken?: string;
@@ -1207,8 +1215,12 @@ export interface WildMonsterCell {
   dm: number;
   /** 1 once damage >= 90. */
   d: number;
-  /** When a damaged camp grows back whole, unix seconds (live map, beta 9); the map clears `dm`/`d` then. */
+  /** When a damaged camp grows back whole, unix seconds (live map, beta 9); the map clears `dm`/`d`/`sc` then. */
   rg?: number;
+  /** 1: damaged below 1%, so `dm` reads 0 though an attack on it would save no Repeat plan. */
+  sc?: 1;
+  /** Until when an attack holds the camp, unix seconds: its Repeat attack is refused. Never drawn. */
+  ca?: number;
   /** The cell's land feature (`landFeatures.ts`), with the server's land switch on; absent on open ground. */
   lf?: number;
   /**
@@ -1381,8 +1393,9 @@ export interface RevealedSightCell {
 }
 
 /**
- * `POST /worldmapv2/sight`'s answer (`docs/design/fog-of-war.md` §5.2): the
- * caller's whole Map Room 2 fog of war sight, so the client can draw the fog
+ * `POST /worldmapv2/sight`'s answer to a request that does not say which sight
+ * the caller holds, and any answer of a server from before that could be said
+ * (`docs/design/fog-of-war.md` §5.2): the caller's whole Map Room 2 fog of war sight, so the client can draw the fog
  * edge and the minimap without waiting on individual `getarea` zones, and
  * skip a zone entirely outside it with no request at all. Everything in it is
  * already visible to the caller (`getarea` would show all of it), so none of
@@ -1395,6 +1408,9 @@ export interface SightResponse extends ApiEnvelope {
   sources: SightSource[];
   revealed: RevealedSightCell[];
 }
+
+/** `POST /worldmapv2/sight`'s answer: what changed since the sight the caller holds. */
+export type SightAnswer = SightChanges | SightResponse;
 
 /** Narrows a cell payload to one outside the viewer's fog of war sight. */
 export const isFogCell = (cell: MapCell): cell is FogCell => "fog" in cell;

@@ -1,4 +1,5 @@
 import type { CellOpenSource } from "@/api/pointerSignal";
+import type { CampVerdict } from "@/game/autoAttack/campVerdict";
 import { shieldUrl } from "@/game/alliance/allianceRules";
 import type { AutoAttackPlanResponse } from "@/api/autoAttack";
 import type { Bookmark } from "@/api/bookmarks";
@@ -150,6 +151,8 @@ export interface MapRoomUiHandlers {
    * `AutoAttackControlOptions`. Absent: no Repeat attack.
    */
   autoAttackPlan?: (baseid: string) => Promise<AutoAttackPlanResponse>;
+  /** The map's own answer for a camp's Repeat attack, or that only the server can say. */
+  campVerdict?: (cell: OffsetCell, payload: MapCell | undefined) => CampVerdict | null;
   onRepeatAttack?: AutoAttackControlOptions["onRepeat"];
   /**
    * The yard info card (beta 7, owner's design B): clicking one of the
@@ -458,9 +461,9 @@ export class MapRoomUi {
     this.rangeControl.setSources(sources);
   }
 
-  /** The viewer's fog of war sight (#331), for the minimap's two-tint circles. */
-  setSight(sources: readonly SightSource[]): void {
-    this.minimap.setSight(sources);
+  /** The viewer's fog of war sight (#331), for the minimap's two tints: own circles, and the cells the alliance lights. */
+  setSight(sources: readonly SightSource[], allyCells: Uint8Array | null): void {
+    this.minimap.setSight(sources, allyCells);
   }
 
   setVisibleCells(cells: readonly OffsetCell[]): void {
@@ -519,7 +522,13 @@ export class MapRoomUi {
       const { autoAttackPlan, onRepeatAttack } = this.handlers;
       this.autoAttack =
         autoAttackPlan && onRepeatAttack
-          ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack, ...this.handlers.event?.repeat })
+          ? new AutoAttackControl({
+              plan: autoAttackPlan,
+              onRepeat: onRepeatAttack,
+              // An event's map has its own plans and clock: there the server is asked.
+              ...(this.handlers.campVerdict && !this.handlers.event ? { local: this.handlers.campVerdict } : {}),
+              ...this.handlers.event?.repeat,
+            })
           : null;
       const extras: CellPanelAction[] = [this.takeover];
       if (this.autoAttack) extras.unshift(this.autoAttack);

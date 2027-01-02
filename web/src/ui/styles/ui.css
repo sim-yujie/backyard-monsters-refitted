@@ -2641,9 +2641,9 @@ select option {
   background: rgb(10 12 16 / 0.8);
   padding:
     max(var(--space-4), env(safe-area-inset-top))
-    max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-4), var(--safe-right, env(safe-area-inset-right, 0px)))
     max(var(--space-4), env(safe-area-inset-bottom))
-    max(var(--space-4), env(safe-area-inset-left));
+    max(var(--space-4), var(--safe-left, env(safe-area-inset-left, 0px)));
 }
 
 .graphics-stopped__panel {

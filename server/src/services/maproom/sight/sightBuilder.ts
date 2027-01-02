@@ -107,34 +107,3 @@ export const ownRevealedCells = (save: Pick<OwnBaseSave, "homebase" | "outposts"
 export const attackerRevealedCells = (
   attackerBases: readonly { x: number; y: number }[],
 ): RevealedCell[] => attackerBases.map(({ x, y }) => ({ x, y }));
-
-/**
- * A short, stable fingerprint of a sight: the client's `sv`
- * (`fog-of-war.md` §5.1, §6), so it can tell its cached zones apart from a
- * sight that has changed without comparing the full source and revealed
- * lists itself. Sorted first, so the same sight hashes the same regardless
- * of which order its sources (own sight, alliance union) were assembled in.
- *
- * @param sources - Every sight circle in the combined sight.
- * @param revealed - Every always-visible cell in the combined sight.
- */
-export const sightVersionOf = (
-  sources: readonly SightSource[],
-  revealed: readonly RevealedCell[],
-): string => {
-  const key = (c: { x: number; y: number }) => c.x * 800 + c.y;
-  const sortedSources = [...sources].sort((a, b) => key(a) - key(b) || a.reach - b.reach);
-  const sortedRevealed = [...revealed].sort((a, b) => key(a) - key(b));
-
-  // djb2: fast, deterministic, collision-resistant enough for a cache-busting
-  // fingerprint that is never used for security.
-  let hash = 5381;
-  const feed = (text: string) => {
-    for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
-  };
-  for (const s of sortedSources) feed(`${s.x},${s.y},${s.reach};`);
-  feed("|");
-  for (const r of sortedRevealed) feed(`${r.x},${r.y};`);
-
-  return hash.toString(16).padStart(8, "0");
-};

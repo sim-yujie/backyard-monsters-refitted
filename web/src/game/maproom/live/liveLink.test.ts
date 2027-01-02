@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SightPush } from "../Sight";
 import { CHECK_MS, FIRST_RETRY_MS, LiveLink, MAX_RETRY_MS, PING_MS, WATCH_DEBOUNCE_MS, type LiveSocketLike } from "./liveLink";
 
 /** The live map's connection (beta 9): sign-in, watch, version check, quiet reconnects. */
@@ -33,7 +34,8 @@ class FakeSocket implements LiveSocketLike {
 let sockets: FakeSocket[];
 let watch: number[];
 let versions: { pairs: [number, number][]; all: boolean }[];
-let sights: number;
+let sights: SightPush[];
+let sightVersions: string[];
 let status: boolean[];
 
 const make = (token: string | null = "tok") =>
@@ -42,7 +44,8 @@ const make = (token: string | null = "tok") =>
     token: () => token,
     watchList: () => watch,
     onVersions: (pairs, all) => versions.push({ pairs, all }),
-    onSight: () => (sights += 1),
+    onSight: (push) => sights.push(push),
+    onSightVersion: (sv) => sightVersions.push(sv),
     onStatus: (up) => status.push(up),
     socket: () => {
       const socket = new FakeSocket();
@@ -57,7 +60,8 @@ beforeEach(() => {
   sockets = [];
   watch = [1, 2];
   versions = [];
-  sights = 0;
+  sights = [];
+  sightVersions = [];
   status = [];
 });
 afterEach(() => vi.useRealTimers());
@@ -71,6 +75,53 @@ const signIn = (link: LiveLink) => {
 };
 
 describe("LiveLink", () => {
+  it("a map opened again goes on from where its last link had got to", () => {
+    vi.setSystemTime(1_000_000);
+    const first = make();
+    const socket = signIn(first);
+    socket.hear({ type: "live.cells", id: "77-1", z: [[1, 2]], c: [] });
+    expect(first.place).toEqual({ id: null, heardAt: 1_000_000 });
+    vi.setSystemTime(1_005_000);
+    first.stop();
+    expect(first.place).toEqual({ id: null, heardAt: 1_005_000 });
+
+    vi.setSystemTime(1_065_000);
+    const next = new LiveLink({
+      url: "ws://x",
+      token: () => "tok",
+      watchList: () => watch,
+      onVersions: () => undefined,
+      onSight: () => undefined,
+      from: { id: "77-1", heardAt: 1_005_000 },
+      socket: () => {
+        const made = new FakeSocket();
+        sockets.push(made);
+        return made;
+      },
+      timers: { setTimeout, clearTimeout, setInterval, clearInterval },
+    });
+    const again = signIn(next);
+    expect(again.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "77-1", own: 1, away: 60_000 });
+    again.hear({ type: "live.own", c: [], all: 1 });
+    next.check();
+    expect(again.sent[2]).toEqual({ type: "live.watch", z: [1, 2], since: "77-1" });
+  });
+
+  it("after a break it says how long it was away; a check while up does not", () => {
+    vi.setSystemTime(1_000_000);
+    const link = make();
+    const socket = signIn(link);
+    expect(socket.sent[1]).toEqual({ type: "live.watch", z: [1, 2] });
+    link.check();
+    expect(socket.sent[2]).toEqual({ type: "live.watch", z: [1, 2] });
+    socket.drop();
+    vi.advanceTimersByTime(FIRST_RETRY_MS);
+    const back = sockets.at(-1)!;
+    back.opened();
+    back.hear({ type: "live.ok" });
+    expect(back.sent[1]).toEqual({ type: "live.watch", z: [1, 2], away: FIRST_RETRY_MS });
+  });
+
   it("signs in with the game token and watches at once", () => {
     const link = make();
     const socket = signIn(link);
@@ -84,12 +135,18 @@ describe("LiveLink", () => {
     const socket = signIn(make());
     socket.hear({ type: "live.zones", z: [[1, 4]] });
     socket.hear({ type: "live.zones", all: 1, z: [[1, 4], [2, 0], ["x", 1]] });
-    socket.hear({ type: "live.sight" });
+    const push = { from: "a.0.b", sv: "a.0.c", own: { w: 1, d: "" }, ally: { d: "AQE=" } };
+    socket.hear({ type: "live.sight", ...push });
+    // An older server's nudge, and a frame that is not one: a version no sight has, so the map asks.
+    socket.hear({ type: "live.sight", att: 5 });
+    socket.hear({ type: "live.zones", all: 1, sv: "a.0.d", z: [] });
     expect(versions).toEqual([
       { pairs: [[1, 4]], all: false },
       { pairs: [[1, 4], [2, 0]], all: true },
+      { pairs: [], all: true },
     ]);
-    expect(sights).toBe(1);
+    expect(sights).toEqual([push, { sv: "" }]);
+    expect(sightVersions).toEqual(["a.0.d"]);
   });
 
   it("a pan sends one watch once it settles, and none when the list did not change", () => {
@@ -135,7 +192,7 @@ describe("LiveLink", () => {
     const back = sockets.at(-1)!;
     back.opened();
     back.hear({ type: "live.ok" });
-    expect(back.sent.at(-1)).toEqual({ type: "live.watch", z: [1, 2] });
+    expect(back.sent.at(-1)).toEqual({ type: "live.watch", z: [1, 2], away: expect.any(Number) });
     expect(link.up).toBe(true);
   });
 
@@ -207,7 +264,7 @@ describe("LiveLink cells and catch-up (stage 2)", () => {
     const second = sockets.at(-1)!;
     second.opened();
     second.hear({ type: "live.ok" });
-    expect(second.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "7-0" });
+    expect(second.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "7-0", away: expect.any(Number) });
   });
 
   it("a push the map did not take (hidden tab) is not counted: coming back replays it", () => {

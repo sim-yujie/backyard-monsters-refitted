@@ -269,10 +269,18 @@ const joinWorld: WorldJoin = async (em, save, user) => {
   if (maproom1) em.remove(maproom1);
 };
 
+/** Imported on use, as {@link joinWorld}'s services are. */
+const tribeAttackOpen = async (userid: number): Promise<boolean> =>
+  (await import("../base/rowlessCheckpoint.js")).hasOpenMR1Attack(userid);
+
 /**
  * Moves a yard to Map Room 2 when {@link needsMapRoom2Join} says so. A save
  * that already holds a world id only has its flags set: joining again would
  * give it a second home cell.
+ *
+ * While an attack of theirs on a Map Room 1 tribe is still to land, nothing
+ * moves: the landing writes to the Map Room 1 row the join drops, and the
+ * attack was lost (live, 1 Jan 2027). The next catch-up after it moves the yard.
  *
  * @param em - The transaction the catch-up runs in.
  * @param save - The caught-up main yard.
@@ -283,6 +291,7 @@ const joinWorld: WorldJoin = async (em, save, user) => {
  *
  * @param join - The world work; a stand-in under test.
  * @param welcome - Starts the welcome days; a stand-in under test.
+ * @param attacking - Whether a tribe attack is still to land; a stand-in under test.
  * @returns Whether the yard moved.
  */
 export const joinMapRoom2 = async (
@@ -290,9 +299,11 @@ export const joinMapRoom2 = async (
   save: Save,
   user: User | null = null,
   join: WorldJoin = joinWorld,
-  welcome: (em: EntityManager, userid: number, now: number) => Promise<void> = recordMr2Join
+  welcome: (em: EntityManager, userid: number, now: number) => Promise<void> = recordMr2Join,
+  attacking: (userid: number) => Promise<boolean> = tribeAttackOpen
 ): Promise<boolean> => {
   if (!needsMapRoom2Join(save)) return false;
+  if (!save.worldid && (await attacking(save.userid))) return false;
   if (!save.worldid) await join(em, save, user);
   save.mr2upgraded = true;
   save.mapversion = MapRoomVersion.V2;

@@ -10,6 +10,7 @@ import {
   lastAutoAttackReplay,
   runAutoAttack,
 } from "../../../services/base/autoAttack/autoAttack.js";
+import { planBookOf } from "../../../services/base/autoAttack/planBook.js";
 import { smartMoveFor } from "../../../services/base/autoAttack/smartMove.js";
 import { replayQueuePlace } from "../../../services/base/combat/replayRunner.js";
 
@@ -44,6 +45,17 @@ export const autoAttackPlan: KoaController = async (ctx) => {
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...(await autoAttackPlanFor(user, baseid)) };
+};
+
+/**
+ * `GET /worldmapv2/repeatplans`: every saved Repeat attack of the player's as
+ * what it needs, and when their Repeats started. The map asks once a session
+ * and then says under a camp itself whether a Repeat can run.
+ */
+export const repeatPlans: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...(await planBookOf(user.userid)) };
 };
 
 /**

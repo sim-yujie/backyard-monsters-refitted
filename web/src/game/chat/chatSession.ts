@@ -323,6 +323,7 @@ export class ChatSession {
   private listeners = new Set<(state: ChatState) => void>();
   private teamListeners = new Set<(event: TeamEvent) => void>();
   private mailListeners = new Set<() => void>();
+  private discordListeners = new Set<() => void>();
   private maintenanceListeners = new Set<(notice: unknown) => void>();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -391,6 +392,14 @@ export class ChatSession {
     this.mailListeners.add(listener);
     return () => {
       this.mailListeners.delete(listener);
+    };
+  }
+
+  /** The player's Discord account was connected with a code, in Discord: the open window asks the server (`ui/discord/codeWay.ts`). */
+  onDiscordLinked(listener: () => void): () => void {
+    this.discordListeners.add(listener);
+    return () => {
+      this.discordListeners.delete(listener);
     };
   }
 
@@ -814,6 +823,9 @@ export class ChatSession {
         return;
       case "mail":
         for (const listener of [...this.mailListeners]) listener();
+        return;
+      case "discord_linked":
+        for (const listener of [...this.discordListeners]) listener();
         return;
       case "maintenance":
         for (const listener of [...this.maintenanceListeners]) listener(message);

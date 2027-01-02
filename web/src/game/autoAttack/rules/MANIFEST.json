@@ -1,0 +1,11 @@
+{
+  "files": {
+    "cap.ts": "40e7b6625bc9dc5f250b8902ee94a357ec83ae7d40bfad55d030282a587aed76",
+    "fee.ts": "02a826fd32ab174035496dc30fe64945541238f910322e1a2da079fd8d39d519",
+    "moves.ts": "b0f1d838b54f129f3fcb3a7dd0b3c1031a21e26842ba6659c88a92e0da60a2c6",
+    "needs.ts": "dd48a40ef0701555c35e6fa4d47cfa81fa325dfc38da1a30c979ee3e5b9ea155",
+    "verdict.ts": "958c0f031058b2617ef15b61f66796eb6e8cead33f390d54af8501c90aec11ce"
+  },
+  "count": 5,
+  "version": "b5d0cb80d22e8587"
+}

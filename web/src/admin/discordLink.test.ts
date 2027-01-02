@@ -12,6 +12,7 @@ const panel = (extra: Partial<DiscordLinkPanel> = {}): DiscordLinkPanel => ({
   shiny: 1400,
   each: 100,
   problem: null,
+  code: { channel: null, link: null, address: null },
   ...extra,
 });
 

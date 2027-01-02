@@ -16,7 +16,7 @@
   position: absolute;
   z-index: 5;
   /* Over the yard dock's left column (Map, Friends) and the yard switcher above it. */
-  left: max(20px, env(safe-area-inset-left));
+  left: max(20px, var(--safe-left, env(safe-area-inset-left, 0px)));
   bottom: max(196px, calc(env(safe-area-inset-bottom) + 176px));
   display: flex;
   align-items: flex-end;
@@ -241,8 +241,8 @@
   /* Over the yard switcher (1/12), which stands over the dock's left buttons. */
   .frostmaw-says {
     --frostmaw-bust: 80px;
-    left: max(var(--space-2), env(safe-area-inset-left));
-    right: max(var(--space-2), env(safe-area-inset-right));
+    left: max(var(--space-2), var(--safe-left, env(safe-area-inset-left, 0px)));
+    right: max(var(--space-2), var(--safe-right, env(safe-area-inset-right, 0px)));
     bottom: max(182px, calc(env(safe-area-inset-bottom) + 166px));
     max-width: none;
   }

@@ -22,7 +22,10 @@ import { isVisible, type RevealedCell, type SightSource } from "../../../game-ru
  * must answer exactly as the old full rebuild of the union would have
  * (`isVisible` over every member's circles and cells read fresh), the
  * `/sight` lists must hold the same circles and cells, and `sv` must move
- * exactly when the sight does.
+ * exactly when a cell the player sees, one of their own bases or an
+ * attacker's does. Three maps follow along on nothing but what they are sent
+ * (`since`), asking after every write, now and then, and never before the
+ * end: each must light exactly the same cells.
  */
 
 type Row = Record<string, unknown>;
@@ -44,10 +47,12 @@ mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
 
 const { getPlayerSight, getPlayerSightView, invalidateAllianceSight, invalidatePlayerSight, invalidateSight } =
   await import("./sightService.js");
+const { resetSightHistory } = await import("./sightHistory.js");
+const { SightCopy } = await import("../../../testing/sightCopy.js");
 const { resetAllianceSights } = await import("./allianceSight.js");
 const { allianceSightGenerationKey } = await import("./sightCacheKeys.js");
 const { flingerLevelsNow } = await import("../../yard/flingerLevelsNow.js");
-const { ownRevealedCells, ownSources, sightVersionOf } = await import("./sightBuilder.js");
+const { ownRevealedCells, ownSources } = await import("./sightBuilder.js");
 
 const WORLD = "w1";
 const ALLIANCE = 9;
@@ -86,7 +91,8 @@ const reference = async (looker: number, now: number) => {
   const own = saves.find((s) => s.userid === looker)!;
   const sources = [...ownSources(asOwn(own), levels).map(widen), ...allySources];
   const revealed = [...ownRevealedCells(asOwn(own)), ...allyRevealed];
-  return { sources, revealed, sv: sightVersionOf(sources, revealed) };
+  const mine = [...ownSources(asOwn(own), levels).map(widen), ...ownRevealedCells(asOwn(own))];
+  return { sources, revealed, mine };
 };
 
 const sortedKey = (list: readonly { x: number; y: number; reach?: number }[]) =>
@@ -214,7 +220,9 @@ const world = (rand: () => number, members: number) => {
   return { steps, now: () => now };
 };
 
-const compare = async (shape: HexShape, at: number, label: string) => {
+type Copy = InstanceType<typeof SightCopy>;
+
+const compare = async (shape: HexShape, at: number, label: string, copies: readonly Copy[] = []) => {
   process.env.MR2_HEX_SHAPE = shape;
   const looker = { userid: 1, alliance_id: ALLIANCE, save: tables.get(Save)!.find((s) => s.type === BaseType.MAIN && s.userid === 1) } as unknown as User;
   // The looker's own half fresh (its 30-second cache is today's behaviour, not what is checked here).
@@ -223,7 +231,11 @@ const compare = async (shape: HexShape, at: number, label: string) => {
   const view = await getPlayerSightView(looker);
   const lists = await getPlayerSight(looker);
 
+  for (const copy of copies) copy.apply(view.since(copy.sv));
+
   let checked = 0;
+  /** Every lit cell looked at, for telling whether the sight moved. */
+  const lit: string[] = [];
   // Every cell of the alliance's corner (across both seams), in 11 x 11 zones as getarea asks them.
   for (let zx = 760; zx < 860; zx += 11) {
     for (let zy = 760; zy < 860; zy += 11) {
@@ -233,6 +245,10 @@ const compare = async (shape: HexShape, at: number, label: string) => {
         const cell = { x: wrap(x!, MAP_WIDTH), y: wrap(y!, MAP_HEIGHT) };
         const want = isVisible(cell, expected.sources, expected.revealed, shape);
         if (seen !== want) throw new Error(`${label}: cell ${cell.x},${cell.y} is ${seen}, the full rebuild says ${want}`);
+        for (const copy of copies) {
+          if (copy.lit(cell.x, cell.y, shape) !== want) throw new Error(`${label}: a map shows ${cell.x},${cell.y} ${want ? "dark" : "lit"}`);
+        }
+        if (want) lit.push(key);
         checked++;
       }
     }
@@ -242,13 +258,15 @@ const compare = async (shape: HexShape, at: number, label: string) => {
     const x = (i * 263) % MAP_WIDTH;
     const y = (i * 151 + 7) % MAP_HEIGHT;
     const seen = view.zone(x, y, 0, 0, shape).get(`${x},${y}`);
-    expect(seen).toBe(isVisible({ x, y }, expected.sources, expected.revealed, shape));
+    const want = isVisible({ x, y }, expected.sources, expected.revealed, shape);
+    expect(seen).toBe(want);
+    for (const copy of copies) expect(copy.lit(x, y, shape)).toBe(want);
   }
   // The `/sight` lists hold the same circles and cells, and `sv` agrees with the view's.
   expect(sortedKey(lists.sources.map(({ x, y, reach }) => ({ x, y, reach })))).toBe(sortedKey(expected.sources));
   expect(sortedKey(lists.revealed)).toBe(sortedKey(expected.revealed));
   expect(lists.sv).toBe(view.sv);
-  return { checked, sv: view.sv, content: `${sortedKey(expected.sources)}|${sortedKey(expected.revealed)}` };
+  return { checked, sv: view.sv, content: `${lit.join(";")}|${sortedKey(expected.mine)}` };
 };
 
 afterAll(() => {
@@ -264,25 +282,31 @@ describe.each<HexShape>(["flat", "pointy"])("the in-memory alliance sight equals
     let svChecks = 0;
     for (let seed = 1; seed <= seeds; seed++) {
       resetAllianceSights();
+      resetSightHistory();
       strings.clear();
       bonusRows = [];
       const rand = random(seed * 7919 + (shape === "flat" ? 0 : 1));
       const { steps, now } = world(rand, 3 + Math.floor(rand() * 6));
       setSystemTime(new Date(START * 1000));
-      let last = await compare(shape, START, `seed ${seed} start`);
+      const [every, some, late] = [new SightCopy(), new SightCopy(), new SightCopy()];
+      let last = await compare(shape, START, `seed ${seed} start`, [every, some, late]);
       for (let i = 0; i < 40; i++) {
         const label = await steps[Math.floor(rand() * steps.length)]!();
-        const result = await compare(shape, now(), `seed ${seed} step ${i} (${label})`);
+        const result = await compare(shape, now(), `seed ${seed} step ${i} (${label})`, i % 7 === 6 ? [every, some] : [every]);
         // `sv` moves exactly when the sight does.
         expect({ label, svMoved: result.sv !== last.sv }).toEqual({ label, svMoved: result.content !== last.content });
         cells += result.checked;
         svChecks++;
         last = result;
       }
-      // A restart: read whole again, the same answer and the same `sv`.
+      await compare(shape, now(), `seed ${seed} end`, [late]);
+      // A restart: read whole again, the same answer and the same `sv`, and a map that holds it is sent nothing.
       resetAllianceSights();
-      const again = await compare(shape, now(), `seed ${seed} after restart`);
+      resetSightHistory();
+      const wholes = every.wholes;
+      const again = await compare(shape, now(), `seed ${seed} after restart`, [every]);
       expect(again.sv).toBe(last.sv);
+      expect(every.wholes).toBe(wholes);
     }
     expect(cells).toBeGreaterThan(seeds * 40 * 10_000);
     expect(svChecks).toBe(seeds * 40);

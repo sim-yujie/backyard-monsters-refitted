@@ -1,6 +1,7 @@
 /**
  * Copies the shared rules modules into the server tree: the combat rules, the
- * Map Room 2 range rule (issue #190) and the account rules (issue #213).
+ * Map Room 2 range rule (issue #190), the account rules (issue #213) and Repeat
+ * attack's verdict (`docs/design/auto-attack.md`).
  *
  *   cd web && node tools/sync-combat-rules.mjs          # copy and write manifests
  *   cd web && node tools/sync-combat-rules.mjs --check  # exit 1 on any drift
@@ -60,6 +61,11 @@ const MODULES = [
     name: "account",
     source: resolve(here, "../src/game/account/rules"),
     target: resolve(repo, "server/src/game-rules/account"),
+  },
+  {
+    name: "autoAttack",
+    source: resolve(here, "../src/game/autoAttack/rules"),
+    target: resolve(repo, "server/src/game-rules/autoAttack"),
   },
 ];
 const MANIFEST = "MANIFEST.json";

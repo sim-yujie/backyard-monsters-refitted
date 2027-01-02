@@ -3,6 +3,7 @@ export const LINK_REFUSALS = {
   off: "Connecting Discord is switched off right now.",
   tutorial: "Finish the tutorial first, then join our Discord.",
   expired: "That took too long. Try again.",
+  wrongCode: "This code is wrong or too old. Get a new code in the game.",
   wrongAccount: "You started this with another game account. Sign in to that one, or start again here.",
   tooNew: "This Discord account is less than 7 days old. Try again when it is older.",
   linkedElsewhere: "This Discord account is connected to another game account.",
@@ -14,6 +15,7 @@ export const LINK_REFUSALS = {
   notInServer: "You are not in our Discord server yet. Try again.",
   discordDown: "Discord did not respond. Try again in a few minutes.",
   noYard: "Your yard could not be found. Reload the game and try again.",
+  maintenance: "The game is closed for maintenance. Try again when it is open.",
   tooOften: "Too many tries. Wait an hour and try again.",
 } as const;
 

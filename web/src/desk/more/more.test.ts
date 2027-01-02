@@ -170,7 +170,7 @@ describe("changing a ban", () => {
 });
 
 describe("switches of their own", () => {
-  const link = { on: false, updatedAt: null, notSetUp: null, redirectUrl: "https://play.example/discord", linked: 12, paid: 1, shiny: 100, each: 100, problem: null };
+  const link = { on: false, updatedAt: null, notSetUp: null, redirectUrl: "https://play.example/discord", linked: 12, paid: 1, shiny: 100, each: 100, problem: null, code: { channel: null, link: null, address: "https://api.example/api/discord/interactions" } };
   const helper = (key: string): HTMLElement => document.querySelector<HTMLElement>(`main [data-at="${key}"]`)!;
 
   it("the everyday Frozen Wasteland is a line on Events, and is turned on only after the question", async () => {
@@ -203,6 +203,29 @@ describe("switches of their own", () => {
     expect(sent).toEqual([]);
     await press(/^Yes, turn on/);
     expect(sent).toMatchObject([{ at: "/discordlink", body: { on: true } }]);
+  });
+
+  it("puts up the post for codes in the channel the owner pasted, and asks first", async () => {
+    answers["/discordlink"] = { link };
+    answers["/discordlink/post"] = { link };
+    await open("#/more/helpers?at=discordLink");
+    expect(helper("discordLink").textContent).toContain("Not set up, so players see no code");
+    const ask = (): void => [...helper("discordLink").querySelectorAll("button")].find((one) => one.textContent!.startsWith("Put up the post"))!.click();
+    ask();
+    await settle();
+    expect(helper("discordLink").textContent).toContain("Paste the channel ID first.");
+    // The page reads again when the owner comes back from Discord with the ID.
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    const field = helper("discordLink").querySelector<HTMLInputElement>("input")!;
+    field.value = " 900000000000000777 ";
+    field.dispatchEvent(new Event("input"));
+    ask();
+    await settle();
+    expect(sent).toEqual([]);
+    await press(/^Yes, put it up/);
+    expect(sent).toMatchObject([{ at: "/discordlink/post", body: { channel: "900000000000000777" } }]);
   });
 
   it("Connect Discord says what is not set up, and the last problem", async () => {

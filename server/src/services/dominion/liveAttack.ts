@@ -301,6 +301,7 @@ export async function repeatAttack(
         message, lastBattle,
         repeatResult: {
           baseid: String(site.id), tribe: summary!.tribe, level: key.level,
+          startedAt: w.now,
           damageBefore, damageAfter: site.damage, damageAdded: Math.max(0, site.damage - damageBefore),
           conquered: site.damage >= TAKEOVER_DAMAGE, destroyed: outcome.destroyed ? 1 : 0,
           loot: loot.credited, lootLeft: loot.overflow, flung: outcome.flung,

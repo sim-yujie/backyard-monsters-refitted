@@ -34,7 +34,10 @@ import type { Context } from "koa";
  *     grep -h '"no-press"' logs/bymr-*.jsonl* | jq -r 'select(.message == "no-press" and .properties.userid == 1426) | .properties | "\(.route)\t\(.openSource // "-")/\(.openVia // "-")"' | sort | uniq -c | sort -rn
  *
  * A camp card's Repeat plan is also asked again by itself after a Repeat
- * ends: that line keeps the earlier open, with a larger `openAgeMs`.
+ * ends: that line keeps the earlier open, with a larger `openAgeMs`. Since the
+ * map answers most camp cards itself (`GET /worldmapv2/repeatplans`), a card
+ * asks only when monsters would have to move in; a Repeat's own line still
+ * carries how its card was opened.
  */
 
 export const NO_PRESS_LOG = "no-press";
