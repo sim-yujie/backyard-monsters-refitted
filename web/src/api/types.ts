@@ -998,6 +998,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * the player's Map Room) ride the owner's loads only.
    */
   chatservers?: string[];
+  /** The Map Room 2 world the yard is in, by id. */
+  worldid?: string | null;
   /** A visit's: where to hear the yard's changes while it is on screen, and the one-use ticket for it (`api/yardSocket.ts`). */
   yardlive?: YardLiveTicket;
   chattoken?: string;

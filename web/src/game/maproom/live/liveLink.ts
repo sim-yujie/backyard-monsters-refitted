@@ -10,6 +10,9 @@
  * - Catch-up: each push has an id; after a reconnect (or the tab coming back)
  *   the watch carries the last one the map took (`since`), and the server
  *   replays what it missed before the versions (`rp: 1`).
+ *   It also says how long it was away (`away`), and is told whose relation to
+ *   the player changed meanwhile, which no version carries (`live.redo`). A map
+ *   closed and opened again goes on from the last link's {@link LivePlace}.
  * - Watch: the zones on screen (and the player's own), sent after a pan
  *   settles ({@link WATCH_DEBOUNCE_MS}) and only when the list changed.
  * - Version check: the same watch sent again every {@link CHECK_MS}; the
@@ -49,7 +52,19 @@ export interface LiveTimers {
   clearInterval(handle: unknown): void;
 }
 
+/** Where a link had got to, for the next one to catch up from. */
+export interface LivePlace {
+  /** The last push id taken. */
+  readonly id: string | null;
+  /** When it last listened, ms since the epoch; null when it never did. */
+  readonly heardAt: number | null;
+}
+
 export interface LiveLinkOptions {
+  /** A map opened again: where its last link had got to. */
+  from?: LivePlace | null;
+  /** ms since the epoch (tests). */
+  now?: () => number;
   url: string;
   /** The game session's token, read fresh on each sign-in. */
   token: () => string | null;
@@ -62,8 +77,8 @@ export interface LiveLinkOptions {
    * id is then not counted as seen, so the next catch-up replays it.
    */
   onCells?: (frame: LiveCellsFrame) => boolean;
-  /** The player's own cells in full. */
-  onOwn?: (cells: LiveCellsFrame["c"]) => void;
+  /** The player's own cells in full; `all`: every one they own, as asked for on opening again. */
+  onOwn?: (cells: LiveCellsFrame["c"], all: boolean) => void;
   /** Players whose relation to this one changed: ask again the zones holding their cells. */
   onRedo?: (owners: number[]) => void;
   /** The player's sight changed: ask `/worldmapv2/sight` again. */
@@ -124,17 +139,36 @@ export class LiveLink {
   private lastSent: number[] = [];
   /** The last push id the map took; sent as `since` to catch up after a break. */
   private lastId: string | null = null;
+  /** When this map last stopped listening, or null when it never listened; while up, unused. */
+  private heardAt: number | null = null;
+  /** A map opened again still wants its own cells: their armies changed without moving a version. */
+  private ownDue: boolean;
+  private readonly now: () => number;
   private readonly open: LiveSocketFactory;
   private readonly timers: LiveTimers;
 
   constructor(private readonly options: LiveLinkOptions) {
     this.open = options.socket ?? browserSocket;
     this.timers = options.timers ?? browserTimers;
+    this.now = options.now ?? Date.now;
+    this.lastId = options.from?.id ?? null;
+    this.heardAt = options.from?.heardAt ?? null;
+    this.ownDue = options.from != null;
   }
 
   /** True while signed in and listening. */
   get up(): boolean {
     return this.signedIn;
+  }
+
+  /** Where the next link should go on from. */
+  get place(): LivePlace {
+    return { id: this.lastId, heardAt: this.signedIn ? this.now() : this.heardAt };
+  }
+
+  /** Every own cell has come, or none was asked for (a first visit reads them with their zones). */
+  get ownHeard(): boolean {
+    return !this.ownDue;
   }
 
   start(): void {
@@ -227,7 +261,7 @@ export class LiveLink {
         this.setSignedIn(true);
         this.lastSent = [];
         // Back after a break: the server replays what this map missed since its last push.
-        this.sendWatch(true, true);
+        this.sendWatch(true, true, this.heardAt);
         this.pingTimer = this.timers.setInterval(() => this.send({ type: "live.ping" }), PING_MS);
         this.checkTimer = this.timers.setInterval(() => this.sendWatch(true), CHECK_MS);
         return;
@@ -255,7 +289,11 @@ export class LiveLink {
         return;
       }
       case "live.own":
-        if (Array.isArray(message.c)) this.options.onOwn?.(message.c.filter(isCell));
+        if (Array.isArray(message.c)) {
+          const all = message.all === 1;
+          if (all) this.ownDue = false;
+          this.options.onOwn?.(message.c.filter(isCell), all);
+        }
         return;
       case "live.redo":
         if (Array.isArray(message.u)) this.options.onRedo?.(message.u.filter((id): id is number => typeof id === "number"));
@@ -266,11 +304,17 @@ export class LiveLink {
     }
   }
 
-  private sendWatch(force: boolean, catchUp = false): void {
+  private sendWatch(force: boolean, catchUp = false, heardAt: number | null = null): void {
     const list = this.options.watchList().slice(0, MAX_WATCH);
     if (!force && sameList(list, this.lastSent)) return;
     this.lastSent = list;
-    this.send({ type: "live.watch", z: list, ...(catchUp && this.lastId && { since: this.lastId }) });
+    this.send({
+      type: "live.watch",
+      z: list,
+      ...(catchUp && this.lastId && { since: this.lastId }),
+      ...(catchUp && this.ownDue && { own: 1 }),
+      ...(heardAt !== null && { away: Math.max(0, this.now() - heardAt) }),
+    });
   }
 
   private send(message: unknown): void {
@@ -280,6 +324,7 @@ export class LiveLink {
   private setSignedIn(up: boolean): void {
     if (this.signedIn === up) return;
     this.signedIn = up;
+    if (!up) this.heardAt = this.now();
     this.options.onStatus?.(up);
   }
 

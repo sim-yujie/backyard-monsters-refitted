@@ -3,7 +3,7 @@ import type { OffsetCell } from "@/game/HexGrid";
 import type { ZoneRecord, ZoneStore } from "../ZoneStore";
 import { zoneChanges } from "./cellChanges";
 import type { CellRings, RingTier } from "./CellRings";
-import { CHECK_MS, LiveLink, MAX_WATCH, type LiveCellsFrame, type LiveLinkOptions } from "./liveLink";
+import { CHECK_MS, LiveLink, MAX_WATCH, type LiveCellsFrame, type LiveLinkOptions, type LivePlace } from "./liveLink";
 
 /**
  * The live map in Map Room 2 (beta 9, stages 1-2), between the connection
@@ -50,17 +50,27 @@ export class LiveUpdates {
     return this.link?.up ?? false;
   }
 
-  /** Connects (once the own yard load said where the socket server is). */
-  start(url: string): void {
+  /** The player's own cells are as they are now (`LiveLink.ownHeard`). */
+  get ownHeard(): boolean {
+    return this.link?.ownHeard ?? false;
+  }
+
+  /**
+   * Connects (once the own yard load said where the socket server is). `from`: where the link of
+   * this map's last visit had got to, to catch up from there.
+   */
+  start(url: string, from: LivePlace | null = null): void {
     if (this.stopped || this.link) return;
     this.link = new LiveLink({
       url,
+      from,
       token: this.options.token,
       watchList: () => this.options.store.watchList(MAX_WATCH),
       onVersions: (pairs, all) => this.versions(pairs, all),
       onCells: (frame) => this.cells(frame),
-      onOwn: (cells) => {
-        if (!this.stopped && !this.hidden()) this.options.store.applyOwnCells(cells);
+      // Every own cell at once is the catch-up of a map opened again: taken by a hidden tab too.
+      onOwn: (cells, all) => {
+        if (!this.stopped && (all || !this.hidden())) this.options.store.applyOwnCells(cells);
       },
       onRedo: (owners) => {
         if (!this.stopped && this.options.store.reaskOwners(owners) > 0) void this.options.store.pumpLive();
@@ -77,13 +87,16 @@ export class LiveUpdates {
     }, CHECK_MS);
   }
 
-  stop(): void {
+  /** The map closed. Returns where the link had got to, for the next visit. */
+  stop(): LivePlace | null {
+    const place = this.link?.place ?? null;
     this.stopped = true;
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibility);
     if (this.sightTimer) clearInterval(this.sightTimer);
     this.sightTimer = null;
     this.link?.stop();
     this.link = null;
+    return place;
   }
 
   viewChanged(): void {

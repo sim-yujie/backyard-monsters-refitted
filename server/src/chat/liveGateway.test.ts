@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
+  AWAY_MARGIN_MS,
   closeLive,
   fanOutOwn,
   fanOutSight,
@@ -176,6 +177,8 @@ describe("live map gateway: pushed cells and the fog (stage 2)", () => {
   let sightDelay = 0;
   let log: LogRead = { entries: [], complete: true };
   let logAsked: string[] = [];
+  let missed: number[] = [];
+  let relationsAsked: [number, number][] = [];
 
   const cell = (x: number, y: number, uid: number, extra: Record<string, unknown> = {}) =>
     [x, y, { uid, b: 2, n: `p${uid}`, bid: `b${x}${y}`, l: 20, dm: 0, ...extra }] as [number, number, unknown];
@@ -190,6 +193,8 @@ describe("live map gateway: pushed cells and the fog (stage 2)", () => {
     sightDelay = 0;
     log = { entries: [], complete: true };
     logAsked = [];
+    missed = [];
+    relationsAsked = [];
     initLiveGateway({
       authenticate: async (token) => identities[token] ?? null,
       versions: async (_world, ids) => ids.map(() => 5),
@@ -203,6 +208,11 @@ describe("live map gateway: pushed cells and the fog (stage 2)", () => {
         logAsked.push(since);
         return log;
       },
+      ownCells: async (userId, world) => (world === "w" ? [[3, 4, { uid: userId, mine: 1 }]] : []),
+      relationsSince: async (userId, from) => {
+        relationsAsked.push([userId, from]);
+        return missed;
+      },
       warn: () => {},
     });
   });
@@ -212,6 +222,33 @@ describe("live map gateway: pushed cells and the fog (stage 2)", () => {
     await s.frame({ type: "live.watch", z: zones, ...(since && { since }) });
     return s;
   };
+
+  test("a map that was away is told whose relation to the player changed meanwhile, before the versions", async () => {
+    missed = [2, 3];
+    const before = Date.now();
+    const a = await signedIn("a");
+    await a.frame({ type: "live.watch", z: [ZONE], away: 10_000 });
+    expect(a.sent.slice(-2)).toEqual([{ type: "live.redo", u: [2, 3] }, { type: "live.zones", all: 1, z: [[ZONE, 5]] }]);
+    expect(relationsAsked[0]![0]).toBe(1);
+    expect(Math.abs(relationsAsked[0]![1] - (before - 10_000 - AWAY_MARGIN_MS))).toBeLessThan(1_000);
+    // None missed, no `away`, or nonsense in it: nothing said.
+    missed = [];
+    a.sent.length = 0;
+    await a.frame({ type: "live.watch", z: [ZONE], away: 5 });
+    await a.frame({ type: "live.watch", z: [ZONE], away: "x" });
+    await a.frame({ type: "live.watch", z: [ZONE] });
+    expect(a.sent.some((message) => message.type === "live.redo")).toBe(false);
+    expect(relationsAsked.length).toBe(2);
+  });
+
+  test("a map opened again is sent every cell the player owns, once a socket", async () => {
+    const a = await signedIn("a");
+    a.sent.length = 0;
+    await a.frame({ type: "live.watch", z: [ZONE], own: 1 });
+    await a.frame({ type: "live.watch", z: [ZONE], own: 1 });
+    await Bun.sleep(0);
+    expect(a.sent.filter((message) => message.type === "live.own")).toEqual([{ type: "live.own", c: [[3, 4, { uid: 1, mine: 1 }]], all: 1 }]);
+  });
 
   test("a zone the watcher's fog hides entirely is refused: never watched, no version", async () => {
     const a = await watching("a", [ZONE, FAR]);

@@ -71,6 +71,53 @@ const signIn = (link: LiveLink) => {
 };
 
 describe("LiveLink", () => {
+  it("a map opened again goes on from where its last link had got to", () => {
+    vi.setSystemTime(1_000_000);
+    const first = make();
+    const socket = signIn(first);
+    socket.hear({ type: "live.cells", id: "77-1", z: [[1, 2]], c: [] });
+    expect(first.place).toEqual({ id: null, heardAt: 1_000_000 });
+    vi.setSystemTime(1_005_000);
+    first.stop();
+    expect(first.place).toEqual({ id: null, heardAt: 1_005_000 });
+
+    vi.setSystemTime(1_065_000);
+    const next = new LiveLink({
+      url: "ws://x",
+      token: () => "tok",
+      watchList: () => watch,
+      onVersions: () => undefined,
+      onSight: () => undefined,
+      from: { id: "77-1", heardAt: 1_005_000 },
+      socket: () => {
+        const made = new FakeSocket();
+        sockets.push(made);
+        return made;
+      },
+      timers: { setTimeout, clearTimeout, setInterval, clearInterval },
+    });
+    const again = signIn(next);
+    expect(again.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "77-1", own: 1, away: 60_000 });
+    again.hear({ type: "live.own", c: [], all: 1 });
+    next.check();
+    expect(again.sent[2]).toEqual({ type: "live.watch", z: [1, 2], since: "77-1" });
+  });
+
+  it("after a break it says how long it was away; a check while up does not", () => {
+    vi.setSystemTime(1_000_000);
+    const link = make();
+    const socket = signIn(link);
+    expect(socket.sent[1]).toEqual({ type: "live.watch", z: [1, 2] });
+    link.check();
+    expect(socket.sent[2]).toEqual({ type: "live.watch", z: [1, 2] });
+    socket.drop();
+    vi.advanceTimersByTime(FIRST_RETRY_MS);
+    const back = sockets.at(-1)!;
+    back.opened();
+    back.hear({ type: "live.ok" });
+    expect(back.sent[1]).toEqual({ type: "live.watch", z: [1, 2], away: FIRST_RETRY_MS });
+  });
+
   it("signs in with the game token and watches at once", () => {
     const link = make();
     const socket = signIn(link);
@@ -135,7 +182,7 @@ describe("LiveLink", () => {
     const back = sockets.at(-1)!;
     back.opened();
     back.hear({ type: "live.ok" });
-    expect(back.sent.at(-1)).toEqual({ type: "live.watch", z: [1, 2] });
+    expect(back.sent.at(-1)).toEqual({ type: "live.watch", z: [1, 2], away: expect.any(Number) });
     expect(link.up).toBe(true);
   });
 
@@ -207,7 +254,7 @@ describe("LiveLink cells and catch-up (stage 2)", () => {
     const second = sockets.at(-1)!;
     second.opened();
     second.hear({ type: "live.ok" });
-    expect(second.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "7-0" });
+    expect(second.sent[1]).toEqual({ type: "live.watch", z: [1, 2], since: "7-0", away: expect.any(Number) });
   });
 
   it("a push the map did not take (hidden tab) is not counted: coming back replays it", () => {

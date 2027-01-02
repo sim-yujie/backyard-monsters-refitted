@@ -127,15 +127,33 @@ export const buildOwnerCells = (
   RequestContext.create(postgres.orm.em, async () => {
     const wanted = unique(coords);
     if (!wanted.length) return [];
-    const rows = await loadRows(world, wanted, userid);
-    if (!rows.length) return [];
-    const user = await postgres.em.findOne(User, { userid }, { populate: ["save"], fields: ["userid", "username", "pic_square", "alliance_id", ...OWN_SAVE_FIELDS] });
-    if (!user) return [];
-    const owned = rows.map((row) => [row.x, row.y] as [number, number]);
-    const { cells } = await payloadsAt(cellContext(user as unknown as User), world, owned, rows, true);
-    // Only cells that really are theirs (a row whose owner was gone builds as ground).
-    return cells.filter(([, , payload]) => (payload as { mine?: unknown } | undefined)?.mine === 1);
+    return ownerPayloads(userid, world, await loadRows(world, wanted, userid));
   });
+
+/**
+ * Every cell `userid` owns in `world`, as their own `getarea` gives them: for a map opened again
+ * (`live.watch` with `own`), as their armies and resources move no zone's version.
+ */
+export const buildAllOwnCells = (userid: number, world: string): Promise<PushedCell[]> =>
+  RequestContext.create(postgres.orm.em, async () => {
+    const rows = (await postgres.em.find(
+      WorldMapCell,
+      { uid: userid, world, map_version: MapRoomVersion.V2 },
+      { populate: ["save"], fields: CELL_SAVE_FIELDS },
+    )) as unknown as MapCell[];
+    return ownerPayloads(userid, world, rows);
+  });
+
+/** The payloads of `rows`, all `userid`'s own, as that player sees them. */
+const ownerPayloads = async (userid: number, world: string, rows: readonly MapCell[]): Promise<PushedCell[]> => {
+  if (!rows.length) return [];
+  const user = await postgres.em.findOne(User, { userid }, { populate: ["save"], fields: ["userid", "username", "pic_square", "alliance_id", ...OWN_SAVE_FIELDS] });
+  if (!user) return [];
+  const owned = rows.map((row) => [row.x, row.y] as [number, number]);
+  const { cells } = await payloadsAt(cellContext(user as unknown as User), world, owned, rows, true);
+  // Only cells that really are theirs (a row whose owner was gone builds as ground).
+  return cells.filter(([, , payload]) => (payload as { mine?: unknown } | undefined)?.mine === 1);
+};
 
 /** The players these players have ever attacked (whose fog reveals their bases). */
 export const defendersOf = (userids: readonly number[]): Promise<number[]> =>

@@ -1,6 +1,6 @@
 import { CHAT_SOCKET_LIMITS } from "../config/SpamLimitConfig.js";
 import type { HexShape } from "../game-rules/maproom/range.js";
-import type { CellsMessage, OwnMessage, SightMessage } from "../services/maproom/live/liveZones.js";
+import { RELATIONS_MS, type CellsMessage, type OwnMessage, type SightMessage } from "../services/maproom/live/liveZones.js";
 import { inZoneAnswer, maskShows, zoneMask, type LiveSight, type ZoneMask } from "../services/maproom/live/liveFog.js";
 import type { PushedCell } from "../services/maproom/live/liveCells.js";
 import type { SocketData } from "./chatState.js";
@@ -15,13 +15,16 @@ type ServerWebSocket<T> = import("bun").ServerWebSocket<T>;
  * off and never meets chat's one-connection-per-player rule. From then on
  * the socket only carries `live.*` frames:
  *
- * - `live.watch {z: [zoneId, ...], since?}`: the zones the map has on screen
+ * - `live.watch {z: [zoneId, ...], since?, away?}`: the zones the map has on screen
  *   (at most {@link MAX_WATCHED}); replaces the last list, and is also the
  *   map's 5-minute version check. A zone the player's fog hides entirely is
  *   refused (never watched, no version). Answered with `live.zones` holding
  *   every watched zone's version; with `since` (the last push id the map
  *   saw, after a reconnect) first with `live.cells` `rp:1`, everything the
- *   log holds since then for those zones ({@link replay}).
+ *   log holds since then for those zones ({@link replay}), and with `away`
+ *   (how long the map was not listening, ms) with a `live.redo` naming the
+ *   players whose relation to this one changed meanwhile. `own: 1` (a map
+ *   opened again) also brings every cell the player owns (`live.own` `all: 1`).
  * - `live.cells {id, z: [[zoneId, version, from?]...], c: [[x, y, cell]...], ad?, rz?}`
  *   pushed when watched zones change (stage 2): each changed cell exactly as
  *   the player's own `getarea` would give it, minus what only they see
@@ -85,6 +88,10 @@ export interface LiveGatewayDeps {
   shape(): HexShape;
   /** The pushes logged after `since` (`livemap:log`). */
   readLog?(since: string): Promise<LogRead>;
+  /** The players whose relation to this one changed since `from`, ms (`readRelationsSince`). */
+  relationsSince?(userId: number, from: number): Promise<number[]>;
+  /** Every cell the player owns in the world, in full (`buildAllOwnCells`). */
+  ownCells?(userId: number, world: string): Promise<PushedCell[]>;
   /** These players have a live map open here, as of `at` (ms). */
   present?(userIds: readonly number[], at: number): Promise<void>;
   warn(message: string): void;
@@ -109,6 +116,8 @@ export interface LiveSocket extends LiveIdentity {
   /** The last read failed: pushes go out as versions only until a retry works. */
   sightFailed?: boolean;
   sightRetry?: ReturnType<typeof setTimeout> | null;
+  /** The player's own cells were sent whole on this socket ({@link tellOwnCells}). */
+  ownTold?: boolean;
   /** Pushes waiting for the sight being re-read ({@link holdPush}). */
   held?: { push: PreparedPush; z: [number, number][] }[] | null;
 }
@@ -261,13 +270,13 @@ export const routeLive = async (ws: ServerWebSocket<SocketData>, data: string | 
     return true;
   }
 
-  let message: { type?: unknown; z?: unknown; since?: unknown };
+  let message: { type?: unknown; z?: unknown; since?: unknown; away?: unknown; own?: unknown };
   try {
     message = JSON.parse(typeof data === "string" ? data : data.toString());
   } catch {
     return true;
   }
-  if (message.type === "live.watch") await setWatch(live, message.z, isLogId(message.since) ? message.since : null);
+  if (message.type === "live.watch") await setWatch(live, message.z, isLogId(message.since) ? message.since : null, awayOf(message.away), message.own === 1);
   // `live.ping` and anything else: nothing to do (the frame itself resets the idle timer).
   return true;
 };
@@ -326,7 +335,38 @@ const signIn = async (ws: ServerWebSocket<SocketData>, text: string): Promise<vo
   send(socket, { type: "live.ok" });
 };
 
-const setWatch = async (socket: LiveSocket, raw: unknown, since: string | null, now: number = Date.now()): Promise<void> => {
+/** Added to the time a map says it was away: a change written just before, still in its bundle. */
+export const AWAY_MARGIN_MS = 60_000;
+
+/** `live.watch`'s `away` (ms the map was not listening), or null for none or nonsense. */
+const awayOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(value, RELATIONS_MS) : null;
+
+/** `live.redo` for every relation that changed since `from`. */
+const tellMissedRelations = async (socket: LiveSocket, from: number): Promise<void> => {
+  if (!deps?.relationsSince) return;
+  try {
+    const others = await deps.relationsSince(socket.userId, from);
+    if (others.length && byUser.get(socket.userId)?.has(socket)) send(socket, { type: "live.redo", u: others });
+  } catch (error) {
+    deps.warn(`Live map relations not read: ${error}`);
+  }
+};
+
+/** `live.own` with every cell the player owns, once per socket (a map asks once, as it opens). */
+const tellOwnCells = async (socket: LiveSocket): Promise<void> => {
+  if (!deps?.ownCells || socket.ownTold) return;
+  socket.ownTold = true;
+  try {
+    const cells = await deps.ownCells(socket.userId, socket.world);
+    if (byUser.get(socket.userId)?.has(socket)) send(socket, { type: "live.own", c: cells, all: 1 });
+  } catch (error) {
+    // Nothing said: the map asks for their zones itself after a moment.
+    deps.warn(`Live map own cells not read: ${error}`);
+  }
+};
+
+const setWatch = async (socket: LiveSocket, raw: unknown, since: string | null, away: number | null = null, own = false, now: number = Date.now()): Promise<void> => {
   if (!deps || !Array.isArray(raw)) return;
   // The 5-minute check also re-reads the sight: a Flinger finishing on its clock is written nowhere.
   if (now - socket.sightAt > SIGHT_REFRESH_MS) await loadSight(socket);
@@ -343,6 +383,10 @@ const setWatch = async (socket: LiveSocket, raw: unknown, since: string | null, 
 
   // Back after a short break: what the log holds since the last push it saw, before the versions.
   if (since) await replay(socket, since);
+  // And whose relation to the player changed meanwhile: no version carries that.
+  if (away !== null) await tellMissedRelations(socket, now - away - AWAY_MARGIN_MS);
+  // A map opened again: the player's own cells, whose armies move no version. Not waited for.
+  if (own) void tellOwnCells(socket);
 
   // The answer: at once, or (a second watch inside the gap) once the gap is over, for the list then.
   const wait = socket.lastWatchAt + MIN_WATCH_GAP_MS - now;

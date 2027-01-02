@@ -43,6 +43,14 @@ export const zoneVersionsKey = (world: string): string => `livemap:zv:${world}`;
 export const LIVE_LOG_KEY = "livemap:log";
 /** Players with a live map open: score = when a gateway last said so, ms (stage 2). */
 export const LIVE_PRESENT_KEY = "livemap:present";
+/**
+ * Whose relation to this player changed (a truce, friends, an attack) and when, ms: a relation is
+ * never in a zone's version, so a map that was closed meanwhile asks for these (`live.watch` with
+ * `away`) and is told who they were, as if it had been open.
+ */
+export const relationsKey = (userid: number): string => `livemap:rel:${userid}`;
+/** How long a relation change is kept for a closed map. The map forgets itself sooner (11 h). */
+export const RELATIONS_MS = 12 * 60 * 60_000;
 /** How far back a reconnecting map can catch up from the log. */
 export const REPLAY_MS = 5 * 60_000;
 /** A player counts as having the map open for this long after a gateway last said so. */
@@ -417,6 +425,25 @@ export class LiveZoneWriter implements LiveMarkSink {
     }
   }
 
+  /** Notes each pair for both players' closed maps ({@link relationsKey}). */
+  private async recordRelations(pairs: [number, number][]): Promise<void> {
+    const others = new Map<number, Set<number>>();
+    for (const [a, b] of pairs) {
+      for (const [viewer, other] of [[a, b], [b, a]] as const) {
+        let set = others.get(viewer);
+        if (!set) others.set(viewer, (set = new Set()));
+        set.add(other);
+      }
+    }
+    const at = (this.deps.now ?? Date.now)();
+    for (const [viewer, set] of others) {
+      const key = relationsKey(viewer);
+      await this.deps.redis.send("ZADD", [key, ...[...set].flatMap((other) => [String(at), String(other)])]);
+      await this.deps.redis.send("ZREMRANGEBYSCORE", [key, "-inf", String(at - RELATIONS_MS)]);
+      await this.deps.redis.send("PEXPIRE", [key, String(RELATIONS_MS)]);
+    }
+  }
+
   /**
    * A relation between two players changed (a truce, a friendship, an attack): only they see it
    * (`t`, `fr`, `fp`, `ak`, `ho`), so each of them with a map open is told who the other is; their
@@ -424,6 +451,7 @@ export class LiveZoneWriter implements LiveMarkSink {
    * screen). Nothing public changes.
    */
   private async publishRelations(pairs: [number, number][]): Promise<void> {
+    await this.recordRelations(pairs);
     const everyone = [...new Set(pairs.flat())];
     const present = new Set(await this.presentAmong(everyone));
     if (!present.size) return;
@@ -445,6 +473,12 @@ export class LiveZoneWriter implements LiveMarkSink {
     }
   }
 }
+
+/** The players whose relation to `userid` changed since `from` (ms). */
+export const readRelationsSince = async (redis: Pick<LiveRedis, "send">, userid: number, from: number): Promise<number[]> => {
+  const raw = (await redis.send("ZRANGEBYSCORE", [relationsKey(userid), String(Math.floor(from)), "+inf"])) as unknown[] | null;
+  return (raw ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0);
+};
 
 /** One zone's version as `getarea` sends it (`zv`); 0 when it never changed or Redis is down. */
 export const readZoneVersion = async (redis: Pick<LiveRedis, "send">, world: string, id: number): Promise<number> => {

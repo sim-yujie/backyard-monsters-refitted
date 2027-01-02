@@ -5,7 +5,8 @@ import { User } from "../database/models/user.model.js";
 import { BaseType } from "../enums/Base.js";
 import { sessionUser } from "../middleware/auth.js";
 import { postgres, redis } from "../server.js";
-import { LIVE_LOG_KEY, LIVE_PRESENT_KEY, PRESENT_MS, readZoneVersions, type CellsMessage } from "../services/maproom/live/liveZones.js";
+import { LIVE_LOG_KEY, LIVE_PRESENT_KEY, PRESENT_MS, readRelationsSince, readZoneVersions, type CellsMessage } from "../services/maproom/live/liveZones.js";
+import { buildAllOwnCells } from "../services/maproom/live/liveCells.js";
 import { getPlayerSightView } from "../services/maproom/sight/sightService.js";
 import { devConfig } from "../config/GameConfig.js";
 import { mr2HexShape } from "../config/MapRoom2Config.js";
@@ -79,6 +80,8 @@ export const liveGatewayDeps = (): LiveGatewayDeps => ({
     }),
   shape: () => mr2HexShape(),
   readLog: (since) => readLiveLog((command, args) => redis.send(command, args), since),
+  relationsSince: (userId, from) => readRelationsSince(redis, userId, from),
+  ownCells: (userId, world) => buildAllOwnCells(userId, world),
   // Who has a map open, for the owner's own channel (`liveZones.ts`); stale names drop off by age.
   present: async (userIds, at) => {
     await redis.send("ZADD", [LIVE_PRESENT_KEY, ...userIds.flatMap((id) => [String(at), String(id)])]);
