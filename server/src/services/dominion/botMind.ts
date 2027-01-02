@@ -38,7 +38,7 @@ export const mindOf = (w: World, slot: number): BotMind => {
     const skill = place < STRONG ? 0.88 + 0.12 * within : place >= 1 - WEAK ? 0.15 + 0.2 * within : 0.45 + 0.3 * within;
     mind = {
       skill,
-      land: Math.round(6 + 10 * skill + 10 * chance(w, "land", slot)),
+      land: Math.round(4 + 18 * skill + 3 * chance(w, "land", slot)),
       kit: skill > 0.4 || chance(w, "kit", slot) > 0.5 ? 3 : 2,
     };
     known.set(slot, mind);

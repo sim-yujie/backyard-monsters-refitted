@@ -155,8 +155,8 @@ const MOST_GROUND = 8;
 const newGround = (w: World, slot: number, site: Site): number =>
   NEW_GROUND * Math.min(MOST_GROUND, ...[w.seats[slot]!.home, ...territory(w, slot).map(({ id }) => id)].map((id) => distance(id, site.id)));
 
-/** What a rival loses counts too, in a race for points: this share of it. */
-const RIVAL_LOSS = 0.5;
+/** What a rival loses counts too, in a race for points: this share of it to the best player, and less to one who watches the race less. */
+const RIVAL_LOSS = 0.85;
 
 /**
  * What holding the land is worth: the points of what stands on it, its income
@@ -167,7 +167,7 @@ export const landValue = (w: World, { slot, mind, held, worth }: Outlook, site: 
   const hours = Math.min(KEEPS_FOR, dominionEndsAt(w.startsAt) - w.now) / HOUR;
   const average = RESOURCE_KEYS.reduce((total, key) => total + worth[key], 0) / RESOURCE_KEYS.length;
   const income = OUTPOST_HOUR * hours * (INCOME_POINTS + average) * (1 + Math.max(0, groundAt(site.id, w).height - 100) / 200);
-  const loss = site.owner === null ? 0 : (points + income) * RIVAL_LOSS;
+  const loss = site.owner === null ? 0 : (points + income) * RIVAL_LOSS * mind.skill;
   return (points + income + newGround(w, slot, site)) * keeps(w, mind, held) + loss - spend(evenly(price(w, slot, site)), worth);
 };
 
