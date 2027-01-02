@@ -293,6 +293,16 @@ describe("live map gateway: the sight itself", () => {
     expect(a.sent).toHaveLength(1);
   });
 
+  test("a finish that stays due after its read is not read every second", async () => {
+    dueAt = Math.floor(Date.now() / 1000) - 5;
+    await signedIn("a");
+    for (let second = 0; second < 60; second += 1) {
+      jest.advanceTimersByTime(1_000);
+      await settle();
+    }
+    expect(reads).toBe(2);
+  });
+
   test("a closed socket is told nothing more", async () => {
     const a = await signedIn("a");
     a.sent.length = 0;

@@ -130,6 +130,8 @@ export interface LiveSocket extends LiveIdentity {
   tellTimer?: ReturnType<typeof setTimeout> | null;
   /** Reads the sight again when a Flinger's countdown runs out, which no write announces. */
   dueTimer?: ReturnType<typeof setTimeout> | null;
+  /** The finish last read for: one that stays due after its read waits {@link SIGHT_REFRESH_MS}, never a second. */
+  dueRead?: number;
   /** Pushes waiting for the sight being re-read ({@link holdPush}). */
   held?: { push: PreparedPush; z: [number, number][] }[] | null;
 }
@@ -266,8 +268,11 @@ const noteSight = (socket: LiveSocket): void => {
   const dueAt = socket.sight?.dueAt;
   if (dueAt !== undefined) {
     // Half a second into that second, so the level read is the new one.
-    const wait = Math.min(MAX_DUE_MS, Math.max(1_000, dueAt * 1000 + 500 - Date.now()));
+    const soonest = socket.dueRead !== undefined && dueAt <= socket.dueRead ? SIGHT_REFRESH_MS : 1_000;
+    const wait = Math.min(MAX_DUE_MS, Math.max(soonest, dueAt * 1000 + 500 - Date.now()));
     socket.dueTimer = setTimeout(() => {
+      // A wait cut short at a day has not reached its finish yet.
+      if (dueAt * 1000 <= Date.now()) socket.dueRead = dueAt;
       sightChanged(socket);
       void loadSight(socket);
     }, wait);
