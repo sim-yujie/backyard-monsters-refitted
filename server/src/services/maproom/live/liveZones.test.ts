@@ -315,6 +315,14 @@ describe("LiveZoneWriter cells (stage 2)", () => {
     expect(pushes(redis)).toEqual([]);
   });
 
+  test("a saved Repeat plan is told to its player with a map open, and to nobody else", async () => {
+    const { writer, redis } = withCells();
+    redis.zsets.set(LIVE_PRESENT_KEY, new Map([["7", NOW]]));
+    writer.plans([7, 8]);
+    await writer.flush();
+    expect(redis.published).toEqual([{ channel: LIVE_OWN_CHANNEL, message: { u: 7, pl: 1 } }]);
+  });
+
   test("a relation change is kept for both players' closed maps, for as long as one may be kept", async () => {
     const { writer, redis } = withCells();
     redis.zsets.set(relationsKey(7), new Map([["5", NOW - RELATIONS_MS - 1]]));

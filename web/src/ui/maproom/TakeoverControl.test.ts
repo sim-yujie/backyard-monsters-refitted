@@ -84,14 +84,12 @@ describe("TakeoverControl", () => {
     return { control, quote: quoteSpy, takeOver, onTaken };
   };
 
-  it("on Kozu before it is destroyed: disabled, with the reason", async () => {
+  it("on Kozu before it is destroyed: disabled, with the reason at once, and nothing asked", async () => {
     const { control, quote } = make(async () => quoteOf());
     control.setCell(KOZU, camp());
     expect(control.button.hidden).toBe(false);
-    expect(control.button.disabled).toBe(true);
-    expect(control.detail.textContent).toContain("Checking");
     await flush();
-    expect(quote).toHaveBeenCalledWith("2000241208");
+    expect(quote).not.toHaveBeenCalled();
     expect(control.button.disabled).toBe(true);
     expect(control.detail.textContent).toBe("Not yet: destroy at least 90% of this yard first.");
     expect(control.button.title).toBe("Not yet: destroy at least 90% of this yard first.");
@@ -100,14 +98,16 @@ describe("TakeoverControl", () => {
   it("asks once per cell state, not on every panel refresh", async () => {
     const { control, quote } = make(async () => quoteOf());
     control.setCell(KOZU, camp());
-    control.setCell(KOZU, camp());
-    control.setCell(KOZU, camp());
     await flush();
-    expect(quote).toHaveBeenCalledTimes(1);
-    // The camp was destroyed meanwhile: ask again.
+    expect(quote).not.toHaveBeenCalled();
+    // The camp was destroyed meanwhile: ask.
+    control.setCell(KOZU, camp(1));
+    expect(control.detail.textContent).toContain("Checking");
+    control.setCell(KOZU, camp(1));
     control.setCell(KOZU, camp(1));
     await flush();
-    expect(quote).toHaveBeenCalledTimes(2);
+    expect(quote).toHaveBeenCalledTimes(1);
+    expect(quote).toHaveBeenCalledWith("2000241208");
   });
 
   it("an eligible camp shows the price and opens the dialog with it", async () => {
@@ -174,7 +174,7 @@ describe("TakeoverControl", () => {
     const first = new Promise<TakeoverQuoteResponse>((resolve) => (release = resolve));
     const answers = [first, Promise.resolve(quoteOf({ eligible: true, reason: null, baseid: "2000242208" }))];
     const { control } = make(() => answers.shift()!);
-    control.setCell(KOZU, camp());
+    control.setCell(KOZU, camp(1));
     control.setCell({ col: 242, row: 208 }, { ...camp(1), bid: "2000242208" } as MapCell);
     await flush();
     release(quoteOf());

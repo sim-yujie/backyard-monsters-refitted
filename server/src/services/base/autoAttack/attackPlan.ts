@@ -1,7 +1,22 @@
-import { MAX_FOOD_BONUS, championEntry, championMaxHealth } from "../../../game-data/championCatalogue.js";
-import { BOMBS, type BombStats, type FlingEvent, type FlingLog } from "../../../game-rules/combat/index.js";
+import {
+  biggestFlings,
+  championHealth,
+  puttyShots,
+  supplyShortfall,
+  type OwnedChampion,
+  type PlanFling,
+  type PlanNeeds,
+  type PlanShortfall,
+  type PlanSupply as OtherSupply,
+} from "../../../game-rules/autoAttack/needs.js";
+import { missingOf, type SavedPlan } from "../../../game-rules/autoAttack/verdict.js";
+import type { FlingEvent, FlingLog } from "../../../game-rules/combat/index.js";
+import { cellCoordsFromBaseId } from "../../maproom/v2/rangeCheck.js";
 import type { EntryHoused } from "../../yard/attackRoster.js";
 import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
+import { PLAN_COMBAT } from "./planCombat.js";
+
+export type { OwnedChampion, PlanNeeds, PlanShortfall };
 
 /**
  * What an auto-attack repeats (issue #221): the player's last hand-played
@@ -110,18 +125,6 @@ export const parseStoredPlan = (raw: unknown): AttackPlan | null => {
   return plan && value.siege === true ? { ...plan, siege: true } : plan;
 };
 
-/** What a plan needs the attacker to have. */
-export interface PlanNeeds {
-  /** Monsters, per id, summed over its drops. */
-  readonly monsters: Readonly<Record<string, number>>;
-  /** The champion types it flings, in its order. */
-  readonly champions: readonly number[];
-  /** The bombs it drops, by id, in its order. */
-  readonly bombs: readonly string[];
-  /** Whether it used siege weapons, which are not repeated. */
-  readonly siege: boolean;
-}
-
 /**
  * What a plan needs.
  *
@@ -147,137 +150,67 @@ export const planNeeds = (plan: AttackPlan): PlanNeeds => {
   };
 };
 
-/** One of the attacker's champions, as their main save holds it. */
-export interface OwnedChampion {
-  readonly t: number;
-  readonly l: number;
-  readonly pl?: number;
-  readonly fb?: number;
-  readonly hp?: number;
-  readonly status?: number;
-}
-
-/**
- * A champion's health now and at full, for the Repeat plan's tile (owner, 24
- * Dec 2026). Empty for a champion the player does not have.
- */
-export const championHealthNow = (owned: OwnedChampion | undefined): { hp: number; max: number } | Record<string, never> => {
-  const entry = owned && championEntry(Number(owned.t));
-  if (!entry) return {};
-  const max = championMaxHealth(entry, Number(owned.l), Math.min(Math.max(Math.trunc(Number(owned.fb)) || 0, 0), MAX_FOOD_BONUS));
-  return { hp: Math.min(Math.max(Math.ceil(Number(owned.hp)) || 0, 0), max), max };
-};
-
 /** What the attacker has for a plan right now. */
-export interface PlanSupply {
+export interface PlanSupply extends OtherSupply {
   /** What each of their yards in range houses (`catchUpArmiesForAttack`). */
   readonly housed: EntryHoused;
-  readonly champions: readonly OwnedChampion[] | null | undefined;
-  readonly catapultLevel: number;
-  /** Their own resource pool. */
-  readonly resources: Readonly<Record<string, number>> | null | undefined;
-  /** Repeat attack's putty fee (`repeatFee.ts`), paid out of the same pool; 0 or absent for none. */
-  readonly fee?: number;
 }
 
-/** Something a plan needs that the attacker does not have. */
-export type PlanShortfall =
-  | { readonly kind: "monster"; readonly id: string; readonly need: number; readonly have: number }
-  | { readonly kind: "champion"; readonly t: number; readonly reason: "none" | "hurt" | "away" }
-  | { readonly kind: "bomb"; readonly id: string; readonly reason: "catapult" | "cost" | "unknown" }
-  /**
-   * The putty pool cannot cover Repeat attack's fee and the Catapult's putty
-   * shots together: `need` is both, `have` the pool's putty.
-   */
-  | { readonly kind: "fee"; readonly need: number; readonly have: number };
+/** {@link championHealth} with the game's champions. */
+export const championHealthNow = (owned: OwnedChampion | undefined) => championHealth(owned, PLAN_COMBAT);
 
-const bombById: ReadonlyMap<string, BombStats> = new Map(BOMBS.map((bomb) => [bomb.id, bomb]));
-
-/**
- * The putty a plan's Catapult shots cost: the putty shots a Catapult of
- * `catapultLevel` can fire (the rest are refused on their own). Each is paid
- * as it is fired, out of the pool Repeat attack's fee comes out of.
- */
+/** {@link puttyShots} with the game's bombs. */
 export const puttyShotCost = (bombs: readonly string[], catapultLevel: number): number =>
-  bombs.reduce((sum, id) => {
-    const bomb = bombById.get(id);
-    return bomb && bomb.resource === 3 && bomb.catapultLevel <= catapultLevel ? sum + bomb.cost : sum;
-  }, 0);
+  puttyShots(bombs, catapultLevel, PLAN_COMBAT);
 
 /**
  * Everything a plan needs that the attacker lacks, in the plan's order:
- * monsters first, then champions, then Repeat attack's fee, then bombs.
+ * monsters first, then {@link supplyShortfall}'s champions, fee and bombs.
  * Empty means it can run. No
  * partial attacks (owner, #221): one missing monster refuses the repeat.
- *
- * A champion is missing when they own none of its type, when it has no health
- * left, or when it is away (frozen, juiced: `status` other than 0), as the
- * army panel refuses it (`AttackSession.championBlock`). A bomb is missing when
- * their Catapult is too low for it or their pool cannot pay for it, the two
- * things `fightableLog` would drop it for. The fee is missing when the putty
- * pool cannot pay it and every putty shot the Catapult can fire together.
  *
  * @param needs - {@link planNeeds}.
  * @param supply - What the attacker has.
  */
 export const planShortfall = (needs: PlanNeeds, supply: PlanSupply): PlanShortfall[] => {
-  const missing: PlanShortfall[] = [];
-
   const have: Record<string, number> = {};
   for (const housed of Object.values(supply.housed)) {
     for (const [id, count] of Object.entries(housed)) have[id] = (have[id] ?? 0) + count;
   }
-  for (const [id, need] of Object.entries(needs.monsters)) {
-    const held = have[id] ?? 0;
-    if (held < need) missing.push({ kind: "monster", id, need, have: held });
-  }
+  const short = Object.entries(needs.monsters)
+    .filter(([id, need]) => (have[id] ?? 0) < need)
+    .map(([id, need]) => ({ id, need, have: have[id] ?? 0 }));
+  return missingOf({ kind: "short", short }, supplyShortfall(needs, supply, PLAN_COMBAT));
+};
 
-  for (const t of needs.champions) {
-    const owned = (supply.champions ?? []).find((champion) => champion?.t === t);
-    if (!owned) missing.push({ kind: "champion", t, reason: "none" });
-    else if (!(Number(owned.hp) > 0)) missing.push({ kind: "champion", t, reason: "hurt" });
-    else if (Number(owned.status ?? 0) !== 0) missing.push({ kind: "champion", t, reason: "away" });
-  }
+/** What each fling of a plan carries: what the fling room check weighs, and all the web is told of it. */
+export const planFlings = (events: readonly FlingEvent[]): PlanFling[] =>
+  events.flatMap((event) =>
+    event.kind === "fling"
+      ? [{ m: event.monsters, ...(event.champion && { c: { t: event.champion.t, l: event.champion.l } }) }]
+      : []
+  );
 
-  // Each bomb is paid for as it is fired (`ResourceBombs.as:301-306`), so the
-  // pool has to cover all of them together, and Repeat attack's fee besides:
-  // the fee and the putty shots come out of one purse (owner, 20 Nov 2026).
-  // Short of putty for both is one line, "fee", never a putty shot's "cost".
-  const fee = Math.max(0, Number(supply.fee ?? 0));
-  const spent: Record<number, number> = {};
-  let puttyShort = false;
-  if (fee > 0) {
-    const putty = Number(supply.resources?.r3 ?? 0);
-    const held = Number.isFinite(putty) ? putty : 0;
-    const shots = puttyShotCost(needs.bombs, supply.catapultLevel);
-    if (fee + shots > held) {
-      missing.push({ kind: "fee", need: fee + shots, have: held });
-      puttyShort = true;
-    }
-    spent[3] = fee;
-  }
-  for (const id of needs.bombs) {
-    const bomb = bombById.get(id);
-    if (!bomb) {
-      missing.push({ kind: "bomb", id, reason: "unknown" });
-      continue;
-    }
-    if (bomb.catapultLevel > supply.catapultLevel) {
-      missing.push({ kind: "bomb", id, reason: "catapult" });
-      continue;
-    }
-    // Already named by the fee's line.
-    if (puttyShort && bomb.resource === 3) continue;
-    const held = Number(supply.resources?.[`r${bomb.resource}`] ?? 0);
-    const total = (spent[bomb.resource] ?? 0) + bomb.cost;
-    if (!Number.isFinite(held) || total > held) {
-      missing.push({ kind: "bomb", id, reason: "cost" });
-      continue;
-    }
-    spent[bomb.resource] = total;
-  }
-
-  return missing;
+/**
+ * A stored plan as the map keeps it, to say under a camp whether a Repeat can
+ * run without asking: what it needs, and never its drops or their ticks.
+ *
+ * @param key - The camp tribe and level it is for.
+ * @param stored - The plan, the camp it was played on and when (unix seconds).
+ */
+export const savedPlanOf = (
+  key: CampKey,
+  stored: { readonly plan: AttackPlan; readonly baseid: string; readonly recordedAt: number }
+): SavedPlan => {
+  const at = cellCoordsFromBaseId(stored.baseid) ?? { x: 0, y: 0 };
+  return {
+    tribe: TRIBE_NAMES[key.wmid] ?? "Wild monster",
+    level: key.level,
+    recordedOn: { baseid: stored.baseid, x: at.x, y: at.y },
+    recordedAt: stored.recordedAt,
+    ...planNeeds(stored.plan),
+    flings: biggestFlings(planFlings(stored.plan.events)),
+  };
 };
 
 /**

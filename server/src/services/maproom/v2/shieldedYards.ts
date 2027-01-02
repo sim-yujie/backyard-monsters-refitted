@@ -1,3 +1,4 @@
+import type { ShieldedYard } from "../../../game-rules/autoAttack/verdict.js";
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { BaseType } from "../../../enums/Base.js";
@@ -29,14 +30,7 @@ import { postgres } from "../../../server.js";
 /** Whether a yard's damage protection runs at `now` (server seconds). */
 export const isShieldUp = (protectedUntil: unknown, now: number): boolean => Number(protectedUntil) > now;
 
-/** A shielded outpost in reach, as the warnings name it. */
-export interface ShieldedYard {
-  readonly baseid: string;
-  readonly x: number;
-  readonly y: number;
-  /** When its shield ends, server seconds. */
-  readonly ends: number;
-}
+export type { ShieldedYard };
 
 /**
  * The player's own outposts among `baseids` whose shield runs now, with where

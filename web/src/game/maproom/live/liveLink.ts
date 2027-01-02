@@ -81,6 +81,8 @@ export interface LiveLinkOptions {
   onOwn?: (cells: LiveCellsFrame["c"], all: boolean) => void;
   /** Players whose relation to this one changed: ask again the zones holding their cells. */
   onRedo?: (owners: number[]) => void;
+  /** A Repeat plan of the player's was saved without this map (`live.plans`). */
+  onPlans?: () => void;
   /** The player's sight changed: ask `/worldmapv2/sight` again. */
   onSight: () => void;
   /** The connection came up or went down. */
@@ -297,6 +299,9 @@ export class LiveLink {
         return;
       case "live.redo":
         if (Array.isArray(message.u)) this.options.onRedo?.(message.u.filter((id): id is number => typeof id === "number"));
+        return;
+      case "live.plans":
+        this.options.onPlans?.();
         return;
       case "live.sight":
         this.options.onSight();

@@ -1,4 +1,5 @@
 import type { CellOpenSource } from "@/api/pointerSignal";
+import type { CampVerdict } from "@/game/autoAttack/campVerdict";
 import { shieldUrl } from "@/game/alliance/allianceRules";
 import type { AutoAttackPlanResponse } from "@/api/autoAttack";
 import type { Bookmark } from "@/api/bookmarks";
@@ -144,6 +145,8 @@ export interface MapRoomUiHandlers {
    * `AutoAttackControlOptions`. Absent: no Repeat attack.
    */
   autoAttackPlan?: (baseid: string) => Promise<AutoAttackPlanResponse>;
+  /** The map's own answer for a camp's Repeat attack, or that only the server can say. */
+  campVerdict?: (cell: OffsetCell, payload: MapCell | undefined) => CampVerdict | null;
   onRepeatAttack?: AutoAttackControlOptions["onRepeat"];
   /**
    * The yard info card (beta 7, owner's design B): clicking one of the
@@ -500,7 +503,11 @@ export class MapRoomUi {
       const { autoAttackPlan, onRepeatAttack } = this.handlers;
       this.autoAttack =
         autoAttackPlan && onRepeatAttack
-          ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack })
+          ? new AutoAttackControl({
+              plan: autoAttackPlan,
+              onRepeat: onRepeatAttack,
+              ...(this.handlers.campVerdict ? { local: this.handlers.campVerdict } : {}),
+            })
           : null;
       const options: CellPanelOptions = {
         onClose: () => {

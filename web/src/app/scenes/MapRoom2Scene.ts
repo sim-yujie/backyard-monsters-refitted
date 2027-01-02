@@ -28,8 +28,9 @@ import { DOWN_REFRESH_SECONDS, LiveUpdates, ringTier } from "@/game/maproom/live
 import { chatApi, chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
+import { campVerdict, verdictUntil, type CampFactsHeld, type CampVerdict } from "@/game/autoAttack/campVerdict";
+import { planBook } from "@/game/autoAttack/planBook";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
-import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { AutoAttackFlow } from "@/ui/attack/AutoAttackFlow";
 import { ApiError, NetworkError } from "@/api/http";
@@ -311,6 +312,15 @@ export class MapRoom2Scene implements Scene {
    * nothing in range, to offer to move the plan's army in.
    */
   private readonly plannedCamps = new Set<string>();
+  /** The player's saved Repeat attacks, kept for the session. */
+  private readonly book = planBook();
+  /** The player's pool as the server last said, for what a Repeat attack can pay. */
+  private serverPool: Resources | null = null;
+  /** When a Repeat attack last landed from this map, and when the own yard was last asked for since, ms. */
+  private repeatLandedAt = 0;
+  private ownSaveAskedAt = 0;
+  /** The last camp's verdict, for as long as nothing it was worked out from changes. */
+  private verdictHeld: { from: readonly unknown[]; until: number; verdict: CampVerdict } | null = null;
 
   /** The attack window is up (`ui/attack/AttackWindow.ts`): Attack again opens no second one. */
   private attackWindowOpen = false;
@@ -614,6 +624,7 @@ export class MapRoom2Scene implements Scene {
         myAlliance: () => this.renderer.myAllianceId,
         // Repeat attack on a wild camp (#221).
         autoAttackPlan: (baseid) => this.repeatPlanFor(baseid),
+        campVerdict: (cell, payload) => this.campVerdictFor(cell, payload),
         onRepeatAttack: (cell, baseid, answer, options) => this.openAutoAttack(cell, baseid, answer, options?.confirm === true),
       },
       SceneName.MAP_ROOM_2,
@@ -1292,6 +1303,9 @@ export class MapRoom2Scene implements Scene {
   /** What the map takes from an own-yard load, kept or fresh: everything but where the camera goes. */
   private adoptOwnYard(base: BaseLoadResponse, options: { float?: boolean } = {}): void {
     this.ownSave = base;
+    this.serverPool = base.resources ?? null;
+    void this.loadPlanBook();
+    this.book.noteStamp(base.repeatstamp);
     this.startLive(base.chatservers?.[0]);
     // The alliance's extra reach (and prices) from this load, not the last yard visit.
     setCurrentAllianceBonuses(base.alliancedata);
@@ -1423,6 +1437,7 @@ export class MapRoom2Scene implements Scene {
    * resource sync): shown with the ticks since the load's `t` on top.
    */
   private syncPool(resources: Resources, credits: number | undefined): void {
+    this.serverPool = resources;
     this.income?.rebase(resources);
     this.showResources(this.predictedPool() ?? resources, credits);
   }
@@ -1463,6 +1478,7 @@ export class MapRoom2Scene implements Scene {
       updateShown: (payload) => this.ui?.updateCell(payload, true),
       tierOf: (cell, payload) => ringTier(cell, payload, this.selected, (at) => reachTo(at, this.rangeSources).inRange),
       token: getAuthToken,
+      onPlans: () => void this.book.reload(),
     });
     this.live.start(chatSocketUrl(server, location.protocol === "https:"), this.kept.livePlace);
   }
@@ -1820,7 +1836,7 @@ export class MapRoom2Scene implements Scene {
   /**
    * Smart moving (beta 9): a camp whose yards in range hold nothing may still
    * have its saved army moved in, so with the setting on and a saved plan for
-   * the camp (the cell panel's Repeat answer) Attack stays open there and
+   * the camp (the plan book, or the cell panel's Repeat answer) Attack stays open there and
    * asks first (`smartMoveFlow.ts`); with nothing to move, the refusal is said
    * on the tap instead. Without a plan, Attack is refused as before (owner:
    * "no plan, nothing new shows").
@@ -1831,9 +1847,63 @@ export class MapRoom2Scene implements Scene {
       payload &&
       "bid" in payload &&
       targetKind(payload) === "wild" &&
-      this.plannedCamps.has(payload.bid) &&
+      (this.plannedCamps.has(payload.bid) || this.hasPlanFor(payload)) &&
       smartMovingOn();
     return open ? null : refusal;
+  }
+
+  private hasPlanFor(camp: MapCell): boolean {
+    return "n" in camp && "l" in camp && this.book.planFor(camp.n, camp.l) !== null;
+  }
+
+  /**
+   * The map's own answer for a camp's Repeat attack (`campVerdict.ts`), worked
+   * out again only when something it reads has changed: the same object until
+   * then, so the open window can ask every second.
+   */
+  private campVerdictFor(cell: OffsetCell, payload: MapCell | undefined): CampVerdict | null {
+    if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER) return null;
+    const now = Date.now() / 1000 + this.clockOffset;
+    const ownCells = this.store.ownCells();
+    const settled = this.repeatSettled(cell);
+    const from = [payload, ownCells, this.ownSave, this.serverPool, this.book.revision, settled];
+    const held = this.verdictHeld;
+    if (held && now < held.until && from.every((one, index) => one === held.from[index])) return held.verdict;
+    const facts: CampFactsHeld = {
+      cell,
+      camp: payload,
+      book: this.book,
+      ownCells,
+      ownSave: this.ownSave,
+      pool: this.serverPool as CampFactsHeld["pool"],
+      now,
+      settled,
+    };
+    const verdict = campVerdict(facts);
+    this.verdictHeld = { from, until: verdictUntil(facts), verdict };
+    return verdict;
+  }
+
+  /**
+   * False from a Repeat attack landing until the army and the pool it spent
+   * have been read again: a tap in between asks the server first.
+   */
+  private repeatSettled(cell: OffsetCell): boolean {
+    const landed = this.repeatLandedAt;
+    if (landed === 0) return true;
+    if (this.ownSaveAskedAt < landed) return false;
+    const fresh = yardsInReach(this.store.ownCells(), cell).every(
+      (own) => own.fetchedAt >= landed,
+    );
+    if (fresh) this.repeatLandedAt = 0;
+    return fresh;
+  }
+
+  /** The plan book is in, or moved: the open window's Repeat attack and Attack gate are drawn again. */
+  private async loadPlanBook(): Promise<void> {
+    await this.book.load();
+    const cell = this.context ? this.selected : null;
+    if (cell) this.ui?.updateCell(this.store.getCell(cell.col, cell.row));
   }
 
   /**
@@ -2050,7 +2120,18 @@ export class MapRoom2Scene implements Scene {
         setWatchRun(run);
         context.goTo(SceneName.WATCH);
       },
+      onRefused: (reason) => {
+        // Spent or saved on another device: the window had gone by what this map held.
+        if (reason === "planChanged" || reason === "noPlan" || reason === "capReached") void this.book.reload();
+        else if (reason === "missing" || reason === "shielded" || reason === "noRoom" || reason === "outOfRange") {
+          this.kept.refreshOwn();
+          void this.refreshOwnSave();
+        }
+      },
       onAttacked: (result) => {
+        this.repeatLandedAt = Date.now();
+        if (result.startedAt !== undefined && result.repeats) this.book.noteStart(result.startedAt, result.repeats.left);
+        else void this.book.reload();
         this.store.invalidateCell(cell.col, cell.row);
         // Smart Repeat attack: the yards monsters moved between hold other armies now.
         for (const move of result.moved ?? []) {
@@ -2064,11 +2145,9 @@ export class MapRoom2Scene implements Scene {
         for (const own of yardsInReach(this.store.ownCells(), cell)) this.store.invalidateCell(own.col, own.row);
         this.store.refreshVisible();
         void this.refreshOwnSave();
-        // The army and the pool are spent: what the session remembers for the tribe and level goes,
-        // and this camp is asked again now (the attack landing is the event), so its window shows
-        // the Repeat button at once when it next opens (patch 10.1).
+        // The army and the pool are spent: what the session remembers of the server's answers for
+        // the tribe and level goes, and the window works it out again as the new ones come in.
         repeatPlanMemory.forgetKind(result.tribe, result.level);
-        void this.rememberRepeatPlan(baseid, result.tribe, result.level);
         this.ui?.refreshAutoAttack();
         this.ui?.refreshTakeover();
       },
@@ -2084,23 +2163,17 @@ export class MapRoom2Scene implements Scene {
     }).start(answer ?? undefined, { direct: !confirm });
   }
 
-  /** Asks a camp's Repeat answer once, for the session's memory only (after a Repeat landed on it). */
-  private async rememberRepeatPlan(baseid: string, tribe: string, level: number): Promise<void> {
-    try {
-      const answer = await this.repeatPlanFor(baseid);
-      repeatPlanMemory.remember({ baseid, tribe, level }, answer, runsFromWindow(answer));
-    } catch {
-      // The window asks for itself when it opens.
-    }
-  }
-
   /** Reads the player's own yard again: its pool and its army moved. */
   private async refreshOwnSave(): Promise<void> {
     try {
+      const askedAt = Date.now();
       const base = await loadOwnYard({ screen: "map" });
       if (!this.context) return;
       this.kept.takeOwnYard(base, true);
       this.ownSave = base;
+      this.serverPool = base.resources ?? null;
+      this.ownSaveAskedAt = askedAt;
+      this.book.noteStamp(base.repeatstamp);
       setCurrentAllianceBonuses(base.alliancedata);
       this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);

@@ -303,6 +303,16 @@ describe("live map gateway: pushed cells and the fog (stage 2)", () => {
     expect(a.sent).toEqual([]);
   });
 
+  test("a saved Repeat plan is told to this player's sockets only", async () => {
+    const a = await watching("a", [ZONE]);
+    const b = await watching("b", [ZONE]);
+    a.sent.length = 0;
+    b.sent.length = 0;
+    fanOutOwn(JSON.stringify({ u: 1, pl: 1 }));
+    expect(a.sent).toEqual([{ type: "live.plans" }]);
+    expect(b.sent).toEqual([]);
+  });
+
   test("a relation change names the other player to this player's sockets only", async () => {
     const a = await watching("a", [ZONE]);
     const b = await watching("b", [ZONE]);

@@ -139,12 +139,16 @@ export interface CellsMessage extends ZonesMessage {
   x?: 1;
 }
 
-/** A player's own channel: their own cells in full (`c`), or the players whose relation to them changed (`ro`). */
+/**
+ * A player's own channel: their own cells in full (`c`), the players whose relation to them
+ * changed (`ro`), or that a Repeat plan of theirs was saved (`pl`).
+ */
 export interface OwnMessage {
   u: number;
   w?: string;
   c?: PushedCell[];
   ro?: number[];
+  pl?: 1;
 }
 
 /** The sight nudge: players and alliances whose fog of war changed. */
@@ -175,6 +179,7 @@ export class LiveZoneWriter implements LiveMarkSink {
   private relationMarks = new Set<string>();
   /** Players whose cells moved, came or went: their past defenders' fog may have changed. */
   private revealMarks = new Set<number>();
+  private planMarks = new Set<number>();
   private timer: ReturnType<typeof setInterval> | null = null;
   private flushing: Promise<void> | null = null;
 
@@ -222,6 +227,10 @@ export class LiveZoneWriter implements LiveMarkSink {
     for (const id of ids) this.revealMarks.add(id);
   }
 
+  plans(ids: readonly number[]): void {
+    for (const id of ids) this.planMarks.add(id);
+  }
+
   /** Publishes every BUNDLE_MS until `stop`. */
   start(): void {
     if (this.timer) return;
@@ -258,6 +267,7 @@ export class LiveZoneWriter implements LiveMarkSink {
     const sightAlliances = [...this.sightAllianceMarks];
     const relations = [...this.relationMarks].map((pair) => pair.split(",").map(Number) as [number, number]);
     const reveals = [...this.revealMarks];
+    const plans = [...this.planMarks];
     this.saveMarks = new Set();
     this.saveOwnerMarks = new Set();
     this.homeMarks = new Set();
@@ -268,6 +278,7 @@ export class LiveZoneWriter implements LiveMarkSink {
     this.sightAllianceMarks = new Set();
     this.relationMarks = new Set();
     this.revealMarks = new Set();
+    this.planMarks = new Set();
 
     try {
       // An attacker's base is revealed in the fog of everyone they attacked, for ever: when their
@@ -306,6 +317,11 @@ export class LiveZoneWriter implements LiveMarkSink {
       }
       await Promise.all([...changed].map(([world, coords]) => this.publishWorld(world, [...coords.values()])));
       if (relations.length) await this.publishRelations(relations);
+      if (plans.length) {
+        for (const userid of await this.presentAmong(plans)) {
+          await this.deps.redis.publish(LIVE_OWN_CHANNEL, JSON.stringify({ u: userid, pl: 1 } satisfies OwnMessage));
+        }
+      }
     } catch (error) {
       this.deps.warn(`Live map zones not published: ${error}`);
     }

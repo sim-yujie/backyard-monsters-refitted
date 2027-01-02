@@ -1,3 +1,4 @@
+import type { SavedPlan } from "@/game/autoAttack/rules/verdict";
 import type { TipKind } from "@/game/loginPrompt/loginTips";
 import type { ModerationNotice } from "./moderation";
 /**
@@ -532,6 +533,8 @@ export interface BaseSaveResponse extends ApiEnvelope {
    * attack plan because the camp was already damaged before it (patch 8.2).
    */
   repeatplan?: "camp-damaged";
+  /** The Repeat plan this attack saved, for the plan book (`game/autoAttack/planBook.ts`). */
+  repeatsaved?: SavedPlan;
 }
 
 /**
@@ -781,6 +784,8 @@ export interface BaseLoadResponse extends ApiEnvelope {
   announcementMarker?: string;
   /** Oldest waiting team notice, or null; absent on an older server. */
   moderationNotice?: ModerationNotice | null;
+  /** Own main yard only: how new the player's saved Repeat plans are (`PlanBook.noteStamp`). */
+  repeatstamp?: readonly [recordedAt: number, startedAt: number];
   /**
    * The weekend event on now and the next one (`{ active, next }`,
    * `server/src/services/events/weekendSchedule.ts`), read by `game/weekend.ts`.
@@ -1209,8 +1214,12 @@ export interface WildMonsterCell {
   dm: number;
   /** 1 once damage >= 90. */
   d: number;
-  /** When a damaged camp grows back whole, unix seconds (live map, beta 9); the map clears `dm`/`d` then. */
+  /** When a damaged camp grows back whole, unix seconds (live map, beta 9); the map clears `dm`/`d`/`sc` then. */
   rg?: number;
+  /** 1: damaged below 1%, so `dm` reads 0 though an attack on it would save no Repeat plan. */
+  sc?: 1;
+  /** Until when an attack holds the camp, unix seconds: its Repeat attack is refused. Never drawn. */
+  ca?: number;
   /** The cell's land feature (`landFeatures.ts`), with the server's land switch on; absent on open ground. */
   lf?: number;
   /**

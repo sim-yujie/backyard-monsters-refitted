@@ -97,6 +97,8 @@ export interface AutoAttackFlowOptions {
   readonly onAttacked?: (result: AutoAttackResponse) => void;
   /** The camp was taken over from the result screen. */
   readonly onTaken?: (payment: TakeoverPayment) => void;
+  /** The server refused the run, for this `reason`: what the map held was behind. */
+  readonly onRefused?: (reason: string) => void;
   /** The flow's last screen closed. */
   readonly onClose?: () => void;
   readonly calls?: AutoAttackCalls;
@@ -595,6 +597,7 @@ export class AutoAttackFlow {
     // The moves the player agreed to are not the ones needed now: ask again
     // and show the new plan, never move what the player did not see.
     const reason = refusalReason(caught);
+    if (reason) this.options.onRefused?.(reason);
     if (reason === "movesChanged") {
       void this.replan(MOVES_CHANGED);
       return;

@@ -655,7 +655,8 @@ const replay = async (socket: LiveSocket, since: string): Promise<void> => {
  * A `livemap:own` message: a player's own cells in full (`live.own`), or the players whose relation
  * to them changed (`live.redo {u}`: the map asks again every cached zone holding those players'
  * cells; it only names players the player already knows, the other side of their own truce,
- * friendship or attack).
+ * friendship or attack), or that a Repeat plan of theirs was saved (`live.plans`: an attack the
+ * server finished for them, or one played on another device).
  */
 export const fanOutOwn = (payload: string): void => {
   let message: OwnMessage;
@@ -667,6 +668,7 @@ export const fanOutOwn = (payload: string): void => {
   for (const socket of byUser.get(message.u) ?? []) {
     if (message.c?.length && socket.world === message.w) send(socket, { type: "live.own", c: message.c });
     if (message.ro?.length) send(socket, { type: "live.redo", u: message.ro });
+    if (message.pl) send(socket, { type: "live.plans" });
   }
 };
 

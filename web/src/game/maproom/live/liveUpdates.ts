@@ -29,6 +29,8 @@ export interface LiveUpdatesOptions {
   /** How much a cell matters to the player, for which rings to keep when many run. */
   tierOf: (cell: OffsetCell, payload: MapCell | undefined) => RingTier;
   token: () => string | null;
+  /** A Repeat plan of the player's was saved without this map. */
+  onPlans?: () => void;
   link?: Partial<Pick<LiveLinkOptions, "socket" | "timers">>;
   /** True while the tab is hidden (default: `document.hidden`). */
   hidden?: () => boolean;
@@ -74,6 +76,9 @@ export class LiveUpdates {
       },
       onRedo: (owners) => {
         if (!this.stopped && this.options.store.reaskOwners(owners) > 0) void this.options.store.pumpLive();
+      },
+      onPlans: () => {
+        if (!this.stopped) this.options.onPlans?.();
       },
       onSight: () => this.refreshSight(),
       ...this.options.link,
