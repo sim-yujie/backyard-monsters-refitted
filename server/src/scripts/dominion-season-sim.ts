@@ -6,7 +6,7 @@ import { playVisit } from "../services/dominion/bots.js";
 import { settleSharedWorld } from "../services/dominion/play.js";
 import { DAY, EVENT_DAYS, HOUR } from "../services/dominion/rules.js";
 import { packWorld } from "../services/dominion/worldSave.js";
-import { capOf, isHuman, newWorld, scores, territory, type World } from "../services/dominion/world.js";
+import { capOf, isHuman, newWorld, scores, SIZE, siteAt, territory, type World } from "../services/dominion/world.js";
 
 /**
  * Plays a whole Monster Dominion season in memory, to see how the bots do
@@ -16,7 +16,7 @@ import { capOf, isHuman, newWorld, scores, territory, type World } from "../serv
  *
  * The book comes from `dominion-bot-book.ts --out`. Without one the bots use
  * their plain armies. Idle people never come back after the start. Active ones
- * choose as a bot does, but play three sessions a day and 60 attacks.
+ * choose as a bot does, but play three sessions a day and up to 60 attacks.
  * Battles are random, so a seed fixes who the bots are but not every result.
  * Run several seeds at once, each in its own process.
  */
@@ -47,6 +47,8 @@ startBotHours(world);
 
 const SESSIONS = [8, 13, 20];
 const PER_SESSION = Number(option("--active-attacks", "60")) / SESSIONS.length;
+/** They look in again about this often within a session, until they have used its attacks. */
+const LOOKS_IN = 75;
 
 // Watching
 
@@ -55,12 +57,15 @@ const emptyDay = () => ({
   on: { camp: 0, bot: 0, idle: 0, active: 0 },
   hits: Array.from({ length: SEATS }, () => ({ main: 0, outpost: 0 })),
   lost: Array<number>(SEATS).fill(0), taken: { camp: 0, outpost: 0 },
+  /** Minutes their outposts were held by a battle, all of them together. */
+  locked: Array<number>(SEATS).fill(0),
   failed: { camp: 0, outpost: 0, main: 0 }, turnMs: 0, turns: 0, slowestMs: 0,
 });
 const report: unknown[] = [];
 let today = emptyDay();
 
 const look = () => new Map(Object.values(world.sites).map((site) => [site.id, { owner: site.owner, lastHit: site.lastHit, damage: site.damage, kind: site.kind }]));
+const battles = new Set<string>();
 const used = () => world.seats.map(({ usage }) => usage ? usage.day * 1000 + usage.attacks : 0);
 
 const watch = async (act: () => Promise<unknown>, timed: boolean): Promise<void> => {
@@ -76,9 +81,14 @@ const watch = async (act: () => Promise<unknown>, timed: boolean): Promise<void>
     today.slowestMs = Math.max(today.slowestMs, took);
   }
   for (const slot of attackers) today.attacks[slot]!++;
+  for (const { combat } of world.seats) {
+    if (!combat || battles.has(combat.view.id)) continue;
+    battles.add(combat.view.id);
+    if (combat.targetOwner !== null) today.locked[combat.targetOwner]! += ((combat.settlesAt ?? combat.view.endsAt) - world.now) / 60;
+  }
   for (const site of Object.values(world.sites)) {
     const old = before.get(site.id);
-    const hit = attackers.length > 0 && site.lastHit > (old?.lastHit ?? 0);
+    const hit = site.lastHit > (old?.lastHit ?? 0);
     const owner = old?.owner ?? null;
     if (hit) {
       today.on[owner === null ? "camp" : kindOf(owner)]++;
@@ -94,17 +104,32 @@ const watch = async (act: () => Promise<unknown>, timed: boolean): Promise<void>
 };
 
 const visits = Array.from({ length: active }, (_, index) => idle + index).flatMap((slot) =>
-  Array.from({ length: days }, (_, day) => SESSIONS.flatMap((hour) => Array.from({ length: PER_SESSION }, (_, index) =>
-    ({ slot, at: START + day * DAY + hour * HOUR + index * 75 })))).flat()).sort((a, b) => a.at - b.at);
+  Array.from({ length: days }, (_, day) => SESSIONS.flatMap((hour, session) => Array.from({ length: PER_SESSION * 2.5 }, (_, index) =>
+    ({ slot, at: START + day * DAY + hour * HOUR + index * LOOKS_IN, most: PER_SESSION * (session + 1) })))).flat()).sort((a, b) => a.at - b.at);
+
+/** An active person's next look: back for an attack that has ended, or the next one planned. */
+const nextLook = (): { slot: number; at: number; most: number } | undefined => {
+  const back = world.seats.flatMap(({ errand }, slot) => errand && kindOf(slot) === "active" ? [{ slot, at: errand.at, most: 0 }] : []);
+  return [...back, ...visits.slice(0, 1)].sort((a, b) => a.at - b.at)[0];
+};
+const lookIn = async ({ slot, most }: { slot: number; most: number }): Promise<void> => {
+  const { usage, errand } = world.seats[slot]!;
+  if (most) {
+    visits.shift();
+    if ((usage?.day === Math.floor((world.now - START) / DAY) + 1 ? usage.attacks : 0) >= most) return;
+  } else if (errand) delete world.seats[slot]!.errand;
+  await playVisit(world, slot);
+};
 
 for (let day = 1; day <= days; day++) {
   const end = START + day * DAY;
   while (world.now < end) {
-    const visit = visits[0] && visits[0].at <= world.nextBotAt && visits[0].at < end ? visits.shift() : undefined;
+    const planned = nextLook();
+    const visit = planned && planned.at <= world.nextBotAt && planned.at < end ? planned : undefined;
     // One second past a bot's visit, which makes that visit and no other.
     const until = visit?.at ?? Math.min(end, world.nextBotAt + 1);
     await watch(() => settleSharedWorld(world, until), !visit && until < end);
-    if (visit) await watch(() => playVisit(world, visit.slot), false);
+    if (visit) await watch(() => lookIn(visit), false);
   }
   const standings = scores(world);
   report.push({
@@ -114,6 +139,7 @@ for (let day = 1; day <= days; day++) {
       resources: Object.values(world.seats[slot]!.economy.resources).map((value) => Math.round(value / 1e5) / 10), cap: capOf(world, slot) / 1e6,
       human: isHuman(world, slot),
     })),
+    camps: Array.from({ length: SIZE * SIZE }, (_, id) => siteAt(world, id)).filter((site) => site?.kind === "wild").length,
     bytes: JSON.stringify(packWorld(world)).length, sites: Object.keys(world.sites).length,
   });
   today = emptyDay();

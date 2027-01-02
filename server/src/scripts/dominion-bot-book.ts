@@ -3,7 +3,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../mikro-orm.config.js";
 import { addArmyOnly, addAttacks, collectAttacks, spreadToPlayerYards, studiedAttacks, studyAttacks } from "../services/dominion/botBookStore.js";
-import { campTarget, PLAYER_TARGETS, type BotTarget } from "../services/dominion/botTargets.js";
+import { campTarget, KIT_TARGETS, type BotTarget } from "../services/dominion/botTargets.js";
 
 /**
  * Builds the book of attacks Monster Dominion's bots play with, all at once.
@@ -12,7 +12,7 @@ import { campTarget, PLAYER_TARGETS, type BotTarget } from "../services/dominion
  *
  *   bun src/scripts/dominion-bot-book.ts                 from this database's saved Repeat attacks
  *   bun src/scripts/dominion-bot-book.ts --camps <file>  from a file: {"tribe", "level", "plan"} on each line
- *   ... --armies <file>   more armies for outposts and main yards: {"tick", "events"} on each line
+ *   ... --armies <file>   more armies for outposts: {"tick", "events"} on each line
  *   ... --out <file>      also writes the book to a file, for `dominion-season-sim.ts`
  *
  * REPLAY_POOL_SIZE sets how many battles run at once. Ctrl+C stops after the
@@ -43,7 +43,7 @@ try {
   await addArmyOnly(em);
   if (armies) {
     const plans = lines<{ tick: number; events: unknown }>(armies);
-    await addAttacks(em, PLAYER_TARGETS.flatMap((target: BotTarget) => plans.map(({ tick, events }) => ({ target, plan: { v: 1, tick, events } }))));
+    await addAttacks(em, KIT_TARGETS.flatMap((target: BotTarget) => plans.map(({ tick, events }) => ({ target, plan: { v: 1, tick, events } }))));
   }
   const batch = atOnce * 25;
   for (let done = 0; !stopping;) {
