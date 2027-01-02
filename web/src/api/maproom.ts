@@ -9,7 +9,7 @@ import type {
   GetAreaRequest,
   GetAreaResponse,
   MapCell,
-  SightResponse,
+  SightAnswer,
   TakeoverQuoteResponse,
 } from "./types";
 
@@ -87,12 +87,12 @@ const clampCoordinate = (value: number, size: number): number =>
   Math.min(Math.max(Math.trunc(value), 0), size - 1);
 
 /**
- * Fetches the caller's whole Map Room 2 fog of war sight (issue #331,
- * `docs/design/fog-of-war.md` §5.2): every sight circle and always-visible
- * cell, so the map can draw the fog edge and the minimap, and skip a zone
+ * Fetches what changed in the caller's Map Room 2 fog of war sight (issue #331,
+ * `docs/design/fog-of-war.md` §5.2) since the one whose `sv` they hold ("" for
+ * none), so the map can draw the fog edge and the minimap, and skip a zone
  * entirely outside it with no `getarea` request at all.
  */
-export const getSight = (): Promise<SightResponse> => post<SightResponse>(SIGHT_PATH);
+export const getSight = (have: string): Promise<SightAnswer> => post<SightAnswer & ApiEnvelope>(SIGHT_PATH, { have });
 
 /**
  * Reads one cell out of an area response.

@@ -2,15 +2,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as LiveLinkModule from "./liveLink";
 import type { MapCell } from "@/api/types";
 import type { ZoneRecord } from "../ZoneStore";
+import type { SightPush } from "../Sight";
 import { LiveUpdates, ringTier } from "./liveUpdates";
 import { changeOf, zoneChanges } from "./cellChanges";
 
-const linkMock = vi.hoisted(() => ({ sight: () => {} }));
+const linkMock = vi.hoisted(() => ({ sight: (_push: SightPush): void => {}, version: (_sv: string): void => {} }));
 vi.mock("./liveLink", async (original) => {
   const actual = await original<typeof LiveLinkModule>();
   return { ...actual, LiveLink: class {
     up = true;
-    constructor(options: { onSight: () => void }) { linkMock.sight = options.onSight; }
+    constructor(options: { onSight: (push: SightPush) => void; onSightVersion: (sv: string) => void }) {
+      linkMock.sight = options.onSight;
+      linkMock.version = options.onSightVersion;
+    }
     start() {}
     stop() {}
     check() {}
@@ -38,7 +42,7 @@ const setup = (hidden = false) => {
   const rings: { col: number; row: number; kind: string; tier: string }[] = [];
   const shownUpdates: (MapCell | undefined)[] = [];
   const cells = new Map<string, MapCell>();
-  const refreshSight = vi.fn();
+  const sight = { refresh: vi.fn(async () => {}), syncVersion: vi.fn(async () => {}), take: vi.fn() };
   const live = new LiveUpdates({
     store: {
       applyVersions: (pairs, now = false) => {
@@ -55,7 +59,7 @@ const setup = (hidden = false) => {
       reaskOwners: () => 0,
     },
     rings: { add: (cell, kind, tier) => (rings.push({ ...cell, kind, tier }), true) },
-    refreshSight,
+    sight,
     shownCell: () => ({ col: 1, row: 1 }),
     updateShown: (payload) => shownUpdates.push(payload),
     tierOf: () => "far",
@@ -64,7 +68,7 @@ const setup = (hidden = false) => {
   });
   return {
     live,
-    refreshSight,
+    sight,
     setHidden: (value: boolean) => { hidden = value; },
     applied,
     pumps: () => pumps,
@@ -143,40 +147,51 @@ describe("cell changes", () => {
 });
 
 
-describe("sight refresh visibility", () => {
-  it("holds timed refreshes while hidden and refreshes once on return", async () => {
+describe("the sight, pushed", () => {
+  const push: SightPush = { sv: "a.0.c", from: "a.0.b", ally: { d: "AQE=" } };
+
+  it("asks for nothing by the clock", async () => {
     vi.useFakeTimers();
-    const t = setup(true);
+    const t = setup();
     t.live.start("ws://test");
     await vi.advanceTimersByTimeAsync(900_000);
-    expect(t.refreshSight).not.toHaveBeenCalled();
-    t.setHidden(false);
-    t.live.check();
-    t.live.check();
-    expect(t.refreshSight).toHaveBeenCalledTimes(1);
+    expect(t.sight.refresh).not.toHaveBeenCalled();
     t.live.stop();
   });
-  it("holds hidden pushes and keeps visible pushes immediate", () => {
-    vi.useFakeTimers();
+
+  it("hands over each push and each version as it comes", () => {
+    const t = setup();
+    t.live.start("ws://test");
+    linkMock.sight(push);
+    linkMock.version("a.0.c");
+    expect(t.sight.take).toHaveBeenCalledWith(push);
+    expect(t.sight.syncVersion).toHaveBeenCalledWith("a.0.c");
+    expect(t.sight.refresh).not.toHaveBeenCalled();
+    t.live.stop();
+    linkMock.sight(push);
+    expect(t.sight.take).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves pushes while hidden, and asks once on return", () => {
     const t = setup(true);
     t.live.start("ws://test");
-    linkMock.sight();
-    linkMock.sight();
-    expect(t.refreshSight).not.toHaveBeenCalled();
+    linkMock.sight(push);
+    linkMock.version("a.0.c");
+    expect(t.sight.take).not.toHaveBeenCalled();
+    expect(t.sight.syncVersion).not.toHaveBeenCalled();
     t.setHidden(false);
     t.live.check();
-    expect(t.refreshSight).toHaveBeenCalledTimes(1);
-    linkMock.sight();
-    expect(t.refreshSight).toHaveBeenCalledTimes(2);
+    t.live.check();
+    expect(t.sight.refresh).toHaveBeenCalledTimes(1);
     t.live.stop();
   });
-  it("does nothing on return when neither a timer nor a push was due", () => {
-    vi.useFakeTimers();
+
+  it("does nothing on return when nothing was pushed", () => {
     const t = setup(true);
     t.live.start("ws://test");
     t.setHidden(false);
     t.live.check();
-    expect(t.refreshSight).not.toHaveBeenCalled();
+    expect(t.sight.refresh).not.toHaveBeenCalled();
     t.live.stop();
   });
 });

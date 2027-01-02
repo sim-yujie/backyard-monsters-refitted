@@ -1397,7 +1397,7 @@ export class MapRoom2Scene implements Scene {
     this.live = new LiveUpdates({
       store: this.store,
       rings: this.renderer.rings,
-      refreshSight: () => void this.sight.refresh(),
+      sight: this.sight,
       shownCell: () => this.ui?.shownCell ?? null,
       updateShown: (payload) => this.ui?.updateCell(payload, true),
       tierOf: (cell, payload) => ringTier(cell, payload, this.selected, (at) => reachTo(at, this.rangeSources).inRange),
@@ -2283,7 +2283,7 @@ export class MapRoom2Scene implements Scene {
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
 
-    ui.setSight(this.sight.sources);
+    ui.setSight(this.sight.sources, this.sight.allyCells);
     ui.setAttackers(this.revealedAttackers());
     // The counts are a developer's, behind their opt-in switch (beta 6).
     if (devStats()) {
@@ -2296,10 +2296,8 @@ export class MapRoom2Scene implements Scene {
   }
 
   /**
-   * The minimap's "revealed attacker" dots (#331): `sight.revealed` holds the
-   * player's own bases too (so they stay lit at any flinger reach), which
-   * already have their own home/outpost dot — subtracted here rather than on
-   * the server, which has no reason to tell the two apart.
+   * The minimap's "revealed attacker" dots (#331): `sight.revealed`, less the
+   * cells that are the player's own now, which have their own home/outpost dot.
    */
   private revealedAttackers(): OffsetCell[] {
     const own = new Set<string>();

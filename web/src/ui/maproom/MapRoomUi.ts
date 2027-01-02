@@ -443,9 +443,9 @@ export class MapRoomUi {
     this.rangeControl.setSources(sources);
   }
 
-  /** The viewer's fog of war sight (#331), for the minimap's two-tint circles. */
-  setSight(sources: readonly SightSource[]): void {
-    this.minimap.setSight(sources);
+  /** The viewer's fog of war sight (#331), for the minimap's two tints: own circles, and the cells the alliance lights. */
+  setSight(sources: readonly SightSource[], allyCells: Uint8Array | null): void {
+    this.minimap.setSight(sources, allyCells);
   }
 
   /** Revealed attacker bases (#331), own bases and outposts already excluded; see `Minimap.setAttackers`. */
