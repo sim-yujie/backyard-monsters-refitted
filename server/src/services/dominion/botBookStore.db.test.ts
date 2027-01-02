@@ -50,6 +50,8 @@ describe.skipIf(!dbName)("the bots' book on PostgreSQL", () => {
     expect(all).toBeGreaterThanOrEqual(36);
     expect(await count("target = 'camp:1:38'")).toBe(6);
     expect(await count("rules IS NOT NULL")).toBe(20);
+    // What is tried so far can be used already.
+    expect(botBookSize()).toBeGreaterThan(0);
     const columns = await em().execute<{ column_name: string }[]>(
       "SELECT column_name FROM information_schema.columns WHERE table_schema = 'bym' AND table_name = 'dominion_bot_plan'");
     expect(columns.map(({ column_name }) => column_name).sort()).toEqual(["added_at", "key", "plan", "result", "rules", "target"]);

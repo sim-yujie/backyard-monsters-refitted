@@ -150,6 +150,9 @@ const reloadBotBook = (em: EntityManager): Promise<void> => {
 
 /** Attacks tried at each tick of the event's clock: a few seconds of one battle worker, at low priority. */
 const PER_TICK = 20;
+/** While it grows, the bots get the new attacks about twice an hour. */
+const TICKS_TO_RELOAD = 30;
+let ticks = 0;
 let collectedFor: number | undefined;
 let finishedFor: number | undefined;
 
@@ -174,7 +177,8 @@ export const growBotBook = async (em: EntityManager, startsAt: number): Promise<
     }
     collectedFor = startsAt;
   }
-  if (await studyAttacks(em, PER_TICK) === PER_TICK) return;
-  await reloadBotBook(em);
+  const more = await studyAttacks(em, PER_TICK) === PER_TICK;
+  if (!more || ticks++ % TICKS_TO_RELOAD === 0) await reloadBotBook(em);
+  if (more) return;
   finishedFor = startsAt;
 };
