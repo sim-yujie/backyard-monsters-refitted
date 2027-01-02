@@ -22,7 +22,7 @@ import {
 import { changePin, pinOnJoin, tellPinRights } from "./chatPins.js";
 import { applyModeration } from "./chatModeration.js";
 import { initMaintenanceWatch } from "./chatMaintenance.js";
-import { applyMailNudge } from "./chatMail.js";
+import { applyDiscordLinked, applyMailNudge } from "./chatMail.js";
 import { handlePresence } from "./chatPresence.js";
 import { MODERATORS_REFRESH_MS, refreshChatModerators } from "./chatModerators.js";
 import { refreshWatchWords, WATCH_WORDS_REFRESH_MS } from "./chatWatchWords.js";
@@ -100,6 +100,7 @@ const handleControlMessage = (payload: string) => {
 
   if (applyModeration(message)) return;
   if (applyMailNudge(message)) return;
+  if (applyDiscordLinked(message)) return;
 
   if (message.type === ChatControlType.Moderators) {
     void refreshChatModerators();

@@ -4,8 +4,9 @@ import type { Context } from "koa";
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
 import { verifyUserAuth } from "../../middleware/auth.js";
-import { discordLinkFinishLimiter, discordLinkStartLimiter, eventsLimiter } from "../../middleware/rateLimiters.js";
+import { discordLinkCodeLimiter, discordLinkFinishLimiter, discordLinkStartLimiter, eventsLimiter } from "../../middleware/rateLimiters.js";
 import { postgres, redis } from "../../server.js";
+import { makeCode } from "../../services/discordLink/code.js";
 import { disconnectLink, finishLink, parseReturn, startLink, type LinkDeps } from "../../services/discordLink/link.js";
 import { LINK_REFUSALS, type LinkRefusal } from "../../services/discordLink/refusals.js";
 
@@ -15,6 +16,8 @@ import { LINK_REFUSALS, type LinkRefusal } from "../../services/discordLink/refu
  * - `POST /player/discord/start`: Discord's approval page for this player, `{ url }`.
  * - `POST /player/discord/finish { code, state }`: what Discord sent the
  *   player back with; answers `{ waiting, discordLink }`.
+ * - `POST /player/discord/code`: a new code to enter at our bot's post in the
+ *   Discord server, `{ code, seconds, channel }` (`services/discordLink/code.ts`).
  * - `POST /player/discord/disconnect`: forgets the player's Discord account.
  *
  * A refusal is a 409 with `reason` and the player's words. Whether to show the
@@ -50,6 +53,13 @@ export const mountDiscordLinkRoutes = (router: Router): void => {
     const result = await finishLink(deps, ctx.authUser, back);
     if (!result.ok) return refuse(ctx, result.reason);
     ok(ctx, { waiting: result.waiting, discordLink: result.view });
+  });
+
+  router.post(`${path}/code`, apiVersion, verifyUserAuth, discordLinkCodeLimiter, async (ctx) => {
+    await postgres.em.populate(ctx.authUser, ["save"]);
+    const made = await makeCode(deps, ctx.authUser);
+    if (!made.ok) return refuse(ctx, made.reason);
+    ok(ctx, { code: made.code, seconds: made.seconds, channel: made.channel });
   });
 
   router.post(`${path}/disconnect`, apiVersion, verifyUserAuth, eventsLimiter, async (ctx) => {

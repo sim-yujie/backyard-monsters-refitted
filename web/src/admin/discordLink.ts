@@ -10,6 +10,7 @@ import { errorWords } from "./shiny";
  *
  *   GET  /api/:apiVersion/admin/discordlink
  *   POST /api/:apiVersion/admin/discordlink   { on }
+ *   POST /api/:apiVersion/admin/discordlink/post   { channel }   (only on /desk)
  *
  * (server: `controllers/admin/discordLink.ts`; the owner's steps:
  * docs/discord-link-setup.md).
@@ -29,12 +30,17 @@ export interface DiscordLinkPanel {
   /** The Shiny one player gets. */
   each: number;
   problem: { at: string; words: string } | null;
+  /** Connecting with a code: the channel with the bot's post (null: not put up, and no player sees it), and the address Discord sends the codes to. */
+  code: { channel: string | null; link: string | null; address: string | null };
 }
 
 export interface DiscordLinkCalls {
   fetch(): Promise<Envelope<{ link: DiscordLinkPanel }>>;
   change(on: boolean): Promise<Envelope<{ link: DiscordLinkPanel }>>;
 }
+
+/** Puts up our bot's post for codes in this channel, or brings the one there up to date. Refused with the words for what to do. */
+export const putUpPost = (channel: string): Promise<Envelope<{ link: DiscordLinkPanel }>> => adminPost(`${ADDRESS}/post`, { channel });
 
 export const linkCalls: DiscordLinkCalls = { fetch: () => adminGet(ADDRESS), change: (on) => adminPost(ADDRESS, { on }) };
 

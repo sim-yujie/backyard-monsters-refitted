@@ -235,13 +235,22 @@ export const previewGoalsDiscord = (container: HTMLElement): Close => {
   return () => panel.close();
 };
 
-/** "Connect Discord": the offer, or `refused` with its longest words and both buttons: `__discordLink()`, `__discordRefused()`. */
-export const previewDiscordLink = (modal: HTMLElement, refused = false): Close => {
+const DISCORD_CODE = { code: "WMQW-MWQM", seconds: 600, channel: "https://discord.com/channels/1/2" } as const;
+
+/**
+ * "Connect Discord": the offer, or `refused` with its longest words and both
+ * buttons: `__discordLink()`, `__discordRefused()`. With the code way: the
+ * offer after coming back unconnected, and the code itself, widest letters:
+ * `__discordCodeOffer()`, `__discordCode()`.
+ */
+export const previewDiscordLink = (modal: HTMLElement, state: "offer" | "refused" | "codeOffer" | "code" = "offer"): Close => {
   const popup = openDiscordLink({
     container: modal,
-    view: { available: true, linked: false, name: null, shiny: 100 },
+    view: { available: true, linked: false, name: null, shiny: 100, code: state === "codeOffer" || state === "code" ? DISCORD_CODE.channel : null },
     go: () => undefined,
-    ...(refused && {
+    ...(state === "codeOffer" && { step: { kind: "offer", notYet: true } as const }),
+    ...(state === "code" && { step: { kind: "code", code: DISCORD_CODE, notYet: true } as const }),
+    ...(state === "refused" && {
       step: { kind: "refused", words: "You started this with another game account. Sign in to that one, or start again here.", again: true } as const,
     }),
   });
@@ -251,16 +260,19 @@ export const previewDiscordLink = (modal: HTMLElement, refused = false): Close =
 /**
  * The Radio Tower's window (`ui/radio/RadioWindow.ts`): connected with quiet
  * hours on; paused with the longest words and a full day; or before
- * connecting: `__radioTower()`, `__radioPaused()`, `__radioOffer()`.
+ * connecting: `__radioTower()`, `__radioPaused()`, `__radioOffer()`; that
+ * with the code way, and the code: `__radioCodeOffer()`, `__radioCode()`.
  */
-export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" | "off" = "connected"): Close => {
+export const previewRadioTower = (modal: HTMLElement, state: "connected" | "paused" | "offer" | "off" | "codeOffer" | "code" = "connected"): Close => {
   const popup = openRadioWindow({
     container: modal,
     timeZone: "America/Argentina/Buenos_Aires",
     go: () => undefined,
+    ...(state === "codeOffer" && { code: true as const }),
+    ...(state === "code" && { code: DISCORD_CODE }),
     view: {
       available: true,
-      discord: state === "offer" ? null : "a_very_long_discord_username_1234",
+      discord: state === "offer" || state === "codeOffer" || state === "code" ? null : "a_very_long_discord_username_1234",
       on: state !== "off",
       test: state === "paused" ? "lost" : "arrived",
       paused: state === "paused" ? "blocked" : null,

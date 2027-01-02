@@ -1089,10 +1089,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
   /**
    * Only on the owner's build-mode load of their own main yard (patch 11.10):
    * true while the Ice Throne is cleared and Krampus is not claimed, so the
-   * game claims him by itself (again, after a "no room";
-   * `game/yard/plugins/krampus.ts`).
+   * game claims him by itself (`game/yard/plugins/krampus.ts`).
    */
   krampusclaim?: boolean;
+  /**
+   * Only on the owner's build-mode load of their own main yard (patch 14.2):
+   * true once the Ice Throne fell, so the cage raises Krampus as it does Korath.
+   */
+  krampusunlocked?: boolean;
   /**
    * Only on the owner's build-mode load of their own main yard, and only while
    * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the

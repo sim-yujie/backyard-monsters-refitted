@@ -313,7 +313,7 @@
 
 /* Surrender: top right, under the strip, apart from the speed buttons. */
 .wave-surrender-button.wave-fight-piece {
-  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  right: calc(var(--safe-right, env(safe-area-inset-right, 0px)) + 16px);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -358,7 +358,7 @@
   }
 
   .wave-surrender-button.wave-fight-piece {
-    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    right: calc(var(--safe-right, env(safe-area-inset-right, 0px)) + 10px);
   }
 
   .wave-surrender-button__word {

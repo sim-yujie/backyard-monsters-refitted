@@ -1,8 +1,9 @@
-import { discordLinkApi, linkRefusal, type DiscordLinkApi, type DiscordLinkView } from "@/api/discordLink";
-import { getEvents } from "@/api/events";
+import { discordLinkApi, linkRefusal, type DiscordCode, type DiscordLinkApi, type DiscordLinkView } from "@/api/discordLink";
 import type { DiscordReturn } from "@/app/discordReturn";
 import { DISCORD_URL } from "@/config";
-import { discordGoalDone, discordGoalDoor, discordLink, discordShinyWaiting, setDiscordLink } from "@/game/discord/discordLink";
+import { discordGoalDone, discordGoalDoor, discordLink, discordShinyWaiting, readDiscordLinked, setDiscordLink } from "@/game/discord/discordLink";
+import { isTouchDevice } from "@/game/touchDevice";
+import { CODE_TEXT, openCodeWay, type CodeWay } from "@/ui/discord/codeWay";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
@@ -16,6 +17,10 @@ import "./discord.css";
  * from the account menu and the "First steps" list, and by itself only on the
  * way back from Discord (`game/yard/plugins/discordLink.ts`).
  *
+ * Two ways lead there: Discord's own page, and a code entered in our Discord
+ * server (`codeWay.ts`). A phone or tablet, where Discord's page often does
+ * not bring the player back, offers the code first.
+ *
  * Always optional: closing it does nothing, and "Just open our Discord" is
  * the plain invite.
  */
@@ -27,6 +32,7 @@ export const DISCORD_TEXT = {
   once: "Once per player. Your Discord account must be at least 7 days old.",
   paidBefore: "You already got the Shiny for this.",
   sees: "Discord will ask you to approve this. The game sees your Discord name, never your email or messages.",
+  seesCode: "You get a code to enter in our Discord server. The game sees your Discord name, never your email or messages.",
   connect: "Join Our Discord",
   justOpen: "Just open our Discord",
   opening: "Opening Discord…",
@@ -54,7 +60,9 @@ const FINAL: ReadonlySet<string> = new Set(["off", "tutorial", "tooNew", "linked
 
 /** What the window shows. */
 export type DiscordStep =
-  | { readonly kind: "offer" }
+  /** `notYet`: back from Discord's page without being connected. */
+  | { readonly kind: "offer"; readonly notYet?: boolean }
+  | { readonly kind: "code"; readonly code: DiscordCode; readonly notYet?: boolean }
   | { readonly kind: "busy"; readonly words: string }
   | { readonly kind: "done"; readonly waiting: number }
   | { readonly kind: "refused"; readonly words: string; readonly again: boolean }
@@ -95,7 +103,9 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
   const api = options.api ?? discordLinkApi;
   const go = options.go ?? ((url: string) => window.location.assign(url));
   const view = (): DiscordLinkView => options.view ?? discordLink() ?? { available: false, linked: false, name: null, shiny: 0 };
-  const start = (): DiscordStep => ({ kind: view().linked ? "linked" : "offer" });
+  const start = (notYet = false): DiscordStep => (view().linked ? { kind: "linked" } : { kind: "offer", notYet });
+  const withCode = (): boolean => Boolean(view().code);
+  let codeWay: CodeWay | null = null;
   let step: DiscordStep = options.step ?? start();
   let away = false;
   let closed = false;
@@ -105,6 +115,7 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     className: `support-popup ${DISCORD_POPUP_CLASS} kit win-support`,
     onClose: () => {
       closed = true;
+      codeWay?.stop();
       window.removeEventListener("pageshow", returned);
       document.removeEventListener("visibilitychange", returned);
       if (open === popup) open = null;
@@ -135,6 +146,16 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     }
   };
 
+  const getCode = async (): Promise<void> => {
+    if (step.kind === "busy") return;
+    show({ kind: "busy", words: CODE_TEXT.making });
+    try {
+      show({ kind: "code", code: await api.code() });
+    } catch (error) {
+      fail(error);
+    }
+  };
+
   /**
    * The page is looked at again while it said "Opening Discord…": the player
    * pressed Back, or the Discord app opened over it and another window
@@ -144,13 +165,8 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
     if (!away || document.visibilityState !== "visible") return;
     away = false;
     const promised = view().shiny;
-    void getEvents()
-      .then((body) => {
-        setDiscordLink(body.discordLink ?? null);
-        if (!discordLink()?.linked) return start();
-        discordGoalDone();
-        return promised > 0 ? ({ kind: "done", waiting: promised } as const) : start();
-      })
+    void readDiscordLinked()
+      .then((now): DiscordStep => (now && promised > 0 ? { kind: "done", waiting: now.waiting } : start(true)))
       .catch(() => start())
       .then(show);
   };
@@ -198,8 +214,12 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
 
   const say = (className: string, words: string): HTMLElement => el("p", className, words);
 
+  const byCode = (look: string): HTMLButtonElement => button(CODE_TEXT.button, `${look} discord-link__code`, () => void getCode());
+
   const draw = (): void => {
     const now = view();
+    codeWay?.stop();
+    codeWay = null;
     const body = el("div", "support discord-link");
     body.dataset["step"] = step.kind;
     const words = el("div", "discord-link__words");
@@ -212,8 +232,34 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
 
     switch (step.kind) {
       case "offer":
-        words.append(say("support__why", DISCORD_TEXT.offer(now.shiny)), say("discord-link__small", now.shiny > 0 ? DISCORD_TEXT.once : DISCORD_TEXT.paidBefore), say("discord-link__small", DISCORD_TEXT.sees));
-        buttons.append(button(DISCORD_TEXT.connect, "btn--primary discord-link__connect", () => void connect()), invite(DISCORD_TEXT.justOpen, "btn--ghost discord-link__invite"));
+        if (step.notYet) words.append(say("code-way__status", CODE_TEXT.notYet));
+        words.append(
+          say("support__why", DISCORD_TEXT.offer(now.shiny)),
+          say("discord-link__small", now.shiny > 0 ? DISCORD_TEXT.once : DISCORD_TEXT.paidBefore),
+          say("discord-link__small", withCode() && isTouchDevice() ? DISCORD_TEXT.seesCode : DISCORD_TEXT.sees),
+        );
+        if (withCode()) {
+          // The third choice is only words to press: the plain invite on a phone, the code on a computer.
+          const [page, code, open] = [button(DISCORD_TEXT.connect, "discord-link__connect", () => void connect()), byCode(""), invite(DISCORD_TEXT.justOpen, "discord-link__invite")];
+          const order = isTouchDevice() ? [code, page, open] : [page, open, code];
+          order.forEach((one, at) => {
+            one.classList.toggle("btn", at < 2);
+            if (at < 2) one.classList.add(at === 0 ? "btn--primary" : "btn--ghost");
+            else one.classList.add("discord-link__text");
+          });
+          buttons.append(...order);
+          if (order[0] === code) page.before(say("discord-link__or", CODE_TEXT.or));
+        } else buttons.append(button(DISCORD_TEXT.connect, "btn--primary discord-link__connect", () => void connect()), invite(DISCORD_TEXT.justOpen, "btn--ghost discord-link__invite"));
+        break;
+      case "code":
+        codeWay = openCodeWay({
+          api,
+          first: step.code,
+          linked: (waiting) => show({ kind: "done", waiting }),
+          failed: fail,
+          still: options.step !== undefined,
+          notYet: step.notYet ?? false,
+        });
         break;
       case "busy":
         words.append(say("support__why", step.words));
@@ -230,7 +276,9 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
         break;
       case "refused":
         words.append(say("support__why", step.words));
-        if (step.again) buttons.append(button(DISCORD_TEXT.again, "btn--primary discord-link__again", () => void connect()));
+        // A phone that Discord's page did not bring back tries the code next.
+        if (step.again && withCode() && isTouchDevice()) buttons.append(byCode("btn--primary"));
+        else if (step.again) buttons.append(button(DISCORD_TEXT.again, "btn--primary discord-link__again", () => void connect()));
         buttons.append(button(DISCORD_TEXT.ok, step.again ? "btn--ghost discord-link__ok" : "btn--primary discord-link__ok", () => popup.close()));
         break;
       case "linked":
@@ -246,9 +294,12 @@ export const openDiscordLink = (options: DiscordLinkOptions): Popup => {
         buttons.append(button(DISCORD_TEXT.keep, "btn--primary discord-link__keep", () => show({ kind: "linked" })), button(DISCORD_TEXT.disconnect, "btn--ghost discord-link__really", () => void disconnect()));
         break;
     }
-    body.append(picture, words, buttons);
+    if (codeWay) body.append(codeWay.element);
+    else body.append(picture, words, buttons);
     const title = popup.backdrop.querySelector(".panel__title");
     if (title) title.textContent = step.kind === "linked" || step.kind === "sure" ? DISCORD_TEXT.yours : DISCORD_TEXT.title;
+    // Room for two columns on a phone on its side (discord.css).
+    popup.element.classList.toggle("discord-popup--wide", step.kind === "code" || (step.kind === "offer" && withCode()));
     popup.setContent(body);
     // The pressed button is gone: keep the keyboard inside the window.
     if (popup.backdrop.isConnected) popup.focusFirst();

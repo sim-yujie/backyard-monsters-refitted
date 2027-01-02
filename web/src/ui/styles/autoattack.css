@@ -103,8 +103,8 @@
 @media (max-width: 620px) {
   .attack-end__backdrop.auto-attack__backdrop--bar {
     place-items: center stretch;
-    padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+    padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), var(--safe-right, env(safe-area-inset-right, 0px)))
+      max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), var(--safe-left, env(safe-area-inset-left, 0px)));
   }
 
   /* The painted sign rides above the frame's top edge (skin.css): room for it. */
@@ -370,8 +370,8 @@
 @media (max-width: 620px) {
   .attack-end__backdrop.auto-attack__backdrop--card {
     place-items: center stretch;
-    padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+    padding: max(var(--space-4), env(safe-area-inset-top)) max(var(--space-4), var(--safe-right, env(safe-area-inset-right, 0px)))
+      max(var(--space-4), env(safe-area-inset-bottom)) max(var(--space-4), var(--safe-left, env(safe-area-inset-left, 0px)));
   }
 
   :root[data-skin] .attack-end__backdrop.auto-attack__backdrop--card {

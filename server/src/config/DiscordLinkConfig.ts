@@ -39,6 +39,27 @@ export const DISCORD_LINK_SCOPES = "identify guilds.join";
 /** How long the player has to approve on Discord's page. */
 export const DISCORD_STATE_SECONDS = 600;
 
+/**
+ * Connecting with a code (owner, 1 Jan 2027; `services/discordLink/code.ts`):
+ * the life of a code, its letters (none that look alike) and its length. 31
+ * letters in 8 places are 850,000 million codes, so with
+ * {@link CODE_TRIES_AN_HOUR} nobody finds one by guessing.
+ */
+export const CODE_SECONDS = 600;
+export const CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const CODE_LENGTH = 8;
+/** Codes one Discord account may enter in an hour, right or wrong. */
+export const CODE_TRIES_AN_HOUR = 10;
+
+/** Where Discord sends the press on the bot's post and the code typed into its box (`middleware/discordInteractions.ts`). Without the API version: Discord keeps this address. */
+export const DISCORD_INTERACTIONS_PATH = "/api/discord/interactions";
+
+/** That address in full, or null while `BASE_URL`, the game server's own address, is no web address. */
+export const interactionsUrl = (env: Env = process.env): string | null => {
+  const base = env["BASE_URL"]?.trim() ?? "";
+  return /^https?:/.test(base) && URL.canParse(base) ? new URL(base).origin + DISCORD_INTERACTIONS_PATH : null;
+};
+
 export interface DiscordLinkConfig {
   readonly clientId: string;
   readonly clientSecret: string;

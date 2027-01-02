@@ -10,6 +10,7 @@ import { applyBaseline } from "../goals/goalRules.js";
 import { updateOnboarding } from "../onboarding/state.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { DiscordAccount } from "./oauth.js";
+import { codePostOf, POST_KEY, type CodePost } from "./codePost.js";
 import type { LinkRefusal } from "./refusals.js";
 
 /**
@@ -25,6 +26,8 @@ import type { LinkRefusal } from "./refusals.js";
  *   disconnecting and account deletion (then without the player's number).
  * - `bym.game_setting` {@link SETTING_KEY}: the dashboard's switch, off until
  *   the owner turns it on. Read each time, so every server follows it at once.
+ * - `bym.game_setting` `discord_link_code`: the bot's post for connecting with
+ *   a code (`codePost.ts`).
  */
 
 export const SETTING_KEY = "discord_link";
@@ -38,18 +41,21 @@ export interface LinkState {
   readonly name: string | null;
   /** This game account earned its Shiny: it waits in Goals, or was collected. */
   readonly paid: boolean;
+  /** The bot's post for codes, as stored; null until the owner has put it up. */
+  readonly post: CodePost | null;
 }
 
 export const readLinkState = async (em: EntityManager, userid: number): Promise<LinkState> => {
-  const [row] = await em.execute<{ on: boolean | null; linked: boolean; name: string | null; paid: boolean }[]>(
+  const [row] = await em.execute<{ on: boolean | null; linked: boolean; name: string | null; paid: boolean; post: unknown }[]>(
     `SELECT (SELECT value->>'on' = 'true' FROM bym.game_setting WHERE key = ?) AS "on",
+            (SELECT value FROM bym.game_setting WHERE key = ?) AS post,
             u.discord_verified AND u.discord_id IS NOT NULL AS linked, u.discord_tag AS name,
             EXISTS (SELECT 1 FROM bym.discord_link_reward r WHERE r.userid = u.userid) AS paid
        FROM bym."user" u WHERE u.userid = ?`,
-    [SETTING_KEY, userid]
+    [SETTING_KEY, POST_KEY, userid]
   );
   const linked = row?.linked === true;
-  return { on: row?.on === true, linked, name: linked ? (row?.name ?? null) : null, paid: row?.paid === true };
+  return { on: row?.on === true, linked, name: linked ? (row?.name ?? null) : null, paid: row?.paid === true, post: codePostOf(row?.post) };
 };
 
 /** Whether the Discord account is on another game account now. */
