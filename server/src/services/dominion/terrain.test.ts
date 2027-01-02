@@ -3,7 +3,6 @@ import { EDGE_TRANSITION_WIDTH } from "../../config/MapRoom2Config.js";
 import { Terrain } from "../../enums/MapRoom.js";
 import { generateNoise, getTerrainHeight, wrappedTerrain } from "../maproom/v2/generateMap.js";
 import { landFeatureAt } from "../maproom/v2/landFeature.js";
-import { chooseBotTarget } from "./bots.js";
 import { play } from "./play.js";
 import { HOUR } from "./rules.js";
 import { coord, isLand, SIZE, TERRAIN_SEED, terrainAt } from "./terrain.js";
@@ -41,7 +40,6 @@ test("every free land tile is a camp and all home and starter pairs are on land"
   for (const [slot, seat] of w.seats.entries()) {
     expect(siteAt(w, seat.home)).toMatchObject({ kind: "main", owner: slot });
     expect(siteAt(w, seat.home + 1)).toMatchObject({ kind: "wild", seed: 0 });
-    if (seat.bot) expect(chooseBotTarget(w, slot, false)?.id).toBe(seat.home + 1);
   }
   for (let id = 0; id < SIZE * SIZE; id++) {
     const site = siteAt(w, id);

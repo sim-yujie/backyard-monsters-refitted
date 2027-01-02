@@ -7,7 +7,7 @@ import { fight } from "./fight.js";
 import { construct, drawWalls, rebuildTraps } from "./construction.js";
 import { setGarrison } from "./bunker.js";
 import { startBotHours, takeBotVisit } from "./botHours.js";
-import { botTurn, loadBunkers } from "./bots.js";
+import { botTurn } from "./bots.js";
 import { moveBuilding } from "./layout.js";
 import { applyLayout } from "./blueprint.js";
 import { advanceLiveAttack, beginLiveAttack, beginWithMoves, closeExpiredAttacks, nextAttackExpiry, repeatAttack } from "./liveAttack.js";
@@ -81,6 +81,9 @@ export function buildKit(w: World, slot: number, site: Site, kit: number) {
 const overloaded = (err: unknown): boolean =>
   err instanceof PracticeRefusal || err instanceof ClientSafeError || err instanceof RangeError;
 
+/** The bots of the private practice that raid the player's home. */
+const RAIDERS = [1, 4, 3, 12, 2, 5, 6, 7, 8, 9, 10, 11];
+
 async function advance(w: World, until: number) {
   adoptTerrain(w);
   adoptArmies(w);
@@ -102,15 +105,19 @@ async function advance(w: World, until: number) {
     const raid = next === w.raidAt;
     if (raid || next === w.nextBotAt) {
       // One visit at a time, so time jumps never launch simultaneous attacks.
-      const visit = raid
-        ? { slot: [1, 4, 3, 12][Math.floor((next - w.startsAt) / DAY) % 4]!, kind: "turn" }
-        : takeBotVisit(w);
-      if (raid) w.raidAt += 12 * HOUR;
+      const visit = raid ? undefined : takeBotVisit(w);
+      // Until one of them has an army, the raid is only put off.
+      if (raid) w.raidAt += HOUR / 6;
       else w.turn++;
-      if (!visit) continue;
+      // The practice raid comes from the first of its bots that has an army ready.
+      const first = Math.floor((next - w.startsAt) / DAY);
+      const slots = raid ? RAIDERS.map((_, index) => RAIDERS[(first + index) % RAIDERS.length]!) : visit ? [visit.slot] : [];
       try {
-        if (visit.kind === "load") loadBunkers(w, visit.slot);
-        else await botTurn(w, visit.slot, raid);
+        for (const slot of slots) {
+          if (!await botTurn(w, slot, raid) || !raid) continue;
+          w.raidAt = next + 12 * HOUR;
+          break;
+        }
       } catch (err) {
         if (!overloaded(err)) throw err;
         // A position can become blocked or a rival can lose its army. No free troops or wins.

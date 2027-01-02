@@ -11,6 +11,8 @@ import { catapultLevelOf, type BombAttacker } from "../base/combat/bombSpend.js"
 import {
   DOMINION_BATTLE_TICK_LIMIT, dominionDefenderForces, liveFlingLog, replayDominionLive, type DominionBattleDefender,
 } from "./battle.js";
+import type { AttackPlan } from "../base/autoAttack/attackPlan.js";
+import type { YardMove } from "../base/autoAttack/movePlan.js";
 import { afterMoves } from "./armyMoves.js";
 import { allowanceOf, requirePlan, requireSmartMoves, type ShownRepeat } from "./repeatPlans.js";
 import { attackSources, bestFlinger, rosterOf, sourcesHold, type AttackSource } from "./armies.js";
@@ -263,6 +265,36 @@ export async function closeExpiredAttacks(w: World): Promise<void> {
   }
 }
 
+/** Fight a saved plan on the yard as it stands, to the battle's natural end. Settles nothing. */
+async function fightPlan(w: World, slot: number, site: Site, plan: AttackPlan, shields?: "keep") {
+  const combat = snapshot(w, slot, site, shields);
+  const end = plan.events.at(-1);
+  const log = checkpointLog(combat, plan.events as readonly LiveFlingEvent[], end?.kind === "retreat" ? end.t : DOMINION_BATTLE_TICK_LIMIT);
+  const outcome = await replayDominionLive(defenderOf(combat.view, combat.defenderChampions), combat.attackerChampions,
+    catapultOf(combat), log, DOMINION_BATTLE_TICK_LIMIT, true, combat.view.defence);
+  return { combat, outcome };
+}
+
+/**
+ * Attack any yard with a whole plan at once: the moves and the attack both
+ * happen, or neither does. The defender gets the same replay, activity line
+ * and bell as from an attack played drop by drop.
+ */
+export async function attackWithPlan(
+  w: World, slot: number, site: Site, plan: AttackPlan, moves: readonly YardMove[] = [], shields?: "keep",
+): Promise<PracticeFightResult> {
+  const attacker = assertAttackTarget(w, slot, site);
+  if (attacker.combat) refuse("Finish your current battle first.");
+  const usage = attackUsage(w, slot, site);
+  return afterMoves(w, slot, moves, async () => {
+    const { combat: { view, sources }, outcome } = await fightPlan(w, slot, site, plan, shields);
+    if (!outcome.replay.events.some(isLanding)) refuse("No monsters landed.");
+    attacker.usage = usage;
+    return settleBattle(w, slot, site, outcome, view.resources, sources, view.yard,
+      site.owner === null ? undefined : view.yard, undefined, true);
+  });
+}
+
 /**
  * Repeat the saved attack for this kind of camp, with today's champions, to the
  * battle's natural end. The moves and the attack both happen, or neither does.
@@ -281,12 +313,8 @@ export async function repeatAttack(
     try {
       economy.resources = { ...purse };
       // Nobody is there to agree to it, so a Repeat never ends an outpost's protection.
-      const combat = snapshot(w, slot, site, "keep");
+      const { combat, outcome } = await fightPlan(w, slot, site, plan, "keep");
       const { view } = combat;
-      const end = plan.events.at(-1);
-      const log = checkpointLog(combat, plan.events as readonly LiveFlingEvent[], end?.kind === "retreat" ? end.t : DOMINION_BATTLE_TICK_LIMIT);
-      const outcome = await replayDominionLive(defenderOf(view, combat.defenderChampions), combat.attackerChampions,
-        catapultOf(combat), log, DOMINION_BATTLE_TICK_LIMIT, true, view.defence);
       const [clash] = outcome.refusedDrops;
       if (clash) {
         const { t, x, y } = plan.events[clash.index] as Extract<LiveFlingEvent, { kind: "fling" }>;

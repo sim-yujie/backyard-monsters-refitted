@@ -1,8 +1,10 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 
+import { ensureBotBook } from "./botBookStore.js";
 import { play } from "./play.js";
 import type { PracticeAction, PracticeView } from "./practiceTypes.js";
 import { newWorld, PracticeRefusal, type World } from "./world.js";
+import { packWorld, unpackWorld } from "./worldSave.js";
 
 /** The namespace for practice locks, independent of ordinary yard transactions. */
 const DOMINION_PRACTICE_LOCK = 0x444f4d50;
@@ -20,7 +22,7 @@ export const playPractice = async (
   now: number,
   revision: number,
   action: PracticeAction,
-): Promise<PracticeView> => em.transactional(async (tx) => {
+): Promise<PracticeView> => ensureBotBook(em).then(() => em.transactional(async (tx) => {
   await tx.execute("SELECT pg_advisory_xact_lock(?::integer, ?::integer)", [DOMINION_PRACTICE_LOCK, userid]);
   const [stored] = await tx.execute<{ world: World }[]>(
     "SELECT world FROM bym.dominion_practice WHERE userid = ?", [userid],
@@ -33,7 +35,7 @@ export const playPractice = async (
 
   const previous = stored ? JSON.stringify(stored.world) : undefined;
   const previousRevision = stored?.world.revision ?? 0;
-  const world = !stored || action.kind === "reset" ? newWorld(now) : stored.world;
+  const world = !stored || action.kind === "reset" ? newWorld(now) : unpackWorld(stored.world);
   if ((!stored && action.kind === "setup") || (action.kind === "reset" && action.prepare)) world.preparing = true;
   const { turn, raidAt, log: [latest] } = world;
   const view = await play(world, action, now);
@@ -42,7 +44,7 @@ export const playPractice = async (
   const opponentActed = turn !== world.turn || raidAt !== world.raidAt || latest !== world.log[0];
   world.revision = previousRevision + Number(mutation || opponentActed);
 
-  const state = JSON.stringify(world);
+  const state = JSON.stringify(packWorld(world));
   if (state !== previous) {
     await tx.execute(`
       INSERT INTO bym.dominion_practice (userid, world) VALUES (?, ?::jsonb)
@@ -50,4 +52,4 @@ export const playPractice = async (
     `, [userid, state]);
   }
   return { ...view, revision: world.revision };
-});
+}));

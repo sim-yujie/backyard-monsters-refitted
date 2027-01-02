@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 
-import { botVisit, startBotHours, takeBotVisit, wakingHours, type BotVisit } from "./botHours.js";
+import { botVisit, DAILY_VISITS, startBotHours, takeBotVisit, wakingHours, type BotVisit } from "./botHours.js";
 import { settleSharedWorld } from "./play.js";
-import { DAY, dominionEndsAt, HOUR } from "./rules.js";
+import { DAILY_ATTACKS, DAY, dominionEndsAt, HOUR } from "./rules.js";
 import { newWorld, type World } from "./world.js";
 
 const START = 1_900_000_000;
@@ -32,10 +32,11 @@ const season = (world: World): BotVisit[] => {
 test.each(["one", "two", "three"])("bots play at uneven times, only while awake (secret %s)", (secret) => {
   const world = shared(secret);
   const visits = season(world);
-  const turns = visits.filter(({ kind }) => kind === "turn");
-  // One battle a day each, as with the old fixed rota.
-  expect(turns.length).toBeGreaterThanOrEqual(15 * 13);
-  expect(turns.length).toBeLessThanOrEqual(15 * 15);
+  // Enough visits for every attack of the day, on every day.
+  expect(DAILY_VISITS).toBeGreaterThanOrEqual(DAILY_ATTACKS);
+  for (let slot = 1; slot <= 15; slot++) for (let day = 0; day < 14; day++) {
+    expect(visits.filter((visit) => visit.slot === slot && Math.floor((visit.at - START) / DAY) === day)).toHaveLength(DAILY_VISITS);
+  }
   expect(visits[0]!.at).toBeGreaterThanOrEqual(START + 600);
   expect(visits.at(-1)!.at).toBeLessThan(END);
 
@@ -46,16 +47,19 @@ test.each(["one", "two", "three"])("bots play at uneven times, only while awake 
     for (const { at } of visits.filter((visit) => visit.slot === slot)) {
       expect((at - START - from + DAY) % DAY).toBeLessThan(length);
     }
-    const times = turns.filter((turn) => turn.slot === slot).map(({ at }) => at);
+    // Sessions with breaks between them, never at a fixed beat.
+    const times = visits.filter((visit) => visit.slot === slot).map(({ at }) => at);
     const gaps = times.slice(1).map((at, index) => at - times[index]!);
-    expect(new Set(gaps).size).toBe(gaps.length);
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(4 * HOUR);
+    expect(new Set(gaps.filter((gap) => gap < 300)).size).toBeGreaterThan(100);
+    const breaks = gaps.filter((gap) => gap > 20 * 60);
+    expect(breaks.length).toBeGreaterThanOrEqual(14 * 3);
+    expect(breaks.length).toBeLessThanOrEqual(14 * 10);
   }
   // Somebody is awake at every hour, and nobody shares one bedtime.
   const wakes = Array.from({ length: 15 }, (_, index) => wakingHours(world, index + 1).from);
   expect(Math.max(...wakes) - Math.min(...wakes)).toBeGreaterThan(18 * HOUR);
   // The order of play changes from one day to the next.
-  const orders = [3, 4, 5, 6].map((day) => turns
+  const orders = [3, 4, 5, 6].map((day) => visits
     .filter(({ at }) => at >= START + day * DAY && at < START + (day + 1) * DAY).map(({ slot }) => slot).join());
   expect(new Set(orders).size).toBe(orders.length);
 });
@@ -99,6 +103,7 @@ test("a visit is never taken before its time", () => {
 test("a world saved with the old rota picks up hours from now on, without replaying the past", async () => {
   const world = newWorld(START, Array.from({ length: 4 }, (_, slot) => ({ alias: `Seat ${slot}`, bot: slot > 0 })));
   delete world.botSecret;
+  delete world.botHours;
   for (const seat of world.seats) delete seat.visits;
   world.now = world.elapsedAt = START + 5 * DAY;
   world.nextBotAt = world.now + 60;

@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
-import { championByType } from "../../game-rules/combat/index.js";
 import { alertJob } from "./alerts.js";
-import { fight } from "./fight.js";
 import { garrisonPlan, practiceDropPoints } from "./layout.js";
-import { advanceLiveAttack, beginLiveAttack } from "./liveAttack.js";
-import { claimAndBuild, loadBunkers } from "./bots.js";
+import { advanceLiveAttack, attackWithPlan, beginLiveAttack } from "./liveAttack.js";
+import { loadBunkers } from "./botArmy.js";
+import { claimAndBuild } from "./bots.js";
 import { play } from "./play.js";
 import { DAY, dominionEndsAt } from "./rules.js";
 import { dominionSampleTimes } from "./scoring.js";
@@ -64,9 +63,10 @@ const attackViewer = async (rivalIsBot: boolean, target: "main" | "outpost") => 
   site.firedTraps = [{ id: 900, t: 24, x: 0, y: 0 }];
   const champion = w.seats[RIVAL]!.economy.champion.find(({ status }) => status === 0)!;
   const drop = practiceDropPoints(buildings(site), { monsters: { C12: 5 } }, { C12: maxTrainingLevel("C12") }, site.health, target)[0]!;
-  if (rivalIsBot) await fight(w, RIVAL, site, [
-    { id: "C12", count: 5, ...drop }, { id: championByType(champion.t)!, count: 1, ...drop, at: 1 },
-  ]);
+  if (rivalIsBot) await attackWithPlan(w, RIVAL, site, { v: 1, tick: 30, events: [
+    { kind: "fling", t: 0, r: 0, monsters: { C12: 5 }, ...drop },
+    { kind: "fling", t: 30, r: 0, monsters: {}, champion: { t: champion.t, l: 1 }, ...drop },
+  ] });
   else {
     beginLiveAttack(w, RIVAL, site);
     const { id, cell } = w.seats[RIVAL]!.combat!.view;
@@ -129,11 +129,13 @@ describe("a bot's seat reads like any other player's", () => {
   test("no player is sent what decides when bots play", () => {
     const w = makeWorld(true);
     w.nextBotAt = 1_900_123_457;
+    w.seats[RIVAL]!.beaten = { 77: 1_900_654_321 };
     const all = JSON.stringify([viewWorld(w, w.sites[w.seats[RIVAL]!.home]!, "", VIEWER), viewWorld(w, undefined, "", 2), viewWorld(w, undefined, "", 3)]);
     expect(w.botSecret).toMatch(/^[0-9a-f]{32}$/);
     expect(all).not.toContain(w.botSecret!);
     expect(all).not.toContain("1900123457");
-    expect(all).not.toMatch(/botSecret|nextBotAt|"visits"/);
+    expect(all).not.toContain("1900654321");
+    expect(all).not.toMatch(/botSecret|nextBotAt|botHours|"visits"|"beaten"/);
   });
 
   test.each(["main", "outpost"] as const)("being attacked on a %s yard reads the same in the replay, activity and bell", async (target) => {

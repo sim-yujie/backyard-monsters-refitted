@@ -58,6 +58,8 @@ export interface Seat {
   bot?: boolean;
   /** Visits a bot has finished, see botHours.ts. */
   visits?: number;
+  /** Yards a bot's attack failed on, and until when it leaves them alone. Server only. */
+  beaten?: Record<number, number>;
   /** The attacks to repeat, by tribe and level ("11:30"). Private to the player. */
   plans?: Record<string, StoredRepeatPlan>;
   /** Older saves kept one attack for one yard. */
@@ -124,6 +126,8 @@ export interface World {
   log: PracticeView["log"];
   /** Decides when bots play. Server only: with it, their times could be worked out. */
   botSecret?: string;
+  /** How the bots' visits are counted, see botHours.ts. Absent in older saves. */
+  botHours?: number;
   nextBotAt: number;
   turn: number;
   raidAt: number;
