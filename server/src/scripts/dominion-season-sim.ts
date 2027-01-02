@@ -16,7 +16,7 @@ import { capOf, isHuman, newWorld, scores, SIZE, siteAt, territory, type World }
  *
  * The book comes from `dominion-bot-book.ts --out`. Without one the bots use
  * their plain armies. Idle people never come back after the start. Active ones
- * choose as a bot does, but play three sessions a day and up to 60 attacks.
+ * choose as a bot does, but play three sessions a day of 20 attacks, and a few more when they come back for an outpost.
  * Battles are random, so a seed fixes who the bots are but not every result.
  * Run several seeds at once, each in its own process.
  */
@@ -66,21 +66,21 @@ let today = emptyDay();
 
 const look = () => new Map(Object.values(world.sites).map((site) => [site.id, { owner: site.owner, lastHit: site.lastHit, damage: site.damage, kind: site.kind }]));
 const battles = new Set<string>();
-const used = () => world.seats.map(({ usage }) => usage ? usage.day * 1000 + usage.attacks : 0);
 
 const watch = async (act: () => Promise<unknown>, timed: boolean): Promise<void> => {
   const before = look();
-  const usedBefore = used();
   const begin = performance.now();
   await act();
   const took = performance.now() - begin;
-  const attackers = used().flatMap((value, slot) => value > usedBefore[slot]! && value % 1000 > 0 ? [slot] : []);
   if (timed) {
     today.turnMs += took;
     today.turns++;
     today.slowestMs = Math.max(today.slowestMs, took);
   }
-  for (const slot of attackers) today.attacks[slot]!++;
+  const day = Math.floor((world.now - START - 1) / DAY) + 1;
+  world.seats.forEach(({ usage }, slot) => {
+    if (usage?.day === day) today.attacks[slot] = Math.max(today.attacks[slot]!, usage.attacks);
+  });
   for (const { combat } of world.seats) {
     if (!combat || battles.has(combat.view.id)) continue;
     battles.add(combat.view.id);
