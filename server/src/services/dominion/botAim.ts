@@ -39,13 +39,12 @@ export const aimPlan = (
     const size = flingZoneSize(event, LEVELS);
     const length = Math.hypot(event.x, event.y) || 1;
     const [dx, dy] = length === 1 ? [1, 0] : [event.x / length, event.y / length];
-    let { x, y } = event;
-    while (overlappingBuildings({ x, y }, size, obstacles).length) {
-      x += dx * GRID_CELL;
-      y += dy * GRID_CELL;
-      if (!inside(x, y)) return [];
+    // Whole pixels are what lands, so whole pixels are what is checked.
+    for (let step = 0; ; step++) {
+      const spot = { x: Math.round(event.x + dx * step * GRID_CELL), y: Math.round(event.y + dy * step * GRID_CELL) };
+      if (step && !inside(spot.x, spot.y)) return [];
+      if (!overlappingBuildings(spot, size, obstacles).length) return [{ ...event, ...spot }];
     }
-    return [{ ...event, x: Math.round(x), y: Math.round(y) }];
   });
   return { ...plan, events };
 };
