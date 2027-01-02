@@ -9,6 +9,7 @@ import type { ModerationNotice } from "./moderation";
  * signature rather than pretending the list is complete.
  */
 
+import type { SightChanges } from "@/game/maproom/rules/sightCells";
 import type { InfernoLoadState } from "./inferno";
 import type { RaidResult } from "./raid";
 import type { WaveStatus } from "./waves";
@@ -1392,8 +1393,9 @@ export interface RevealedSightCell {
 }
 
 /**
- * `POST /worldmapv2/sight`'s answer (`docs/design/fog-of-war.md` §5.2): the
- * caller's whole Map Room 2 fog of war sight, so the client can draw the fog
+ * `POST /worldmapv2/sight`'s answer to a request that does not say which sight
+ * the caller holds, and any answer of a server from before that could be said
+ * (`docs/design/fog-of-war.md` §5.2): the caller's whole Map Room 2 fog of war sight, so the client can draw the fog
  * edge and the minimap without waiting on individual `getarea` zones, and
  * skip a zone entirely outside it with no request at all. Everything in it is
  * already visible to the caller (`getarea` would show all of it), so none of
@@ -1406,6 +1408,9 @@ export interface SightResponse extends ApiEnvelope {
   sources: SightSource[];
   revealed: RevealedSightCell[];
 }
+
+/** `POST /worldmapv2/sight`'s answer: what changed since the sight the caller holds. */
+export type SightAnswer = SightChanges | SightResponse;
 
 /** Narrows a cell payload to one outside the viewer's fog of war sight. */
 export const isFogCell = (cell: MapCell): cell is FogCell => "fog" in cell;

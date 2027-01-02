@@ -5,7 +5,8 @@
  * (`live.cells`, cut by the server to the player's fog; `live.own`, the
  * player's own cells in full), zones to ask again (`live.zones` versions;
  * `live.redo`, the players whose relation to this one changed), and when the
- * player's fog of war changed (`live.sight`).
+ * player's fog of war changed, what changed in it (`live.sight`; `live.ok` and
+ * a watch's answer name the sight there is, `sv`, for a map that missed one).
  *
  * - Catch-up: each push has an id; after a reconnect (or the tab coming back)
  *   the watch carries the last one the map took (`since`), and the server
@@ -24,6 +25,9 @@
  * No DOM and no game state here: the scene hands it what to watch and acts
  * on what it hears, so the rules are unit-tested with a fake socket.
  */
+
+import type { SightPart } from "../rules/sightCells";
+import type { SightPush } from "../Sight";
 
 export const WATCH_DEBOUNCE_MS = 500;
 export const CHECK_MS = 5 * 60_000;
@@ -83,8 +87,10 @@ export interface LiveLinkOptions {
   onRedo?: (owners: number[]) => void;
   /** A Repeat plan of the player's was saved without this map (`live.plans`). */
   onPlans?: () => void;
-  /** The player's sight changed: ask `/worldmapv2/sight` again. */
-  onSight: () => void;
+  /** The player's sight changed: what changed, or only the version there now is. */
+  onSight: (push: SightPush) => void;
+  /** The version of the player's sight on the server, as of this answer. */
+  onSightVersion?: (sv: string) => void;
   /** The connection came up or went down. */
   onStatus?: (up: boolean) => void;
   socket?: LiveSocketFactory;
@@ -116,6 +122,24 @@ const isPair = (value: unknown): value is number[] =>
 
 const isCell = (value: unknown): value is [number, number, unknown] =>
   Array.isArray(value) && value.length === 3 && typeof value[0] === "number" && typeof value[1] === "number";
+
+/** One set's change as it came, or undefined for anything else. */
+const sightPart = (value: unknown): SightPart | undefined => {
+  if (typeof value !== "object" || value === null || !("d" in value) || typeof value.d !== "string") return undefined;
+  return { d: value.d, ...("w" in value && value.w === 1 && { w: 1 as const }) };
+};
+
+/** A `live.sight` frame. Without a version (an older server's), one no sight has, so the map asks. */
+const sightPush = (message: Record<string, unknown>): SightPush => {
+  const [own, att, ally] = [message.own, message.att, message.ally].map(sightPart);
+  return {
+    sv: typeof message.sv === "string" ? message.sv : "",
+    ...(typeof message.from === "string" && { from: message.from }),
+    ...(own && { own }),
+    ...(att && { att }),
+    ...(ally && { ally }),
+  };
+};
 
 const browserSocket: LiveSocketFactory = (url) => new WebSocket(url) as unknown as LiveSocketLike;
 
@@ -251,7 +275,7 @@ export class LiveLink {
   }
 
   private receive(raw: unknown): void {
-    let message: { type?: unknown; z?: unknown; u?: unknown; all?: unknown; c?: unknown; id?: unknown; ad?: unknown; rz?: unknown; rp?: unknown };
+    let message: { type?: unknown; z?: unknown; u?: unknown; all?: unknown; c?: unknown; id?: unknown; ad?: unknown; rz?: unknown; rp?: unknown; sv?: unknown };
     try {
       message = JSON.parse(String(raw));
     } catch {
@@ -266,6 +290,7 @@ export class LiveLink {
         this.sendWatch(true, true, this.heardAt);
         this.pingTimer = this.timers.setInterval(() => this.send({ type: "live.ping" }), PING_MS);
         this.checkTimer = this.timers.setInterval(() => this.sendWatch(true), CHECK_MS);
+        if (typeof message.sv === "string") this.options.onSightVersion?.(message.sv);
         return;
       case "live.zones": {
         if (!Array.isArray(message.z)) return;
@@ -273,6 +298,7 @@ export class LiveLink {
           (pair): pair is [number, number] =>
             Array.isArray(pair) && typeof pair[0] === "number" && typeof pair[1] === "number",
         );
+        if (typeof message.sv === "string") this.options.onSightVersion?.(message.sv);
         this.options.onVersions(pairs, message.all === 1);
         return;
       }
@@ -304,7 +330,7 @@ export class LiveLink {
         this.options.onPlans?.();
         return;
       case "live.sight":
-        this.options.onSight();
+        this.options.onSight(sightPush(message as Record<string, unknown>));
         return;
     }
   }

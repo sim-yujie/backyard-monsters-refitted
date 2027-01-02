@@ -80,10 +80,7 @@ export class KeptMap {
   constructor(options: KeptMapOptions) {
     this.userId = options.userId;
     this.now = options.now ?? Date.now;
-    this.sight = new Sight({
-      onChange: (keep, sv) => this.sightChanged(keep, sv),
-      ...(options.sightFetcher && { fetcher: options.sightFetcher }),
-    });
+    this.sight = new Sight({ ...(options.sightFetcher && { fetcher: options.sightFetcher }) });
     this.store =
       options.store ??
       new ZoneStore({
@@ -109,6 +106,8 @@ export class KeptMap {
 
   /** A scene takes the map over: answers and failures go to it until {@link close}. */
   open(host: MapHost): void {
+    // Before the scene hears of anything: a sight that moved as the map closed first drops the zones it changed.
+    this.sight.setListener((keep, sv) => this.sightChanged(keep, sv));
     this.host = host;
     this.store.reopen({
       onZone: (zone, previous, live) => host.onZone(zone, previous, live === true),
@@ -172,6 +171,7 @@ export class KeptMap {
   close(livePlace: LivePlace | null): void {
     this.host = null;
     this.store.stop();
+    this.sight.setListener(null);
     if (livePlace) this.livePlace = livePlace;
     this.closedAt = this.now();
   }

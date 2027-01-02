@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SightPush } from "../Sight";
 import { CHECK_MS, FIRST_RETRY_MS, LiveLink, MAX_RETRY_MS, PING_MS, WATCH_DEBOUNCE_MS, type LiveSocketLike } from "./liveLink";
 
 /** The live map's connection (beta 9): sign-in, watch, version check, quiet reconnects. */
@@ -33,7 +34,8 @@ class FakeSocket implements LiveSocketLike {
 let sockets: FakeSocket[];
 let watch: number[];
 let versions: { pairs: [number, number][]; all: boolean }[];
-let sights: number;
+let sights: SightPush[];
+let sightVersions: string[];
 let status: boolean[];
 
 const make = (token: string | null = "tok") =>
@@ -42,7 +44,8 @@ const make = (token: string | null = "tok") =>
     token: () => token,
     watchList: () => watch,
     onVersions: (pairs, all) => versions.push({ pairs, all }),
-    onSight: () => (sights += 1),
+    onSight: (push) => sights.push(push),
+    onSightVersion: (sv) => sightVersions.push(sv),
     onStatus: (up) => status.push(up),
     socket: () => {
       const socket = new FakeSocket();
@@ -57,7 +60,8 @@ beforeEach(() => {
   sockets = [];
   watch = [1, 2];
   versions = [];
-  sights = 0;
+  sights = [];
+  sightVersions = [];
   status = [];
 });
 afterEach(() => vi.useRealTimers());
@@ -131,12 +135,18 @@ describe("LiveLink", () => {
     const socket = signIn(make());
     socket.hear({ type: "live.zones", z: [[1, 4]] });
     socket.hear({ type: "live.zones", all: 1, z: [[1, 4], [2, 0], ["x", 1]] });
-    socket.hear({ type: "live.sight" });
+    const push = { from: "a.0.b", sv: "a.0.c", own: { w: 1, d: "" }, ally: { d: "AQE=" } };
+    socket.hear({ type: "live.sight", ...push });
+    // An older server's nudge, and a frame that is not one: a version no sight has, so the map asks.
+    socket.hear({ type: "live.sight", att: 5 });
+    socket.hear({ type: "live.zones", all: 1, sv: "a.0.d", z: [] });
     expect(versions).toEqual([
       { pairs: [[1, 4]], all: false },
       { pairs: [[1, 4], [2, 0]], all: true },
+      { pairs: [], all: true },
     ]);
-    expect(sights).toBe(1);
+    expect(sights).toEqual([push, { sv: "" }]);
+    expect(sightVersions).toEqual(["a.0.d"]);
   });
 
   it("a pan sends one watch once it settles, and none when the list did not change", () => {

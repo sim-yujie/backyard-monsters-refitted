@@ -178,13 +178,17 @@ describe("KeptMap", () => {
     expect(back.drawn.size + back.heard.length).toBeGreaterThan(0);
   });
 
-  it("a sight change landing while it is closed drops what may no longer be seen", async () => {
+  it("a sight change landing while it is closed drops what may no longer be seen, before anything is shown", async () => {
     const kept = await visited();
     kept.close(null);
     sightAnswer = { error: 0, sv: "s2", sources: [], revealed: [] } as unknown as SightResponse;
     await kept.sight.refresh();
+    const back = host();
+    kept.open(back.host);
     expect(kept.store.loadedZones).toBe(0);
     expect(kept.canShow).toBe(false);
+    kept.show();
+    expect(back.drawn.size).toBe(0);
   });
 
   it("forgets everything for another world, another yard or a moved main yard, and only then", async () => {

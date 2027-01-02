@@ -1,5 +1,6 @@
 import type { RevealedCell, SightSource } from "../../../game-rules/maproom/sight.js";
 import type { HexShape } from "../../../game-rules/maproom/range.js";
+import type { SightChanges } from "../../../game-rules/maproom/sightCells.js";
 import { sightNear, zoneCellKey, zoneVisibility } from "../sight/zoneVisibility.js";
 import { ZONE_SIZE } from "./liveZones.js";
 
@@ -24,6 +25,10 @@ export interface LiveSight {
   zone?: (x: number, y: number, width: number, height: number, shape: HexShape) => Map<string, boolean>;
   sources?: readonly SightSource[];
   revealed?: readonly RevealedCell[];
+  /** What brings a map holding the sight `have` to this one (`PlayerSightView`); without it, the map asks. */
+  since?: (have: string) => SightChanges;
+  /** When (Unix seconds) the sight next changes with nothing written: a Flinger's countdown running out. */
+  dueAt?: number | undefined;
 }
 
 /**

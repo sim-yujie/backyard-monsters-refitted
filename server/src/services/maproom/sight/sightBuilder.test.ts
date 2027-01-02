@@ -6,7 +6,6 @@ import {
   outpostSources,
   ownRevealedCells,
   ownSources,
-  sightVersionOf,
   type OwnBaseSave,
 } from "./sightBuilder.js";
 
@@ -120,36 +119,5 @@ describe("attackerRevealedCells", () => {
 
   test("no attackers is an empty list", () => {
     expect(attackerRevealedCells([])).toEqual([]);
-  });
-});
-
-describe("sightVersionOf", () => {
-  test("is the same hash regardless of the order sources and revealed cells arrive in", () => {
-    const sources = [
-      { x: 100, y: 100, reach: 6 },
-      { x: 200, y: 200, reach: 4 },
-    ];
-    const revealed = [
-      { x: 1, y: 1 },
-      { x: 2, y: 2 },
-    ];
-
-    expect(sightVersionOf(sources, revealed)).toBe(
-      sightVersionOf([...sources].reverse(), [...revealed].reverse()),
-    );
-  });
-
-  test("changes when a source or a revealed cell changes", () => {
-    const base = sightVersionOf([{ x: 100, y: 100, reach: 6 }], [{ x: 1, y: 1 }]);
-
-    expect(sightVersionOf([{ x: 100, y: 100, reach: 7 }], [{ x: 1, y: 1 }])).not.toBe(base);
-    expect(sightVersionOf([{ x: 100, y: 100, reach: 6 }], [{ x: 1, y: 2 }])).not.toBe(base);
-    expect(sightVersionOf([], [])).not.toBe(base);
-  });
-
-  test("is stable for the same input", () => {
-    const sources = [{ x: 100, y: 100, reach: 6 }];
-    const revealed = [{ x: 1, y: 1 }];
-    expect(sightVersionOf(sources, revealed)).toBe(sightVersionOf(sources, revealed));
   });
 });
