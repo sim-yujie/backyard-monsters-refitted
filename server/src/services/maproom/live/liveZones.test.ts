@@ -10,7 +10,10 @@ import {
   LiveZoneWriter,
   MAX_PUSH_CELLS,
   type LiveCellBuilder,
+  readRelationsSince,
   readZoneVersions,
+  RELATIONS_MS,
+  relationsKey,
   zoneId,
   zoneVersionsKey,
   type CellRow,
@@ -38,6 +41,21 @@ const fakeRedis = () => {
         log.push({ id, fields: rest.slice(rest.indexOf("*") + 1) });
         return id;
       }
+      if (command === "ZADD") {
+        const set = zsets.get(key) ?? new Map<string, number>();
+        zsets.set(key, set);
+        for (let i = 0; i < rest.length; i += 2) set.set(rest[i + 1]!, Number(rest[i]));
+        return rest.length / 2;
+      }
+      if (command === "ZREMRANGEBYSCORE") {
+        const set = zsets.get(key);
+        for (const [member, score] of set ?? []) if (score <= Number(rest[1])) set!.delete(member);
+        return 0;
+      }
+      if (command === "ZRANGEBYSCORE") {
+        return [...(zsets.get(key) ?? [])].filter(([, score]) => score >= Number(rest[0])).map(([member]) => member);
+      }
+      if (command === "PEXPIRE") return 1;
       if (command === "ZMSCORE") return rest.map((member) => zsets.get(key)?.get(member) ?? null);
       const hash = hashes.get(key) ?? new Map<string, number>();
       hashes.set(key, hash);
@@ -295,6 +313,27 @@ describe("LiveZoneWriter cells (stage 2)", () => {
     // Player 8 has no map open: only 7 hears.
     expect(redis.published).toEqual([{ channel: LIVE_OWN_CHANNEL, message: { u: 7, ro: [8] } }]);
     expect(pushes(redis)).toEqual([]);
+  });
+
+  test("a saved Repeat plan is told to its player with a map open, and to nobody else", async () => {
+    const { writer, redis } = withCells();
+    redis.zsets.set(LIVE_PRESENT_KEY, new Map([["7", NOW]]));
+    writer.plans([7, 8]);
+    await writer.flush();
+    expect(redis.published).toEqual([{ channel: LIVE_OWN_CHANNEL, message: { u: 7, pl: 1 } }]);
+  });
+
+  test("a relation change is kept for both players' closed maps, for as long as one may be kept", async () => {
+    const { writer, redis } = withCells();
+    redis.zsets.set(relationsKey(7), new Map([["5", NOW - RELATIONS_MS - 1]]));
+    writer.relations([[7, 8]]);
+    await writer.flush();
+    expect(redis.published).toEqual([]);
+    expect(await readRelationsSince(redis, 7, NOW - 1000)).toEqual([8]);
+    expect(await readRelationsSince(redis, 8, NOW - 1000)).toEqual([7]);
+    expect(await readRelationsSince(redis, 7, NOW + 1)).toEqual([]);
+    // One too old for any kept map is gone.
+    expect([...redis.zsets.get(relationsKey(7))!.keys()]).toEqual(["8"]);
   });
 
   test("an attacker's cells moving nudges the sight of the players they attacked who have a map open", async () => {

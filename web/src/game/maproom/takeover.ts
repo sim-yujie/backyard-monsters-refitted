@@ -109,6 +109,17 @@ export const quoteKey = (payload: MapCell | undefined): string | null => {
   return `${candidate.baseid}:${payload.b}:${payload.d}:${flags}`;
 };
 
+/**
+ * What the map can say without asking: a camp under 90% damage cannot be taken
+ * over, whatever else is so (`takeoverRules.ts` refuses it before anything that
+ * is the player's). Null: ask the server. Asked about every camp clicked until
+ * now, most of them whole.
+ */
+export const knownRefusal = (payload: MapCell | undefined, now: number): TakeoverQuoteResponse | null => {
+  if (!payload || isWaterCell(payload) || payload.b !== CellType.WILD_MONSTER || payload.d === 1) return null;
+  return { error: 0, baseid: payload.bid, kind: "camp", eligible: false, reason: "notDestroyed", now };
+};
+
 /** A refusal in plain words. `kind` picks Flash's camp or outpost wording where it differs. */
 export const refusalText = (reason: TakeoverRefusalReason, kind: TakeoverKind = "camp"): string => {
   switch (reason) {

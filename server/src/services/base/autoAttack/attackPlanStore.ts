@@ -1,3 +1,4 @@
+import { markPlans } from "../../maproom/live/liveMarks.js";
 import { AttackPlanRow } from "../../../database/models/attackplan.model.js";
 import type { FlingLog } from "../../../game-rules/combat/index.js";
 import { postgres } from "../../../server.js";
@@ -77,6 +78,7 @@ export const recordAttackPlan = async (
       plan,
       recorded_at: new Date(),
     });
+    markPlans([userid]);
     return "recorded";
   } catch (err) {
     logger.error("Could not record the attack plan for userid {userid} on {baseid}: {error}", {

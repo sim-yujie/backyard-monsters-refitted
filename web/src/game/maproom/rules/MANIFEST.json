@@ -3,8 +3,9 @@
     "autobank.ts": "67b88beac9a1e5502b43578ff1dbdbf2f42c22cd68fa9b4382ebfd861941a25b",
     "movePrice.ts": "0ecb3285bec5cac92b6d02af41474295cfc88cd4e5dd02b447d0f8efc21d07e9",
     "range.ts": "103bda3e0aa0f68f66fc36ff8cb0007d0bc511fd5cc42c7aa5bd0ae5aa34de8c",
-    "sight.ts": "b8b1c4eeee079db96ff537a1a47f1e0480a6a7b585d2ed136de76a560b7be33a"
+    "sight.ts": "b8b1c4eeee079db96ff537a1a47f1e0480a6a7b585d2ed136de76a560b7be33a",
+    "sightCells.ts": "bd6c1b23c88e7f59a7888de245cf0ada7d8ed1a4b2d0b0bbffffcdae53a09f5b"
   },
-  "count": 4,
-  "version": "c4f17df70b30f05c"
+  "count": 5,
+  "version": "425ab123c37b5a53"
 }

@@ -64,6 +64,9 @@ const {
   playerSightKey,
 } = await import("./sightService.js");
 const { allianceSightMemory, resetAllianceSights } = await import("./allianceSight.js");
+const { resetSightHistory } = await import("./sightHistory.js");
+const { SightCopy } = await import("../../../testing/sightCopy.js");
+const { cellNumber, encodeNumbers } = await import("../../../game-rules/maproom/sightCells.js");
 
 const WORLD = "world-1";
 const OTHER_WORLD = "world-2";
@@ -108,7 +111,7 @@ describe("getPlayerSight: a player with no world placement", () => {
 
     const sight = await getPlayerSight(noWorld);
 
-    expect(sight).toEqual({ sv: sight.sv, sources: [], revealed: [], zone: sight.zone });
+    expect(sight).toMatchObject({ sv: "0.0.-", sources: [], revealed: [] });
     expect(await redis.get(playerSightKey(1))).toBeNull();
   });
 });
@@ -714,5 +717,99 @@ describe("the alliance union, kept up to date in memory (server lag fix, 15 Dec 
       const [x, y] = key.split(",").map(Number);
       expect(seen).toBe(isVisible({ x: x!, y: y! }, sight.sources, sight.revealed, "flat"));
     }
+  });
+});
+
+describe("what a map holding an older sight is sent", () => {
+  const answer = async (who: User, have: string) => (await getPlayerSightView(who)).since(have);
+  const mates = () => {
+    tables.set(User, [{ userid: 1, alliance_id: 9 }, { userid: 2, alliance_id: 9 }]);
+    tables.set(Save, [
+      mainSaveRow(1),
+      mainSaveRow(2, { baseid: "home-2", outposts: [[300, 300, "out-a"]] }),
+      { baseid: "out-a", flinger: 2 },
+    ]);
+  };
+  const ally = () => user(1, { alliance_id: 9 });
+
+  beforeEach(resetSightHistory);
+
+  test("nothing but the version when it is the same, also after a restart", async () => {
+    mates();
+    const copy = new SightCopy();
+    copy.apply(await answer(ally(), ""));
+    expect(copy.lit(302, 300, "flat")).toBe(true);
+    expect(await answer(ally(), copy.sv)).toEqual({ sv: copy.sv });
+    resetAllianceSights();
+    resetSightHistory();
+    expect(await answer(ally(), copy.sv)).toEqual({ sv: copy.sv });
+  });
+
+  test("only the cells that changed when a mate gains ground; a base inside lit ground changes nothing", async () => {
+    mates();
+    const copy = new SightCopy();
+    copy.apply(await answer(ally(), ""));
+    const home = tables.get(Save)![1]!;
+    home.outposts = [[300, 300, "out-a"], [301, 300, "out-none"]];
+    await invalidateSight(2, "bases");
+    expect(await answer(ally(), copy.sv)).toEqual({ sv: copy.sv });
+
+    home.outposts = [[300, 300, "out-a"], [500, 500, "out-none"]];
+    await invalidateSight(2, "bases");
+    const change = await answer(ally(), copy.sv);
+    expect(change).toEqual({ sv: change.sv, ally: { d: encodeNumbers([cellNumber(500, 500)]) } });
+    copy.apply(change);
+    expect(copy.lit(500, 500, "flat")).toBe(true);
+  });
+
+  test("the whole of it once when the server no longer knows the sight held", async () => {
+    mates();
+    const copy = new SightCopy();
+    copy.apply(await answer(ally(), ""));
+    tables.get(Save)![1]!.outposts = [];
+    resetAllianceSights();
+    resetSightHistory();
+    const change = await answer(ally(), copy.sv);
+    expect(change.own).toBeUndefined();
+    expect(change.ally?.w).toBe(1);
+    copy.apply(change);
+    expect(copy.lit(300, 300, "flat")).toBe(false);
+  });
+
+  test("an alliance's ground goes when the player leaves it, and comes when they join", async () => {
+    mates();
+    const copy = new SightCopy();
+    copy.apply(await answer(ally(), ""));
+    copy.apply(await answer(user(1), copy.sv));
+    expect(copy.sv.endsWith(".-")).toBe(true);
+    expect(copy.lit(300, 300, "flat")).toBe(false);
+    expect(copy.lit(101, 102, "flat")).toBe(true);
+    copy.apply(await answer(ally(), copy.sv));
+    expect(copy.lit(300, 300, "flat")).toBe(true);
+  });
+
+  test("an attacker's bases by what moved", async () => {
+    const attackers = (cells: [number, number][]) => {
+      tables.set(AttackLogs, [{ attacker_userid: 5, defender_userid: 1 }] as Row[]);
+      tables.set(WorldMapCell, cells.map(([x, y]) => ({ world: WORLD, uid: 5, x, y })) as Row[]);
+      return invalidatePlayerSight(1);
+    };
+    await attackers([[10, 10], [20, 20]]);
+    const copy = new SightCopy();
+    copy.apply(await answer(user(1), ""));
+    expect(copy.lit(10, 10, "flat")).toBe(true);
+    await attackers([[20, 20], [30, 30]]);
+    const change = await answer(user(1), copy.sv);
+    expect(change).toEqual({ sv: change.sv, att: { d: encodeNumbers([cellNumber(10, 10), cellNumber(30, 30)]) } });
+    copy.apply(change);
+    expect([copy.lit(10, 10, "flat"), copy.lit(20, 20, "flat"), copy.lit(30, 30, "flat")]).toEqual([false, true, true]);
+  });
+
+  test("another player's sight is never a starting point, however well guessed", async () => {
+    const two = user(2);
+    const held = (await getPlayerSightView(two)).sv;
+    await answer(two, "");
+    const change = await answer(user(1), held);
+    expect(change.own?.w).toBe(1);
   });
 });

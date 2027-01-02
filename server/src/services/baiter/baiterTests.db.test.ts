@@ -302,7 +302,8 @@ describe.skipIf(!dbName)("friend tests of a yard on a real database (beta 9 #4)"
         expect(shown[90]).not.toHaveProperty("cL");
         expect(shown[91]).toMatchObject({ prefab: 3 });
         expect(started.load.savetime).toBe(now + 10);
-        expect(JSON.stringify(started)).not.toMatch(/1234|1224|5000/);
+        // Without the moments (Unix seconds), whose digits may hold any of these by chance.
+        expect(JSON.stringify(started).replace(/\b1\d{9}\b/g, "")).not.toMatch(/1234|1224|5000/);
 
         await finish(FRIEND, started.token, {}, now + 70);
         expect(fought.at(-1)!.defender.buildingdata).toMatchObject({ 90: { cU: 1_224 }, 91: { cB: 67 } });

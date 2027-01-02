@@ -16,6 +16,7 @@ import { isAttackActive } from "../isAttackActive.js";
 import { lockYards } from "../lockYards.js";
 import { yardsUnderAttack } from "../yardUnderAttack.js";
 import { planMoves, type Counts, type MovePlan, type PlanYard, type YardMove } from "./movePlan.js";
+import { workable, type YardLabel } from "../../../game-rules/autoAttack/verdict.js";
 import { shieldedOutpostsAmong, type ShieldedYard } from "../../maproom/v2/shieldedYards.js";
 
 /**
@@ -25,12 +26,7 @@ import { shieldedOutpostsAmong, type ShieldedYard } from "../../maproom/v2/shiel
  * (`controllers/maproom/v2/transferMonsters.ts`).
  */
 
-/** Where a yard sits, so the prompt can name it without a lookup. */
-export interface YardLabel {
-  readonly main: boolean;
-  readonly x: number;
-  readonly y: number;
-}
+export type { YardLabel };
 
 /** A yard for the planner, with where it sits. */
 export interface RepeatYard extends PlanYard, YardLabel {}
@@ -450,8 +446,6 @@ export interface ShieldAwarePlan extends RepeatPlan {
    */
   readonly shielded: readonly ShieldedYard[];
 }
-
-const workable = (move: MovePlan): boolean => move.kind === "ready" || move.kind === "moves";
 
 /**
  * The plan's army gathered into the yards in reach WITHOUT a shield first

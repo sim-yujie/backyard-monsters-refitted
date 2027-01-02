@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { repeatVerdict, type SavedPlan } from "../../../game-rules/autoAttack/verdict.js";
 import { RULES_VERSION } from "../../defences/rulesVersion.js";
 import { isHoldersQuery, repeatHoldersLike } from "../../../testing/repeatHolders.js";
 
@@ -376,6 +377,14 @@ const { runAutoAttack, autoAttackPlanFor, lastAutoAttackReplay, autoAttackLockKe
 const { autoAttack: autoAttackRoute } = await import("../../../controllers/maproom/v2/autoAttack.js");
 const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("../attackCheckpoint.js");
 const { replayAbandonedAttack } = await import("../combat/abandonedAttack.js");
+
+const { ownYardsInReach } = await import("../../maproom/v2/ownYardsInReach.js");
+const { isAttackActive } = await import("../isAttackActive.js");
+const { findAttackPlan } = await import("./attackPlanStore.js");
+const { savedPlanOf } = await import("./attackPlan.js");
+const { catchUpArmyRow } = await import("../../yard/armies.js");
+const { countsOf } = await import("../../yard/attackRoster.js");
+const { PLAN_COMBAT } = await import("./planCombat.js");
 
 beforeEach(() => {
   reset();
@@ -1613,6 +1622,146 @@ describe("shielded outposts in reach (desk card pvp-war1, owner 15 Dec 2026)", (
     expect(seen).toEqual([false]);
     expect(outpostRows[0]!.monsters.housed).toEqual({ C1: 150 });
   });
+});
+
+/**
+ * The map answers a camp's window itself (`repeatVerdict`, shared rule) from
+ * what it holds; this is the server's answer, held side by side over random
+ * yards, plans, champions, pools and camps. A change to one that the other
+ * does not make fails here.
+ */
+describe("the map's own verdict is the server's (docs/design/auto-attack.md §9)", () => {
+  /** A small seeded generator, so a failure is the same every run. */
+  const seeded = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  test("the same answer over 3,000 random cases, or a question only when monsters must move", async () => {
+    const random = seeded(20270102);
+    const upTo = (most: number) => Math.floor(random() * (most + 1));
+    const chance = (share: number) => random() < share;
+    const pick = <T>(from: readonly T[]): T => from[upTo(from.length - 1)]!;
+    const army = (most: number) =>
+      Object.fromEntries(["C1", "C2", "C5", "C12", "IC1"].filter(() => chance(0.4)).map((id) => [id, upTo(most)]));
+    const seen = { ready: 0, asked: 0, short: 0, shielded: 0, outOfRange: 0, overRoom: 0, noPlan: 0, other: 0 };
+
+    for (let round = 0; round < 3_000; round += 1) {
+      reset();
+      const t = now();
+      camp.level = 25 + upTo(19);
+      camp.damage = pick([0, 0, 0, 12, 95]);
+      camp.buildinghealthdata = chance(0.3) ? { 4: 10 } : {};
+      camp.savetime = t - pick([60, 13 * 3600]);
+      if (chance(0.2)) {
+        camp.attackid = 7;
+        camp.attacks = [{ starttime: t - pick([10, 5_000]) }];
+      }
+      userSave.flinger = upTo(4);
+      userSave.homebase = [String(241 + upTo(9)), "207"];
+      userSave.catapult = upTo(3);
+      userSave.academy = { C1: { level: 1 + upTo(5) }, C12: { level: 1 + upTo(5) } };
+      userSave.resources = { r1: upTo(3) * 900_000, r2: upTo(3) * 900_000, r3: upTo(4) * 1_100_000, r4: 0 };
+      userSave.monsters.housed = army(300);
+      userSave.champion = [1, 5].filter(() => chance(0.8)).map((type) => ({
+        t: type,
+        l: 1 + upTo(5),
+        fb: upTo(4),
+        ...(chance(0.5) && { pl: upTo(3) }),
+        hp: pick([0, 500.5, 900_000]),
+        status: pick([0, 0, 0, 1]),
+      }));
+      const many = upTo(5);
+      for (let index = 0; index < many; index += 1) {
+        addOutpost(242 + index * 2, 204 + upTo(8), upTo(4), army(300));
+        const row = outpostRows.at(-1)!;
+        row.protected = chance(0.3) ? t + 3_600 : chance(0.3) ? t - 10 : 0;
+        if (chance(0.5)) row.buildingdata = housing(3);
+        if (chance(0.3)) Object.assign(row, { attackid: 9, attacks: [{ starttime: t - 10 }] });
+      }
+      repeatStarts = Array.from({ length: pick([0, 3, 100]) }, (_, index) => ({ id: index, userid: ATTACKER, at: t - 90_000 + index * 800 }));
+      const events = Array.from({ length: 1 + upTo(3) }, (_, index) => ({
+        kind: "fling",
+        t: 100 * index,
+        x: 0,
+        y: 0,
+        r: 300,
+        monsters: army(pick([2, 2, 10, 60])),
+        ...(chance(0.3) && { champion: { t: pick([1, 5]), l: 1 + upTo(5) } }),
+      }));
+      const bombs = Array.from({ length: upTo(2) }, (_, index) => ({ kind: "bomb", t: 900 + index, x: 0, y: 0, id: pick(["tw1", "pb1", "pu1", "pu4"]) }));
+      planRow = chance(0.9)
+        ? {
+            userid: ATTACKER,
+            wmid: 11,
+            level: camp.level,
+            slot: "last",
+            baseid: "1000240208",
+            plan: { v: 1, tick: 2_000, events: [...events, ...bombs] },
+            recorded_at: new Date(1_790_000_000_000),
+          }
+        : null;
+
+      const reaching = new Set(await ownYardsInReach(user() as never, { x: 241, y: 208 }));
+      inRange = reaching.size > 0;
+      const answer = await autoAttackPlanFor(user() as never, CAMP);
+
+      // What the map holds of the same player and camp: its cells, its own-yard load, its plan book.
+      const regrown = camp.savetime + 12 * 3600 < t;
+      const stored = await findAttackPlan(ATTACKER, { wmid: 11, level: camp.level });
+      const verdict = repeatVerdict(
+        {
+          camp: {
+            baseid: CAMP,
+            level: camp.level,
+            underAttack: !regrown && isAttackActive(camp as never),
+            damage: regrown ? 0 : camp.damage,
+            fresh: regrown || Object.keys(camp.buildinghealthdata).length === 0,
+          },
+          plan: stored && (JSON.parse(JSON.stringify(savedPlanOf({ wmid: 11, level: camp.level }, stored))) as SavedPlan),
+          starts: repeatStarts.map((row) => row.at),
+          yards: [userSave, ...outpostRows].map((row, index) => ({
+            baseid: row.baseid,
+            main: index === 0,
+            x: Number(index === 0 ? userSave.homebase[0] : userSave.outposts[index - 1][0]),
+            y: Number(index === 0 ? userSave.homebase[1] : userSave.outposts[index - 1][1]),
+            reaches: reaching.has(row.baseid),
+            flinger: row.flinger,
+            // As the map's cells carry it: caught up (a yard without room for its army holds less).
+            housed: countsOf(catchUpArmyRow(row as never, userSave as never, t).monsters?.housed),
+            shieldEnds: index === 0 ? 0 : (row.protected ?? 0),
+            busy: isAttackActive(row as never),
+          })),
+          champions: userSave.champion,
+          levels: Object.fromEntries(Object.entries(userSave.academy as Record<string, { level: number }>).map(([id, one]) => [id, one.level])),
+          catapultLevel: userSave.catapult,
+          resources: userSave.resources,
+          now: t,
+        },
+        PLAN_COMBAT
+      );
+
+      if (!verdict) {
+        seen.asked += 1;
+        // Only for an army that has to be gathered first, or shields that have to be weighed with it.
+        const shields = outpostRows.some((row) => reaching.has(row.baseid) && row.protected > t);
+        expect(answer.moves.length > 0 || answer.noRoom !== null || shields).toBe(true);
+        continue;
+      }
+      expect(verdict).toEqual(answer);
+      if (!answer.plan) seen.noPlan += 1;
+      else if (answer.outOfRange) seen.outOfRange += 1;
+      else if (answer.overRoom) seen.overRoom += 1;
+      else if (answer.shielded.length > 0) seen.shielded += 1;
+      else if (answer.missing.some((item) => item.kind === "monster")) seen.short += 1;
+      else if (answer.missing.length === 0) seen.ready += 1;
+      else seen.other += 1;
+    }
+    // Every kind of answer was among them.
+    for (const [kind, count] of Object.entries(seen)) expect(`${kind}: ${count > 0}`).toBe(`${kind}: true`);
+  }, 60_000);
 });
 
 describe("Smart moving for hand attacks", () => {

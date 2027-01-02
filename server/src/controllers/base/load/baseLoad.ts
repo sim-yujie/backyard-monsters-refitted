@@ -74,6 +74,7 @@ import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL, countryChannelFor } from "../../../config/ChatConfig.js";
 import { finaliseBeforeLoad, finaliseExpiredOnBase } from "../../../services/base/finaliseAttack.js";
+import { planStampOf } from "../../../services/base/autoAttack/planBook.js";
 import { startOnceLanded } from "../../../services/base/ownAttacks.js";
 import { requirePageRules, requirePageStats, stampForLog, stampOf, statsStampOf } from "../../../services/base/combat/rulesStamp.js";
 import { infernoConfig } from "../../../config/InfernoConfig.js";
@@ -740,6 +741,8 @@ const serveLoad = async (
       // Krampus (patch 11.10): the Ice Throne fell and he is not claimed yet (the game claims him),
       // and "Krampus unlocked" not shown yet. One row by key.
       ...(await krampusLoadFields(user.userid)),
+      // How new the player's saved Repeat plans are: a map holding older ones reads them again.
+      ...(baseSave.mapversion === MapRoomVersion.V2 && { repeatstamp: await planStampOf(user.userid) }),
     }),
     // The weekend event on now and the next (`services/events/weekendSchedule.ts`):
     // the web client's banner, Friday pop-up and boosted prices and times.
