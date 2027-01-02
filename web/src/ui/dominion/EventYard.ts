@@ -79,6 +79,7 @@ export class EventYard implements Scene {
       onStart: () => game.run({ kind: "start" }),
       onLayout: this.layout, onBuild: () => this.menu?.build(), onKits: () => this.menu?.kits(),
       onActivity: game.showActivity, onTime: () => game.panels.show("clock"),
+      onBoard: () => game.panels.show("standings"),
       onAttack: () => game.attack(game.state.yard!.id),
       now: () => this.now(),
       onZoom: this.zoomStep,

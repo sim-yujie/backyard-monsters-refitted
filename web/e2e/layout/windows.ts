@@ -1317,16 +1317,30 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openDominion(page, "yard"),
   },
   {
-    // The map's strip: the day and attacks left, a target, Main yard. Covered by nothing.
+    // The map's strip: the war dial on the day, a target. Covered by nothing.
     id: "dominion-map",
     label: "Monster Dominion map strip",
     panel: ".dominion-map-actions",
     items: null,
     tabs: false,
     closeButton: null,
-    inSight: ".mr2-tool",
+    inSight: ":is(.mr2-tool, .war-dial)",
     hud: true,
     open: (page) => openDominion(page, "map"),
+  },
+  {
+    // The leaderboard behind the event's Board button: one pinned sheet whose list scrolls.
+    id: "dominion-board",
+    label: "Monster Dominion leaderboard",
+    panel: ".dm-board",
+    items: "li.dm-rank",
+    tabs: false,
+    open: async (page) => {
+      if (!(await openDominion(page, "yard"))) return false;
+      await page.locator('[data-dock="board"]').first().click();
+      await page.locator(".dm-board").first().waitFor();
+      return true;
+    },
   },
   {
     // Find beside the event's wider tool row (the crown covered it on an iPad).

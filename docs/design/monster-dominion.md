@@ -16,7 +16,7 @@ Every new player starts from the same maxed layout. **Layout** opens the native 
 2. In private practice, press **Start Practice**. Choose **Practice Time → Hatch 7 D.A.V.E.**, then **Full batch**. Open **Map → Training camp → Attack**. Select a monster, your champion and Krallen and tap a clear landing zone. Confirm both champions deploy together. Try an ordinary camp directly from its map tile and through **Look inside → Attack**. Capture the camp and purchase a Regular Kit. Reopen the outpost from the map.
 3. Hatch again. Choose **Practice Time → Start Day 2**, then **Map → Rival in range**. Test Catapult and Retreat. The army and attack budget belong to this event only. Then select a second camp of a tribe and level you have beaten by hand and press **Repeat attack**. With an outpost, select one of your yards on the map and try **Move monsters from here** and **Bring monsters here**.
 4. Advance an hour. Open **More → Defences** and check **Watch defence** for an available replay. Select a building to start repairs if needed. Return to the main yard and verify that your permanent account still loads.
-5. Open **Map → Standings** and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, **View standings** after the close shows aliases only, with your own row marked **You**.
+5. Press **Board** in the yard or on the map for the leaderboard and advance through Day 14 to test the final 72 hourly standings samples. In a shared world, **View standings** after the close shows aliases only, with your own row marked **You**.
 
 ## Configuration
 

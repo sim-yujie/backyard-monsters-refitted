@@ -13,6 +13,7 @@ import { ZoomControl, type ZoomControlOptions } from "@/ui/ZoomControl";
 import { attackRefusal } from "./attackAccess";
 import { eventYardLoad } from "./eventYardLoad";
 import { allow } from "./why";
+import { WarDial } from "./WarDial";
 import "./eventHud.css";
 
 export interface EventHudOptions {
@@ -26,6 +27,8 @@ export interface EventHudOptions {
   readonly onBuild?: () => void;
   readonly onKits?: () => void;
   readonly onActivity?: () => void;
+  /** Board: the leaderboard, in the place of the main yard's Notice Board. */
+  readonly onBoard?: () => void;
   readonly onTime?: () => void;
   readonly onAttack?: () => void;
   readonly zoom?: ZoomControlOptions;
@@ -59,7 +62,9 @@ export class EventHud {
   private readonly practice?: HTMLButtonElement;
   private readonly viewTools = el("div", "yard-viewtools dominion-yard-viewtools");
   private readonly map: HTMLButtonElement;
-  private readonly collect: HTMLElement;
+  /** In Collect's place: resources are collected by themselves here. */
+  private readonly collect = el("div", "yard-collect war-dial-slot");
+  private readonly dial: WarDial;
   private readonly friends: HTMLButtonElement;
   private readonly tools: HTMLButtonElement[];
   private readonly modernLayout: boolean;
@@ -91,15 +96,14 @@ export class EventHud {
     });
     this.dock.element.classList.add("dominion-yard-dock");
     this.map = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="map"]')!;
-    this.collect = this.dock.element.querySelector<HTMLElement>(".yard-collect")!;
-    this.collect.dataset.state = "empty";
-    const collection = this.collect.querySelector("button")!;
-    allow(collection, false, "Resources are collected for you here.");
+    this.dial = new WarDial(() => options.now?.());
+    this.collect.append(this.dial.element);
+    this.dock.element.querySelector(".yard-collect")!.replaceWith(this.collect);
     const friends = this.nativeButton("friends", "Friends", "friends");
     friends.classList.add("friends-button");
     this.friends = friends;
     this.tools = [
-      this.nativeButton("board", "Notice Board", "event"),
+      this.nativeButton("board", "Leaderboard", "event", options.onBoard),
       this.nativeButton("settings", "Settings", "tools", () => this.hud.openSettings()),
       this.nativeButton("shop", "Shop", "resourcebomb"),
     ];
@@ -179,7 +183,9 @@ export class EventHud {
     allow(build, !build.disabled, preparing ? PREPARING : !active ? OVER : !usable ? WAIT : "You can only build in your outposts.");
     const layout = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="layout"]');
     if (layout) allow(layout, !layout.disabled, !ownYard ? "You can only arrange your own yards." : !active && !preparing ? OVER : WAIT);
-    this.collect.hidden = outpost && ownYard;
+    this.dial.update({ ...view, preparing });
+    // An own outpost has its Kits there.
+    this.collect.hidden = (outpost && ownYard) || this.dial.element.hidden;
     const kits = this.dock.element.querySelector<HTMLButtonElement>('[data-dock="kits"]')!;
     kits.hidden = !outpost || !ownYard;
     allow(kits, active && outpost && ownYard && usable && !!options.onKits, active ? WAIT : OVER);

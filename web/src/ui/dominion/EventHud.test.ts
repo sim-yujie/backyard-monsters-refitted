@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type * as Auth from "@/api/auth";
 import type { PracticeView } from "@/api/dominionTypes";
 import { EventHud } from "./EventHud";
+import { forgetDial } from "./WarDial";
 
 vi.mock("@/api/auth", async importOriginal => {
   const api = await importOriginal<typeof Auth>();
@@ -50,6 +51,7 @@ let hud: EventHud | undefined;
 afterEach(() => {
   hud?.destroy();
   hud = undefined;
+  forgetDial();
 });
 
 function named(label: string): HTMLButtonElement {
@@ -85,7 +87,7 @@ test("preparation keeps the real account chip and disabled native dock controls"
   expect(account.textContent).toContain("My Actual Account");
   expect(account.querySelector("img")?.getAttribute("src")).toBe("/profile-photo.png");
   expect(hud.hud.amountOf("r4")).toBe(23_050_000);
-  for (const label of ["Map", "Friends", "Notice Board", "Shop", "Build"]) {
+  for (const label of ["Map", "Friends", "Shop", "Build"]) {
     const button = named(label);
     // Still tappable: a tap says why it is greyed out.
     expect(button.getAttribute("aria-disabled")).toBe("true");
@@ -101,6 +103,39 @@ test("preparation keeps the real account chip and disabled native dock controls"
   document.querySelector<HTMLButtonElement>(".yard-switcher__button")!.click();
   named("Return to Main yard").click();
   expect(onLayout).toHaveBeenCalledOnce();
+  expect(onReturn).toHaveBeenCalledOnce();
+});
+
+test("the war dial has Collect's place on the home yard, rests before the start and goes with the season", () => {
+  const onBoard = vi.fn();
+  hud = new EventHud({ mode: "shared", onReturn: vi.fn(), onSignOut: vi.fn(), onLayout: vi.fn(), onKits: vi.fn(), onBoard, now: () => view.now }).mount(document.body);
+  const slot = () => document.querySelector<HTMLElement>(".yard-collect")!;
+  const dial = () => slot().querySelector<HTMLButtonElement>(".war-dial")!;
+  hud.update({ ...view, attacksLeft: 46 });
+  expect(document.querySelectorAll(".yard-collect")).toHaveLength(1);
+  expect(dial().getAttribute("aria-label")).toBe("46 of 100 attacks left today");
+  hud.update({ ...view, attacksLeft: 45 });
+  expect(dial().textContent).toBe("45");
+  hud.update({ ...view, yard: { ...view.yard!, kind: "outpost" } });
+  expect(slot().hidden).toBe(true);
+  hud.update({ ...view, preparing: true });
+  expect(slot().hidden).toBe(false);
+  expect(dial().textContent).toBe("");
+  hud.update({ ...view, now: view.endsAt });
+  expect(slot().hidden).toBe(true);
+
+  const board = named("Leaderboard");
+  expect(board.hasAttribute("aria-disabled")).toBe(false);
+  board.click();
+  expect(onBoard).toHaveBeenCalledOnce();
+});
+
+test.each([["during the event", view.now], ["after the season", view.endsAt]])("Return to Main yard works %s", (_when, now) => {
+  const onReturn = vi.fn();
+  hud = new EventHud({ mode: "shared", onReturn, onSignOut: vi.fn(), onLayout: vi.fn() }).mount(document.body);
+  hud.update({ ...view, now });
+  document.querySelector<HTMLButtonElement>(".yard-switcher__button")!.click();
+  named("Return to Main yard").click();
   expect(onReturn).toHaveBeenCalledOnce();
 });
 

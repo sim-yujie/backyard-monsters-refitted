@@ -2,6 +2,7 @@ import type { Bookmark } from "@/api/bookmarks";
 import type { AutoAttackPlanResponse, AutoAttackResponse, ShownPlan } from "@/api/autoAttack";
 import type { MonsterPair, PracticeCell, PracticeView, RepeatPlanView, YardArmy } from "@/api/dominionTypes";
 import { CellType, isPlayerCell, type GetAreaResponse, type MapCell, type PlayerCell, type TakeoverQuoteResponse } from "@/api/types";
+import { artUrl } from "@/artUrl";
 import type { Scene, SceneContext } from "@/app/SceneManager";
 import { AREA_ZONE_SIZE, DEFAULT_ZOOM, MAX_ZOOM, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import type { RepeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
@@ -32,13 +33,14 @@ import {
   armyYards, cellOfBaseid, eventBaseid, eventDistance, eventHousingSize, eventRepeatPlan, eventShield, monsterPairs,
 } from "./eventMoves";
 import { MAX_EVENT_BOOKMARKS, mapBookmarks } from "./mapBookmarks";
+import { DOCK_WORDS } from "@/ui/yard/dockArt";
+import { WarDial } from "./WarDial";
 import "./worldMap.css";
 
 export interface DominionMapActions {
   scout(cell: number): void;
   attack(cell: number): void;
   home(): void;
-  leave(): void;
   signOut(): void;
   refresh(): Promise<PracticeView>;
   capture?(cell: number): Promise<PracticeView>;
@@ -122,6 +124,21 @@ const tool = (label: string, icon: GameIconName, run?: () => void): HTMLButtonEl
   return button;
 };
 
+/** The yard's Board button on the map, with its name: the leaderboard. */
+const boardTool = (run: () => void): HTMLButtonElement => {
+  const button = el("button", "mr2-tool kit win-maproom dominion-map-board");
+  button.type = "button";
+  button.title = "Leaderboard";
+  button.setAttribute("aria-label", "Leaderboard");
+  const picture = el("img", "dominion-map-board__art");
+  picture.src = artUrl("/ui/dominion/board.webp");
+  picture.alt = "";
+  picture.draggable = false;
+  button.append(picture, el("span", "", DOCK_WORDS.board));
+  button.addEventListener("click", run);
+  return button;
+};
+
 /**
  * Event cells feed the existing MR2 zone renderer. The render coordinates are
  * a tiled view of the small world so camera drags can cross any edge without a
@@ -159,6 +176,7 @@ class DominionWorldMap implements Scene {
   private drawnAt = 0;
   private drawNeeded = true;
   private hint: HTMLButtonElement | null = null;
+  private readonly dial = new WarDial(() => this.actions.now());
   private title: HTMLElement | null = null;
   private status: HTMLElement | null = null;
   private readonly badge = el("span", "yard-dock__badge yard-dock__badge--warning");
@@ -195,23 +213,21 @@ class DominionWorldMap implements Scene {
       activity.append(this.badge);
       this.ui.placeTool(activity);
     }
-    if (this.actions.standings) this.ui.placeTool(tool("Standings", "empire", this.actions.standings));
+    if (this.actions.standings) this.ui.placeTool(boardTool(this.actions.standings));
 
     const banner = el("div", "map-dock dominion-map-actions");
     const words = el("div", "mr2-tool kit win-maproom dominion-map-day");
     this.title = el("strong", "");
     this.status = el("span", "");
     words.append(this.title, this.status);
+    const day = el("div", "dominion-map-today");
+    day.append(this.dial.element, words);
     this.hint = el("button", "mr2-tool kit win-maproom dominion-map-hint", "Return to battle");
     this.hint.type = "button";
     this.hint.addEventListener("click", () => {
       if (this.state.attack) this.actions.attack(this.state.attack.cell);
     });
-    const leave = el("button", "mr2-tool kit win-maproom dominion-map-leave", "Main yard");
-    leave.type = "button";
-    leave.addEventListener("click", this.actions.leave);
-    leave.prepend(gameIcon("townhall", { size: 24, decorative: true }));
-    banner.append(words, this.hint, leave);
+    banner.append(day, this.hint);
     this.ui.placeEventActions(banner);
 
     this.ui.setBookmarks(this.bookmarks);
@@ -445,11 +461,13 @@ class DominionWorldMap implements Scene {
     this.countFilter();
     this.rangeOverlay();
     this.showHover();
+    this.dial.update(next);
     if (this.title) {
       const over = next.now >= next.endsAt;
       this.title.textContent = over ? "Season over" : `Day ${next.day} of 14`;
       if (this.status) {
-        this.status.textContent = over ? "Your orders are closed." : `${this.actions.practice ? "Practice · " : ""}${next.attacksLeft} attacks left`;
+        this.status.textContent = over ? "Your orders are closed." : this.actions.practice ? "Practice" : "";
+        this.status.hidden = !this.status.textContent;
       }
       if (over && !this.over) {
         this.over = true;

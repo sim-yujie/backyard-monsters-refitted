@@ -314,7 +314,7 @@ export class Dominion {
       const { createWorldMap } = await import("./WorldMap");
       if (message) this.notices?.show("dominion", message, { level: "warning", timeoutMs: 8000 });
       return createWorldMap(this.state, {
-        scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home), leave: this.leave,
+        scout: this.scout, attack: this.attack, home: () => this.scout(this.state.home),
         signOut: this.signOut, unseen: () => this.unseen,
         // An order on its way brings the news itself.
         refresh: () => this.busy ? Promise.resolve(this.state) : this.command({ kind: "refresh" }),

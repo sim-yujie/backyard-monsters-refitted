@@ -1366,7 +1366,7 @@ export const openDominion = async (page: Page, view: "yard" | "map" | "move" | "
     return typeof leave === "function";
   }, view);
   if (!opened) return false;
-  await page.locator(view === "move" ? ".xfer-tray" : view === "map" ? ".dominion-map-leave" : ".dominion-switcher").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
+  await page.locator(view === "move" ? ".xfer-tray" : view === "map" ? ".dominion-map-today" : ".dominion-switcher").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
   if (view === "damaged") await page.locator(".damage-window").first().waitFor({ timeout: BUSY_PAGE_TIMEOUT });
   if (view === "kits") {
     await page.locator('[data-dock="kits"]').first().click({ timeout: BUSY_PAGE_TIMEOUT });

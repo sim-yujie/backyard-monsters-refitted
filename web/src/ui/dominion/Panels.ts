@@ -8,7 +8,7 @@ import { formatAmount, formatCountdown } from "@/ui/format";
 import { costAmounts } from "@/ui/resourceIcon";
 import { attackWords } from "./seenAttacks";
 import { gameIcon } from "@/ui/gameIcon";
-import { boardContent } from "@/ui/leaderboard/LeaderboardDialog";
+import { hangBoard, leaderboardSheet } from "./LeaderboardSheet";
 import { Popup } from "@/ui/Popup";
 import { scrollFade } from "@/ui/scrollFade";
 import "@/ui/styles/defences.css";
@@ -16,9 +16,8 @@ import "./panels.css";
 
 const DAY = 86400;
 type Panel = "standings" | "activity" | "clock";
-const titles = { standings: "World standings",
+const titles = { standings: "Leaderboard",
   activity: "Battle activity", clock: "Practice time" };
-const BOARD_READINGS = 72;
 const nativePanels = new Set<Panel>(["standings", "activity"]);
 
 const button = (label: string, click: () => void) => {
@@ -39,37 +38,6 @@ function avatarIds(standings: PracticeView["standings"]): Map<string, number> {
   return new Map([...standings]
     .sort((a, b) => a.alias.localeCompare(b.alias))
     .map(({ alias }, index) => [alias, -1 - index]));
-}
-
-function standingsContent(state: PracticeView, mode: string): HTMLElement {
-  const finished = state.now >= state.endsAt;
-  if (mode === "shared" && finished && state.readings !== BOARD_READINGS) {
-    return el("p", "leaderboard__status", "Final standings are being calculated.");
-  }
-  const ids = avatarIds(state.standings);
-  const entries = state.standings.map((player, index) => ({
-    userId: ids.get(player.alias) ?? aliasSeed(player.alias),
-    rank: player.rank ?? index + 1,
-    name: player.alias,
-    pic: null,
-    empirePoints: player.points,
-    outposts: player.outposts,
-  }));
-  const ownIndex = state.standings.findIndex((row) => row.you);
-  // Synthetic per-row identifiers keep tied players from being highlighted together.
-  const content = boardContent({ error: 0, builtAt: state.now, top: entries, you: null, total: entries.length },
-    entries[ownIndex]?.userId ?? null);
-  const modeLine = content.querySelector(".leaderboard__intro");
-  const label = state.readings
-    ? `Average Empire Points · ${state.readings}/${BOARD_READINGS} hourly readings` : "Current Empire Points";
-  modeLine?.classList.add("dm-standings__summary");
-  modeLine?.replaceChildren(gameIcon("empire", { size: 24, decorative: true }), el("span", "", label));
-  modeLine?.setAttribute("aria-label", label);
-  content.querySelectorAll(".leaderboard__name")[ownIndex]?.append(el("small", "dm-standings__you", "You"));
-  if (mode === "shared" && finished && state.standings[ownIndex]?.rank === 1) {
-    content.append(el("p", "dm-standings__winner", "You earned the Dominion Champion title. Equip it on your player card."));
-  }
-  return content;
 }
 
 /** Lines saved before attacks carried their own details. */
@@ -171,7 +139,7 @@ export class Panels {
   };
 
   show = (panel: Panel) => {
-    if (this.view().preparing) return;
+    if (this.view().preparing && panel !== "standings") return;
     if (panel === "clock" && this.mode !== "practice") return;
     if (this.current !== panel) this.close();
     this.current = panel;
@@ -249,18 +217,18 @@ export class Panels {
 
   private renderNative(panel: "standings" | "activity", state: PracticeView): void {
     const board = panel === "standings";
-    const title = board && state.now >= state.endsAt ? "Final standings" : titles[panel];
+    const title = board && !state.preparing && state.now >= state.endsAt ? "Final standings" : titles[panel];
     const replay = state.lastBattle;
     const onReplay = this.onReplay;
     const watch = replay?.yard.mine && onReplay ? () => {
       this.close();
       onReplay();
     } : undefined;
-    const content = board ? standingsContent(state, this.mode) : activityContent(state, watch);
+    const content = board ? leaderboardSheet(state, this.mode === "shared") : activityContent(state, watch);
     if (!this.popup) {
       const popup = new Popup({
         title,
-        className: board ? "leaderboard-popup kit win-leaderboard" : "dm-defences-popup defences-screen kit win-defences",
+        className: board ? "dm-board" : "dm-defences-popup defences-screen kit win-defences",
         onClose: () => {
           this.stopFade?.();
           this.stopFade = undefined;
@@ -269,23 +237,26 @@ export class Panels {
         },
       }).setContent(content);
       popup.backdrop.classList.add("dm-native-backdrop");
+      if (board) hangBoard(popup.element);
       this.popup = popup.mount(document.body);
       this.fadeNativeContent(board, content);
       return;
     }
-    const scroll = board ? this.popup.body : this.popup.body.querySelector(".defences-list");
+    const list = board ? ".dm-sheet__list" : ".defences-list";
+    const scroll = this.popup.body.querySelector(list);
     const top = scroll?.scrollTop ?? 0;
     const restoreWatch = !board && this.popup.element.contains(document.activeElement) &&
       document.activeElement?.classList.contains("defences-row__watch");
     this.popup.setTitle(title).setContent(content);
-    if (board) this.popup.body.scrollTop = top;
-    else content.scrollTop = top;
+    const fresh = this.popup.body.querySelector(list);
+    if (fresh) fresh.scrollTop = top;
     if (restoreWatch) content.querySelector<HTMLButtonElement>(".defences-row__watch")?.focus({ preventScroll: true });
     this.fadeNativeContent(board, content);
   }
 
   private fadeNativeContent(board: boolean, content: HTMLElement): void {
     this.stopFade?.();
-    this.stopFade = this.popup && board ? scrollFade(this.popup.body, content) : scrollFade(content);
+    // The leaderboard keeps the player's own line at its edge, which a fade would hide.
+    this.stopFade = board ? undefined : scrollFade(content);
   }
 }

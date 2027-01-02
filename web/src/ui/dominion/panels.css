@@ -36,23 +36,6 @@
   max-height: calc(100dvh - 2 * var(--space-4));
 }
 
-.kit .leaderboard__intro.dm-standings__summary {
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-}
-
-.dm-standings__you {
-  margin-inline-start: var(--space-2);
-  color: var(--colour-accent);
-  font-size: var(--text-xs);
-}
-
-.dm-standings__winner {
-  margin: 0;
-  color: var(--colour-accent);
-  font-weight: 700;
-}
-
 .dm-defences-popup .defences-row__facts {
   overflow-wrap: anywhere;
 }

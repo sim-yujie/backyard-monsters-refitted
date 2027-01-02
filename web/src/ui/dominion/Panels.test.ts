@@ -30,22 +30,48 @@ afterEach(() => {
   panels = undefined;
 });
 
-it("uses the native board, marks only the player's row in a tie, and the final board shows aliases only", () => {
+it("pins one sheet on the board, marks only the player's row in a tie, and the final board shows aliases only", () => {
   const state = fixture();
   const request = vi.fn(async () => state);
   panels = new Panels("shared", () => state, request);
   panels.show("standings");
-  const popup = document.querySelector(".win-leaderboard");
-  expect(popup?.textContent).toContain("Current Empire Points");
-  expect(popup?.querySelectorAll(".leaderboard__row--you")).toHaveLength(1);
-  expect(popup?.querySelectorAll(".leaderboard__row--medal-1")).toHaveLength(2);
+  const popup = document.querySelector(".dm-board");
+  expect(popup?.querySelector(".panel__title")?.textContent).toBe("Leaderboard");
+  expect(popup?.querySelectorAll(".dm-rank--you")).toHaveLength(1);
+  expect([...popup!.querySelectorAll<HTMLImageElement>(".dm-rank__medal")].map(medal => medal.alt)).toEqual(["1", "1"]);
   state.now = END;
   state.readings = 72;
   panels.render();
   expect(popup?.textContent).toContain("Final standings");
   expect(popup?.textContent).toContain("72/72 hourly readings");
-  expect([...popup!.querySelectorAll(".leaderboard__name")].map(row => row.textContent)).toEqual(["Quartz RavenYou", "Amber Wren"]);
+  expect(popup?.textContent).toContain("You earned the Dominion Champion title");
+  expect([...popup!.querySelectorAll("li .dm-rank__name")].map(row => row.textContent)).toEqual(["Quartz RavenYou", "Amber Wren"]);
   expect(request).not.toHaveBeenCalled();
+});
+
+it("gives nothing to tap on the leaderboard but its close button", () => {
+  const state = fixture();
+  panels = new Panels("shared", () => state, async () => state);
+  panels.show("standings");
+  const controls = [...document.querySelectorAll(".dm-board :is(button, a, [tabindex], [role='button'])")];
+  expect(controls.map(node => node.getAttribute("aria-label"))).toEqual(["Close"]);
+});
+
+it("says when the leaderboard opens before the event begins", () => {
+  const state = { ...fixture(), preparing: true, standings: [] };
+  panels = new Panels("preparation", () => state, async () => state);
+  panels.show("activity");
+  expect(document.querySelector(".panel")).toBeNull();
+  panels.show("standings");
+  expect(document.querySelector(".dm-sheet")?.textContent).toBe("The leaderboard opens when the event begins.");
+  expect(document.querySelector(".dm-sheet__list")).toBeNull();
+});
+
+it("waits for the final readings of a shared world", () => {
+  const state = { ...fixture(), now: END, readings: 70 };
+  panels = new Panels("shared", () => state, async () => state);
+  panels.show("standings");
+  expect(document.querySelector(".dm-sheet")?.textContent).toBe("Final standings are being calculated.");
 });
 
 it("shows the native Defences list with an owned-yard replay and closes before launching it", () => {
@@ -111,7 +137,7 @@ it("shows a season someone else won like any other, with no word about the title
   ];
   panels = new Panels("shared", () => state, async () => state);
   panels.show("standings");
-  const popup = document.querySelector(".win-leaderboard")!;
-  expect(popup.querySelectorAll(".leaderboard__row")).toHaveLength(2);
+  const popup = document.querySelector(".dm-board")!;
+  expect(popup.querySelectorAll("li.dm-rank")).toHaveLength(2);
   expect(popup.textContent).not.toMatch(/title|\bbots?\b|username|notice board/i);
 });

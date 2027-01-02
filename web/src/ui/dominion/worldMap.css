@@ -1,4 +1,4 @@
-/* The event's strip on the map: the day, a target in range and the way out.
+/* The event's strip on the map: the day with its war dial, and a target in range.
    Same plates as the tool row below, under the top bar at the right. */
 .dominion-map-actions {
   top: calc(var(--hud-height) + var(--space-2));
@@ -9,7 +9,7 @@
   max-width: calc(100vw - 2 * var(--space-4));
 }
 
-.dominion-map-actions > .mr2-tool {
+.dominion-map-actions .mr2-tool {
   min-height: 44px;
   padding-inline: var(--space-3);
   white-space: nowrap;
@@ -32,6 +32,39 @@
   line-height: 1.2;
 }
 
+/* The dial hangs over the left end of the day's panel, its plate under it. */
+.dominion-map-today {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.dominion-map-today > .war-dial {
+  --dial: 74px;
+  --plate-size: 60%;
+  z-index: 1;
+  align-self: flex-start;
+  margin: -4px -20px -30px 0;
+}
+
+.dominion-map-today > .war-dial:not([hidden]) + .dominion-map-day {
+  padding-left: 28px;
+}
+
+.dominion-map-day > span[hidden] {
+  display: none;
+}
+
+.dominion-map-board {
+  gap: 6px;
+}
+
+.dominion-map-board__art {
+  flex: none;
+  width: 36px;
+  height: auto;
+}
+
 .dominion-map-day > span {
   color: var(--colour-text-muted);
   font-size: var(--text-xs);
@@ -39,13 +72,6 @@
 
 .dominion-map-tool {
   position: relative;
-}
-
-/* Standings and Battle activity widen the tool row: Find drops its hint to make room. */
-@media (min-width: 620.02px) and (max-width: 900px) {
-  .overlay__layer:has(> .dominion-map-actions) .mr2-find__hint {
-    display: none;
-  }
 }
 
 /* A phone keeps Find and the tools in the row under the top bar: the strip goes below them. */
@@ -59,8 +85,8 @@
     max-width: none;
   }
 
-  .dominion-map-actions > .mr2-tool {
-    flex: 1 1 auto;
+  .dominion-map-actions > :is(.mr2-tool, .dominion-map-today) {
+    flex: 0 1 auto;
     justify-content: center;
     min-width: 0;
     padding-inline: var(--space-2);
@@ -68,9 +94,21 @@
   }
 }
 
-@media (max-width: 440px) {
-  .dominion-map-leave > .game-icon {
-    display: none;
+/* A phone's tools are square pictures; Board keeps its name, and Find is its picture alone. */
+@media (max-width: 620px) {
+  .mr2-tools-dock .mr2-tool.dominion-map-board {
+    gap: 4px;
+    width: auto;
+    padding-inline: var(--space-2);
+  }
+
+  .dominion-map-board__art {
+    width: 28px;
+  }
+
+  .overlay__layer:has(> .dominion-map-actions):not(:has(.mr2-find--open)) > .mr2-find-dock {
+    right: auto;
+    width: var(--control-height);
   }
 }
 
@@ -92,15 +130,22 @@
   }
 }
 
-/* iPad Split View: Find is its icon alone. */
-@media (min-width: 620.02px) and (max-width: 760px) {
+/* A phone on its side: Find has the top left corner, without its hint. */
+@media (min-width: 620.02px) and (max-width: 900px) and (max-height: 500px) {
+  .overlay__layer:has(> .dominion-map-actions) .mr2-find__hint {
+    display: none;
+  }
+}
+
+/* An upright iPad: Board and Battle activity widen the tool row, so Find is its icon alone. */
+@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
   .overlay__layer:has(> .dominion-map-actions) .mr2-find__button {
     justify-content: center;
     width: var(--control-height);
     padding: 0;
   }
 
-  .overlay__layer:has(> .dominion-map-actions) .mr2-find__button > .mr2-tool__label {
+  .overlay__layer:has(> .dominion-map-actions) .mr2-find__button > :is(.mr2-tool__label, .mr2-find__hint) {
     display: none;
   }
 }

@@ -1,0 +1,323 @@
+/* Dominion's leaderboard (LeaderboardSheet.ts): the Notice Board's wooden frame
+   and cork round one pinned sheet. */
+:root[data-skin] .popup-backdrop > .panel.dm-board {
+  --dm-ink: #3b2414;
+  --dm-ink-soft: #6c4a2c;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0 14px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--dm-frame) 0 0 / 256px, #7a4520;
+  box-shadow:
+    inset 0 2px 0 rgb(255 220 170 / 35%),
+    inset 0 -3px 0 rgb(0 0 0 / 40%),
+    0 12px 30px rgb(0 0 0 / 60%);
+  filter: none;
+  color: var(--dm-ink);
+  text-shadow: none;
+}
+
+:root[data-skin] .panel.dm-board > .panel__titlebar {
+  flex: none;
+  min-height: 0;
+  padding: 6px 0;
+}
+
+:root[data-skin] .panel.dm-board .panel__title {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  padding: 0 6px;
+  border: 0;
+  transform: none;
+  color: #ffe9b8;
+  font-size: 22px;
+  line-height: 1.2;
+  text-align: left;
+  text-shadow: 0 2px 0 #3b1d08, 0 0 6px rgb(0 0 0 / 60%);
+}
+
+:root[data-skin] .panel.dm-board > .panel__titlebar > .btn[aria-label^="Close"] {
+  position: relative;
+  top: auto;
+  right: auto;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+:root[data-skin] .panel.dm-board > .panel__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  padding: 18px 16px 16px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--dm-cork) 0 0 / 300px, #b9824b;
+  box-shadow: inset 0 0 0 2px rgb(40 20 5 / 60%), inset 0 6px 14px rgb(0 0 0 / 50%), inset 0 -2px 8px rgb(0 0 0 / 35%);
+}
+
+.dm-sheet {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 12px 10px;
+  font-family: var(--font-display);
+}
+
+/* The paper hangs a little askew behind its words, which stay straight and sharp. */
+.dm-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 2px;
+  background: var(--dm-paper) center / 380px, #fbefd3;
+  background-blend-mode: multiply;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 8px 16px rgb(0 0 0 / 45%);
+  transform: rotate(-0.5deg);
+}
+
+.dm-sheet__pin {
+  top: -8px;
+}
+
+.dm-sheet__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a9814f transparent;
+  list-style: none;
+}
+
+.dm-rank {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 88px 138px;
+  align-items: center;
+  column-gap: 6px;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 0 10px 0 4px;
+  color: var(--dm-ink);
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.dm-rank + .dm-rank {
+  border-top: 1px dashed rgb(108 74 44 / 38%);
+}
+
+.dm-rank--medal {
+  min-height: 44px;
+  font-size: 19px;
+}
+
+.dm-rank--head {
+  flex: none;
+  min-height: 26px;
+  border-bottom: 2px solid rgb(108 74 44 / 60%);
+  color: var(--dm-ink-soft);
+  font-size: 13px;
+}
+
+.dm-rank--head > span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dm-rank--head > :is(.dm-rank__outposts, .dm-rank__points) {
+  justify-content: flex-end;
+}
+
+.dm-rank--head .game-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.dm-rank__place {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-rank__medal {
+  display: block;
+  width: 29px;
+  height: auto;
+  margin: 0 auto;
+  filter: drop-shadow(0 2px 1px rgb(60 30 10 / 45%));
+}
+
+.dm-rank__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dm-rank__alias {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-rank__outposts,
+.dm-rank__points {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The player's own line: marked over in yellow, and kept at the list's edge
+   when its place is scrolled out of sight. */
+.dm-sheet__list > .dm-rank--you {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  min-height: 38px;
+  border-block: 2px solid #c8701a;
+  background: linear-gradient(#ffdf6e, #ffc93c);
+}
+
+.dm-rank__you {
+  flex: none;
+  padding: 2px 8px 3px;
+  border-radius: 4px;
+  background: #b3261a;
+  color: #fff3d2;
+  font-size: 13px;
+  line-height: 1.1;
+  box-shadow: inset 0 1px 0 rgb(255 200 170 / 50%), 0 1px 2px rgb(0 0 0 / 40%);
+  transform: rotate(-3deg);
+}
+
+.dm-rank__spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dm-sheet__foot,
+.dm-sheet__line {
+  flex: none;
+  margin: 0;
+  text-align: center;
+}
+
+.dm-sheet__foot {
+  padding-top: 8px;
+  color: var(--dm-ink-soft);
+  font-size: 13px;
+}
+
+.dm-sheet__line {
+  padding: 4px 8px 10px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.dm-sheet__line--won {
+  color: #8f2a10;
+}
+
+.dm-sheet--note {
+  justify-content: center;
+  min-height: 130px;
+}
+
+@media (max-width: 620px) {
+  :root[data-skin] .popup-backdrop > .panel.dm-board {
+    width: calc(100vw - 16px);
+    padding: 0 8px 8px;
+  }
+
+  :root[data-skin] .panel.dm-board > .panel__body {
+    padding: 16px 8px 12px;
+  }
+
+  .dm-sheet {
+    padding-inline: 6px;
+  }
+
+  .dm-rank {
+    grid-template-columns: 32px minmax(0, 1fr) 26px 108px;
+    column-gap: 4px;
+    padding-inline: 2px 4px;
+    font-size: 15px;
+  }
+
+  .dm-rank--head {
+    font-size: 13px;
+  }
+
+  /* The flag alone stands for outposts, and "You" goes under the name: every name fits. */
+  .dm-rank--head > .dm-rank__outposts > span {
+    display: none;
+  }
+
+  .dm-sheet__list > .dm-rank--you {
+    min-height: 46px;
+  }
+
+  .dm-rank--you > .dm-rank__name {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+  }
+
+  .dm-rank--you .dm-rank__alias {
+    max-width: 100%;
+  }
+}
+
+/* A phone on its side: the height goes to the list. */
+@media (max-height: 500px) {
+  :root[data-skin] .popup-backdrop > .panel.dm-board {
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding-bottom: 8px;
+  }
+
+  :root[data-skin] .panel.dm-board > .panel__titlebar {
+    padding: 2px 0;
+  }
+
+  :root[data-skin] .panel.dm-board > .panel__body {
+    padding: 12px 12px 10px;
+  }
+
+  .dm-rank--medal {
+    min-height: 38px;
+  }
+
+  .dm-rank__medal {
+    width: 24px;
+  }
+
+  .dm-sheet__foot {
+    padding-top: 4px;
+  }
+}
