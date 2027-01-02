@@ -53,6 +53,9 @@ import { mutedSetOf, NOTIFICATION_CATEGORIES, visibleEntries, type MutableCatego
  * last hour ({@link JOIN_WINDOW_MS}): its entries are added to that row's and
  * the row moves to now. A read row, another yard, another kind of job, an
  * attack, or a row older than an hour gets a new row, as before.
+ *
+ * **Running rows** ({@link recordRunning}): Monster Dominion's attacks on
+ * outposts come by the dozen, so one entry counts them until it is read.
  */
 
 /** The most rows a player keeps. */
@@ -269,6 +272,30 @@ export const recordNotifications = async (
   }
   await pruneNotifications(em, userid, now, off);
   return ids;
+};
+
+/**
+ * Keeps one running entry of a kind: it replaces the player's unread row of
+ * that kind, which moves to now, and is a new row once that one was read.
+ * `next` gets the entry it replaces, or null. Only a row that holds such a
+ * running entry (`detail.attacks`) and nothing else is replaced.
+ */
+export const recordRunning = async (
+  em: EntityManager, userid: number, jobKind: string, next: (previous: unknown) => unknown, now: Date = new Date(),
+): Promise<void> => {
+  await em.transactional(async (tx) => {
+    const found = await run(tx, `
+      SELECT "id", "jobs" FROM "bym"."notification"
+       WHERE "userid" = ? AND "kind" = 'jobs' AND "read_at" IS NULL AND jsonb_array_length("jobs") = 1
+         AND "jobs" -> 0 ->> 'kind' = ? AND "jobs" -> 0 -> 'detail' -> 'attacks' IS NOT NULL
+       ORDER BY "created_at" DESC, "id" DESC LIMIT 1 FOR UPDATE`, [userid, jobKind]);
+    const [row] = (Array.isArray(found) ? found : []) as { id: number | string; jobs: unknown[] }[];
+    if (!row) await recordNotifications(tx, userid, null, "jobs", [[next(null)]], now);
+    else {
+      await run(tx, `UPDATE "bym"."notification" SET "jobs" = ?::jsonb, "created_at" = ? WHERE "id" = ?`,
+        [JSON.stringify([next(row.jobs[0])]), now, row.id], "run");
+    }
+  });
 };
 
 /** A row as the player sees it: the muted entries left out, or null when nothing is left. */

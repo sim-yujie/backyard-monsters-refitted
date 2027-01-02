@@ -105,6 +105,15 @@ export const attackNoticeText = (
   message: costText(damage, loot),
 });
 
+/** "Your outposts were attacked 12 times", the worst of it and the loot of all of them. */
+export const attackCountText = (attacks: number, worst: number, loot: ResourceAmounts): { subject: string; message: string } => {
+  const taken = amountsText(loot);
+  return {
+    subject: `your outposts were attacked ${attacks} times`,
+    message: `The worst attack left one ${damagePercent(worst)}% damaged. ${taken === "" ? "Nothing was looted" : `${taken} were looted in all`}.`,
+  };
+};
+
 /**
  * "Bramble attacked your yard" and what it cost, in an outpost notice's words
  * (bot neighbours §4.8, #241). The same words whoever the attacker was.
