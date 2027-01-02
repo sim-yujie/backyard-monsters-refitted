@@ -30,6 +30,7 @@ import { App } from "@/app/App";
 import { keepDiscordReturn } from "@/app/discordReturn";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
+import { installSideInsets } from "@/ui/sideInsets";
 import { installErrorLog } from "@/game/bugReport/errorLog";
 import { installErrorReporter, reportCaughtErrorNowWithDetail, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
@@ -57,6 +58,7 @@ keepDiscordReturn();
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
 installErrorLog();
 installErrorReporter();
+installSideInsets();
 
 // The game past the sign-in screen is a script piece of its own (beta 9 speed
 // work): its download starts now, beside the boot screen's last pieces, so the

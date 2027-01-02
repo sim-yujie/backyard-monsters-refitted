@@ -1162,6 +1162,9 @@ export const GAME_FIXES: readonly (readonly [version: string, section: string, t
   ["13.10","Fixes","Tapping a building in another player's yard no longer opens its window."],
   ["13.10","Fixes","The line at the bottom left that said whose yard you are visiting is gone."],
   ["13.11","Fixes","The password reset email now has this game's own name, picture and links."],
+  ["14.2","Fixes","If your move to Map Room 2 finishes while you are attacking a tribe, the attack now counts and the move waits until it is over."],
+  ["14.2","Fixes","The Coverage panel no longer opens by itself each time you open Layout."],
+  ["14.2","Fixes","On an iPhone held sideways in Chrome, the buttons are no longer pushed away from the edge."],
 ];
 
 /** Every release and when it was tagged (UTC). */
@@ -1269,5 +1272,5 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.12","2026-12-29T11:52:37Z"],
   ["14","2026-12-31T23:44:50Z"],
   ["14.1","2027-01-01T02:06:25Z"],
-  ["14.2","2027-01-01T07:37:40Z"],
+  ["14.2","2027-01-02T00:16:03Z"],
 ];

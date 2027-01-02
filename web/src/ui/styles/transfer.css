@@ -1348,8 +1348,8 @@ button.xfer-chip:disabled {
 
 @media (max-width: 620px), (max-height: 500px) {
   .panel.xfer-tray {
-    left: calc(4px + env(safe-area-inset-left, 0px));
-    right: calc(4px + env(safe-area-inset-right, 0px));
+    left: calc(4px + var(--safe-left, env(safe-area-inset-left, 0px)));
+    right: calc(4px + var(--safe-right, env(safe-area-inset-right, 0px)));
     width: auto;
     min-width: 0;
     max-width: none;

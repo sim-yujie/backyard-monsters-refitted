@@ -340,8 +340,8 @@
   .overlay__layer > .building-window.monsters-screen {
     top: calc(env(safe-area-inset-top, 0px) + var(--skin-title-lift, 38px) - var(--skin-edge, 24px) + 6px);
     bottom: 0;
-    left: env(safe-area-inset-left, 0px);
-    right: env(safe-area-inset-right, 0px);
+    left: var(--safe-left, env(safe-area-inset-left, 0px));
+    right: var(--safe-right, env(safe-area-inset-right, 0px));
     width: auto;
     height: auto;
     max-height: none;

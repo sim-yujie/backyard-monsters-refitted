@@ -222,6 +222,8 @@ describe("needsMapRoom2Join", () => {
 describe("joinMapRoom2", () => {
   const em = {} as EntityManager;
 
+  const notAttacking = async () => false;
+
   const recorder = () => {
     const calls: Save[] = [];
     const welcomed: number[] = [];
@@ -240,7 +242,7 @@ describe("joinMapRoom2", () => {
     save.userid = 2503;
     const { calls, join, welcome, welcomed } = recorder();
 
-    expect(await joinMapRoom2(em, save, null, join, welcome)).toBe(true);
+    expect(await joinMapRoom2(em, save, null, join, welcome, notAttacking)).toBe(true);
 
     expect(calls).toEqual([save]);
     expect(save).toMatchObject({ mr2upgraded: true, mapversion: 2, worldid: "world-1" });
@@ -253,17 +255,38 @@ describe("joinMapRoom2", () => {
     save.worldid = "old-world";
     const { calls, join, welcome } = recorder();
 
-    expect(await joinMapRoom2(em, save, null, join, welcome)).toBe(true);
+    expect(await joinMapRoom2(em, save, null, join, welcome, notAttacking)).toBe(true);
 
     expect(calls).toEqual([]);
     expect(save).toMatchObject({ mr2upgraded: true, mapversion: 2, worldid: "old-world" });
+  });
+
+  test("waits while an attack on a Map Room 1 tribe is still to land, then moves", async () => {
+    const save = saveOf([building(1, MAP_ROOM, { l: 2 })]) as unknown as Save;
+    save.userid = 2503;
+    const { calls, join, welcome, welcomed } = recorder();
+    const asked: number[] = [];
+
+    const moved = await joinMapRoom2(em, save, null, join, welcome, async (userid) => {
+      asked.push(userid);
+      return true;
+    });
+
+    expect(moved).toBe(false);
+    expect(asked).toEqual([2503]);
+    expect(calls).toEqual([]);
+    expect(welcomed).toEqual([]);
+    expect(save.mr2upgraded).toBe(false);
+
+    expect(await joinMapRoom2(em, save, null, join, welcome, notAttacking)).toBe(true);
+    expect(calls).toEqual([save]);
   });
 
   test("nothing happens when the yard does not need it", async () => {
     const save = saveOf([building(1, MAP_ROOM, { l: 1 })]) as unknown as Save;
     const { calls, join, welcome, welcomed } = recorder();
 
-    expect(await joinMapRoom2(em, save, null, join, welcome)).toBe(false);
+    expect(await joinMapRoom2(em, save, null, join, welcome, notAttacking)).toBe(false);
     expect(calls).toEqual([]);
     expect(welcomed).toEqual([]);
     expect(save.mr2upgraded).toBe(false);
