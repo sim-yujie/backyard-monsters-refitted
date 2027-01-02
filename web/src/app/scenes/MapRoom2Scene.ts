@@ -840,6 +840,7 @@ export class MapRoom2Scene implements Scene {
     this.renderer.destroy();
     // Nothing new is fetched for a map nobody is looking at.
     this.store.stop();
+    this.sight.setListener(null);
     this.live?.stop();
     this.live = null;
     this.context = null;

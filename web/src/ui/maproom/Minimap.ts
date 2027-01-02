@@ -33,7 +33,7 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
 
 /** How strongly the sight's two tints cover the ground. */
 const OWN_TINT = 0.35;
-const ALLY_TINT = 0.5;
+const ALLY_TINT = 0.6;
 
 /** The share of lit cells under each of the map's `size` x `size` pixels, 0 to 1, row by row. */
 export const litShare = (cells: Uint8Array, size: number): Float32Array => {
