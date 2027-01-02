@@ -1,3 +1,4 @@
+import { OWNED_KRAMPUS_TYPE } from "../../game-data/events/wastelandNumbers.js";
 import { makeWordFilter } from "../chat/badWords.js";
 import {
   atChampionLevel,
@@ -247,7 +248,7 @@ const evolved = (champion: ChampionData, entry: ChampionEntry, level: number, no
  * `POST /bm/yard/champion/raise`: put a level-1 champion in the cage, now.
  *
  * Refusals, in order: `409 notRaisable { type }` (Krallen, D17, and Korath
- * until `unlocked.korath`: the player owns an Inferno yard, owner I10);
+ * and Krampus until `unlocked` says so);
  * `409 noCage` / `409 busy`; `409 championInCage` while a champion is in the
  * cage; `409 eggInCage { type, hatchAt }` while an old save's egg has not yet
  * been hatched by the catch-up; `409 frozen { type }` while that champion is
@@ -257,16 +258,22 @@ const evolved = (champion: ChampionData, entry: ChampionEntry, level: number, no
  * @param type - Champion type 1..5.
  * @param now - Unix seconds.
  * @param unlocked - Champions this player has unlocked beyond the catalogue's
- *   three: `korath` once they own an Inferno yard.
+ *   three: `korath` once they own an Inferno yard, `krampus` once their Ice
+ *   Throne fell (patch 14.2, `services/wasteland/krampusNotice.ts`).
  */
 export const planChampionRaise = (
   save: ChampionSave,
   type: number,
   now: number,
-  unlocked: { readonly korath?: boolean } = {}
+  unlocked: { readonly korath?: boolean; readonly krampus?: boolean } = {}
 ) => {
   const entry = championEntry(type);
-  if (!entry || !(entry.raisable || (entry.t === KORATH_TYPE && unlocked.korath === true))) {
+  const open =
+    entry &&
+    (entry.raisable ||
+      (entry.t === KORATH_TYPE && unlocked.korath === true) ||
+      (entry.t === OWNED_KRAMPUS_TYPE && unlocked.krampus === true));
+  if (!open) {
     throw yardRefusedErr("notRaisable", "That champion cannot be raised at the cage.", { type });
   }
   cageOrThrow(save);

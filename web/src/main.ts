@@ -30,6 +30,7 @@ import { App } from "@/app/App";
 import { keepDiscordReturn } from "@/app/discordReturn";
 import { preloadGameScenes } from "@/app/gameLoader";
 import { installChunkErrorReload } from "@/app/chunkReload";
+import { installSideInsets } from "@/ui/sideInsets";
 import { installErrorLog } from "@/game/bugReport/errorLog";
 import { installErrorReporter, reportCaughtErrorNowWithDetail, reportCaughtInfo } from "@/game/bugReport/errorReporter";
 import { GraphicsOffError } from "@/app/graphicsOff";
@@ -57,6 +58,7 @@ keepDiscordReturn();
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
 installErrorLog();
 installErrorReporter();
+installSideInsets();
 
 // The game past the sign-in screen is a script piece of its own (beta 9 speed
 // work): its download starts now, beside the boot screen's last pieces, so the
@@ -266,11 +268,15 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       __goalsDiscord: (modal) => previews.previewGoalsDiscord(modal),
       __discordLink: (modal) => previews.previewDiscordLink(modal),
       __discordMenu: () => previews.previewDiscordMenu(),
-      __discordRefused: (modal) => previews.previewDiscordLink(modal, true),
+      __discordRefused: (modal) => previews.previewDiscordLink(modal, "refused"),
+      __discordCodeOffer: (modal) => previews.previewDiscordLink(modal, "codeOffer"),
+      __discordCode: (modal) => previews.previewDiscordLink(modal, "code"),
       __radioTower: (modal) => previews.previewRadioTower(modal),
       __radioPaused: (modal) => previews.previewRadioTower(modal, "paused"),
       __radioOff: (modal) => previews.previewRadioTower(modal, "off"),
       __radioOffer: (modal) => previews.previewRadioTower(modal, "offer"),
+      __radioCodeOffer: (modal) => previews.previewRadioTower(modal, "codeOffer"),
+      __radioCode: (modal) => previews.previewRadioTower(modal, "code"),
     };
     for (const [name, open] of Object.entries(hooks)) {
       (globalThis as Record<string, unknown>)[name] = (...asked: boolean[]) => {

@@ -10,7 +10,7 @@ import type { ChatClient } from "./chatState.js";
 
 mock.module("../server.js", () => ({ postgres: {}, redis: {} }));
 
-const { applyMailNudge } = await import("./chatMail.js");
+const { applyDiscordLinked, applyMailNudge } = await import("./chatMail.js");
 const { clients } = await import("./chatState.js");
 
 const fakeClient = (userId: number) => {
@@ -42,6 +42,15 @@ describe("new mail on the chat connection", () => {
 
   test("a player with no connection here is skipped quietly", () => {
     expect(applyMailNudge({ type: ChatControlType.Mail, userId: 4199 })).toBe(true);
+  });
+
+  test("a Discord account connected with a code is told the same way", () => {
+    const one = fakeClient(4101);
+    clients.set(4101, one.client);
+    expect(applyDiscordLinked({ type: ChatControlType.DiscordLinked, userId: 4101 })).toBe(true);
+    expect(applyDiscordLinked({ type: ChatControlType.Mail, userId: 4101 })).toBe(false);
+    expect(one.sent).toEqual([{ type: "discord_linked" }]);
+    clients.delete(4101);
   });
 
   test("leaves other control messages alone", () => {

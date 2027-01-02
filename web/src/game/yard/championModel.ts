@@ -76,12 +76,36 @@ export const KORATH_TYPE = 4;
 export const korathUnlocked = (save: Pick<BaseLoadResponse, "infernostate">): boolean =>
   save.infernostate?.korathUnlocked === true;
 
+/** The player's own Krampus (`G7`): raised once their Ice Throne fell (patch 14.2, owner 1 Jan 2027). */
+export const OWNED_KRAMPUS_TYPE = 7;
+
+type UnlockFields = Pick<BaseLoadResponse, "infernostate" | "krampusunlocked">;
+
+/** Whether the player unlocked a champion that not everyone may raise. */
+const unlockedChampion = (entry: ChampionEntry, save: UnlockFields): boolean =>
+  (entry.t === KORATH_TYPE && korathUnlocked(save)) ||
+  (entry.t === OWNED_KRAMPUS_TYPE && save.krampusunlocked === true);
+
 /**
  * Whether the cage offers a champion to raise: Gorgo, Drull and Fomor
- * (`raisable`), and Korath once unlocked.
+ * (`raisable`), and Korath and Krampus once unlocked.
  */
-export const canRaise = (entry: ChampionEntry, save: Pick<BaseLoadResponse, "infernostate">): boolean =>
-  entry.raisable || (entry.t === KORATH_TYPE && korathUnlocked(save));
+export const canRaise = (entry: ChampionEntry, save: UnlockFields): boolean =>
+  entry.raisable || unlockedChampion(entry, save);
+
+/**
+ * Korath and Krampus while unlocked and not raised yet: the cage says so
+ * beside the champion in it (owner, 1 Jan 2027: 88 of 213 players with Korath
+ * unlocked had never raised him).
+ */
+export const unraisedChampions = (save: BaseLoadResponse): ChampionEntry[] => {
+  const raised = new Set(
+    championsOf(save)
+      .filter((champion) => [ChampionStatus.ACTIVE, ChampionStatus.FROZEN].includes(statusOf(champion) as 0 | 1))
+      .map((champion) => Math.trunc(numberOf(champion.t))),
+  );
+  return CHAMPION_CATALOGUE.filter((entry) => unlockedChampion(entry, save) && !raised.has(entry.t));
+};
 
 /** The basic champion in the cage, if any (`CHAMPIONCAGE.hasBasicChampion`, `:309-319`). */
 export const activeChampion = (save: BaseLoadResponse): ChampionSaveEntry | null =>
@@ -466,6 +490,22 @@ export const freezeProblem = (save: BaseLoadResponse, view: ChampionView): Freez
   if (view.health < view.maxHealth) return "hurt";
   if (view.hunger !== "fed") return "hungry";
   return null;
+};
+
+/** What to do with the champion in the cage so another can be raised. */
+export const makeRoomLine = (save: BaseLoadResponse, view: ChampionView): string => {
+  switch (freezeProblem(save, view)) {
+    case "noChamber":
+      return `Build a Champion Chamber, then freeze ${view.name}.`;
+    case "chamberBuilding":
+      return `Freeze ${view.name} once your Champion Chamber is built.`;
+    case "hurt":
+      return `Heal ${view.name}, then freeze it.`;
+    case "hungry":
+      return `Feed ${view.name}, then freeze it.`;
+    case null:
+      return `Freeze ${view.name} first.`;
+  }
 };
 
 /** What stands in the way of thawing, in {@link thawGate}'s order. */

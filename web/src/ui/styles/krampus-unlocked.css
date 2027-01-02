@@ -37,10 +37,6 @@
   line-height: var(--leading-normal);
 }
 
-.krampus-popup__line--refused {
-  color: var(--colour-warning);
-}
-
 .krampus-popup__actions {
   display: flex;
   justify-content: center;

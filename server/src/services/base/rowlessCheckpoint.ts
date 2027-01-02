@@ -230,6 +230,18 @@ export const readRowlessSession = async ({ kind, userid, baseid }: RowlessRef): 
 };
 
 /**
+ * Whether a player's attack on a Map Room 1 tribe is still to land: its
+ * session is open, or its checkpoint waits for the finaliser. The landing
+ * needs their Map Room 1 row, so the move to Map Room 2 waits for it
+ * (`services/yard/mapRoom.ts`).
+ */
+export const hasOpenMR1Attack = async (userid: number): Promise<boolean> => {
+  const refs = [...MR1_TRIBE_IDS].map((baseid) => ({ kind: "mr1" as const, userid, baseid: String(baseid) }));
+  const raws = await redis.mget(...refs.map(sessionKeyOf), ...refs.map(rowlessCheckpointKey));
+  return raws.some((raw) => raw !== null);
+};
+
+/**
  * Every attack session a player has open on yards with no row, one MGET for
  * all of them (each Map Room 1 tribe and event yard has a key of its own).
  */

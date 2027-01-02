@@ -399,7 +399,7 @@ const ChampionTypeField = z.coerce
   .max(7)
   .refine((type) => type !== 6, "No player owns the raid's Krampus.");
 
-/** `POST /bm/yard/champion/raise`: the champion type to hatch at the cage (only 1-3 are raisable, and Korath once unlocked). */
+/** `POST /bm/yard/champion/raise`: the champion type to hatch at the cage (only 1-3 are raisable, and Korath and Krampus once unlocked). */
 export const YardChampionRaiseSchema = z.object({
   type: ChampionTypeField,
 });

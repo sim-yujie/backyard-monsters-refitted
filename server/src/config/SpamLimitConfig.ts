@@ -33,6 +33,8 @@ export const SPAM_LIMITS = {
   friendAction: { max: 120, minutes: 60 },
   /** Tries at connecting Discord, started and finished counted apart (`controllers/discordLink/routes.ts`). */
   discordLink: { max: 10, minutes: 60 },
+  /** Codes made for connecting Discord (`services/discordLink/code.ts`). */
+  discordLinkCode: { max: 20, minutes: 60 },
   /**
    * Bug reports sent (`bugreport`, and by IP `bugreport/guest`), counted
    * before the Turnstile check; the daily cap (`config/BugReportConfig.ts`) applies as well.

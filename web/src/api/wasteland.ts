@@ -128,20 +128,13 @@ export const markHelpedSeen = (upTo: number): Promise<ApiEnvelope & { readonly m
 export const markThanksSeen = (upTo: number): Promise<ApiEnvelope & { readonly marked: number }> =>
   postJson(`${PATH}/thanks/seen`, { upTo });
 
-/** What the claim reports: whether Krampus joined, and where (the cage, or frozen in the Chamber). */
-export interface KrampusClaimReport {
-  readonly added: boolean;
-  readonly into: "cage" | "chamber" | null;
-}
-
 /**
- * The Ice Throne's Krampus into the yard's champions: into the cage, or frozen
- * in the Champion Chamber when the cage holds another champion. Refusals:
- * `krampusSoon`, `throneNotCleared`, `krampusClaimed`, `krampusNoRoom` (the
- * cage is full and there is no Chamber; the claim is kept).
+ * Settles the Ice Throne's Krampus, so the portal can go. He is unlocked from
+ * the Throne's fall on and raised in the Champion Cage (patch 14.2). Refusals:
+ * `krampusSoon`, `throneNotCleared`, `krampusClaimed`.
  */
-export const claimKrampus = (): Promise<YardResponse<KrampusClaimReport>> =>
-  postJson<YardResponse<KrampusClaimReport>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
+export const claimKrampus = (): Promise<YardResponse<unknown>> =>
+  postJson<YardResponse<unknown>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
 
 /** "Krampus unlocked" was shown (patch 11.10): the main yard's load stops asking for it on any device. */
 export const markKrampusSeen = (): Promise<ApiEnvelope & { readonly marked: boolean }> => postJson(`${PATH}/krampus/seen`, {});

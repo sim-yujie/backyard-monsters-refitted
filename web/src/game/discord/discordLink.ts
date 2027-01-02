@@ -1,5 +1,6 @@
 import { getSession } from "@/api/auth";
 import type { DiscordLinkView } from "@/api/discordLink";
+import { getEvents } from "@/api/events";
 
 /**
  * What this page knows of the player's "Connect Discord": set from the Events
@@ -51,4 +52,16 @@ export const discordGoalDoor = (): (() => void) | null => goalsDoor;
 
 export const discordGoalDone = (): void => {
   for (const listener of goalListeners) listener();
+};
+
+/** Asks the server whether the player is connected by now (another window or their Discord app did it): null while not, otherwise the Shiny that connecting left in Goals. */
+export const readDiscordLinked = async (): Promise<{ readonly waiting: number } | null> => {
+  const promised = discordLink()?.shiny ?? 0;
+  setDiscordLink((await getEvents()).discordLink ?? null);
+  const now = discordLink();
+  if (!now?.linked) return null;
+  // Still promised: this Discord account earned it before, for another game account.
+  const waiting = now.shiny === 0 ? promised : 0;
+  if (waiting > 0) discordGoalDone();
+  return { waiting };
 };

@@ -40,7 +40,7 @@ import { setYardWrites, YARD_WRITES_CHANNEL } from "./services/yard/live/yardWri
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { startSightNotices } from "./services/maproom/sight/sightNotices.js";
 import { stopDeskNotices } from "./chat/deskGateway.js";
-import { publishMailNudge } from "./chat/chatControl.js";
+import { publishDiscordLinked, publishMailNudge } from "./chat/chatControl.js";
 import { setMailNudge } from "./services/mail/mailNudge.js";
 import { exitOnRedisReconnect } from "./utils/redisReconnectGuard.js";
 import { economyConfig, economyModeWasUnrecognised } from "./config/EconomyConfig.js";
@@ -93,6 +93,7 @@ import { startClockWatch } from "./services/yard/clockWatch.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
 import { cspReportBuffer, startCspReportFlush } from "./services/errors/cspReports.js";
 import { cspReportRoute } from "./middleware/cspReport.js";
+import { discordInteractionsRoute } from "./middleware/discordInteractions.js";
 
 // `ctx.ip` comes from the clientIp middleware, which believes CF-Connecting-IP
 // only from a trusted proxy (issue #214), so Koa's own proxy trust stays off.
@@ -174,6 +175,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   app.use(corsCacheControl);
   // The game page's safety-rule reports (patch 11.7): read here, 16 KB at most, before the body parser.
   app.use(cspReportRoute());
+  // Codes entered in our Discord server: Discord signs the body as sent, so this reads it itself too.
+  app.use(discordInteractionsRoute({ em: () => postgres.em.fork(), redis: { send: (command, args) => redis.send(command, args) }, tell: publishDiscordLinked }));
   // 2 MB, and 8 MB only on the routes that carry pictures (`bodyLimits.ts`).
   app.use(bodyParsers());
 

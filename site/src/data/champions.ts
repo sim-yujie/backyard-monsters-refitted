@@ -74,7 +74,7 @@ export const champions = [
     name: "Krampus",
     angle: 45,
     role: "Krampus slows nearby enemy monsters and cuts how far towers can see.",
-    get: "Clear the Ice Throne in your Frozen Wasteland by dealing at least 90% damage. You can claim Krampus once, at level 1. If your Cage is full, he waits in the Champion Chamber. If there’s no room, you keep your claim.",
+    get: "Clear the Ice Throne in your Frozen Wasteland by dealing at least 90% damage. Then choose Krampus in an empty Champion Cage. He starts at level 1.",
     story:
       "High in the Austrian Alps, above the Gastein valley near Salzburg, there is a pass where the snow never melts, even in summer. Long ago a goat herder was lost there in a winter storm, and in spring the village found only his staff and a trail of black hoofprints going up the mountain. Every winter after that, something with horns and chains came down in the dark, and cattle froze solid wherever it passed. The villagers named it Krampus. The cold follows him into every fight: enemy monsters near him slow and shiver, and towers he strikes turn to ice.",
     skills: [

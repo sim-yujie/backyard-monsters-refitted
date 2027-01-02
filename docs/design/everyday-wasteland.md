@@ -26,7 +26,7 @@ is kept for when it is on again. That includes a Krampus not claimed yet.
 | Difficulty | The event's. Damage stays between attacks. No deadline. |
 | Solo | No call for help and no friend's view or attack. The server refuses each; the game hides them. |
 | Prizes | The event's resources, Glimmers, Shiny and Krampus. Not the title, the winners' list or the Krampus Skull Shrine. |
-| Krampus | One ever. Claimed here or in an event, the other opens no second claim. |
+| Krampus | One ever. Claimed here or in an event, the other opens no second claim. The claim only settles the Throne: the player raises him in the Champion Cage (patch 14.2). |
 | End | Once the Throne has fallen **and** Krampus is claimed, a storm buries the portal, for good. |
 
 ## While a Frostmaw event runs
@@ -42,8 +42,8 @@ What next Christmas does with a player half-way through is not decided yet.
 ## Losing the Krampus claim is impossible
 
 The portal's end needs both marks in the database: `throne_cleared_at` and
-`krampus_claimed_at`. Until the claim lands (no free cage or Chamber, the tab
-closed, another device) the portal stays, and the claim is open on every load.
+`krampus_claimed_at`. Until the claim lands (the tab closed, another
+device) the portal stays, and the claim is open on every load.
 The storm is only a picture: the client tells the server
 (`POST /bm/wasteland/everyday/gone`) once the portal is covered, and the server
 refuses (`notYet`) before the claim. A tab closed half-way through the storm
