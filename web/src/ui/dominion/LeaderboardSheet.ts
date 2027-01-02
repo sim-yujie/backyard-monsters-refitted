@@ -87,6 +87,6 @@ export const leaderboardSheet = (state: PracticeView, shared: boolean): HTMLElem
   list.append(...state.standings.map((player, index) => row(player, player.rank ?? index + 1)));
   sheet.append(head(), list);
   sheet.append(el("p", "dm-sheet__foot", state.readings
-    ? `Average Empire Points · ${state.readings}/${BOARD_READINGS} hourly readings` : "Empire Points of each player's yards"));
+    ? `Average Empire Points · ${state.readings}/${BOARD_READINGS} hourly readings` : "Points: main yard plus outposts"));
   return sheet;
 };

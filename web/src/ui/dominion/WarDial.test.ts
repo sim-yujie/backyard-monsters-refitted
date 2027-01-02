@@ -8,6 +8,7 @@ const START = 1_900_000_000;
 const DAY = 86_400;
 const view: WarDialView = { now: START + 4 * DAY + 3600, startsAt: START, day: 5, endsAt: START + 14 * DAY, attacksLeft: 46 };
 const needle = (dial: WarDial) => dial.element.querySelector<HTMLElement>(".war-dial__needle")!.style.transform;
+const plain = (words: string) => words.replaceAll("\u00a0", " ");
 const make = () => {
   const dial = new WarDial(() => view.now);
   document.body.append(dial.element);
@@ -67,12 +68,13 @@ describe("the war dial", () => {
     const dial = make();
     dial.update(view);
     dial.element.click();
-    expect(document.querySelector(".why-bubble")?.textContent).toBe("Back to 100 attacks in 23h\u00a00m.");
+    expect(plain(document.querySelector(".why-bubble")!.textContent!)).toBe("46 of 100 attacks left. Resets in 23h 0m.");
+    expect(plain(dialWords({ ...view, attacksLeft: 0 }, view.now))).toBe("No attacks left today. Resets in 23h 0m.");
   });
 
   it("promises no new attacks on the last day, and gives none before the start", () => {
     const last = { ...view, day: 14, now: view.endsAt - 7200 };
-    expect(dialWords(last, last.now)).toBe("Last day! The season ends in 2h\u00a00m.");
+    expect(plain(dialWords(last, last.now))).toBe("46 of 100 attacks left. The season ends in 2h 0m.");
     expect(dialWords({ ...view, preparing: true }, view.now)).toBe("You get 100 attacks a day once the event begins.");
   });
 

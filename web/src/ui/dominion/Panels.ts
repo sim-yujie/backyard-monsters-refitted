@@ -237,8 +237,12 @@ export class Panels {
         },
       }).setContent(content);
       popup.backdrop.classList.add("dm-native-backdrop");
-      if (board) hangBoard(popup.element);
-      this.popup = popup.mount(document.body);
+      if (board) {
+        popup.backdrop.classList.add("dm-board-backdrop");
+        hangBoard(popup.element);
+      }
+      // The game's own layer for pop-ups, over its panels and buttons.
+      this.popup = popup.mount(document.querySelector<HTMLElement>(".overlay__layer--modal") ?? document.body);
       this.fadeNativeContent(board, content);
       return;
     }

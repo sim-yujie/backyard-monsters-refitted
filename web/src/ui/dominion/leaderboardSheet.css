@@ -1,6 +1,6 @@
 /* Dominion's leaderboard (LeaderboardSheet.ts): the Notice Board's wooden frame
    and cork round one pinned sheet. */
-:root[data-skin] .popup-backdrop > .panel.dm-board {
+:root[data-skin] .dm-board-backdrop > .panel.dm-board {
   --dm-ink: #3b2414;
   --dm-ink-soft: #6c4a2c;
   display: flex;
@@ -196,6 +196,8 @@
   min-height: 38px;
   border-block: 2px solid #c8701a;
   background: linear-gradient(#ffdf6e, #ffc93c);
+  /* The other lines go under it. */
+  box-shadow: 0 -5px 7px -3px rgb(60 30 10 / 45%), 0 5px 7px -3px rgb(60 30 10 / 45%);
 }
 
 .dm-rank__you {
@@ -248,7 +250,11 @@
 }
 
 @media (max-width: 620px) {
-  :root[data-skin] .popup-backdrop > .panel.dm-board {
+  .popup-backdrop.dm-board-backdrop {
+    padding: 8px;
+  }
+
+  :root[data-skin] .dm-board-backdrop > .panel.dm-board {
     width: calc(100vw - 16px);
     padding: 0 8px 8px;
   }
@@ -262,7 +268,7 @@
   }
 
   .dm-rank {
-    grid-template-columns: 32px minmax(0, 1fr) 26px 108px;
+    grid-template-columns: 32px minmax(0, 1fr) 26px 110px;
     column-gap: 4px;
     padding-inline: 2px 4px;
     font-size: 15px;
@@ -272,20 +278,15 @@
     font-size: 13px;
   }
 
-  /* The flag alone stands for outposts, and "You" goes under the name: every name fits. */
-  .dm-rank--head > .dm-rank__outposts > span {
-    display: none;
+  /* Wider than its figures: the word runs out over the empty end of the names. */
+  .dm-rank--head > .dm-rank__outposts {
+    white-space: nowrap;
   }
 
-  .dm-sheet__list > .dm-rank--you {
-    min-height: 46px;
-  }
-
+  /* "You" goes under a name too long to have it beside it. */
   .dm-rank--you > .dm-rank__name {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 1px;
+    flex-wrap: wrap;
+    gap: 0 6px;
   }
 
   .dm-rank--you .dm-rank__alias {
@@ -293,9 +294,56 @@
   }
 }
 
+/* A computer or an iPad: under the top bar, its sixteen lines in sight on a 768px screen. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .popup-backdrop.dm-board-backdrop {
+    padding-top: calc(var(--hud-height) + 4px);
+    padding-bottom: 8px;
+  }
+
+  :root[data-skin] .dm-board-backdrop > .panel.dm-board {
+    max-height: calc(100vh - var(--hud-height) - 12px);
+    max-height: calc(100dvh - var(--hud-height) - 12px);
+  }
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 860px) {
+  .dm-rank {
+    min-height: 27px;
+  }
+
+  .dm-rank--medal {
+    min-height: 40px;
+  }
+
+  .dm-rank__medal {
+    width: 26px;
+  }
+
+  .dm-sheet__list > .dm-rank--you {
+    min-height: 34px;
+  }
+
+  .dm-sheet {
+    padding-block: 10px 8px;
+  }
+
+  :root[data-skin] .panel.dm-board > .panel__body {
+    padding: 14px 16px 12px;
+  }
+
+  :root[data-skin] .panel.dm-board > .panel__titlebar {
+    padding: 2px 0;
+  }
+}
+
 /* A phone on its side: the height goes to the list. */
 @media (max-height: 500px) {
-  :root[data-skin] .popup-backdrop > .panel.dm-board {
+  .popup-backdrop.dm-board-backdrop {
+    padding: 6px;
+  }
+
+  :root[data-skin] .dm-board-backdrop > .panel.dm-board {
     max-height: calc(100vh - 12px);
     max-height: calc(100dvh - 12px);
     padding-bottom: 8px;

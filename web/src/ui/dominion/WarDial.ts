@@ -37,15 +37,17 @@ export const needleAngle = (left: number, limit = DAILY_ATTACKS): number => {
   return Math.round((1 - 2 * share) * SWING * 10) / 10 || 0;
 };
 
-/** A time on one line, never "23h" over "53m". */
-const wait = (seconds: number): string => formatCountdown(Math.max(1, seconds)).replace(" ", "\u00a0");
+/** Words that stay on one line of the bubble, so it never says "23h" over "53m". */
+const together = (words: string): string => words.replaceAll(" ", "\u00a0");
 
-/** What a tap says: when the attacks come back. */
+/** What a tap says: what the number is, and when the attacks come back. */
 export const dialWords = (view: WarDialView, now: number): string => {
   if (view.preparing) return `You get ${DAILY_ATTACKS} attacks a day once the event begins.`;
   const tomorrow = view.startsAt + view.day * DAY;
-  if (tomorrow >= view.endsAt) return `Last day! The season ends in ${wait(view.endsAt - now)}.`;
-  return `Back to ${DAILY_ATTACKS} attacks in ${wait(tomorrow - now)}.`;
+  const last = tomorrow >= view.endsAt;
+  const wait = formatCountdown(Math.max(1, (last ? view.endsAt : tomorrow) - now));
+  return [view.attacksLeft > 0 ? `${view.attacksLeft} of ${DAILY_ATTACKS} attacks left.` : "No attacks left today.",
+    last ? `The season ends in ${wait}.` : `Resets in ${wait}.`].map(together).join(" ");
 };
 
 /** What the last dial showed. An attack changes screens, so the next dial's needle starts from there. */
