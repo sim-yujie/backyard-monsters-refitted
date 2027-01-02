@@ -9,17 +9,27 @@ import type { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres, redis } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
-import { flingerLevelsNow } from "../../yard/flingerLevelsNow.js";
-import type { FlingerClock } from "../../yard/derivedLevels.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { flingerLevelsWithNextChange } from "../../yard/flingerLevelsNow.js";
+import { FLINGER_CLOCK_HORIZON_SECONDS, type FlingerClock } from "../../yard/derivedLevels.js";
 import { isVisible, type RevealedCell, type SightSource } from "../../../game-rules/maproom/sight.js";
 import { MAP_HEIGHT, MAP_WIDTH, withExtraReach, type HexShape } from "../../../game-rules/maproom/range.js";
+import {
+  NO_ALLIANCE,
+  baseNumber,
+  cellNumber,
+  isWorldCell,
+  readSightVersion,
+  sightVersion,
+  versionOfNumbers,
+  type SightChanges,
+} from "../../../game-rules/maproom/sightCells.js";
 import { mr2HexShape } from "../../../config/MapRoom2Config.js";
 import { allianceBonusesOfUser } from "../../alliance/allianceBonuses.js";
 import {
   attackerRevealedCells,
   ownRevealedCells,
   ownSources,
-  sightVersionOf,
   type OwnBaseSave,
 } from "./sightBuilder.js";
 import { markSightAlliances, markSightUsers } from "../live/liveMarks.js";
@@ -31,6 +41,7 @@ import {
   type AllianceSightView,
   type MemberChange,
 } from "./allianceSight.js";
+import { playerPart } from "./sightHistory.js";
 import { sightNear, zoneCellKey, zoneVisibility } from "./zoneVisibility.js";
 
 /**
@@ -42,8 +53,9 @@ import { sightNear, zoneCellKey, zoneVisibility } from "./zoneVisibility.js";
  * union is kept up to date in memory (`allianceSight.ts`, patch 11.8).
  *
  * Read by `getarea`'s redaction, the live map and the view gate
- * ({@link getPlayerSightView}: the fingerprint and each zone's cells) and by
- * the `/worldmapv2/sight` route ({@link getPlayerSight}: the whole lists).
+ * ({@link getPlayerSightView}: the version and each zone's cells) and by the
+ * `/worldmapv2/sight` route (`since`: what changed since the sight a map
+ * holds; for a page from before that, {@link getPlayerSight}: the whole lists).
  *
  * `sightBuilder.ts` holds the database-free half: given a save's own fields
  * and its outposts' flinger levels, what circles and cells it contributes.
@@ -74,9 +86,13 @@ export type ZoneVisibilityOf = (x: number, y: number, width: number, height: num
 
 /** A player's sight as the map's cells are cut to it (`getarea`, the live map, the view gate). */
 export interface PlayerSightView {
-  /** A short fingerprint of the sight, so a caller (the client) can tell when it has changed. */
+  /** The sight's version (`game-rules/maproom/sightCells.ts`), so a caller (the client) can tell when it has changed. */
   sv: string;
   zone: ZoneVisibilityOf;
+  /** What brings a map holding the sight `have` ("" for none) to this one. */
+  since: (have: string) => SightChanges;
+  /** When (Unix seconds) the sight next changes with nothing written: a Flinger's countdown running out. */
+  dueAt: number | undefined;
 }
 
 /** A player's complete sight, ready for `isVisible` (`game-rules/maproom/sight.ts`) to test a cell against. */
@@ -85,13 +101,19 @@ export interface PlayerSight extends PlayerSightView {
   revealed: RevealedCell[];
 }
 
-/** One cached half: a player's own, or an alliance's unioned members'. */
-interface CachedHalf {
+/** A player's own half, as cached. */
+interface OwnHalf {
+  /** Their own circles. */
   sources: SightSource[];
-  revealed: RevealedCell[];
+  /** Their own cells. */
+  cells: RevealedCell[];
+  /** The bases of everyone who ever attacked them. */
+  attackers: RevealedCell[];
+  /** When (Unix seconds) one of their Flingers next changes by its clock alone. */
+  dueAt?: number;
 }
 
-const EMPTY_HALF: CachedHalf = { sources: [], revealed: [] };
+const EMPTY_HALF: OwnHalf = { sources: [], cells: [], attackers: [] };
 
 /**
  * The main yards' and outposts' `baseid`s whose Flinger levels a sight needs.
@@ -151,12 +173,13 @@ const asOwnBaseSave = (
  * @param user - The player, with `user.save` already populated
  *   ({@link SIGHT_SAVE_FIELDS}).
  */
-const loadOwnSight = async (user: User): Promise<CachedHalf> => {
+const loadOwnSight = async (user: User): Promise<OwnHalf> => {
   const save = user.save;
   if (!save?.worldid) return EMPTY_HALF;
 
-  const [flingerLevels, attackerBases] = await Promise.all([
-    flingerLevelsNow(flingerBaseids([save])),
+  const now = getCurrentDateTime();
+  const [{ levels: flingerLevels, nextChangeIn }, attackerBases] = await Promise.all([
+    flingerLevelsWithNextChange(flingerBaseids([save]), FLINGER_CLOCK_HORIZON_SECONDS),
     attackerBasesOn(user.userid, save.worldid),
   ]);
   const baseSave = asOwnBaseSave(save, flingerLevels);
@@ -168,53 +191,111 @@ const loadOwnSight = async (user: User): Promise<CachedHalf> => {
 
   return {
     sources,
-    revealed: [...cells, ...attackerRevealedCells(attackerBases)],
+    cells,
+    attackers: attackerRevealedCells(attackerBases),
+    ...(nextChangeIn !== undefined && { dueAt: now + nextChangeIn }),
   };
 };
 
 /** Reads a cached half, or null on a miss or a value Redis can no longer parse. */
-const readCached = async (key: string): Promise<CachedHalf | null> => {
+const readCached = async (key: string): Promise<OwnHalf | null> => {
   const raw = await redis.get(key);
   if (!raw) return null;
 
   try {
-    return JSON.parse(raw) as CachedHalf;
+    const half = JSON.parse(raw) as Partial<OwnHalf>;
+    // A half written by the server before this one has no `attackers`.
+    return half.sources && half.cells && half.attackers ? (half as OwnHalf) : null;
   } catch {
     return null;
   }
 };
 
-const cachedOwnSight = async (user: User): Promise<CachedHalf> => {
+const cachedOwnSight = async (user: User): Promise<OwnHalf> => {
   const key = playerSightKey(user.userid);
   const cached = await readCached(key);
   if (cached) return cached;
 
   const fresh = await loadOwnSight(user);
-  await redis.setex(key, SIGHT_CACHE_TTL_SECONDS, JSON.stringify(fresh));
+  // Never kept past the moment one of their own Flingers finishes: their own ground shows at once.
+  const left = fresh.dueAt === undefined ? SIGHT_CACHE_TTL_SECONDS : fresh.dueAt - getCurrentDateTime();
+  if (left > 0) await redis.setex(key, Math.min(SIGHT_CACHE_TTL_SECONDS, left), JSON.stringify(fresh));
   return fresh;
 };
 
 /** A zone coordinate onto the world's `0..size-1` (a zone can run past the edge). */
 const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 
-/** djb2, as `sightVersionOf`, over a short string. */
-const djb2 = (text: string): string => {
-  let hash = 5381;
-  for (let i = 0; i < text.length; i++) hash = (hash * 33 + text.charCodeAt(i)) >>> 0;
-  return hash.toString(16).padStart(8, "0");
-};
-
 /** What a look at a player's sight is made of, before it is shaped for a caller. */
 interface ResolvedSight {
-  sv: string;
-  /** The player's own circles (widened) and cells, attackers' bases included. */
-  own: CachedHalf;
+  userid: number;
+  /** The player's own circles (widened), their cells and attackers' bases. */
+  own: OwnHalf;
+  ownNumbers: readonly number[];
+  attackerNumbers: readonly number[];
+  /** The versions of those two. */
+  ownVersion: string;
+  attackerVersion: string;
   /** Their alliance's union on their world, or null outside an alliance. */
   ally: AllianceSightView | null;
-  extraReach: number;
 }
 
-const EMPTY_SIGHT: ResolvedSight = { sv: sightVersionOf([], []), own: EMPTY_HALF, ally: null, extraReach: 0 };
+/**
+ * The player's own bases as the map is sent them: each cell once, with the
+ * longest reach on it. Every base stands on a whole cell of the world (the map
+ * places them); anything else could not be drawn and is left out here only.
+ */
+const ownNumbersOf = ({ sources, cells }: OwnHalf): number[] => {
+  const reaches = new Map<number, { x: number; y: number; reach: number }>();
+  for (const { x, y } of cells) if (isWorldCell(x, y)) reaches.set(cellNumber(x, y), { x, y, reach: 0 });
+  for (const { x, y, reach } of sources) {
+    const known = isWorldCell(x, y) ? reaches.get(cellNumber(x, y)) : undefined;
+    if (known) known.reach = Math.max(known.reach, reach);
+  }
+  return [...reaches.values()].map(({ x, y, reach }) => baseNumber(x, y, reach));
+};
+
+const attackerNumbersOf = ({ attackers }: OwnHalf): number[] => [
+  ...new Set(attackers.filter(({ x, y }) => isWorldCell(x, y)).map(({ x, y }) => cellNumber(x, y))),
+];
+
+const resolved = (userid: number, own: OwnHalf, ally: AllianceSightView | null): ResolvedSight => {
+  const ownNumbers = ownNumbersOf(own);
+  const attackerNumbers = attackerNumbersOf(own);
+  return {
+    userid,
+    own,
+    ownNumbers,
+    attackerNumbers,
+    ownVersion: versionOfNumbers(ownNumbers),
+    attackerVersion: versionOfNumbers(attackerNumbers),
+    ally,
+  };
+};
+
+const versionOf = ({ ownVersion, attackerVersion, ally }: ResolvedSight): string =>
+  sightVersion({ own: ownVersion, att: attackerVersion, ally: ally ? ally.version() : NO_ALLIANCE });
+
+/**
+ * What brings a map holding the sight `have` to this one: each of the three
+ * sets only if its version moved, as the numbers that changed where the older
+ * version is remembered (`sightHistory.ts`), else whole.
+ */
+const sinceOf = (sight: ResolvedSight, have: string): SightChanges => {
+  const { userid, ownVersion, attackerVersion, ally } = sight;
+  const held = readSightVersion(have);
+  const own = playerPart(userid, "own", held?.own, ownVersion, Uint32Array.from(sight.ownNumbers).sort());
+  const att = playerPart(userid, "att", held?.att, attackerVersion, Uint32Array.from(sight.attackerNumbers).sort());
+  // The union may have moved on since the look: its version and its cells are both read here, in one go.
+  const sv = versionOf(sight);
+  const heldAlly = held?.ally === NO_ALLIANCE ? undefined : held?.ally;
+  const allyPart = ally
+    ? ally.since(heldAlly)
+    : held?.ally === NO_ALLIANCE
+      ? undefined
+      : { w: 1 as const, d: "" };
+  return { sv, ...(own && { own }), ...(att && { att }), ...(allyPart && { ally: allyPart }) };
+};
 
 /**
  * A player's sight: their own half (cached 30 s in Redis) and their alliance's
@@ -226,7 +307,7 @@ const resolveSight = async (user: User): Promise<ResolvedSight> => {
   });
 
   const save = user.save;
-  if (!save?.worldid) return EMPTY_SIGHT;
+  if (!save?.worldid) return resolved(user.userid, EMPTY_HALF, null);
 
   const own = await cachedOwnSight(user);
   // Conquest's full Teratorn (+1 attack reach) widens every circle by the
@@ -238,28 +319,29 @@ const resolveSight = async (user: User): Promise<ResolvedSight> => {
 
   const widen = (source: SightSource): SightSource =>
     extraReach > 0 ? { ...source, reach: withExtraReach(source.reach, extraReach) } : source;
-  const ownWidened: CachedHalf = { sources: own.sources.map(widen), revealed: own.revealed };
-
-  // Outside an alliance, the fingerprint of the circles and cells themselves, as always. In one, the
-  // own half's and the union's (an order-free hash of every member's circles and cells, kept as they
-  // change), so a look costs nothing per member however big the alliance.
-  const ownSv = sightVersionOf(ownWidened.sources, ownWidened.revealed);
-  const sv = ally ? djb2(`${ownSv}|${ally.fingerprint}`) : ownSv;
-  return { sv, own: ownWidened, ally, extraReach };
+  return resolved(user.userid, { ...own, sources: own.sources.map(widen) }, ally);
 };
+
+/** The sooner of two moments, either of which may never come. */
+const sooner = (a: number | undefined, b: number | undefined): number | undefined =>
+  a === undefined ? b : b === undefined ? a : Math.min(a, b);
+
+/** The player's own cells and attackers' bases: what shows with no circle over it. */
+const shownCells = ({ cells, attackers }: OwnHalf): RevealedCell[] => [...cells, ...attackers];
 
 /**
  * {@link ZoneVisibilityOf} for a resolved sight: the union's grid, or the own
  * half's circles and cells near the zone, asked of the shared rule.
  */
 const zoneOf = ({ own, ally }: ResolvedSight): ZoneVisibilityOf => (x, y, width, height, shape) => {
+  const shown = shownCells(own);
   // No union, or one kept for another hex shape: the lists, as `zoneVisibility.ts` always asked them.
   if (!ally || ally.shape !== shape) {
     const sources = ally ? [...own.sources, ...ally.sources()] : own.sources;
-    const revealed = ally ? [...own.revealed, ...ally.revealed()] : own.revealed;
+    const revealed = ally ? [...shown, ...ally.revealed()] : shown;
     return zoneVisibility({ sources, revealed }, x, y, width, height, shape);
   }
-  const near = sightNear(own.sources, own.revealed, x, y, width, height);
+  const near = sightNear(own.sources, shown, x, y, width, height);
   const visibility = new Map<string, boolean>();
   for (let cellX = x; cellX <= x + width; cellX++) {
     for (let cellY = y; cellY <= y + height; cellY++) {
@@ -271,8 +353,15 @@ const zoneOf = ({ own, ally }: ResolvedSight): ZoneVisibilityOf => (x, y, width,
   return visibility;
 };
 
+const viewOf = (sight: ResolvedSight): PlayerSightView => ({
+  sv: versionOf(sight),
+  zone: zoneOf(sight),
+  since: (have) => sinceOf(sight, have),
+  dueAt: sooner(sight.own.dueAt, sight.ally?.dueAt),
+});
+
 /**
- * A player's sight as the map's cells are cut to it: its fingerprint and each
+ * A player's sight as the map's cells are cut to it: its version and each
  * zone's cells (`getarea`, the live map, the view gate). Never lists the
  * alliance's circles, so a member of a big alliance pays for their own half
  * only.
@@ -281,8 +370,7 @@ const zoneOf = ({ own, ally }: ResolvedSight): ZoneVisibilityOf => (x, y, width,
  *   already (`user.alliance_id` is a plain column, always loaded).
  */
 export const getPlayerSightView = async (user: User): Promise<PlayerSightView> => {
-  const resolved = await resolveSight(user);
-  return { sv: resolved.sv, zone: zoneOf(resolved) };
+  return viewOf(await resolveSight(user));
 };
 
 /**
@@ -299,14 +387,14 @@ export const getPlayerSightView = async (user: User): Promise<PlayerSightView> =
  *   already (`user.alliance_id` is a plain column, always loaded).
  */
 export const getPlayerSight = async (user: User): Promise<PlayerSight> => {
-  const resolved = await resolveSight(user);
-  const { own, ally } = resolved;
+  const sight = await resolveSight(user);
+  const { own, ally } = sight;
   const sources: TaggedSightSource[] = [
     ...own.sources.map((source) => ({ ...source, kind: "own" as const })),
     ...(ally?.sources() ?? []).map((source) => ({ ...source, kind: "ally" as const })),
   ];
-  const revealed = ally ? [...own.revealed, ...ally.revealed()] : own.revealed;
-  return { sv: resolved.sv, sources, revealed, zone: zoneOf(resolved) };
+  const revealed = [...shownCells(own), ...(ally?.revealed() ?? [])];
+  return { ...viewOf(sight), sources, revealed };
 };
 
 /**

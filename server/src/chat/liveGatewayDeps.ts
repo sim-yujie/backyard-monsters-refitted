@@ -74,8 +74,7 @@ export const liveGatewayDeps = (): LiveGatewayDeps => ({
       if (devConfig.disableFogOfWar) return null;
       const user = await postgres.em.findOne(User, { userid: userId });
       if (!user) return { sv: "", sources: [], revealed: [] };
-      const { sv, zone } = await getPlayerSightView(user);
-      return { sv, zone };
+      return getPlayerSightView(user);
     }),
   shape: () => mr2HexShape(),
   readLog: (since) => readLiveLog((command, args) => redis.send(command, args), since),

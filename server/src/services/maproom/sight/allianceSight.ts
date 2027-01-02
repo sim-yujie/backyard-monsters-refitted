@@ -7,6 +7,7 @@ import { flingerClocksNow } from "../../yard/flingerLevelsNow.js";
 import { FLINGER_CLOCK_HORIZON_SECONDS } from "../../yard/derivedLevels.js";
 import { withExtraReach, type HexShape } from "../../../game-rules/maproom/range.js";
 import type { RevealedCell, SightSource } from "../../../game-rules/maproom/sight.js";
+import type { SightPart } from "../../../game-rules/maproom/sightCells.js";
 import { ownRevealedCells, ownSources, type OwnBaseSave } from "./sightBuilder.js";
 import { allianceSightGenerationKey } from "./sightCacheKeys.js";
 import { SightCountGrid } from "./sightGrid.js";
@@ -114,15 +115,6 @@ const mergeMark = (dirty: Map<number, Mark>, userid: number, change: MemberChang
   for (const yard of next.yards) known.yards.add(yard);
 };
 
-/** 32-bit mix (murmur3's finaliser), for the union's order-free content hash. */
-const mix = (h: number): number => {
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-};
-const sourceHash = (s: SightSource): number => mix(mix(Number(s.x) * 800 + Number(s.y)) ^ mix(Number(s.reach) + 0x9e3779b9));
-const revealedHash = (c: RevealedCell): number => mix(mix(Number(c.x) * 800 + Number(c.y)) ^ 0x7f4a7c15);
-
 class AllianceState {
   readonly members = new Map<number, Member>();
   /** Members marked by a write, read again at the next look. */
@@ -131,10 +123,6 @@ class AllianceState {
   recheck = false;
   /** Counts up on every change to what the union holds (cached lists). */
   version = 0;
-  /** Sum of every circle's and cell's hash: the same union always sums the same, whatever order it was built in. */
-  hash = 0;
-  /** How many circles reach at all: only those grow with the alliance's extra reach (`withExtraReach`). */
-  reaching = 0;
   dueAt: number | undefined;
   grid: SightCountGrid | undefined;
   gridExtra = 0;
@@ -236,16 +224,6 @@ const addToGrid = (grid: SightCountGrid, member: Member, extra: number, delta: 1
   for (const cell of member.revealed) grid.addRevealed(cell, delta);
 };
 
-const addToHash = (state: AllianceState, member: Member, sign: 1 | -1): void => {
-  let sum = 0;
-  for (const source of member.sources) {
-    sum = (sum + sourceHash(source)) >>> 0;
-    if (source.reach > 0) state.reaching += sign;
-  }
-  for (const cell of member.revealed) sum = (sum + revealedHash(cell)) >>> 0;
-  state.hash = (state.hash + sign * sum) >>> 0;
-};
-
 const updateDueAt = (state: AllianceState): void => {
   let dueAt: number | undefined;
   for (const member of state.members.values()) {
@@ -259,14 +237,8 @@ const replaceMember = (state: AllianceState, userid: number, next: Member | unde
   const old = state.members.get(userid);
   const same = old && next && sameSources(old.sources, next.sources) && sameCells(old.revealed, next.revealed);
   if (!same && (old || next)) {
-    if (old) {
-      if (state.grid) addToGrid(state.grid, old, state.gridExtra, -1);
-      addToHash(state, old, -1);
-    }
-    if (next) {
-      if (state.grid) addToGrid(state.grid, next, state.gridExtra, 1);
-      addToHash(state, next, 1);
-    }
+    if (old && state.grid) addToGrid(state.grid, old, state.gridExtra, -1);
+    if (next && state.grid) addToGrid(state.grid, next, state.gridExtra, 1);
     state.version += 1;
     state.lists = undefined;
   }
@@ -472,6 +444,7 @@ const gridOf = (state: AllianceState, extra: number, shape: HexShape): SightCoun
   if (state.grid && state.grid.shape === shape && state.gridExtra === extra) return state.grid;
   const grid = new SightCountGrid(shape);
   for (const member of state.members.values()) addToGrid(grid, member, extra, 1);
+  grid.startHistory();
   state.grid = grid;
   state.gridExtra = extra;
   return grid;
@@ -479,8 +452,12 @@ const gridOf = (state: AllianceState, extra: number, shape: HexShape): SightCoun
 
 /** An alliance's sight as one look reads it. */
 export interface AllianceSightView {
-  /** Changes whenever what the union holds changes, and only then (the same union hashes the same after a restart). */
-  fingerprint: string;
+  /** The version of the cells the union lights (`sightCells.ts`): moves when one of them does, and only then. */
+  version(): string;
+  /** What a map holding version `have` is sent, for the union as it is at this call; undefined when nothing changed. */
+  since(have: string | undefined): SightPart | undefined;
+  /** When (Unix seconds) a member's Flinger next changes by its clock alone, with nothing written. */
+  dueAt: number | undefined;
   shape: HexShape;
   /** Whether a cell of the world (`0..799` both ways) is in the union, the alliance's extra reach included. */
   visible(x: number, y: number): boolean;
@@ -518,10 +495,10 @@ export const allianceSight = async (
     }
     return state.lists;
   };
-  // The extra reach as it changes the union: none while no circle reaches (`withExtraReach`).
-  const grows = state.reaching > 0 ? withExtraReach(1, extra) - 1 : 0;
   return {
-    fingerprint: `${state.hash.toString(16)}:${state.members.size}:${grows}`,
+    version: () => grid.version,
+    since: (have) => grid.since(have),
+    dueAt: state.dueAt,
     shape,
     visible: (x, y) => grid.visible(x, y),
     sources: () => lists().sources,

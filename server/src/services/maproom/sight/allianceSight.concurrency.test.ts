@@ -194,10 +194,10 @@ const expectMatchesRebuild = async (label: string) => {
   const view = await look();
   const expected = await reference();
   expect({ label, sources: key(view.sources()), revealed: key(view.revealed()) }).toEqual({ label, ...expected });
-  // And the same fingerprint as an alliance read whole from scratch.
-  const fingerprint = view.fingerprint;
+  // And the same version as an alliance read whole from scratch.
+  const version = view.version();
   resetAllianceSights();
-  expect({ label, fingerprint: (await look()).fingerprint }).toEqual({ label, fingerprint });
+  expect({ label, version: (await look()).version() }).toEqual({ label, version });
 };
 
 const fresh = () => {

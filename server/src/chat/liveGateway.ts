@@ -1,5 +1,6 @@
 import { CHAT_SOCKET_LIMITS } from "../config/SpamLimitConfig.js";
 import type { HexShape } from "../game-rules/maproom/range.js";
+import { isOwnChange } from "../game-rules/maproom/sightCells.js";
 import type { CellsMessage, OwnMessage, SightMessage } from "../services/maproom/live/liveZones.js";
 import { inZoneAnswer, maskShows, zoneMask, type LiveSight, type ZoneMask } from "../services/maproom/live/liveFog.js";
 import type { PushedCell } from "../services/maproom/live/liveCells.js";
@@ -36,8 +37,14 @@ type ServerWebSocket<T> = import("bun").ServerWebSocket<T>;
  *   hatch...), on their own sockets only. `live.redo {u}`: ask again the
  *   zones holding these players' cells (a relation to them changed: truce,
  *   friends, an attack).
- * - `live.sight` pushed when the player's fog of war changed: the map asks
- *   `/worldmapv2/sight` again (and the server re-reads it here too).
+ * - `live.sight {sv, from?, own?, att?, ally?}` pushed when the player's fog
+ *   of war changed, with what changed since `from`, the sight this socket was
+ *   last told of: a map holding that one needs no request. Any other map (or a
+ *   change too old to be remembered: no `from`) asks `/worldmapv2/sight`. The
+ *   player's own change goes at once; mates' ground is gathered for
+ *   {@link SIGHT_GATHER_MS} and goes as one. A write that changed no cell the
+ *   player sees is not sent. `live.ok` and a watch's answer name the sight too
+ *   (`sv`), so a map that missed a change finds out.
  * - `live.ping`: keeps the socket inside the server's idle timeout.
  *
  * The registry is this process's own (which socket watches what, and each
@@ -55,6 +62,14 @@ export const MIN_WATCH_GAP_MS = 200;
 
 /** A socket's sight is re-read when a watch comes this long after the last read (a Flinger finishing on its clock moves it unwritten). */
 export const SIGHT_REFRESH_MS = 4 * 60_000;
+/**
+ * How long mates' changes to the sight are gathered before they are sent, ms. The owner's rule is
+ * ground on screen within 10 seconds; the marks' bundle before it and the map's own fetch of the
+ * zones after it (`BUNDLE_MS`, up to 2 s) take the rest.
+ */
+export const SIGHT_GATHER_MS = 7_000;
+/** The longest a timer waits for a Flinger to finish; the sight is read again long before. */
+const MAX_DUE_MS = 24 * 60 * 60_000;
 /** How often this process tells Redis which players have a live map open here. */
 export const PRESENCE_MS = 60_000;
 
@@ -109,6 +124,12 @@ export interface LiveSocket extends LiveIdentity {
   /** The last read failed: pushes go out as versions only until a retry works. */
   sightFailed?: boolean;
   sightRetry?: ReturnType<typeof setTimeout> | null;
+  /** The `sv` the map was last told of; null until `live.ok`. */
+  toldSight: string | null;
+  /** Mates' changes being gathered ({@link SIGHT_GATHER_MS}). */
+  tellTimer?: ReturnType<typeof setTimeout> | null;
+  /** Reads the sight again when a Flinger's countdown runs out, which no write announces. */
+  dueTimer?: ReturnType<typeof setTimeout> | null;
   /** Pushes waiting for the sight being re-read ({@link holdPush}). */
   held?: { push: PreparedPush; z: [number, number][] }[] | null;
 }
@@ -214,6 +235,7 @@ const loadSight = (socket: LiveSocket): Promise<void> => {
         socket.masks.clear();
         if (socket.sightWanted === wanted) {
           socket.sightStale = false;
+          noteSight(socket);
           return;
         }
       }
@@ -234,6 +256,54 @@ const loadSight = (socket: LiveSocket): Promise<void> => {
     }
   })();
   return socket.sightLoad;
+};
+
+/** The sight was read: tells the map if it changed, and sets the timer for its next change by the clock. */
+const noteSight = (socket: LiveSocket): void => {
+  if (!byUser.get(socket.userId)?.has(socket)) return;
+  if (socket.dueTimer) clearTimeout(socket.dueTimer);
+  socket.dueTimer = null;
+  const dueAt = socket.sight?.dueAt;
+  if (dueAt !== undefined) {
+    // Half a second into that second, so the level read is the new one.
+    const wait = Math.min(MAX_DUE_MS, Math.max(1_000, dueAt * 1000 + 500 - Date.now()));
+    socket.dueTimer = setTimeout(() => {
+      sightChanged(socket);
+      void loadSight(socket);
+    }, wait);
+    socket.dueTimer.unref?.();
+  }
+
+  const { toldSight: told, sight } = socket;
+  if (told === null || !sight) return;
+  if (sight.sv === told) {
+    // Gathered changes that undid each other.
+    if (socket.tellTimer) clearTimeout(socket.tellTimer);
+    socket.tellTimer = null;
+    return;
+  }
+  if (isOwnChange(told, sight.sv)) {
+    tellSight(socket);
+    return;
+  }
+  socket.tellTimer ??= setTimeout(() => tellSight(socket), SIGHT_GATHER_MS);
+  socket.tellTimer.unref?.();
+};
+
+/** Sends the map everything its sight gained and lost since it was last told. */
+const tellSight = (socket: LiveSocket): void => {
+  if (socket.tellTimer) clearTimeout(socket.tellTimer);
+  socket.tellTimer = null;
+  const { toldSight: told, sight } = socket;
+  if (told === null || !sight || !byUser.get(socket.userId)?.has(socket)) return;
+  // The change as the sight stands now, which may be newer than the last read.
+  const changes = sight.since?.(told);
+  const sv = changes?.sv ?? sight.sv;
+  if (sv === told) return;
+  socket.toldSight = sv;
+  // A whole set is not pushed: the map asks for it, over a connection that compresses.
+  const whole = !changes || [changes.own, changes.att, changes.ally].some((part) => part?.w);
+  send(socket, whole ? { type: "live.sight", sv } : { type: "live.sight", from: told, ...changes });
 };
 
 /** A sight change was heard for this socket: no cells until it is read again. */
@@ -313,6 +383,7 @@ const signIn = async (ws: ServerWebSocket<SocketData>, text: string): Promise<vo
     sightAt: 0,
     sightStale: true,
     sightWanted: 0,
+    toldSight: null,
     masks: new Map(),
   };
   ws.data.live = socket;
@@ -323,8 +394,12 @@ const signIn = async (ws: ServerWebSocket<SocketData>, text: string): Promise<vo
   await loadSight(socket);
   if (!byUser.get(socket.userId)?.has(socket)) return;
   void deps.present?.([socket.userId], Date.now()).catch(() => undefined);
-  send(socket, { type: "live.ok" });
+  socket.toldSight = socket.sight?.sv ?? "";
+  send(socket, { type: "live.ok", ...svOf(socket) });
 };
+
+/** The sight's version for a frame: none while it could not be read, or with the fog off. */
+const svOf = (socket: LiveSocket): { sv?: string } => (socket.sight?.sv && !socket.sightStale ? { sv: socket.sight.sv } : {});
 
 const setWatch = async (socket: LiveSocket, raw: unknown, since: string | null, now: number = Date.now()): Promise<void> => {
   if (!deps || !Array.isArray(raw)) return;
@@ -369,7 +444,7 @@ const answerWatch = async (socket: LiveSocket, now: number): Promise<void> => {
     return;
   }
   // `all`: the answer to a watch, every watched zone; a push carries only the changed ones.
-  send(socket, { type: "live.zones", all: 1, z: ids.map((id, index) => [id, versions[index] ?? 0]) });
+  send(socket, { type: "live.zones", all: 1, ...svOf(socket), z: ids.map((id, index) => [id, versions[index] ?? 0]) });
 };
 
 /** Forgets a socket (closed, or replaced by a newer tab). */
@@ -379,6 +454,10 @@ export const dropLive = (socket: LiveSocket): void => {
   socket.held = null;
   if (socket.replyTimer) clearTimeout(socket.replyTimer);
   socket.replyTimer = null;
+  if (socket.tellTimer) clearTimeout(socket.tellTimer);
+  socket.tellTimer = null;
+  if (socket.dueTimer) clearTimeout(socket.dueTimer);
+  socket.dueTimer = null;
   for (const zone of socket.zones) unwatch(socket, zone);
   socket.zones.clear();
   removeFrom(byUser, socket.userId, socket);
@@ -626,7 +705,10 @@ export const fanOutOwn = (payload: string): void => {
   }
 };
 
-/** A `livemap:sight` message: the players (and alliances' members) whose sight changed. */
+/**
+ * A `livemap:sight` message: the players (and alliances' members) whose sight may have changed.
+ * Each is read again at once, for the pushes' sake; the map is told when it did ({@link noteSight}).
+ */
 export const fanOutSight = async (payload: string): Promise<void> => {
   let message: SightMessage;
   try {
@@ -660,7 +742,6 @@ export const fanOutSight = async (payload: string): Promise<void> => {
   for (const id of message.a ?? []) for (const socket of byAlliance.get(id) ?? []) told.add(socket);
   for (const socket of told) {
     sightChanged(socket);
-    send(socket, { type: "live.sight" });
   }
   await Promise.all([...told].map((socket) => loadSight(socket)));
 };
