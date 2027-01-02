@@ -1,3 +1,4 @@
+import { planBook } from "@/game/autoAttack/planBook";
 import { guideBus } from "@/game/guide/guideBus";
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { practiceRetry } from "@/game/guide/practiceRetry";
@@ -646,6 +647,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     /** The panel's saved state for a response. A grant's outpost is not protected yet. */
     const savedFrom = (response: BaseSaveResponse): SaveShown => {
       playDescent(response);
+      if (response.repeatsaved) planBook().take(response.repeatsaved);
       // A Brukkarg event yard's landing has the last word on its Town Hall (beta 12 playtest: the screen
       // said "still stands" over the server's "4 of 5 yards wrecked" after a fight on carried damage).
       let yardLanded: ReturnType<typeof eventYardLandedOf> = null;

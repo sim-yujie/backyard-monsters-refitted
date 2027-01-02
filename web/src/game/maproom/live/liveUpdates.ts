@@ -1,9 +1,10 @@
 import { isPlayerCell, type MapCell } from "@/api/types";
 import type { OffsetCell } from "@/game/HexGrid";
 import type { ZoneRecord, ZoneStore } from "../ZoneStore";
+import type { Sight, SightPush } from "../Sight";
 import { zoneChanges } from "./cellChanges";
 import type { CellRings, RingTier } from "./CellRings";
-import { CHECK_MS, LiveLink, MAX_WATCH, type LiveCellsFrame, type LiveLinkOptions } from "./liveLink";
+import { LiveLink, MAX_WATCH, type LiveCellsFrame, type LiveLinkOptions, type LivePlace } from "./liveLink";
 
 /**
  * The live map in Map Room 2 (beta 9, stages 1-2), between the connection
@@ -21,14 +22,16 @@ export const DOWN_REFRESH_SECONDS = 240;
 export interface LiveUpdatesOptions {
   store: Pick<ZoneStore, "applyVersions" | "watchList" | "getCell" | "pumpLive" | "applyLiveCells" | "applyOwnCells" | "reaskOwners">;
   rings: Pick<CellRings, "add">;
-  /** Ask `/worldmapv2/sight` again. */
-  refreshSight: () => void;
+  /** The fog of war: takes what the server pushes of it. */
+  sight: Pick<Sight, "refresh" | "syncVersion" | "take">;
   /** The open panel's cell, if any, and how to hand it a live payload. */
   shownCell: () => OffsetCell | null;
   updateShown: (payload: MapCell | undefined) => void;
   /** How much a cell matters to the player, for which rings to keep when many run. */
   tierOf: (cell: OffsetCell, payload: MapCell | undefined) => RingTier;
   token: () => string | null;
+  /** A Repeat plan of the player's was saved without this map. */
+  onPlans?: () => void;
   link?: Partial<Pick<LiveLinkOptions, "socket" | "timers">>;
   /** True while the tab is hidden (default: `document.hidden`). */
   hidden?: () => boolean;
@@ -37,7 +40,6 @@ export interface LiveUpdatesOptions {
 export class LiveUpdates {
   private link: LiveLink | null = null;
   private stopped = false;
-  private sightTimer: ReturnType<typeof setInterval> | null = null;
   private sightDue = false;
   private readonly hidden: () => boolean;
 
@@ -50,40 +52,54 @@ export class LiveUpdates {
     return this.link?.up ?? false;
   }
 
-  /** Connects (once the own yard load said where the socket server is). */
-  start(url: string): void {
+  /** The player's own cells are as they are now (`LiveLink.ownHeard`). */
+  get ownHeard(): boolean {
+    return this.link?.ownHeard ?? false;
+  }
+
+  /**
+   * Connects (once the own yard load said where the socket server is). `from`: where the link of
+   * this map's last visit had got to, to catch up from there.
+   */
+  start(url: string, from: LivePlace | null = null): void {
     if (this.stopped || this.link) return;
     this.link = new LiveLink({
       url,
+      from,
       token: this.options.token,
       watchList: () => this.options.store.watchList(MAX_WATCH),
       onVersions: (pairs, all) => this.versions(pairs, all),
       onCells: (frame) => this.cells(frame),
-      onOwn: (cells) => {
-        if (!this.stopped && !this.hidden()) this.options.store.applyOwnCells(cells);
+      // Every own cell at once is the catch-up of a map opened again: taken by a hidden tab too.
+      onOwn: (cells, all) => {
+        if (!this.stopped && (all || !this.hidden())) this.options.store.applyOwnCells(cells);
       },
       onRedo: (owners) => {
         if (!this.stopped && this.options.store.reaskOwners(owners) > 0) void this.options.store.pumpLive();
       },
-      onSight: () => this.refreshSight(),
+      onPlans: () => {
+        if (!this.stopped) this.options.onPlans?.();
+      },
+      onSight: (push) => this.sightChanged(push),
+      onSightVersion: (sv) => {
+        if (this.stopped) return;
+        if (this.hidden()) this.sightDue = true;
+        else void this.options.sight.syncVersion(sv);
+      },
       ...this.options.link,
     });
     this.link.start();
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisibility);
-    // What only the clock changes in the fog (an ally's Flinger upgrade finishing) is written nowhere,
-    // so nothing pushes it: the sight is asked again with each 5-minute version check.
-    this.sightTimer = setInterval(() => {
-      if (this.link?.up) this.refreshSight();
-    }, CHECK_MS);
   }
 
-  stop(): void {
+  /** The map closed. Returns where the link had got to, for the next visit. */
+  stop(): LivePlace | null {
+    const place = this.link?.place ?? null;
     this.stopped = true;
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibility);
-    if (this.sightTimer) clearInterval(this.sightTimer);
-    this.sightTimer = null;
     this.link?.stop();
     this.link = null;
+    return place;
   }
 
   viewChanged(): void {
@@ -100,12 +116,17 @@ export class LiveUpdates {
     if (!this.hidden() && this.sightDue) this.refreshSight();
   };
 
+  /** Back from a hidden tab: everything missed in one answer. */
   private refreshSight(): void {
     if (this.stopped) return;
-    this.sightDue = true;
-    if (this.hidden()) return;
     this.sightDue = false;
-    this.options.refreshSight();
+    void this.options.sight.refresh();
+  }
+
+  private sightChanged(push: SightPush): void {
+    if (this.stopped) return;
+    if (this.hidden()) this.sightDue = true;
+    else this.options.sight.take(push);
   }
 
   /** A zone answer arrived; `live` when a push asked for it. */

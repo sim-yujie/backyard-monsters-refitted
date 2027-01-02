@@ -13,7 +13,6 @@ import { mailApi } from "@/api/mail";
 import { INVITE_SUBJECT, INVITE_WITHDRAW_TEXT } from "@/game/mail/invite";
 import {
   declineTakeover,
-  getAreas,
   getOwnArmies,
   getTakeoverQuote,
   moveMainYard,
@@ -21,6 +20,7 @@ import {
   transferBatch,
   type TakeoverPayment,
 } from "@/api/maproom";
+import { openKeptMap, type MapHost } from "@/game/maproom/keptMap";
 import { takePrimedOwnYard } from "@/game/maproom/mapRoute";
 import { mateAllianceOf } from "@/game/maproom/mapAlliances";
 import { WorkerFinishWatch, hatchFinishOf } from "@/game/maproom/workerFinish";
@@ -28,8 +28,9 @@ import { DOWN_REFRESH_SECONDS, LiveUpdates, ringTier } from "@/game/maproom/live
 import { chatApi, chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
+import { campVerdict, verdictUntil, type CampFactsHeld, type CampVerdict } from "@/game/autoAttack/campVerdict";
+import { planBook } from "@/game/autoAttack/planBook";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
-import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { AutoAttackFlow } from "@/ui/attack/AutoAttackFlow";
 import { ApiError, NetworkError } from "@/api/http";
@@ -81,7 +82,6 @@ import {
   markOpen,
   noteGpu,
   noteInfo,
-  timeArea,
   timeSpan,
   timeSync,
 } from "@/game/maproom/openMarks";
@@ -136,8 +136,7 @@ import {
 import { cachedTiltChoice, loadTiltChoiceOnce, saveTiltChoice } from "@/game/maproom/tiltSetting";
 import { stageChanged, TiltView } from "@/game/maproom/TiltView";
 import { markerFit, uprightProjector } from "@/game/maproom/markerPins";
-import { Sight } from "@/game/maproom/Sight";
-import { ZoneStore, type ZoneError } from "@/game/maproom/ZoneStore";
+import type { ZoneError } from "@/game/maproom/ZoneStore";
 import { inWorld, zonesForRange, type CellRange, type ZoneRef } from "@/game/maproom/zones";
 import { lapHome, lapShift, lapSize, nearestImage, realCell, realPoint, wrapMinZoom } from "@/game/maproom/wrap";
 import { IncomePrediction, overdriveEndOf } from "@/game/yard/outpostIncome";
@@ -231,6 +230,12 @@ const worldToCellSpace = (world: { x: number; y: number }): { col: number; row: 
 /** How often countdowns, the status line and the open cell panel are refreshed. */
 const UI_TICK_SECONDS = 1;
 
+/**
+ * How long a kept map waits for its live link (which names the zones that moved on) before it asks
+ * for everything in view instead.
+ */
+const CATCH_UP_WAIT_MS = 4_000;
+
 /** Where "My range" remembers whether it was on (#177): this browser only. */
 const RANGE_ON_KEY = "bymr.map.showRange";
 
@@ -242,45 +247,17 @@ export class MapRoom2Scene implements Scene {
   private readonly camera = new Camera();
 
   /**
-   * The fog of war sight (#331, `docs/design/fog-of-war.md` §6): drawing-only
-   * data kept in step with every `getarea` response's `sv` (`onSightVersion`
-   * below), so the fog edge and the minimap never lag a zone fetch that
-   * already noticed the sight changed.
+   * The map's data, kept while the player is in a yard or a battle (`keptMap.ts`): the zones, the
+   * fog of war sight, the live map's place. This scene draws it and hands it back when it closes.
    */
-  private readonly sight = new Sight({
-    onChange: (keep, sv) => {
-      // "No memory" (owner decision): what used to be drawn may no longer be
-      // owed to the viewer, so every zone whose cells may have gained or lost
-      // sight is dropped, from both caches, and refilled from the current
-      // viewport rather than left to look stale until it expires. Zones the
-      // change cannot reach stay (map lag, 25 Nov 2026: one alliance mate's
-      // new outpost used to empty the whole map).
-      const dropped = this.store.applySight(keep, sv);
-      this.renderer.forgetZones(dropped);
-      this.store.ensureVisible(this.range);
-    },
-  });
-
-  private readonly store = new ZoneStore({
-    // Each getareas call is timed for the open's summary (`openMarks.ts`).
-    areasFetcher: (zones, options) => timeArea(async () => (await getAreas(zones, options)).areas),
-    onZone: (zone, previous, live) => {
-      this.renderer.applyZone(zone, previous);
-      this.checkZoneMarks();
-      // The live map (beta 9): a pushed answer rings its changed cells and updates the open panel.
-      this.live?.zoneArrived(zone, previous, live === true);
-    },
-    onZoneRefreshed: (zone) => this.renderer.refreshZone(zone),
-    // Zones the cache's cap forgot (off screen, fetched longest ago) go from the picture too.
-    onEvict: (zones) => this.renderer.forgetZones(zones),
-    onResources: (resources, credits) => this.syncPool(resources, credits),
-    onAlliance: (id) => this.renderer.setMyAlliance(id),
-    onAllianceRoster: (roster) => this.renderer.setAllianceRoster(roster),
-    onError: (error) => this.reportError(error),
-    onAuthFailure: () => this.context?.goTo(SceneName.LOGIN),
-    skipZone: (zone) => this.sight.isZoneFullyFogged(zone),
-    onSightVersion: (sv) => void this.sight.syncVersion(sv),
-  });
+  private readonly kept = openKeptMap();
+  /**
+   * The fog of war sight (#331, `docs/design/fog-of-war.md` §6): drawing-only
+   * data kept in step with every `getarea` response's `sv`, so the fog edge
+   * and the minimap never lag a zone fetch that already noticed the sight changed.
+   */
+  private readonly sight = this.kept.sight;
+  private readonly store = this.kept.store;
 
   private readonly renderer = new MapRenderer(this.store, this.sight);
 
@@ -335,6 +312,15 @@ export class MapRoom2Scene implements Scene {
    * nothing in range, to offer to move the plan's army in.
    */
   private readonly plannedCamps = new Set<string>();
+  /** The player's saved Repeat attacks, kept for the session. */
+  private readonly book = planBook();
+  /** The player's pool as the server last said, for what a Repeat attack can pay. */
+  private serverPool: Resources | null = null;
+  /** When a Repeat attack last landed from this map, and when the own yard was last asked for since, ms. */
+  private repeatLandedAt = 0;
+  private ownSaveAskedAt = 0;
+  /** The last camp's verdict, for as long as nothing it was worked out from changes. */
+  private verdictHeld: { from: readonly unknown[]; until: number; verdict: CampVerdict } | null = null;
 
   /** The attack window is up (`ui/attack/AttackWindow.ts`): Attack again opens no second one. */
   private attackWindowOpen = false;
@@ -437,6 +423,8 @@ export class MapRoom2Scene implements Scene {
   private markerPicturesStarted = false;
   private markerPicturesTimer: ReturnType<typeof setTimeout> | null = null;
   private framesMarked = 0;
+  /** When a kept map stops waiting for the live link to say what moved on (ms, `performance.now()`). */
+  private catchUpBy = Infinity;
   /** Something this frame changed what the stage shows in a way its change lists miss. */
   private stageMustDraw = true;
   private stageDrawnAt = 0;
@@ -495,6 +483,8 @@ export class MapRoom2Scene implements Scene {
     context.stage.addChild(this.renderer.root);
     // Bakes the sprite atlas the chunk renderer draws from.
     timeSync("atlas-bake", () => this.renderer.attach(context.renderer));
+    // From here on what arrives is drawn here (answers still on their way from the last visit too).
+    this.kept.open(this.mapHost());
     noteGpu((context.renderer as { gl?: WebGLRenderingContext }).gl);
     // The pictures are a network fetch, so they are started and not waited on:
     // the map opens on tent glyphs and plain markers and swaps in the art the
@@ -634,6 +624,7 @@ export class MapRoom2Scene implements Scene {
         myAlliance: () => this.renderer.myAllianceId,
         // Repeat attack on a wild camp (#221).
         autoAttackPlan: (baseid) => this.repeatPlanFor(baseid),
+        campVerdict: (cell, payload) => this.campVerdictFor(cell, payload),
         onRepeatAttack: (cell, baseid, answer, options) => this.openAutoAttack(cell, baseid, answer, options?.confirm === true),
       },
       SceneName.MAP_ROOM_2,
@@ -773,7 +764,9 @@ export class MapRoom2Scene implements Scene {
     // A sensible view before the network answers, replaced by the home cell.
     this.camera.centreOn(mapRoomGrid.cellToPixel(WORLD_WIDTH / 2, WORLD_HEIGHT / 2));
     void timeSpan("sight", () => this.sight.refresh());
-    await this.loadOwnCell();
+    // The map of the last visit, on screen at once; the yard is read again behind it.
+    if (this.showKept()) void this.loadOwnCell(true);
+    else await this.loadOwnCell();
     // The tutorial's tips (issue #227).
     if (this.context === context) {
       guideBus.emit("mapOpened", { map: "mr2" });
@@ -838,9 +831,8 @@ export class MapRoom2Scene implements Scene {
     this.unwatchSnowSeason = null;
     this.snowfall.stop();
     this.renderer.destroy();
-    // Nothing new is fetched for a map nobody is looking at.
-    this.store.stop();
-    this.live?.stop();
+    // Nothing new is fetched for a map nobody is looking at; what it holds is kept for the way back.
+    this.kept.close(this.live?.stop() ?? null);
     this.live = null;
     this.context = null;
   }
@@ -1153,6 +1145,12 @@ export class MapRoom2Scene implements Scene {
     this.smooth?.frame(this.ready && !this.preparingShown && started - this.movedAt < SMOOTH_PAN_MS);
 
     if (this.ready) {
+      // A kept map whose live link did not come up in time has not heard what moved on: asked for.
+      if (started >= this.catchUpBy) {
+        this.catchUpBy = Infinity;
+        if (!this.live?.up) this.store.refreshVisible();
+        if (!this.live?.up || !this.live.ownHeard) this.kept.refreshOwn();
+      }
       this.sincePump += deltaSeconds;
       if (this.sincePump >= PUMP_INTERVAL_SECONDS) {
         this.sincePump = 0;
@@ -1184,57 +1182,77 @@ export class MapRoom2Scene implements Scene {
     this.frameCostMs += (performance.now() - started - this.frameCostMs) * 0.1;
   }
 
+  /** What this scene does with what the kept map hears. */
+  private mapHost(): MapHost {
+    return {
+      onZone: (zone, previous, live) => {
+        this.renderer.applyZone(zone, previous);
+        this.checkZoneMarks();
+        // The live map (beta 9): a pushed answer rings its changed cells and updates the open panel.
+        this.live?.zoneArrived(zone, previous, live);
+      },
+      onZoneRefreshed: (zone) => this.renderer.refreshZone(zone),
+      // No longer held (the cache's cap, a sight change): they go from the picture too.
+      onForgotten: (zones) => this.renderer.forgetZones(zones),
+      // Filled again from the current view rather than left to look stale.
+      onSightChanged: () => this.store.ensureVisible(this.range),
+      onResources: (resources, credits) => this.syncPool(resources, credits),
+      onAlliance: (id) => this.renderer.setMyAlliance(id),
+      onAllianceRoster: (roster) => this.renderer.setAllianceRoster(roster),
+      onError: (error) => this.reportError(error),
+      onAuthFailure: () => this.context?.goTo(SceneName.LOGIN),
+    };
+  }
+
+  /**
+   * Back from a yard or a battle: the map as it was left, on screen with the first frame (owner,
+   * 1 Jan 2027: "Kept map at once"), and then only what moved on is asked for: the live link
+   * brings the cells that changed, names the zones whose version did and sends the player's own
+   * cells (their armies move no version); the sight and the own yard are read again. False when there is
+   * nothing to show: the first visit, another account, or the main yard moved from inside the yard
+   * (which forgets the map's place too, `forgetMapView`).
+   */
+  private showKept(): boolean {
+    const save = this.kept.save;
+    if (!save || !this.kept.canShow || !recallMapView(save.baseid)) return false;
+    this.clockOffset = this.kept.clockOffset ?? 0;
+    this.clockSet = this.kept.clockOffset !== null;
+    this.adoptOwnYard(save);
+    this.placeCamera(save);
+    this.kept.show();
+    this.updateRange();
+    this.openForUse();
+    this.catchUpBy = performance.now() + CATCH_UP_WAIT_MS;
+    noteInfo("kept", this.store.loadedZones);
+    return true;
+  }
+
   /**
    * Loads the caller's own yard to find the home cell, then centres on it.
    *
    * Centring before anything is fetched matters: the queue is ordered by
    * distance from the viewport centre, so the home zone and its neighbours go
    * out first and the screen fills from the middle outwards.
+   *
+   * `behind`: the kept map is already on screen ({@link showKept}), so the
+   * camera stays where it is, unless the yard turns out to be another map's
+   * (the main yard moved, a new world): then everything kept is forgotten and
+   * the map opens as on a first visit.
    */
-  private async loadOwnCell(): Promise<void> {
+  private async loadOwnCell(behind = false): Promise<void> {
+    const context = this.context;
+    if (!context) return;
     try {
       // The load that chose this map, when there was one (issue #162).
       const primed = takePrimedOwnYard();
       noteInfo("ownYard", primed ? "primed" : "fetched");
       const base = primed ?? (await timeSpan("own-yard", () => loadOwnYard({ screen: "map" })));
-      this.ownSave = base;
-      this.startLive(base.chatservers?.[0]);
-      // The alliance's extra reach (and prices) from this load, not the last yard visit.
-      setCurrentAllianceBonuses(base.alliancedata);
-      // The player's outpost names (beta 7) for the outpost buttons and the move picker.
-      seedOutpostLabels(base.outpostlabels);
-      // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles only on a device where
-      // its loading failed at Low too (patch 9.3, `prepareRescue.ts`); the smoothness guard stops at
-      // Low and no longer puts a Modern map on the plain tiles, nor does a mark it kept (patch 12.1).
-      const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
-      // Nothing reported here either (patch 10.3): the one line goes out where the device is first
-      // put on the plain tiles, with the player's own Quality in it, not the map's cap.
-      const painted = wanted && !plainMapHere();
-      this.renderer.setPaintedMap(painted);
-      noteInfo("painted", painted);
-      this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
-      this.incomeCap = storageCapOf(base);
+      // The map closed meanwhile: its data is the next scene's now.
+      if (this.context !== context) return;
+      const forgot = this.kept.takeOwnYard(base, this.ready && !behind);
       this.syncClock(base.currenttime);
-
-      const home = base.homebase;
-      if (home) {
-        // `homebase` arrives as a pair of strings, not numbers.
-        const cell = { col: Number(home[0]), row: Number(home[1]) };
-        if (inWorld(cell.col, cell.row)) {
-          this.home = cell;
-          this.ui?.setHome(cell);
-          // The map opens on the home cell with the card shut: on a phone it
-          // would cover a third of the map (#381), and anywhere it popped up
-          // unasked on every visit (owner, 12 Nov 2026). A click opens it.
-          this.jumpTo(cell, DEFAULT_ZOOM, false);
-          markOnce(MR2_OWN_CELL);
-        }
-      }
-      // Back from a yard: where the map was left, not home (#153).
-      const view = recallMapView(base.baseid);
-      if (view) this.restoreView(view);
-      // And the Next idle run left then, taken up once the outposts are known (`takeUpKeptRun`).
-      this.keptRun = recallIdleRun(base.baseid);
+      this.adoptOwnYard(base, { float: !behind });
+      if (!behind || forgot) this.placeCamera(base);
 
       // worldsize is [height, width], the server's WORLD_SIZE order.
       const size = base.worldsize;
@@ -1243,40 +1261,97 @@ export class MapRoom2Scene implements Scene {
           `Server world is ${size[1]} x ${size[0]}; this client is built for ${WORLD_WIDTH} x ${WORLD_HEIGHT}`,
         );
       }
-
-      // With the outpost income since the load's `t` already on (#207), so the
-      // bar does not open on the bare pool and climb a second later.
-      if (base.resources) this.showResources(this.predictedPool() ?? base.resources, base.credits);
-      this.ui?.setOutposts(outpostsOf(base));
       // Every outpost's zone, so the attack roster counts it wherever it is (#187).
       for (const cell of outpostsToLoad(outpostsOf(base), (col, row) => !!this.store.getCell(col, row))) {
         this.store.invalidateCell(cell.col, cell.row);
       }
       this.updateRange();
     } catch (caught) {
+      if (this.context !== context) return;
       noteInfo("ownYard", "failed");
-      noteInfo("painted", false);
       // No home cell to fetch round: nothing to wait for.
       this.releaseMarkerPictures();
       if (caught instanceof ApiError && caught.isAuthFailure) {
-        this.context?.goTo(SceneName.LOGIN);
+        context.goTo(SceneName.LOGIN);
         return;
       }
+      if (!behind) noteInfo("painted", false);
       this.ui?.notices.show(
         "own-yard",
         caught instanceof NetworkError
           ? "Could not reach the server to find your yard."
-          : "Could not load your yard, so the map opened at the world centre.",
-        { level: "warning", actionLabel: "Retry", onAction: () => void this.loadOwnCell() },
+          : behind
+            ? "Could not load your yard."
+            : "Could not load your yard, so the map opened at the world centre.",
+        { level: "warning", actionLabel: "Retry", onAction: () => void this.loadOwnCell(behind) },
       );
     } finally {
-      this.applyFocus();
       // Either the camera is on the home cell or it is on the world centre.
       // Whichever it is, that is now the right place to start fetching from.
-      this.ready = true;
-      this.camera.dirty = true;
-      markOnce(MR2_READY);
+      if (this.context === context && !this.ready) this.openForUse();
     }
+  }
+
+  /** The map may be fetched, drawn and used from here on, from where the camera stands. */
+  private openForUse(): void {
+    this.applyFocus();
+    this.ready = true;
+    this.camera.dirty = true;
+    markOnce(MR2_READY);
+  }
+
+  /** What the map takes from an own-yard load, kept or fresh: everything but where the camera goes. */
+  private adoptOwnYard(base: BaseLoadResponse, options: { float?: boolean } = {}): void {
+    this.ownSave = base;
+    this.serverPool = base.resources ?? null;
+    void this.loadPlanBook();
+    this.book.noteStamp(base.repeatstamp);
+    this.startLive(base.chatservers?.[0]);
+    // The alliance's extra reach (and prices) from this load, not the last yard visit.
+    setCurrentAllianceBonuses(base.alliancedata);
+    // The player's outpost names (beta 7) for the outpost buttons and the move picker.
+    seedOutpostLabels(base.outpostlabels);
+    // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles only on a device where
+    // its loading failed at Low too (patch 9.3, `prepareRescue.ts`); the smoothness guard stops at
+    // Low and no longer puts a Modern map on the plain tiles, nor does a mark it kept (patch 12.1).
+    const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
+    // Nothing reported here either (patch 10.3): the one line goes out where the device is first
+    // put on the plain tiles, with the player's own Quality in it, not the map's cap.
+    const painted = wanted && !plainMapHere();
+    this.renderer.setPaintedMap(painted);
+    noteInfo("painted", painted);
+    this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
+    this.incomeCap = storageCapOf(base);
+
+    const home = base.homebase;
+    if (home) {
+      // `homebase` arrives as a pair of strings, not numbers.
+      const cell = { col: Number(home[0]), row: Number(home[1]) };
+      if (inWorld(cell.col, cell.row)) {
+        this.home = cell;
+        this.ui?.setHome(cell);
+      }
+    }
+    // With the outpost income since the load's `t` already on (#207), so the
+    // bar does not open on the bare pool and climb a second later. A kept pool put right never floats.
+    if (base.resources) this.showResources(this.predictedPool() ?? base.resources, base.credits, options);
+    this.ui?.setOutposts(outpostsOf(base));
+  }
+
+  /** Puts the camera on the home cell, or where the player left the map. */
+  private placeCamera(base: BaseLoadResponse): void {
+    // The map opens on the home cell with the card shut: on a phone it
+    // would cover a third of the map (#381), and anywhere it popped up
+    // unasked on every visit (owner, 12 Nov 2026). A click opens it.
+    if (this.home) {
+      this.jumpTo(this.home, DEFAULT_ZOOM, false);
+      markOnce(MR2_OWN_CELL);
+    }
+    // Back from a yard: where the map was left, not home (#153).
+    const view = recallMapView(base.baseid);
+    if (view) this.restoreView(view);
+    // And the Next idle run left then, taken up once the outposts are known (`takeUpKeptRun`).
+    this.keptRun = recallIdleRun(base.baseid);
   }
 
   /** The first frame drawn, and the first with any zone in it (`openMarks.ts`). */
@@ -1362,6 +1437,7 @@ export class MapRoom2Scene implements Scene {
    * resource sync): shown with the ticks since the load's `t` on top.
    */
   private syncPool(resources: Resources, credits: number | undefined): void {
+    this.serverPool = resources;
     this.income?.rebase(resources);
     this.showResources(this.predictedPool() ?? resources, credits);
   }
@@ -1397,13 +1473,14 @@ export class MapRoom2Scene implements Scene {
     this.live = new LiveUpdates({
       store: this.store,
       rings: this.renderer.rings,
-      refreshSight: () => void this.sight.refresh(),
+      sight: this.sight,
       shownCell: () => this.ui?.shownCell ?? null,
       updateShown: (payload) => this.ui?.updateCell(payload, true),
       tierOf: (cell, payload) => ringTier(cell, payload, this.selected, (at) => reachTo(at, this.rangeSources).inRange),
       token: getAuthToken,
+      onPlans: () => void this.book.reload(),
     });
-    this.live.start(chatSocketUrl(server, location.protocol === "https:"));
+    this.live.start(chatSocketUrl(server, location.protocol === "https:"), this.kept.livePlace);
   }
 
   /** Once a second: the pool with the next whole tick of outpost income, when one passed (#207). */
@@ -1415,6 +1492,7 @@ export class MapRoom2Scene implements Scene {
   private syncClock(serverNow: number): void {
     this.clockOffset = nearerOffset(this.clockSet ? this.clockOffset : null, serverNow - Date.now() / 1000);
     this.clockSet = true;
+    this.kept.clockOffset = this.clockOffset;
   }
 
   private predictedPool(): Resources | null {
@@ -1758,7 +1836,7 @@ export class MapRoom2Scene implements Scene {
   /**
    * Smart moving (beta 9): a camp whose yards in range hold nothing may still
    * have its saved army moved in, so with the setting on and a saved plan for
-   * the camp (the cell panel's Repeat answer) Attack stays open there and
+   * the camp (the plan book, or the cell panel's Repeat answer) Attack stays open there and
    * asks first (`smartMoveFlow.ts`); with nothing to move, the refusal is said
    * on the tap instead. Without a plan, Attack is refused as before (owner:
    * "no plan, nothing new shows").
@@ -1769,9 +1847,63 @@ export class MapRoom2Scene implements Scene {
       payload &&
       "bid" in payload &&
       targetKind(payload) === "wild" &&
-      this.plannedCamps.has(payload.bid) &&
+      (this.plannedCamps.has(payload.bid) || this.hasPlanFor(payload)) &&
       smartMovingOn();
     return open ? null : refusal;
+  }
+
+  private hasPlanFor(camp: MapCell): boolean {
+    return "n" in camp && "l" in camp && this.book.planFor(camp.n, camp.l) !== null;
+  }
+
+  /**
+   * The map's own answer for a camp's Repeat attack (`campVerdict.ts`), worked
+   * out again only when something it reads has changed: the same object until
+   * then, so the open window can ask every second.
+   */
+  private campVerdictFor(cell: OffsetCell, payload: MapCell | undefined): CampVerdict | null {
+    if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER) return null;
+    const now = Date.now() / 1000 + this.clockOffset;
+    const ownCells = this.store.ownCells();
+    const settled = this.repeatSettled(cell);
+    const from = [payload, ownCells, this.ownSave, this.serverPool, this.book.revision, settled];
+    const held = this.verdictHeld;
+    if (held && now < held.until && from.every((one, index) => one === held.from[index])) return held.verdict;
+    const facts: CampFactsHeld = {
+      cell,
+      camp: payload,
+      book: this.book,
+      ownCells,
+      ownSave: this.ownSave,
+      pool: this.serverPool as CampFactsHeld["pool"],
+      now,
+      settled,
+    };
+    const verdict = campVerdict(facts);
+    this.verdictHeld = { from, until: verdictUntil(facts), verdict };
+    return verdict;
+  }
+
+  /**
+   * False from a Repeat attack landing until the army and the pool it spent
+   * have been read again: a tap in between asks the server first.
+   */
+  private repeatSettled(cell: OffsetCell): boolean {
+    const landed = this.repeatLandedAt;
+    if (landed === 0) return true;
+    if (this.ownSaveAskedAt < landed) return false;
+    const fresh = yardsInReach(this.store.ownCells(), cell).every(
+      (own) => own.fetchedAt >= landed,
+    );
+    if (fresh) this.repeatLandedAt = 0;
+    return fresh;
+  }
+
+  /** The plan book is in, or moved: the open window's Repeat attack and Attack gate are drawn again. */
+  private async loadPlanBook(): Promise<void> {
+    await this.book.load();
+    const cell = this.context ? this.selected : null;
+    if (cell) this.ui?.updateCell(this.store.getCell(cell.col, cell.row));
   }
 
   /**
@@ -1988,7 +2120,18 @@ export class MapRoom2Scene implements Scene {
         setWatchRun(run);
         context.goTo(SceneName.WATCH);
       },
+      onRefused: (reason) => {
+        // Spent or saved on another device: the window had gone by what this map held.
+        if (reason === "planChanged" || reason === "noPlan" || reason === "capReached") void this.book.reload();
+        else if (reason === "missing" || reason === "shielded" || reason === "noRoom" || reason === "outOfRange") {
+          this.kept.refreshOwn();
+          void this.refreshOwnSave();
+        }
+      },
       onAttacked: (result) => {
+        this.repeatLandedAt = Date.now();
+        if (result.startedAt !== undefined && result.repeats) this.book.noteStart(result.startedAt, result.repeats.left);
+        else void this.book.reload();
         this.store.invalidateCell(cell.col, cell.row);
         // Smart Repeat attack: the yards monsters moved between hold other armies now.
         for (const move of result.moved ?? []) {
@@ -2002,11 +2145,9 @@ export class MapRoom2Scene implements Scene {
         for (const own of yardsInReach(this.store.ownCells(), cell)) this.store.invalidateCell(own.col, own.row);
         this.store.refreshVisible();
         void this.refreshOwnSave();
-        // The army and the pool are spent: what the session remembers for the tribe and level goes,
-        // and this camp is asked again now (the attack landing is the event), so its window shows
-        // the Repeat button at once when it next opens (patch 10.1).
+        // The army and the pool are spent: what the session remembers of the server's answers for
+        // the tribe and level goes, and the window works it out again as the new ones come in.
         repeatPlanMemory.forgetKind(result.tribe, result.level);
-        void this.rememberRepeatPlan(baseid, result.tribe, result.level);
         this.ui?.refreshAutoAttack();
         this.ui?.refreshTakeover();
       },
@@ -2022,22 +2163,17 @@ export class MapRoom2Scene implements Scene {
     }).start(answer ?? undefined, { direct: !confirm });
   }
 
-  /** Asks a camp's Repeat answer once, for the session's memory only (after a Repeat landed on it). */
-  private async rememberRepeatPlan(baseid: string, tribe: string, level: number): Promise<void> {
-    try {
-      const answer = await this.repeatPlanFor(baseid);
-      repeatPlanMemory.remember({ baseid, tribe, level }, answer, runsFromWindow(answer));
-    } catch {
-      // The window asks for itself when it opens.
-    }
-  }
-
   /** Reads the player's own yard again: its pool and its army moved. */
   private async refreshOwnSave(): Promise<void> {
     try {
+      const askedAt = Date.now();
       const base = await loadOwnYard({ screen: "map" });
       if (!this.context) return;
+      this.kept.takeOwnYard(base, true);
       this.ownSave = base;
+      this.serverPool = base.resources ?? null;
+      this.ownSaveAskedAt = askedAt;
+      this.book.noteStamp(base.repeatstamp);
       setCurrentAllianceBonuses(base.alliancedata);
       this.income = new IncomePrediction(base.buildingresources, base.resources, productionFactorOf(base.alliancedata));
       this.incomeCap = storageCapOf(base);
@@ -2283,7 +2419,7 @@ export class MapRoom2Scene implements Scene {
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
 
-    ui.setSight(this.sight.sources);
+    ui.setSight(this.sight.sources, this.sight.allyCells);
     ui.setAttackers(this.revealedAttackers());
     // The counts are a developer's, behind their opt-in switch (beta 6).
     if (devStats()) {
@@ -2296,10 +2432,8 @@ export class MapRoom2Scene implements Scene {
   }
 
   /**
-   * The minimap's "revealed attacker" dots (#331): `sight.revealed` holds the
-   * player's own bases too (so they stay lit at any flinger reach), which
-   * already have their own home/outpost dot — subtracted here rather than on
-   * the server, which has no reason to tell the two apart.
+   * The minimap's "revealed attacker" dots (#331): `sight.revealed`, less the
+   * cells that are the player's own now, which have their own home/outpost dot.
    */
   private revealedAttackers(): OffsetCell[] {
     const own = new Set<string>();

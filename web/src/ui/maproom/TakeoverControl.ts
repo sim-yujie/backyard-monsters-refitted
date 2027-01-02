@@ -6,6 +6,7 @@ import {
   TAKEOVER_TEXT,
   clockSkew,
   grantCountdownText,
+  knownRefusal,
   quoteKey,
   takeoverActionView,
   takeoverCandidate,
@@ -22,7 +23,8 @@ import { TakeoverDialog } from "./TakeoverDialog";
  *
  * It asks the server (`POST /worldmapv2/takeoverquote`) whenever the cell,
  * or what the map says about its damage, protection or lock, changes, and
- * shows only what the answer says. Asking again when a grant's countdown
+ * shows only what the answer says. A camp not destroyed yet is the one thing
+ * it knows by itself ({@link knownRefusal}). Asking again when a grant's countdown
  * runs out is the only thing its clock does. Self-contained, so the cell
  * panel's layout can change around it.
  */
@@ -117,7 +119,11 @@ export class TakeoverControl {
     this.key = key;
     this.candidate = takeoverCandidate(payload);
     this.requotedAt = null;
-    if (this.candidate) void this.fetch();
+    const known = knownRefusal(payload, this.localNow() + this.skew);
+    if (known) {
+      this.request += 1;
+      this.state = { status: "quoted", quote: known };
+    } else if (this.candidate) void this.fetch();
     else this.request += 1;
     this.render();
   }

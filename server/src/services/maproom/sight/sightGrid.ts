@@ -1,5 +1,7 @@
 import { MAP_HEIGHT, MAP_WIDTH, inReach, type HexShape } from "../../../game-rules/maproom/range.js";
 import type { RevealedCell, SightSource } from "../../../game-rules/maproom/sight.js";
+import { RunWriter, SetSum, cellNumber, type SightPart } from "../../../game-rules/maproom/sightCells.js";
+import { SightHistory, shorterPart } from "./sightHistory.js";
 
 /**
  * A count grid of one alliance's sight (server lag fix, 15 Dec 2026): for every
@@ -20,6 +22,13 @@ import type { RevealedCell, SightSource } from "../../../game-rules/maproom/sigh
  *
  * Stored in 32 x 32 chunks, made the first time anything lands in them: an
  * alliance whose bases cover a corner of the world pays for that corner only.
+ *
+ * It also answers what the map is sent (`docs/design/fog-of-war.md` §5.2): the
+ * lit cells' version, kept up as cells light and go dark, and for a map that
+ * holds an older version the cells that changed since ({@link SightCountGrid.since}).
+ * A base won inside ground already lit changes no cell, so no version and no
+ * map hears of it. Every member of the alliance is sent the same, so each text
+ * is made once.
  */
 
 const CHUNK = 32;
@@ -64,7 +73,84 @@ const onGrid = (x: number, y: number, reach: number): boolean =>
 export class SightCountGrid {
   private readonly chunks: (Uint16Array | undefined)[] = new Array(CHUNKS_X * CHUNKS_Y);
 
+  /** The fingerprint of the cells lit now. */
+  private readonly lit = new SetSum();
+  /** Cells that lit or went dark since `settledVersion`; null while the grid is first filled. */
+  private flips: Set<number> | null = null;
+  private settledVersion = "";
+  private readonly history = new SightHistory();
+  /** Texts made for `settledVersion`: the whole set, and the change from each older version asked about. */
+  private whole: string | null = null;
+  private readonly changes = new Map<string, SightPart>();
+
   constructor(readonly shape: HexShape) {}
+
+  /** The grid is filled: changes are remembered from here on. */
+  startHistory(): void {
+    this.flips = new Set();
+    this.settledVersion = this.lit.version;
+  }
+
+  /**
+   * The version of the lit cells (`sightCells.ts`): the same cells always have the same one. Every
+   * version told to anyone is one {@link since} can start from.
+   */
+  get version(): string {
+    this.settle();
+    return this.flips ? this.settledVersion : this.lit.version;
+  }
+
+  /** What a map holding version `have` of the lit cells is sent; undefined when it holds them as they are. */
+  since(have: string | undefined): SightPart | undefined {
+    this.settle();
+    if (have === this.settledVersion) return undefined;
+    const known = have === undefined ? undefined : this.changes.get(have);
+    if (known) return known;
+    const toggles = have === undefined ? null : this.history.since(have);
+    if (!toggles) return { w: 1, d: this.wholeText() };
+    const part = shorterPart(toggles, () => this.wholeText());
+    this.changes.set(have!, part);
+    return part;
+  }
+
+  /** Files what changed since the last answer as one change. */
+  private settle(): void {
+    if (!this.flips?.size) return;
+    this.history.add(this.settledVersion, this.flips);
+    this.flips = new Set();
+    this.settledVersion = this.lit.version;
+    this.whole = null;
+    this.changes.clear();
+  }
+
+  /** Every lit cell, as text. */
+  private wholeText(): string {
+    if (this.whole !== null) return this.whole;
+    const runs = new RunWriter();
+    let start = -1;
+    for (let x = 0; x < MAP_WIDTH; x++) {
+      for (let y = 0; y < MAP_HEIGHT; y++) {
+        const chunk = this.chunks[Math.floor(x / CHUNK) * CHUNKS_Y + Math.floor(y / CHUNK)];
+        if (!chunk) {
+          // Nothing in this chunk: on to the next one down the column.
+          if (start >= 0) runs.add(start, cellNumber(x, y) - start);
+          start = -1;
+          y += CHUNK - 1;
+          continue;
+        }
+        const lit = chunk[(x % CHUNK) * CHUNK + (y % CHUNK)]! > 0;
+        if (lit === start >= 0) continue;
+        if (lit) start = cellNumber(x, y);
+        else {
+          runs.add(start, cellNumber(x, y) - start);
+          start = -1;
+        }
+      }
+    }
+    if (start >= 0) runs.add(start, MAP_WIDTH * MAP_HEIGHT - start);
+    this.whole = runs.text();
+    return this.whole;
+  }
 
   /** Bytes the grid's chunks take. */
   get bytes(): number {
@@ -94,7 +180,16 @@ export class SightCountGrid {
     // A count never goes below 0 or past 65,535: a circle is only ever taken away after it was added, and no
     // cell is reached by more than a few hundred circles (one base a cell, reach under 20).
     if (next < 0 || next > 0xffff) throw new Error(`sight grid count out of range at ${x},${y}`);
+    const was = chunk[at]! > 0;
     chunk[at] = next;
+    if (was !== next > 0) this.flip(cellNumber(x, y), next > 0);
+  }
+
+  /** A cell lit or went dark; twice since the last answer is not at all. */
+  private flip(cell: number, lit: boolean): void {
+    if (lit) this.lit.add(cell);
+    else this.lit.remove(cell);
+    if (this.flips && !this.flips.delete(cell)) this.flips.add(cell);
   }
 
   /** Adds (`delta` 1) or takes away (-1) one sight circle: every cell `isVisible` says it reaches. */

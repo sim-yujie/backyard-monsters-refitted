@@ -144,5 +144,6 @@ describe("Descent: Krallen's loot aura, the page's against the replay's", () => 
     expect(before.filter((one) => one.fields.includes("attackloot")).length).toBeGreaterThan(0);
     // With the start's clock every one of them agrees.
     for (const spot of spots) expect(bothSides(STARTED + 86_400, STARTED, spot).fields).toEqual([]);
-  });
+    // Eighteen battles, each fought by both sides: over the usual 5 seconds on a slow machine.
+  }, 30_000);
 });

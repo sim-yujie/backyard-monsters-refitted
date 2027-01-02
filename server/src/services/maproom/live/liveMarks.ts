@@ -36,6 +36,8 @@ export interface LiveMarkSink {
   relations(pairs: readonly (readonly [number, number])[]): void;
   /** Players whose cells moved, came or went: the fog of everyone they ever attacked shows them. */
   revealsOf(ids: readonly number[]): void;
+  /** Players with a newly saved Repeat plan: their open map reads its plan book again. */
+  plans(ids: readonly number[]): void;
 }
 
 let sink: LiveMarkSink | null = null;
@@ -104,6 +106,11 @@ export const markRelations = (pairs: readonly (readonly [number, number])[]): vo
 export const markRevealsOf = (ids: readonly number[]): void => {
   const real = realIds(ids);
   if (real.length) safely((to) => to.revealsOf(real));
+};
+
+export const markPlans = (ids: readonly number[]): void => {
+  const real = realIds(ids);
+  if (real.length) safely((to) => to.plans(real));
 };
 
 /** A cell row as code that is about to delete it holds it: the world loaded, a reference or its id. */

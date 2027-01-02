@@ -19,7 +19,8 @@ Contents:
 6. [Server and anti-cheat](#6-server-and-anti-cheat)
 7. [UI](#7-ui)
 8. [Recommendation, build order and work packages](#8-recommendation-build-order-and-work-packages)
-9. [Open questions for the owner](#9-open-questions-for-the-owner)
+9. [Answered on the player's device](#9-answered-on-the-players-device)
+10. [Open questions for the owner](#10-open-questions-for-the-owner)
 
 ---
 
@@ -150,7 +151,7 @@ the player can see when the plan has stopped working (section 7.3). Other ways t
 | Camp taken over by anyone | It is now an outpost, which is player-owned. Refused. |
 | Camp under attack by someone else | Refused, as a manual attack is (`baseUnderAttackErr`). |
 | Camp layout data changed (game update) | The plan is keyed by a layout hash (section 5.1). A different hash marks the plan stale: "Attack once by hand to record a new plan." |
-| Player has fewer monsters than the plan | `fightableLog` flings what they have, earliest drops first. The confirmation shows the shortfall first (section 9, Q5). |
+| Player has fewer monsters than the plan | `fightableLog` flings what they have, earliest drops first. The confirmation shows the shortfall first (section 10, Q5). |
 
 **Effort: M.** Server M (plan store S, the endpoint and the `landAttack` extraction M), client M.
 
@@ -553,7 +554,54 @@ attacked by the time the button appears.
 | WP11 | Map Room 1 tribes: their own session and landing (no checkpoint today), respecting the per-respawn loot cap | M |
 | WP12 | (c) Saved, named plans | M |
 
-## 9. Open questions for the owner
+## 9. Answered on the player's device
+
+Clicking a camp used to ask the server what Repeat attack would say, every time. Now the map works it
+out from what it already holds, and sends nothing.
+
+**One rule, two places.** `web/src/game/autoAttack/rules/` is copied byte for byte to
+`server/src/game-rules/autoAttack/` (`web/tools/sync-combat-rules.mjs`, held by a test on both
+sides). `repeatVerdict` in it gives the answer `POST /worldmapv2/autoattackplan` would. A server test
+draws thousands of random players and camps and compares the two.
+
+**The server still decides.** Pressing Repeat runs every check of §6 as before, on the server's own
+rows. Nothing the map worked out is sent along or believed. A map that is wrong only shows a wrong
+button: the press is refused, in the words it always had.
+
+**What the map uses:**
+
+| Fact | Where it comes from |
+| --- | --- |
+| Saved plans, and the starts the daily cap counts | the plan book: `GET /worldmapv2/repeatplans`, once a session |
+| Army, flinger, shield, attack on each own yard | the player's own cells, kept current by the live map |
+| Champion, monster levels, catapult | the own-yard load |
+| Resources | the pool as the server last said it |
+| Camp level, damage, under attack (`ca`), damaged below 1% (`sc`) | the camp's cell |
+
+**The plan book** (`planBook.ts`) holds each plan as what it needs, never where its drops land. It
+changes by events alone:
+
+- a hand attack that saves a plan gets that plan in the save's own answer (`repeatsaved`);
+- a plan saved without this page (the server finished an abandoned attack, or another device) is
+  told to the open map (`live.plans`), which reads the book again;
+- with the map closed at that moment, the next load of the main yard carries a stamp of the newest
+  plan and start (`repeatstamp`), and the book is read again if it differs;
+- a press refused with `planChanged`, `noPlan` or `capReached` reads it again.
+
+**When the server is still asked** about a click: monsters would have to move in from a yard out of
+range (that weighs the room in every yard), an own yard's cell is not held, or the book could not be
+read. Once for the same facts, not once per click. After a Repeat, until the new army and pool are
+in, a tap asks first.
+
+**Hatching with the map open.** When a monster is due, the map reads that zone again (as it did
+before), the army in the cell moves, and the button and line turn with it. Nothing is predicted on
+the device, so this is the same with `YARD_CLOCK_MAP` off and on; only who works out the army on the
+server differs.
+
+**Take over** follows the same idea for one case: a camp below 90% damage is refused on the spot,
+without a quote.
+
+## 10. Open questions for the owner
 
 Each question has a proposed default, which applies if the owner has no preference.
 

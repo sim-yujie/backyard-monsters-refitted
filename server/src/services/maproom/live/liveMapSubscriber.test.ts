@@ -25,6 +25,7 @@ beforeEach(() => {
     sightAlliances: () => {},
     relations: (pairs) => got.push(`relations:${pairs.map((pair) => pair.join("/")).join(" ")}`),
     revealsOf: (ids) => got.push(`reveals:${ids.join(",")}`),
+    plans: (ids) => got.push(`plans:${ids.join(",")}`),
   });
 });
 afterEach(() => setLiveMarkSink(null));

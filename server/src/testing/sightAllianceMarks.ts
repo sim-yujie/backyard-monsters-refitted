@@ -23,6 +23,7 @@ export const recordSightAlliances = (): number[] => {
     sightAlliances: (ids) => void seen.push(...ids),
     relations: ignore,
     revealsOf: ignore,
+    plans: ignore,
   });
   return seen;
 };

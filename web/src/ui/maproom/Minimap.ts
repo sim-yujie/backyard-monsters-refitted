@@ -3,6 +3,7 @@ import type { OffsetCell } from "@/game/HexGrid";
 import { RELATION_ALLIANCE_COLOUR, RELATION_ATTACKER_COLOUR } from "@/game/maproom/cellVisuals";
 import { lapsIn, wrapCol, wrapRow } from "@/game/maproom/wrap";
 import type { CellRange } from "@/game/maproom/zones";
+import { cellNumber } from "@/game/maproom/rules/sightCells";
 import type { SightSource } from "@/api/types";
 
 /**
@@ -30,6 +31,25 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, 1],
 };
 
+/** How strongly the sight's two tints cover the ground. */
+const OWN_TINT = 0.35;
+const ALLY_TINT = 0.6;
+
+/** The share of lit cells under each of the map's `size` x `size` pixels, 0 to 1, row by row. */
+export const litShare = (cells: Uint8Array, size: number): Float32Array => {
+  const lit = new Float32Array(size * size);
+  const all = new Float32Array(size * size);
+  for (let x = 0; x < WORLD_WIDTH; x++) {
+    const px = Math.floor((x * size) / WORLD_WIDTH);
+    for (let y = 0; y < WORLD_HEIGHT; y++) {
+      const at = Math.floor((y * size) / WORLD_HEIGHT) * size + px;
+      all[at]! += 1;
+      lit[at]! += cells[cellNumber(x, y)]!;
+    }
+  }
+  return lit.map((count, at) => count / Math.max(1, all[at]!));
+};
+
 export interface MinimapOptions {
   /** Called with the cell the player clicked. */
   onJump: (cell: OffsetCell) => void;
@@ -46,8 +66,11 @@ export class Minimap {
   private viewport: CellRange | null = null;
   /** The tilted view's trapezoid, in cells; drawn instead of the rectangle when set. */
   private viewShape: readonly { col: number; row: number }[] | null = null;
-  /** The viewer's fog of war sight (#331), painted as filled circles instead of the old "loaded zones" shading. */
+  /** The viewer's own sight circles (#331), painted instead of the old "loaded zones" shading. */
   private sources: readonly SightSource[] = [];
+  /** The cells the alliance lights, and their picture at the map's size (made once per sight and colour). */
+  private allyCells: Uint8Array | null = null;
+  private allyPicture: { cells: Uint8Array; colour: string; canvas: HTMLCanvasElement } | null = null;
   /** The player's own outposts (#331): a dot each, like home's but smaller. */
   private outposts: readonly OffsetCell[] = [];
   /** Revealed attacker bases (#331): the player's own bases and outposts are never in this list (the scene already subtracts them). */
@@ -135,9 +158,11 @@ export class Minimap {
     this.dirty = true;
   }
 
-  /** The viewer's fog of war sight (#331): own and alliance circles, two tints. */
-  setSight(sources: readonly SightSource[]): void {
+  /** The viewer's fog of war sight (#331), two tints: their own circles, and every cell the alliance lights. */
+  setSight(sources: readonly SightSource[], allyCells: Uint8Array | null = null): void {
+    if (sources === this.sources && allyCells === this.allyCells) return;
     this.sources = sources;
+    this.allyCells = allyCells;
     this.dirty = true;
   }
 
@@ -166,12 +191,14 @@ export class Minimap {
     context.fillRect(0, 0, SIZE, SIZE);
 
     // The viewer's fog of war sight (#331), instead of the old "loaded
-    // zones" shading: own and alliance circles in two tints, so it is
+    // zones" shading: own circles and alliance ground in two tints, so it is
     // obvious which parts of the world are visible and whose sight it is.
-    context.globalAlpha = 0.35;
-    for (const source of this.sources) {
-      this.circle(source, source.kind === "own" ? palette.accent : palette.ally);
+    if (this.allyCells) {
+      context.globalAlpha = ALLY_TINT;
+      context.drawImage(this.allyGround(this.allyCells, palette.ally), 0, 0);
     }
+    context.globalAlpha = OWN_TINT;
+    for (const source of this.sources) this.circle(source, palette.accent);
     context.globalAlpha = 1;
 
     context.strokeStyle = palette.border;
@@ -277,6 +304,24 @@ export class Minimap {
     this.context.arc(cell.col * this.scale, cell.row * this.scale, radius, 0, Math.PI * 2);
     this.context.fillStyle = colour;
     this.context.fill();
+  }
+
+  /** The alliance's ground as a picture, each pixel as solid as its share of lit cells. */
+  private allyGround(cells: Uint8Array, colour: string): HTMLCanvasElement {
+    if (this.allyPicture?.cells === cells && this.allyPicture.colour === colour) return this.allyPicture.canvas;
+    const canvas = document.createElement("canvas");
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = colour;
+    context.fillRect(0, 0, SIZE, SIZE);
+    const picture = context.getImageData(0, 0, SIZE, SIZE);
+    litShare(cells, SIZE).forEach((share, at) => {
+      picture.data[at * 4 + 3] = Math.round(share * 255);
+    });
+    context.putImageData(picture, 0, 0);
+    this.allyPicture = { cells, colour, canvas };
+    return canvas;
   }
 
   /** One sight circle (#331): cell-space treated as square, same simplification the old "loaded zones" patches used. */

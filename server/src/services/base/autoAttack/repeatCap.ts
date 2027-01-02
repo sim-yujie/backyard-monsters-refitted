@@ -1,4 +1,10 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
+import {
+  allowanceOf,
+  REPEAT_CAP,
+  REPEAT_WINDOW_SECONDS,
+  type RepeatAllowance,
+} from "../../../game-rules/autoAttack/cap.js";
 
 /**
  * Repeat attack's cap (owner, desk cards repeat-cap1-3, 15-16 Dec 2026, beta 12):
@@ -18,38 +24,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
  * start is written, so each player keeps at most about {@link REPEAT_CAP} rows.
  */
 
-/** Repeat attacks a player may start in any rolling {@link REPEAT_WINDOW_SECONDS}. */
-export const REPEAT_CAP = 100;
-/** The rolling window: a start comes back this long after it was made. */
-export const REPEAT_WINDOW_SECONDS = 23 * 60 * 60;
-
-/** Where a player's Repeat attacks stand, as the plan answer and a refusal carry it. */
-export interface RepeatAllowance {
-  /** Repeat attacks the player may still start now, 0 to {@link REPEAT_CAP}. */
-  readonly left: number;
-  /** The cap, so the window never hard-codes it. */
-  readonly cap: number;
-  /**
-   * Unix seconds when the oldest start in the window comes back (one more
-   * left), or null when none is used.
-   */
-  readonly nextBackAt: number | null;
-}
-
-/**
- * The allowance from the starts' times (unix seconds, any order). A start
- * counts while it is younger than the window: one made exactly
- * {@link REPEAT_WINDOW_SECONDS} ago is back.
- */
-export const allowanceOf = (starts: readonly number[], now: number): RepeatAllowance => {
-  const counted = starts.filter((at) => at > now - REPEAT_WINDOW_SECONDS);
-  const oldest = counted.length > 0 ? Math.min(...counted) : null;
-  return {
-    left: Math.max(0, REPEAT_CAP - counted.length),
-    cap: REPEAT_CAP,
-    nextBackAt: oldest === null ? null : oldest + REPEAT_WINDOW_SECONDS,
-  };
-};
+// The rule itself is shared with the web client, which counts the same starts down without asking.
+export { allowanceOf, REPEAT_CAP, REPEAT_WINDOW_SECONDS, type RepeatAllowance };
 
 /** The player's starts still inside the window at `now` (unix seconds), oldest first. */
 export const repeatStartsInWindow = async (em: EntityManager, userid: number, now: number): Promise<number[]> => {
@@ -61,6 +37,15 @@ export const repeatStartsInWindow = async (em: EntityManager, userid: number, no
     [userid, now - REPEAT_WINDOW_SECONDS],
   );
   return rows.map((row) => Number(row.at));
+};
+
+/** When the player's newest start was made, unix seconds, 0 for none kept. */
+export const lastRepeatStart = async (em: EntityManager, userid: number): Promise<number> => {
+  const [row] = await em.execute<{ at: string | number | null }[]>(
+    `SELECT floor(extract(epoch FROM max(started_at)))::bigint AS at FROM bym.repeat_start WHERE userid = ?`,
+    [userid],
+  );
+  return Number(row?.at ?? 0);
 };
 
 /** The player's allowance now. */

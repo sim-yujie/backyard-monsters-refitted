@@ -127,7 +127,7 @@ import { getAlliances } from "./controllers/maproom/v2/bulk/getAlliances.js";
 import { takeoverCell } from "./controllers/maproom/v2/takeoverCell.js";
 import { declineTakeover } from "./controllers/maproom/v2/declineTakeover.js";
 import { takeoverQuote } from "./controllers/maproom/v2/takeoverQuote.js";
-import { autoAttack, autoAttackPlan, autoAttackQueue, autoAttackReplay, smartMove } from "./controllers/maproom/v2/autoAttack.js";
+import { autoAttack, autoAttackPlan, autoAttackQueue, autoAttackReplay, repeatPlans, smartMove } from "./controllers/maproom/v2/autoAttack.js";
 import { transferMonsters } from "./controllers/maproom/v2/transferMonsters.js";
 import { transferBatch } from "./controllers/maproom/v2/transferBatch.js";
 import { ownArmies } from "./controllers/maproom/v2/ownArmies.js";
@@ -383,6 +383,8 @@ router.post("/worldmapv2/declinetakeover", verifyUserAuth, verifyAccountStatus, 
 router.post("/worldmapv2/randommove", verifyUserAuth, verifyAccountStatus, logRequest, randomMove);
 // Auto-attack on a wild monster camp (#221): the plan, the attack, and its replay for Watch.
 router.post("/worldmapv2/autoattackplan", verifyUserAuth, verifyAccountStatus, autoAttackPlanLimiter, logRequest, autoAttackPlan);
+// Every saved plan at once, for the map to keep: one ask a session.
+router.get("/worldmapv2/repeatplans", verifyUserAuth, verifyAccountStatus, autoAttackPlanLimiter, logRequest, repeatPlans);
 router.post("/worldmapv2/smartmove", verifyUserAuth, verifyAccountStatus, autoAttackPlanLimiter, logRequest, smartMove);
 router.post("/worldmapv2/autoattack", verifyUserAuth, verifyAccountStatus, autoAttackLimiter, logRequest, autoAttack);
 router.get("/worldmapv2/autoattackreplay", verifyUserAuth, verifyAccountStatus, autoAttackPlanLimiter, autoAttackReplay);

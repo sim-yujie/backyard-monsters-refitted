@@ -1037,6 +1037,9 @@ export const GAME_NOTES: readonly (readonly [version: string, section: string, t
   ["14.2","Champions","Krampus now works like Korath. Once your Ice Throne falls he is unlocked, and you raise him in your Champion Cage."],
   ["14.2","Champions","If you have unlocked Korath or Krampus but not raised him yet, your Champion Cage now says so, with what to do next."],
   ["14.2","Discord","On a phone, connecting your Discord account no longer depends on Discord's page bringing you back."],
+  ["14.3","Map Room 2","Map Room 2 now stays loaded while you visit your yard, an outpost or a battle."],
+  ["14.3","Map Room 2","Clicking a wild monster camp now shows straight away whether you can use Repeat attack there, or what is missing."],
+  ["14.3","Map Room 2","The map uses much less data, most of all in a big alliance."],
 ];
 
 /** What each release put right, for the dashboard's cases (services/cases). */
@@ -1165,6 +1168,8 @@ export const GAME_FIXES: readonly (readonly [version: string, section: string, t
   ["14.2","Fixes","If your move to Map Room 2 finishes while you are attacking a tribe, the attack now counts and the move waits until it is over."],
   ["14.2","Fixes","The Coverage panel no longer opens by itself each time you open Layout."],
   ["14.2","Fixes","On an iPhone held sideways in Chrome, the buttons are no longer pushed away from the edge."],
+  ["14.3","Fixes","On the small map, the yards of your alliance mates are now green."],
+  ["14.3","Fixes","Your profile at the top left no longer shrinks when you open a building's window."],
 ];
 
 /** Every release and when it was tagged (UTC). */
@@ -1272,5 +1277,6 @@ export const RELEASES: readonly (readonly [version: string, at: string])[] = [
   ["13.12","2026-12-29T11:52:37Z"],
   ["14","2026-12-31T23:44:50Z"],
   ["14.1","2027-01-01T02:06:25Z"],
-  ["14.2","2027-01-02T00:16:03Z"],
+  ["14.2","2027-01-02T01:46:35Z"],
+  ["14.3","2027-01-02T04:35:07Z"],
 ];

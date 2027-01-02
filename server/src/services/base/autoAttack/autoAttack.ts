@@ -4,6 +4,18 @@ import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { Tribes, type Tribe } from "../../../enums/Tribes.js";
 import { autoAttackRefusedErr, attackResultPendingErr, baseUnderAttackErr } from "../../../errors/errors.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
+import { supplyShortfall } from "../../../game-rules/autoAttack/needs.js";
+import {
+  answerOf,
+  missingOf,
+  movesPartOf,
+  summaryOfPlan,
+  type MovesPart,
+  type NoRoom,
+  type PlanAnswer,
+  type PlanSummary,
+  type YardLabel,
+} from "../../../game-rules/autoAttack/verdict.js";
 import { academyRanks, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { postgres, redis } from "../../../server.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -39,31 +51,32 @@ import {
 import {
   TRIBE_NAMES,
   campKeyOf,
-  championHealthNow,
   planLog,
   planNeeds,
-  planShortfall,
   puttyShotCost,
+  savedPlanOf,
   type CampKey,
   type OwnedChampion,
   type PlanShortfall,
 } from "./attackPlan.js";
 import { findAttackPlan, isUntouchedCamp, type StoredPlan } from "./attackPlanStore.js";
 import { planFlingOnBuilding } from "./planCheck.js";
-import { planOverRoom, requirePlanInRoom, type PlanOverRoom } from "./planFlingRoom.js";
+import { PLAN_COMBAT } from "./planCombat.js";
+import { planOverRoom, requirePlanInRoom } from "./planFlingRoom.js";
 import { surfaceAcademy } from "../../inferno/surfaceLevels.js";
 import { isInfernoMonster } from "../../../game-data/monsterCatalogue.js";
 import { repeatFeeFor } from "./repeatFee.js";
 import { forgetRepeatStart, recordRepeatStart, repeatAllowanceFor, type RepeatAllowance } from "./repeatCap.js";
-import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
+import type { MovePlan, YardMove } from "./movePlan.js";
 import {
   makeRepeatMoves,
   shieldAwarePlan,
   undoRepeatMoves,
-  type YardLabel,
 } from "./repeatMoves.js";
 import type { ShieldedYard } from "../../maproom/v2/shieldedYards.js";
 
+
+export type { NoRoom, PlanAnswer, PlanSummary };
 
 /** Whether a plan flings an Inferno monster, whose level is its Inferno Academy's (beta 10). */
 const planFlingsInferno = (plan: { readonly events: readonly { kind: string; monsters?: Record<string, number> }[] }): boolean =>
@@ -207,136 +220,25 @@ const assess = async (user: User, camp: Camp, stored: StoredPlan, now: number, f
   // Read only what the verdict needs (patch 10.1): the yards in range, the others only when monsters must move in.
   const { move, labels, reaching: flingFrom, shielded } = await shieldAwarePlan(user, needs.monsters, reaching, now);
   // Monsters are the planner's to count; the shortfall here is champions, bombs and the fee.
-  const others = planShortfall(needs, {
-    housed: {},
-    champions: userSave.champion as OwnedChampion[] | null,
-    catapultLevel: catapultLevelOf(userSave),
-    resources: userSave.resources as Record<string, number> | null,
-    fee,
-  }).filter((item) => item.kind !== "monster");
-  const monsters: PlanShortfall[] =
-    move.kind === "short" ? move.short.map((item) => ({ kind: "monster", id: item.id, need: item.need, have: item.have })) : [];
-  return { missing: [...monsters, ...others], move, reaching: flingFrom, yards: labels, shielded };
+  const others = supplyShortfall(
+    needs,
+    {
+      champions: userSave.champion as OwnedChampion[] | null,
+      catapultLevel: catapultLevelOf(userSave),
+      resources: userSave.resources as Record<string, number> | null,
+      fee,
+    },
+    PLAN_COMBAT
+  );
+  return { missing: missingOf(move, others), move, reaching: flingFrom, yards: labels, shielded };
 };
-
-/** No room in range for the monsters that would have to move in. */
-export interface NoRoom {
-  /** Housing space the monsters that must move in take. */
-  readonly need: number;
-  /** Free housing in each yard in range that could take them. */
-  readonly free: readonly { readonly baseid: string; readonly free: number }[];
-}
 
 /** The moves, their key, and the housing verdict, as the answers carry them. */
-const movesPart = (assessed: Assessment) => {
-  // Nothing moves for an attack refused anyway (a champion not ready, say, or shields it would spend).
-  const refused = assessed.missing.length > 0 || assessed.shielded.length > 0;
-  const moves = assessed.move.kind === "moves" && !refused ? assessed.move.moves : [];
-  return {
-    moves,
-    movesKey: moves.length > 0 ? movesKey(moves) : null,
-    noRoom:
-      assessed.move.kind === "housing" && !refused
-        ? ({ need: assessed.move.need, free: assessed.move.free } satisfies NoRoom)
-        : null,
-    yards: assessed.yards,
-    shielded: assessed.shielded,
-  };
-};
+const movesPart = (assessed: Assessment): MovesPart =>
+  movesPartOf(assessed.move, assessed.missing, assessed.shielded, assessed.yards);
 
-/** A plan as the panels describe it. */
-export interface PlanSummary {
-  readonly tribe: string;
-  readonly level: number;
-  /** The camp the plan was played on, and when. */
-  readonly recordedOn: { readonly baseid: string; readonly x: number; readonly y: number };
-  readonly recordedAt: number;
-  readonly monsters: Readonly<Record<string, number>>;
-  /**
-   * Each champion flung, at the level and power level it would fight at now,
-   * with its health now and at full; no health for one the player no longer has.
-   */
-  readonly champions: readonly {
-    readonly t: number;
-    readonly l: number;
-    readonly pl?: number;
-    readonly hp?: number;
-    readonly max?: number;
-  }[];
-  readonly bombs: readonly string[];
-  /** The attack used siege weapons, which are not repeated. */
-  readonly siege: boolean;
-}
-
-const summaryOf = (key: CampKey, stored: StoredPlan, champions: readonly OwnedChampion[] | null | undefined): PlanSummary => {
-  const needs = planNeeds(stored.plan);
-  const at = cellCoordsFromBaseId(stored.baseid) ?? { x: 0, y: 0 };
-  return {
-    tribe: TRIBE_NAMES[key.wmid] ?? "Wild monster",
-    level: key.level,
-    recordedOn: { baseid: stored.baseid, x: at.x, y: at.y },
-    recordedAt: stored.recordedAt,
-    monsters: needs.monsters,
-    champions: needs.champions.map((t) => {
-      const owned = (champions ?? []).find((champion) => champion?.t === t);
-      const pl = Number(owned?.pl);
-      return { t, l: owned?.l ?? 0, ...(Number.isInteger(pl) && pl > 0 && { pl }), ...championHealthNow(owned) };
-    }),
-    bombs: needs.bombs,
-    siege: needs.siege,
-  };
-};
-
-/** `GET /worldmapv2/autoattack/plan`'s answer. */
-export interface PlanAnswer {
-  readonly baseid: string;
-  /** The plan the camp would repeat, or null when the player has none for it. */
-  readonly plan: PlanSummary | null;
-  /** What the attacker lacks for it: empty when they have everything. */
-  readonly missing: readonly PlanShortfall[];
-  /**
-   * Monsters to move into the yards in range first (Smart Repeat attack):
-   * empty when those yards already hold the army, or when it is refused.
-   */
-  readonly moves: readonly YardMove[];
-  /** The moves' key, sent back with "Move and attack"; null without moves. */
-  readonly movesKey: string | null;
-  /** The army could be gathered but the yards in range cannot house it; null otherwise. */
-  readonly noRoom: NoRoom | null;
-  /** Where each yard `moves` and `noRoom` name sits. */
-  readonly yards: Readonly<Record<string, YardLabel>>;
-  /**
-   * The shielded outposts in reach the army needs (desk card pvp-war1):
-   * refused, Repeat attack never ends a shield. Empty otherwise.
-   */
-  readonly shielded: readonly ShieldedYard[];
-  /** The camp is out of the reach of every Flinger the player has. */
-  readonly outOfRange: boolean;
-  /** Someone is attacking the camp right now. */
-  readonly underAttack: boolean;
-  /** The camp's damage now; 0 once it has regenerated. */
-  readonly damage: number;
-  /**
-   * No building of the camp is damaged, so a hand attack with monsters on it
-   * would save a Repeat plan (`recordAttackPlan`'s own test, patch 8.3). A
-   * camp scratched below 1% reads `damage` 0 but is not fresh; one that has
-   * regenerated is.
-   */
-  readonly fresh: boolean;
-  /** Repeat attack's putty fee for this camp (`repeatFee.ts`), burned before it starts. */
-  readonly fee: number;
-  /**
-   * The plan's biggest fling is more than the Flinger in range holds now
-   * (patch 10.1, `planFlingRoom.ts`): refused, play the camp once by hand.
-   * Null when it fits or the camp is out of range.
-   */
-  readonly overRoom: PlanOverRoom | null;
-  /**
-   * The player's Repeat attacks left in the rolling 23 hours (`repeatCap.ts`,
-   * beta 12): at 0 a Repeat is refused `capReached`.
-   */
-  readonly repeats: RepeatAllowance;
-}
+const summaryOf = (key: CampKey, stored: StoredPlan, champions: readonly OwnedChampion[] | null | undefined): PlanSummary =>
+  summaryOfPlan(savedPlanOf(key, stored), champions, PLAN_COMBAT);
 
 /**
  * The plan a camp would repeat and whether the player can run it now. Reads
@@ -357,26 +259,19 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
   const fresh = !camp.row || camp.expired || isUntouchedCamp(camp.row.buildinghealthdata);
   const fee = feeOf(camp);
   const repeats = await repeatAllowanceFor(postgres.em, user.userid, now);
-  const none = { moves: [], movesKey: null, noRoom: null, yards: {}, shielded: [] };
-  if (!stored)
-    return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee, overRoom: null, repeats };
+  const facts = { baseid, level: camp.key.level, underAttack, damage, fresh };
+  if (!stored) return answerOf(facts, fee, repeats, null);
 
   const { verdict } = await rangeCheckV2(user, { baseid, cell: camp.cell });
   const assessed = await assess(user, camp, stored, now, fee);
   const overRoom = verdict.ok ? await planOverRoom(userSave, stored.plan, assessed.reaching) : null;
-  return {
-    baseid,
-    plan: summaryOf(camp.key, stored, userSave.champion as OwnedChampion[] | null),
-    // Out of range nothing can move in, so only what no yard has is named.
-    ...(verdict.ok ? { missing: assessed.missing, ...movesPart(assessed) } : { missing: assessed.missing, ...none }),
+  return answerOf(facts, fee, repeats, {
+    summary: summaryOf(camp.key, stored, userSave.champion as OwnedChampion[] | null),
     outOfRange: !verdict.ok,
-    underAttack,
-    damage,
-    fresh,
-    fee,
+    missing: assessed.missing,
+    part: movesPart(assessed),
     overRoom,
-    repeats,
-  };
+  });
 };
 
 /** What an auto-attack did, for the result screen. */
@@ -410,6 +305,8 @@ export interface AutoAttackResult {
   readonly fee: number;
   /** The Repeat attacks left after this one (`repeatCap.ts`, beta 12). */
   readonly repeats: RepeatAllowance;
+  /** When this one started, unix seconds: one more in the map's own count. */
+  readonly startedAt: number;
 }
 
 /**
@@ -650,6 +547,7 @@ const repeatAttack = async (
     // The start counts from here (owner: counted when a Repeat starts, win or
     // lose); taken back below if the attack never begins or never lands.
     let startId: number | null = null;
+    let startedAt = now;
     const forgetStart = async () => {
       if (startId === null) return;
       const id = startId;
@@ -668,7 +566,8 @@ const repeatAttack = async (
       // place, in one conditional write, and refuses while anyone else's
       // attack is on it (`regrowCamp.ts`, `campInPlay.ts`).
 
-      startId = await recordRepeatStart(postgres.em, userid, getCurrentDateTime());
+      startedAt = getCurrentDateTime();
+      startId = await recordRepeatStart(postgres.em, userid, startedAt);
       // Past this point the attack is committed, as a hand-played one is once
       // its load returns: the camp is under attack and the session is minted.
       ({ save, defenderForces } = await baseModeAttack({
@@ -774,6 +673,7 @@ const repeatAttack = async (
       yards: assessed.yards,
       fee,
       repeats: await repeatAllowanceFor(postgres.em, userid, getCurrentDateTime()),
+      startedAt,
     };
 
     logger.info("Auto-attack by {username} on camp {baseid}: {damageBefore}% to {damageAfter}%", {

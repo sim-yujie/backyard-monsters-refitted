@@ -43,6 +43,8 @@ export interface StoredOwnCell {
   readonly col: number;
   readonly row: number;
   readonly cell: PlayerCell;
+  /** When the newest copy of it came in (`now`'s ms). */
+  readonly fetchedAt: number;
 }
 
 /** What the store reports when a request fails. */
@@ -152,6 +154,8 @@ interface QueueEntry extends ZoneRef {
  * map does. Read by the panels and the attack screen from the store instead.
  */
 const UNDRAWN_KEYS = new Set(["r", "m"]);
+/** A camp's facts for its Repeat attack (`campVerdict.ts`): numbers, never drawn. */
+const CAMP_FACTS = new Set(["sc", "ca"]);
 
 /**
  * A fingerprint of what the map draws from a zone's cells: the answer's JSON
@@ -160,7 +164,7 @@ const UNDRAWN_KEYS = new Set(["r", "m"]);
  */
 export const drawnKey = (data: AreaCellGrid): number => {
   const text = JSON.stringify(data, (key, value: unknown) =>
-    UNDRAWN_KEYS.has(key) && typeof value === "object" && value !== null ? undefined : value,
+    CAMP_FACTS.has(key) || (UNDRAWN_KEYS.has(key) && typeof value === "object" && value !== null) ? undefined : value,
   );
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -284,7 +288,9 @@ export class ZoneStore {
   private readonly random: () => number;
   private readonly now: () => number;
   private readonly maxConcurrent: number;
-  private readonly options: ZoneStoreOptions;
+  private options: ZoneStoreOptions;
+  /** As built: what `stop` goes back to, so a closed map's callbacks are never called. */
+  private readonly builtWith: ZoneStoreOptions;
 
   /** Zones the last `ensureVisible` asked for, used by the refresh rules. */
   private visible = new Set<number>();
@@ -303,6 +309,7 @@ export class ZoneStore {
 
   constructor(options: ZoneStoreOptions = {}) {
     this.options = options;
+    this.builtWith = options;
     this.areasFetcher = options.areasFetcher ?? (options.fetcher
       ? (zones, sync) => Promise.all(zones.map((zone, index) =>
           options.fetcher!(zone.x, zone.y, { sendResources: index === 0 && sync?.sendResources === true })))
@@ -360,10 +367,14 @@ export class ZoneStore {
         for (const [yKey, cell] of Object.entries(column)) {
           if (!isPlayerCell(cell) || cell.mine !== 1) continue;
           const key = `${xKey},${yKey}`;
-          if (found.has(key)) continue;
+          const seen = found.get(key);
+          if (seen) {
+            if (zone.fetchedAt > seen.fetchedAt) found.set(key, { ...seen, fetchedAt: zone.fetchedAt });
+            continue;
+          }
           const latest = this.latestCopy(Number(xKey), Number(yKey), xKey, yKey);
           if (latest && isPlayerCell(latest) && latest.mine === 1) {
-            found.set(key, { col: Number(xKey), row: Number(yKey), cell: latest });
+            found.set(key, { col: Number(xKey), row: Number(yKey), cell: latest, fetchedAt: zone.fetchedAt });
           }
         }
       }
@@ -489,6 +500,17 @@ export class ZoneStore {
   invalidateCell(x: number, y: number): void {
     this.enqueue(zoneFor(x, y), true);
     this.reprioritise();
+  }
+
+  /** Forces one zone to the front of the queue. */
+  invalidateZone(id: number): void {
+    this.enqueue(zoneFromId(id), true);
+    this.reprioritise();
+  }
+
+  /** The cached zones holding one of the viewer's own cells. */
+  ownZoneIds(): readonly number[] {
+    return [...this.ownZones];
   }
 
   /* ── Live map (beta 9) ───────────────────────────────────────────────── */
@@ -797,6 +819,17 @@ export class ZoneStore {
     }
   }
 
+  /**
+   * {@link expireDue} for a map about to be shown from the cache: the same changes, told to
+   * nobody, as every zone is handed over after it.
+   */
+  settleDue(nowSeconds: number): void {
+    const callbacks = this.options;
+    this.options = { ...callbacks, onZone: () => undefined };
+    this.expireDue(nowSeconds);
+    this.options = callbacks;
+  }
+
   /** Clears the backoff so the next pump tries again immediately. */
   resume(): void {
     this.pausedUntilMs = 0;
@@ -879,12 +912,25 @@ export class ZoneStore {
   }
 
   /**
-   * The map closed: nothing new starts from here on (requests already out
-   * still land in the cache, which nobody reads any more).
+   * The map closed: nothing new starts from here on. Requests already out
+   * still land in the cache, which a kept map (`keptMap.ts`) is opened from
+   * again ({@link reopen}).
    */
   stop(): void {
     this.stopped = true;
     this.queue.clear();
+    this.options = this.builtWith;
+  }
+
+  /** The map opens again on the same cache, with the new scene's callbacks. */
+  reopen(callbacks: ZoneStoreOptions): void {
+    this.options = { ...this.builtWith, ...callbacks };
+    this.stopped = false;
+    this.visible = new Set();
+    this.visibleOrdered = [];
+    this.visibleSorted = false;
+    this.ghosts.clear();
+    this.resume();
   }
 
   /* ── Internals ──────────────────────────────────────────────────────── */
@@ -1184,7 +1230,7 @@ export const expireCells = (data: AreaCellGrid, now: number): { changed: boolean
   let reask = false;
   for (const column of Object.values(data)) {
     for (const cell of Object.values(column)) {
-      const timed = cell as { p?: number; pe?: number; atk?: number; t?: number; rg?: number; dm?: number; d?: number };
+      const timed = cell as { p?: number; pe?: number; atk?: number; t?: number; rg?: number; dm?: number; d?: number; sc?: 1 };
       if (typeof timed.pe === "number" && timed.pe <= now) {
         timed.p = 0;
         delete timed.pe;
@@ -1203,6 +1249,7 @@ export const expireCells = (data: AreaCellGrid, now: number): { changed: boolean
         timed.dm = 0;
         timed.d = 0;
         delete timed.rg;
+        delete timed.sc;
         changed = true;
       }
     }

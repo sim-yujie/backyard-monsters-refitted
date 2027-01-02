@@ -114,6 +114,8 @@ import { plunderPercent, withPlunderBonus } from "../../../services/events/weeke
 import { attackLootPercent, mapByPercent } from "../../../services/alliance/allianceBonuses.js";
 import { RESOURCE_KEYS, TICKS_PER_SECOND, type ResourceAmounts } from "../../../game-rules/combat/index.js";
 import { recordAttackPlan, type PlanRecord } from "../../../services/base/autoAttack/attackPlanStore.js";
+import { campKeyOf } from "../../../services/base/autoAttack/attackPlan.js";
+import { savedPlanFor } from "../../../services/base/autoAttack/planBook.js";
 import { discardDefenceReplayLoad } from "../../../services/defences/defenceReplayLoad.js";
 import { recordDefenceReplay } from "../../../services/defences/recordDefenceReplay.js";
 import { recordAttackAchievements } from "../../../services/achievements/events.js";
@@ -1048,6 +1050,9 @@ const saveBase = async (
     planRecord = await recordAttackPlan(user.userid, baseSave, battleInput.log, battleInput.tick, storedHealthData);
   }
 
+  const planKey = planRecord === "recorded" ? campKeyOf(baseSave) : null;
+  const repeatSaved = planKey && (await savedPlanFor(user.userid, planKey));
+
   // A Map Room 2 Kozu Town Hall the battle brought down, and each biggest
   // Putty bomb fired, count towards the attacker's achievements, on their main
   // row under its own lock (issue #204, #299).
@@ -1094,6 +1099,8 @@ const saveBase = async (
     ...(takeoverGrant && { takeovergrant: takeoverGrant }),
     ...(banked && { lootcredited: banked }),
     ...(planRecord === "camp-damaged" && { repeatplan: "camp-damaged" }),
+    // The plan just saved, for the map's plan book: it asks for no other.
+    ...(repeatSaved && { repeatsaved: repeatSaved }),
   };
 
   ctx.status = Status.OK;

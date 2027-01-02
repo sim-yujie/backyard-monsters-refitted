@@ -26,7 +26,7 @@ mock.module("../../../server.js", () => ({ postgres, redis }));
 const ormConfig = (await import("../../../mikro-orm.config.js")).default;
 const { User } = await import("../../../database/models/user.model.js");
 const { buildAreas } = await import("../../../controllers/maproom/v2/getArea.js");
-const { buildOwnerCells, buildPublicCells } = await import("./liveCells.js");
+const { buildAllOwnCells, buildOwnerCells, buildPublicCells } = await import("./liveCells.js");
 const { maskShows, zoneMask } = await import("./liveFog.js");
 const { zoneId } = await import("./liveZones.js");
 const { getPlayerSight } = await import("../sight/sightService.js");
@@ -76,6 +76,8 @@ describe.skipIf(!dbName)("live map pushes equal getarea, per viewer (stage 2)", 
       for (let cx = x; cx <= x + 10; cx++) for (let cy = y; cy <= y + 10; cy++) coords.push([cx, cy]);
       const pub = await buildPublicCells(world, coords);
       const own = new Map((await buildOwnerCells(viewer, world, coords)).map(([cx, cy, cell]) => [`${cx},${cy}`, cell]));
+      // And every cell they own, as a map opened again is sent them.
+      const all = new Map((await buildAllOwnCells(viewer, world)).map(([cx, cy, cell]) => [`${cx},${cy}`, cell]));
       const sight = await getPlayerSight(user);
       const mask = zoneMask(sight, zoneId(x, y), mr2HexShape());
 
@@ -96,6 +98,7 @@ describe.skipIf(!dbName)("live map pushes equal getarea, per viewer (stage 2)", 
         if (cell.uid === viewer && typeof cell.b === "number" && cell.b >= 2) {
           // The viewer's own cell: its own-channel copy, in full.
           expect(plainArmy(own.get(`${cx},${cy}`))).toEqual(plainArmy(expected));
+          expect(plainArmy(all.get(`${cx},${cy}`))).toEqual(plainArmy(expected));
           seen.own += 1;
           continue;
         }

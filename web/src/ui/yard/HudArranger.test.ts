@@ -236,6 +236,13 @@ describe("HudArranger", () => {
     expect(css).toMatch(/:not\(\.hud--nameless, \.hud-new--measuring\) \.account-menu__button--pill \{/);
   });
 
+  it("keeps the places of \"?\" and the hourglass while a window's own \"?\" sends them away, so the box never shrinks", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../styles/hud-new.css"), "utf8");
+    expect(css).toMatch(
+      /@media \(min-width: 621px\) \{\s*\.overlay:has\([^{]*\.hud-new__row > :is\(\.guide-help--float, \.reset-clock\):not\(\[hidden\]\) \{\s*display: block;\s*order: 1;\s*visibility: hidden;/,
+    );
+  });
+
   it("takes its boxes away again", () => {
     const { layer, hud, dock } = scene();
     arranger = new HudArranger({ layer, hud, dock: dock.element });
