@@ -30,8 +30,8 @@ export const hideWhy = (): void => {
   bubble.remove();
 };
 
-/** Shows `text` in a bubble over `anchor`. */
-export const showWhy = (anchor: HTMLElement, text: string): HTMLElement => {
+/** Shows `text` in a bubble over `anchor`, or under it where buttons stand over it (`side`). */
+export const showWhy = (anchor: HTMLElement, text: string, side: "above" | "below" = "above"): HTMLElement => {
   hideWhy();
   const bubble = document.createElement("div");
   bubble.className = "why-bubble";
@@ -48,7 +48,7 @@ export const showWhy = (anchor: HTMLElement, text: string): HTMLElement => {
     Math.max(margin, window.innerWidth - width - margin),
   );
   // Above the button; under it when there is no room above.
-  const above = rect.top - height - 10 >= margin;
+  const above = side === "above" && rect.top - height - 10 >= margin;
   const top = above ? rect.top - height - 10 : rect.bottom + 10;
   bubble.style.left = `${Math.round(left)}px`;
   bubble.style.top = `${Math.round(top)}px`;

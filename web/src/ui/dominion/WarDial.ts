@@ -64,7 +64,7 @@ export class WarDial {
   private shown: number | null = null;
 
   /** `now` is the event's clock, which keeps counting between two answers of the server. */
-  constructor(private readonly now: () => number | undefined) {
+  constructor(private readonly now: () => number | undefined, bubble: "above" | "below" = "above") {
     const { element } = this;
     element.type = "button";
     element.hidden = true;
@@ -76,7 +76,7 @@ export class WarDial {
     element.append(el("span", "war-dial__glass"), arm, plate);
     for (const child of element.children) child.setAttribute("aria-hidden", "true");
     element.addEventListener("click", () => {
-      if (this.view) showWhy(element, dialWords(this.view, this.now() ?? this.view.now));
+      if (this.view) showWhy(element, dialWords(this.view, this.now() ?? this.view.now), bubble);
     });
   }
 

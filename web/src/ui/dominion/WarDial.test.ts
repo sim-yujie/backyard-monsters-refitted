@@ -72,6 +72,14 @@ describe("the war dial", () => {
     expect(plain(dialWords({ ...view, attacksLeft: 0 }, view.now))).toBe("No attacks left today. Resets in 23h 0m.");
   });
 
+  it("opens under the map's dial, which has the tools over it", () => {
+    const dial = new WarDial(() => view.now, "below");
+    document.body.append(dial.element);
+    dial.update(view);
+    dial.element.click();
+    expect(document.querySelector(".why-bubble--below")).not.toBeNull();
+  });
+
   it("promises no new attacks on the last day, and gives none before the start", () => {
     const last = { ...view, day: 14, now: view.endsAt - 7200 };
     expect(plain(dialWords(last, last.now))).toBe("46 of 100 attacks left. The season ends in 2h 0m.");

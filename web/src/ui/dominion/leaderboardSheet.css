@@ -297,19 +297,19 @@
 /* A computer or an iPad: under the top bar, its sixteen lines in sight on a 768px screen. */
 @media (min-width: 620.02px) and (min-height: 500.02px) {
   .popup-backdrop.dm-board-backdrop {
-    padding-top: calc(var(--hud-height) + 4px);
+    padding-top: calc(var(--hud-height) + 10px);
     padding-bottom: 8px;
   }
 
   :root[data-skin] .dm-board-backdrop > .panel.dm-board {
-    max-height: calc(100vh - var(--hud-height) - 12px);
-    max-height: calc(100dvh - var(--hud-height) - 12px);
+    max-height: calc(100vh - var(--hud-height) - 20px);
+    max-height: calc(100dvh - var(--hud-height) - 20px);
   }
 }
 
 @media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 860px) {
   .dm-rank {
-    min-height: 27px;
+    min-height: 26px;
   }
 
   .dm-rank--medal {
@@ -326,6 +326,11 @@
 
   .dm-sheet {
     padding-block: 10px 8px;
+  }
+
+  /* Clear of the flag in the line under it. */
+  .dm-sheet > .dm-sheet__pin {
+    left: 40%;
   }
 
   :root[data-skin] .panel.dm-board > .panel__body {

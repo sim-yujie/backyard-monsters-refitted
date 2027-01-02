@@ -176,7 +176,7 @@ class DominionWorldMap implements Scene {
   private drawnAt = 0;
   private drawNeeded = true;
   private hint: HTMLButtonElement | null = null;
-  private readonly dial = new WarDial(() => this.actions.now());
+  private readonly dial = new WarDial(() => this.actions.now(), "below");
   private title: HTMLElement | null = null;
   private status: HTMLElement | null = null;
   private readonly badge = el("span", "yard-dock__badge yard-dock__badge--warning");
